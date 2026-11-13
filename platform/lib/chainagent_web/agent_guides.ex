@@ -78,8 +78,7 @@ defmodule ChainagentWeb.AgentGuides do
 
   @doc "The page's title and search description."
   def page("/agents"),
-    do:
-      {"Agents", "Each agent's pairing with Chainagent: its setup, common questions and help."}
+    do: {"Agents", "Each agent's pairing with Chainagent: its setup, common questions and help."}
 
   def page("/agents/" <> slug) do
     guide = Map.fetch!(@guides, slug)

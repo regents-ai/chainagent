@@ -18,7 +18,7 @@ and for 10 "0x1234..abcd, first four and last four"). Written 2026-09-26.
 8. The stack skills (`ash-*`, `animejs`) live in the template's `skills/` with workspace
    links; the workflow skills stay in the workspace.
 9. The template's `main` takes the motion work and is pushed to a private
-   `regents-ai/chainagent` repository.
+   `regents-ai/ash-template` repository.
 10. A short address shows `0x`, the first four and the last four characters, joined by
     two full stops: `0x1234..abcd`.
 
@@ -75,7 +75,7 @@ and for 10 "0x1234..abcd, first four and last four"). Written 2026-09-26.
   5. A daily scheduled sweep reads every repository's new commits for fixes to share and
      writes its report to the workspace's `artifacts/sweeps/`.
   6. The five 2026-09-22 template branches are closed (kept in the workspace archive
-     `artifacts/chainagent-closed-branches-2026-09-27/`).
+     `artifacts/ash-template-closed-branches-2026-09-27/`).
   7. The template's `--ash-*` colour aliases are gone; it uses the design system's names.
   8. The template has no automated tests. Superseded 18 Oct 2026: every change proves
      itself (the Checks row below).

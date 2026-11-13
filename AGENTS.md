@@ -82,7 +82,7 @@ For every code review, read `skills/rollout-guidance-check/SKILL.md` and assess 
 impact, even when no prose files changed. Trace affected behavior into public docs,
 product/developer Skills, human-to-agent prompts, tooltips and other UI copy,
 WebMCP/MCP schemas and descriptions, CLI help/errors/examples, OpenAPI, manifests
-and generated or bundled copies. Shared behavior starts in chainagent and its
+and generated or bundled copies. Shared behavior starts in ash-template and its
 libraries; inspect affected consumers when available.
 
 Report concrete mismatches introduced or made relevant by this change, with the

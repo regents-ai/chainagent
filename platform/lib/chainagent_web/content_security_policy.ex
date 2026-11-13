@@ -14,8 +14,8 @@ defmodule ChainagentWeb.ContentSecurityPolicy do
 
   # The development code reloader runs in a frame from this site.
   @own_frames if Application.compile_env(:chainagent, [ChainagentWeb.Endpoint, :code_reloader]),
-                 do: ["'self'"],
-                 else: []
+                do: ["'self'"],
+                else: []
 
   @baseline [
     {"default-src", ["'none'"]},

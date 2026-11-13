@@ -4,7 +4,7 @@ Requested by Sean on 25 Oct 2026:
 
 1. Plan logging good enough to replay what a person or agent experienced, the
    internal operations that mattered, and what they saw at the end. Build it in
-   chainagent first, as the reference for WebMCP and the CLI.
+   ash-template first, as the reference for WebMCP and the CLI.
 2. Connect it to Sentinel.
 3. Then run a daily review of the last 24 hours for Autolaunch and Keyfleet.
 

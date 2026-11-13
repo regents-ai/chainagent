@@ -38,8 +38,7 @@ defmodule ChainagentWeb.PublicDocuments do
     "/dms" => {"Messages", "Write privately to someone you met in a room."},
     "/polls" => {"Polls", "Ask a quick question and see how people vote."},
     "/design" =>
-      {"Design",
-       "The shared components and every motion Chainagent uses, each on its own page."},
+      {"Design", "The shared components and every motion Chainagent uses, each on its own page."},
     "/account" => {"Account", "Your profile and the session on this browser."},
     "/account/agents" => {"Agents", "The agents you paired, and pairing a new one."},
     "/account/points" => {"Points", "Your points and activity."},

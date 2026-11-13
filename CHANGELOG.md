@@ -10700,3 +10700,23 @@ Tests only; no code changed.
 - Renamed the Ash Template placeholder to Chainagent (`chainagent`, `Chainagent`,
   `chainagent`, `CHAINAGENT_`) with `scripts/init.sh`, which removed itself,
   the template's reports on Regent's sites and its daily jobs' instructions.
+
+## 2026-11-13 — Rename corrections and local setup
+
+- The shared skills in `skills/` are the template's text again (ash-template `ae3577f1`).
+  The rename had made them say Chainagent is the baseline every site follows and the
+  home of the shared skills; Chainagent carries a copy, and changes to them start in
+  ash-template.
+- `AGENTS.md`'s review rules, four dated plans in `docs/` (the gap map, the visit-log
+  request, the standardization stages and the funds plan) and the comments of
+  `platform/scripts/check_required_fixes.exs` name ash-template again where they meant it.
+- Removed `scripts/regent-ui-update`, which moves the five Regent sites onto one
+  design-system commit and has no use in a product.
+- `mix format` rewrapped three files for the shorter name, and
+  `mix chainagent.route_handoff` wrote the route catalog digest, which includes the
+  display name.
+- Full check: the style check, `mix precommit` up to the browser walk, the
+  required-fixes, command, SIWA and contracts checks pass. The browser walk's server
+  does not start and 24 of 284 Elixir tests fail, all for one reason: the shared
+  `regent_mcp_agents` library (elixir-utils) accepts only the five sites' and the
+  template's audiences, so it refuses `chainagent` when the Claude connector is on.
