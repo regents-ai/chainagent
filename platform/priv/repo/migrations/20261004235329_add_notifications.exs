@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.AddNotifications do
+defmodule Chainagent.Repo.Migrations.AddNotifications do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

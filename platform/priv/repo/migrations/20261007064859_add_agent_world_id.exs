@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.AddAgentWorldId do
+defmodule Chainagent.Repo.Migrations.AddAgentWorldId do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

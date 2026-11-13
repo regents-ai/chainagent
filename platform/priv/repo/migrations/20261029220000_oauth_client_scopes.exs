@@ -1,6 +1,6 @@
-defmodule AshTemplate.Repo.Migrations.OAuthClientScopes do
+defmodule Chainagent.Repo.Migrations.OAuthClientScopes do
   @moduledoc """
-  Connected apps registered before the agent permission (`ash-template.agent`)
+  Connected apps registered before the agent permission (`chainagent.agent`)
   have only the identity one, and the consent page no longer adds it while a
   person looks at it. This gives every such app both permissions, as an app
   registering now gets them.
@@ -15,6 +15,6 @@ defmodule AshTemplate.Repo.Migrations.OAuthClientScopes do
   def up do
     execute("SET LOCAL lock_timeout = '5s'")
 
-    RegentOAuth.Migration.ClientScopes.up(["regent.identity.manage", "ash-template.agent"])
+    RegentOAuth.Migration.ClientScopes.up(["regent.identity.manage", "chainagent.agent"])
   end
 end

@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.AddNotePins do
+defmodule Chainagent.Repo.Migrations.AddNotePins do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

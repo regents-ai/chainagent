@@ -1,6 +1,6 @@
 # Changelog
 
-Changes to Ash Template, newest first.
+Changes to Chainagent, newest first.
 
 ## 13 November 2026
 
@@ -298,7 +298,7 @@ Changes to Ash Template, newest first.
   sign-in. The Wallets page shows it beside the wallet you signed in with, which
   stays your main wallet and keeps its name, and you stay signed in from page to
   page without pressing Sign in again.
-- **Share picture.** A shared Ash Template link now shows
+- **Share picture.** A shared Chainagent link now shows
   the product's name, a line about it and its three starting points, with the
   Regents cut corners. Before, it showed the crown alone.
 

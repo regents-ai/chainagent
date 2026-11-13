@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.TextSearchTrigramIndexes do
+defmodule Chainagent.Repo.Migrations.TextSearchTrigramIndexes do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

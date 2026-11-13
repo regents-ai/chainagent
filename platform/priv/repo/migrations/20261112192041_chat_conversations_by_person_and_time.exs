@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.ChatConversationsByPersonAndTime do
+defmodule Chainagent.Repo.Migrations.ChatConversationsByPersonAndTime do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

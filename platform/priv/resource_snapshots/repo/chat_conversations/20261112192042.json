@@ -147,7 +147,7 @@
     "global": null,
     "strategy": null
   },
-  "repo": "Elixir.AshTemplate.Repo",
+  "repo": "Elixir.Chainagent.Repo",
   "schema": null,
   "table": "chat_conversations",
   "temporal": null

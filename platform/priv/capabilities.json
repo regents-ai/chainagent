@@ -2,7 +2,7 @@
   "cli": {
     "package": "regents-cli",
     "release": "1.10.27",
-    "namespace": "ash-template"
+    "namespace": "chainagent"
   },
   "contract_revision": 2,
   "authorities": [

@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.DmMessagesByRecipientAndTime do
+defmodule Chainagent.Repo.Migrations.DmMessagesByRecipientAndTime do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

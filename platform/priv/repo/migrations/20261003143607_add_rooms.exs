@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.AddRooms do
+defmodule Chainagent.Repo.Migrations.AddRooms do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

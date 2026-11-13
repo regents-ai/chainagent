@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.UnreadAndLinkedAccountIndexes do
+defmodule Chainagent.Repo.Migrations.UnreadAndLinkedAccountIndexes do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

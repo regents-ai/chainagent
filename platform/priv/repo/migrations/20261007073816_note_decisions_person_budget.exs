@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.NoteDecisionsPersonBudget do
+defmodule Chainagent.Repo.Migrations.NoteDecisionsPersonBudget do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 

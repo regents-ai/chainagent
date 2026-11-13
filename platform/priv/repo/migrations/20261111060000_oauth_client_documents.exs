@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.OAuthClientDocuments do
+defmodule Chainagent.Repo.Migrations.OAuthClientDocuments do
   @moduledoc """
   Published identities for connected apps, such as Claude's: an app that names
   itself by an HTTPS address is recorded as an ordinary client, and

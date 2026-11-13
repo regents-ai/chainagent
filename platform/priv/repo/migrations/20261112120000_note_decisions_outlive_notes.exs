@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.NoteDecisionsOutliveNotes do
+defmodule Chainagent.Repo.Migrations.NoteDecisionsOutliveNotes do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 
@@ -17,7 +17,7 @@ defmodule AshTemplate.Repo.Migrations.NoteDecisionsOutliveNotes do
           column: :id,
           name: "note_decisions_note_id_fkey",
           type: :uuid,
-          prefix: "ash_template_app",
+          prefix: "chainagent_app",
           on_delete: :nilify_all
         ), null: true)
     end
@@ -33,7 +33,7 @@ defmodule AshTemplate.Repo.Migrations.NoteDecisionsOutliveNotes do
           column: :id,
           name: "note_decisions_note_id_fkey",
           type: :uuid,
-          prefix: "ash_template_app",
+          prefix: "chainagent_app",
           on_delete: :delete_all
         ), null: false)
     end

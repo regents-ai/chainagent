@@ -10694,3 +10694,9 @@ Tests only; no code changed.
 - Rollback: v244 (`1acf62ec`) image.
 - Full check exit 0 by the chief on the exact commit: 155 script tests, 653 browser walks
   with 5 skipped, 284 Elixir (10 properties).
+
+## 2026-11-13 — Renamed to Chainagent
+
+- Renamed the Ash Template placeholder to Chainagent (`chainagent`, `Chainagent`,
+  `chainagent`, `CHAINAGENT_`) with `scripts/init.sh`, which removed itself,
+  the template's reports on Regent's sites and its daily jobs' instructions.

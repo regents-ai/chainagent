@@ -1,4 +1,4 @@
-defmodule AshTemplate.Repo.Migrations.AddAgents do
+defmodule Chainagent.Repo.Migrations.AddAgents do
   @moduledoc """
   Updates resources based on their most recent snapshots.
 
@@ -27,7 +27,7 @@ defmodule AshTemplate.Repo.Migrations.AddAgents do
           column: :id,
           name: "room_messages_agent_id_fkey",
           type: :uuid,
-          prefix: "ash_template_app"
+          prefix: "chainagent_app"
         )
       )
 
@@ -53,7 +53,7 @@ defmodule AshTemplate.Repo.Migrations.AddAgents do
           column: :id,
           name: "room_mutes_muted_agent_id_fkey",
           type: :uuid,
-          prefix: "ash_template_app"
+          prefix: "chainagent_app"
         )
       )
     end
