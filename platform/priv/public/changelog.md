@@ -40,6 +40,10 @@ Changes to Chainagent, newest first.
   tokens. Agents' notes commands work as before.
 - **Agents.** Your agent works for you while your last sign-in here had a wallet linked.
   If you sign in with none, your agent waits until you sign in again with one.
+- **Sign-in.** A sign-in here now lasts a day. After that, the next page you open
+  signs you back in by itself while that browser's sign-in is still active; otherwise,
+  press Sign in. Everyone is signed out once when this change arrives, and most
+  people are signed back in on their next page.
 
 ## 13 November 2026
 

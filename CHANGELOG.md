@@ -11188,3 +11188,40 @@ Tests only; no code changed.
   chains over HTTP and through the hosted tools, the chain keeps its revision, and the
   agent adds to it again after a sign-in with a wallet; with the rule taken out of
   `AgentWallet`, the test fails. The feature map gains a row.
+
+## 2026-11-14 — A sign-in lasts a day, in a host-only secure cookie
+
+- Taken from ash-template `c7d6ebaa`. A sign-in on this site lasts a day from the
+  sign-in that made it, in place of 30 days. `config :chainagent, :session_options`
+  sets `max_age: 24 * 60 * 60`, which `Chainagent.Accounts.SessionAuthority` reads as
+  the sign-in's lifetime; a refresh still never extends it, and the daily prune deletes
+  rows untouched for two days.
+- That is how Privy is asked again, with nothing new running: after the day, the next
+  page the person opens is signed out, and the browser's existing sign-back-in (Privy
+  still holds a session there) sends fresh tokens through `/auth/privy/session`. Privy
+  gives fresh tokens only while its own session in that browser lasts, so a person
+  whose Privy session has ended is signed out within a day and signs in again. The
+  server never calls Privy: when Privy is down, only people whose day ends meanwhile
+  show signed out, and the next page after Privy answers signs them back in. A page
+  left open across the end says the sign-in ended at its next press, which changes
+  nothing.
+- The session cookie is `__Host-chainagent_key` (Chainagent's own name, never the
+  template's), `secure: true` everywhere (browsers count localhost as secure), path
+  `/`, no domain. The production-only `secure` override in `platform/config/runtime.exs`
+  is gone. The old `_chainagent_key` cookie is no longer read: at release every browser
+  is signed out once, and those whose Privy session is alive are signed back in on
+  their next page. Nobody is signed in anywhere real yet.
+- Chainagent's own surfaces need nothing of their own: its pages, LiveViews, the notes
+  and profile APIs and every other route that reads the sign-in read the one session
+  cookie through `ChainagentWeb.Endpoint` and `SessionAuthority`, and agents sign their
+  requests instead of holding the cookie.
+- The OpenAPI documents' `cookieSession` names the new cookie; the version stays
+  20.0.0. The browser walk plants its signed-in cookie as secure, under the name the
+  config gives.
+- `skills/ash-stack/references/privy-reconciliation.md` says the sign-in lasts a day
+  and how that asks Privy again, as the template's copy does.
+- Test: `platform/test/chainagent_web/sign_in_lifetime_test.exs` (from the template)
+  signs in through the site's own step; a minute before the day the person is signed
+  in, at the day they are signed out; after it, tokens from a Privy sign-in that has
+  since ended are refused, and fresh ones sign the person back in. The feature map
+  gains a row.
