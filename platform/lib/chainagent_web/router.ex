@@ -83,9 +83,12 @@ defmodule ChainagentWeb.Router do
               tools: ChainagentWeb.Capabilities.hosted_tools(),
               mcp_name: "chainagent",
               instructions:
-                "Chainagent, where people keep notes, talk in rooms and pair the agents that work for them. " <>
+                "Chainagent, where people keep notes, talk in rooms, build chains of cause and effect from shared " <>
+                  "sources and pair the agents that work for them. " <>
                   "Every call is signed by an agent's own wallet, or carries the token of an app a person connected " <>
                   "to their account here. An agent reads a room with rooms_messages and posts with rooms_post, " <>
+                  "reads chains with chains_list, chains_get and sources_find and, paired, builds its person's " <>
+                  "with the other chains_ tools, each change naming the revision it read and an operation_id, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
                   "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
@@ -288,6 +291,8 @@ defmodule ChainagentWeb.Router do
     get "/rooms/:room/messages/:id", RoomsController, :message
     get "/polls", PollsController, :index
     get "/polls/:poll", PollsController, :show
+    get "/chains", ChainsController, :index
+    get "/sources", ChainsController, :find_source
   end
 
   # The person's own profile, with the Privy proof pair (RegentIdentity.HTTP).
@@ -319,6 +324,28 @@ defmodule ChainagentWeb.Router do
     post "/polls/:poll/end", ChainagentWeb.PollsController, :end_poll
     get "/agents/me", ChainagentWeb.AgentsController, :profile
     patch "/agents/me", ChainagentWeb.AgentsController, :edit_profile
+  end
+
+  # An agent's chains: a chain and its history under the chain's own rules, and,
+  # paired, its person's chains and every change to them.
+  scope "/api/v1", ChainagentWeb do
+    pipe_through :agent_api
+    post "/chains", ChainsController, :create
+    post "/chains/mine", ChainsController, :mine
+    get "/chains/:chain", ChainsController, :show
+    patch "/chains/:chain", ChainsController, :update
+    post "/chains/:chain/revisions", ChainsController, :revisions
+    post "/chains/:chain/publish", ChainsController, :publish
+    post "/chains/:chain/unpublish", ChainsController, :unpublish
+    post "/chains/:chain/evidence", ChainsController, :add_evidence
+    post "/chains/:chain/points", ChainsController, :add_point
+    post "/chains/:chain/references", ChainsController, :add_reference
+    patch "/chains/:chain/nodes/:node", ChainsController, :update_node
+    post "/chains/:chain/nodes/:node/remove", ChainsController, :remove_node
+    post "/chains/:chain/nodes/:node/sources", ChainsController, :add_source
+    post "/chains/:chain/citations/:citation/remove", ChainsController, :remove_source
+    post "/chains/:chain/links", ChainsController, :add_link
+    post "/chains/:chain/links/:link/remove", ChainsController, :remove_link
   end
 
   scope "/api/v1", ChainagentWeb do

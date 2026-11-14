@@ -27,10 +27,21 @@ defmodule Chainagent.Research.Node do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Chainagent.Research.AgentChange
   alias Chainagent.Research.Changes.{RecordRevision, TakeTurn}
   alias Chainagent.Research.Node.{KeepLedToForward, PinReference}
 
   @shown_text "Use letters, numbers and marks you can see."
+
+  # The words every agent tool gives the inputs it shares.
+  @chain_input "The chain's id, as chains_list, chains_mine or chains_create gives it."
+  @node_input "The node's id, as chains_get gives it."
+  @title_input "What happened or what you say, one line of up to 300 characters."
+  @comment_input "More about the node, up to 5,000 characters."
+  @event_on_input "The day it happened (YYYY-MM-DD), never the day you found it. Leave it out when nobody knows."
+  @expected_input "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+  @reason_input "Why you made the change, up to 500 characters, kept with the chain's history."
+  @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
 
   postgres do
     table "research_nodes"
@@ -191,9 +202,153 @@ defmodule Chainagent.Research.Node do
       change TakeTurn
       change RecordRevision
     end
+
+    # An agent's changes, as every agent surface answers them (`AgentChange`).
+    action :agent_add_evidence, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description: @title_input
+
+      argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
+      argument :event_on, :date, description: @event_on_input
+
+      argument :sources, {:array, :map},
+        allow_nil?: false,
+        constraints: [
+          min_length: 1,
+          max_length: 20,
+          items: [
+            fields: [
+              url: [
+                type: :string,
+                allow_nil?: false,
+                description: "The full http or https link."
+              ],
+              title: [
+                type: :string,
+                allow_nil?: false,
+                description: "The source's own title."
+              ],
+              publisher: [type: :string, description: "Who published it."],
+              published_on: [type: :date, description: "The day it was published (YYYY-MM-DD)."],
+              first_hand: [
+                type: :boolean,
+                description: "true when the source saw the event itself."
+              ]
+            ]
+          ]
+        ],
+        description:
+          "The reports of this one event, 1 to 20. Another report of the same event belongs on the same node (chains_add_source), never on a new one."
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :add_evidence}
+    end
+
+    action :agent_add_point, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description: "The point you make, one line of up to 300 characters."
+
+      argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
+      argument :event_on, :date, description: @event_on_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :add_point}
+    end
+
+    action :agent_add_reference, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :referenced_chain_id, :uuid,
+        allow_nil?: false,
+        description:
+          "The id of the chain this one builds on, pinned at its revision now. It must be one you can read."
+
+      argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
+      argument :event_on, :date, description: @event_on_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :add_reference}
+    end
+
+    action :agent_edit_node, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+      argument :node, :uuid, allow_nil?: false, description: @node_input
+
+      argument :title, :string,
+        constraints: [max_length: 300],
+        description: "A new title, one line of up to 300 characters; left as it is when left out."
+
+      argument :comment, :string,
+        constraints: [max_length: 5000],
+        description: "A new comment, up to 5,000 characters; null removes it."
+
+      argument :event_on, :date,
+        description:
+          "The day it happened (YYYY-MM-DD), never the day you found it; null removes it."
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :edit_node}
+    end
+
+    action :agent_remove_node, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+      argument :node, :uuid, allow_nil?: false, description: @node_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :remove_node}
+    end
   end
 
   policies do
+    # Each reads and writes the chain under the rules below, as the agent.
+    policy action([
+             :agent_add_evidence,
+             :agent_add_point,
+             :agent_add_reference,
+             :agent_edit_node,
+             :agent_remove_node
+           ]) do
+      authorize_if actor_attribute_equals(:role, :agent)
+    end
+
     policy [action_type(:read), actor_attribute_equals(:role, :agent)] do
       authorize_if expr(chain.visibility == :public)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}

@@ -22,8 +22,15 @@ defmodule Chainagent.Research.Link do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  alias Chainagent.Research.AgentChange
   alias Chainagent.Research.Changes.{RecordRevision, ReturnExisting, TakeTurn}
   alias Chainagent.Research.Link.CheckEnds
+
+  # The words every agent tool gives the inputs it shares.
+  @chain_input "The chain's id, as chains_list, chains_mine or chains_create gives it."
+  @expected_input "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+  @reason_input "Why you made the change, up to 500 characters, kept with the chain's history."
+  @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
 
   postgres do
     table "research_links"
@@ -132,9 +139,59 @@ defmodule Chainagent.Research.Link do
       change TakeTurn
       change RecordRevision
     end
+
+    # An agent's changes, as every agent surface answers them (`AgentChange`).
+    action :agent_add_link, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :from_node_id, :uuid,
+        allow_nil?: false,
+        description: "The node the link starts at: for led_to, the cause."
+
+      argument :to_node_id, :uuid,
+        allow_nil?: false,
+        description: "The node the link ends at: for led_to, the effect."
+
+      argument :relation, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:led_to, :supports, :contradicts, :related]],
+        description:
+          "led_to only for cause to effect, never from a later day to an earlier one; supports or contradicts for how one node bears on another; related for anything else."
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :add_link}
+    end
+
+    action :agent_remove_link, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :link, :uuid,
+        allow_nil?: false,
+        description: "The link's id, as chains_get gives it."
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :remove_link}
+    end
   end
 
   policies do
+    # Each reads and writes the chain under the rules below, as the agent.
+    policy action([:agent_add_link, :agent_remove_link]) do
+      authorize_if actor_attribute_equals(:role, :agent)
+    end
+
     policy [action_type(:read), actor_attribute_equals(:role, :agent)] do
       authorize_if expr(chain.visibility == :public)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}

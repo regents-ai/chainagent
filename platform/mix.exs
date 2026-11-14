@@ -227,7 +227,9 @@ defmodule Chainagent.MixProject do
         # `authorize_if` check module at compile time).
         # The hosted MCP server's address budgets add one: McpAgent builds them at compile time
         # with ClientAddress's key.
-        "xref graph --label compile-connected --fail-above 53",
+        # The agents' chain actions add eight: seven generic actions on the Research resources
+        # (Chain runs both AgentRead and AgentChange) and the chains API, a signed-agent controller.
+        "xref graph --label compile-connected --fail-above 61",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

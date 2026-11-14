@@ -7,7 +7,9 @@ defmodule ChainagentWeb.ToolErrors do
   or the seconds in `retry_after` where the API sends them; a message left for the
   team takes the messages API's (`ChainagentWeb.MessagesController.refusal/1`),
   with `details` for input it cannot take and the seconds in `retry_after` past
-  its allowance; a connected app's
+  its allowance; a chain read's or change's takes the chains API's
+  (`ChainagentWeb.ChainsController.refusal/1`), with `revision`, `ids` or
+  `details` where the API sends them; a connected app's
   identity refusal takes the site's own code and words, the library's
   `too_many_requests` with `retry_after` when it was asked to wait, or, when no
   answer came, the words every Regent site gives it.
@@ -16,7 +18,10 @@ defmodule ChainagentWeb.ToolErrors do
   (`check_input/3`, the server's `tool_argument_transformer`), with the code the
   same input gets over HTTP: a room read's `room_not_found`, `invalid_limit`,
   `invalid_author_kind` or `invalid_cursor`, a room post's `invalid_message`
-  with the same `details`, a pairing's `invalid_request` in the library's words
+  with the same `details`, a chain read's `chain_not_found`, `invalid_url`,
+  `invalid_limit`, `invalid_cursor` or `invalid_input`, a chain change's
+  `invalid_change` with the same `details` (or the `*_not_found` of an id that is
+  not one), a pairing's `invalid_request` in the library's words
   (`RegentMCPAgents.pairing_input_refusal/0`), and another identity tool's
   `identity_request_refused`.
   A room read's input that is not an object, or names an input the read has
@@ -24,7 +29,24 @@ defmodule ChainagentWeb.ToolErrors do
   which is how a tool listed with no inputs is called.
   """
 
-  alias ChainagentWeb.{FormErrors, MessagesController, RoomsController}
+  alias ChainagentWeb.{ChainsController, FormErrors, MessagesController, RoomsController}
+
+  @chain_reads [:public_chains, :my_chains, :read_chain, :chain_revisions, :find_by_link]
+  @chain_changes [
+    :agent_create,
+    :agent_edit,
+    :agent_publish,
+    :agent_unpublish,
+    :agent_add_evidence,
+    :agent_add_point,
+    :agent_add_reference,
+    :agent_edit_node,
+    :agent_remove_node,
+    :agent_add_source,
+    :agent_remove_source,
+    :agent_add_link,
+    :agent_remove_link
+  ]
 
   @doc """
   Casts a hosted tool's `input` as its action takes it. Input it takes goes on to
@@ -53,6 +75,12 @@ defmodule ChainagentWeb.ToolErrors do
   defp refused(:agent_leave, error),
     do: message("invalid_message", %{details: FormErrors.details(error)})
 
+  defp refused(action, error) when action in @chain_reads,
+    do: chain(ChainsController.refused(:read, error))
+
+  defp refused(action, error) when action in @chain_changes,
+    do: chain(ChainsController.refused(:change, error))
+
   defp refused(:pair_identity, _error),
     do: Jason.encode!(%{error: RegentMCPAgents.pairing_input_refusal()})
 
@@ -65,12 +93,24 @@ defmodule ChainagentWeb.ToolErrors do
     Jason.encode!(%{error: Map.merge(%{code: code, message: message, hint: hint}, extra)})
   end
 
+  @doc "The chains API's refusal, `{code, extra}` fields, as a tool error's text."
+  @spec chain({String.t(), map()}) :: String.t()
+  def chain({code, extra}) do
+    {_status, message, hint} = ChainsController.refusal(code)
+    Jason.encode!(%{error: Map.merge(%{code: code, message: message, hint: hint}, extra)})
+  end
+
   @doc "The messages API's refusal `code`, with `extra` fields, as a tool error's text."
   @spec message(String.t(), map()) :: String.t()
   def message(code, extra \\ %{}) do
     {_status, message, hint} = MessagesController.refusal(code)
     Jason.encode!(%{error: Map.merge(%{code: code, message: message, hint: hint}, extra)})
   end
+end
+
+defimpl AshAi.ToToolError, for: Chainagent.Research.AgentRefused do
+  def to_tool_error(refused),
+    do: ChainagentWeb.ToolErrors.chain(ChainagentWeb.ChainsController.answer(refused))
 end
 
 defimpl AshAi.ToToolError, for: Chainagent.Messages.Refused do

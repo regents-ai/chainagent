@@ -1,0 +1,262 @@
+defmodule Chainagent.Research.AgentChange do
+  @moduledoc """
+  A paired agent's change to a chain, the same on every surface:
+  `%{outcome: "accepted" | "duplicate", chain_id, revision, id}`, where
+  `revision` is the chain's revision after the change and `id` the chain, node,
+  citation or link it made, changed or removed.
+
+  The agent's `operation_id` is spent once (`Chainagent.Agents.Operation`, for
+  the capability `chains_<change>`), in the same transaction as the change and
+  after it, so the row names what the change wrote. The database holds one row
+  for each agent, capability and key: of two calls with one key at once, the
+  second waits on the first's row, fails, and answers as a reuse. The key's
+  fingerprint is taken from every input but the key itself.
+
+  A reuse with the same input answers `duplicate`, the first answer again, once
+  the chain is read again as the agent and is still its person's; nothing is
+  written. A reuse with any other input is refused as `idempotency_conflict`. An
+  add answered by the citation or link already there
+  (`Chainagent.Research.Changes.ReturnExisting`) also answers `duplicate`, with
+  the chain's revision as it stands, and spends no key.
+
+  Every refusal is one `Chainagent.Research.AgentRefused`: a chain the agent may
+  not read is `chain_not_found`, someone else's is `not_chain_owner`, a stale
+  `expected_revision` is `revision_conflict`, a chain's rule its own code, and
+  input the change cannot take `invalid_change`.
+  """
+
+  use Ash.Resource.Actions.Implementation
+
+  alias Chainagent.Actors.{Agent, System}
+  alias Chainagent.Agents
+  alias Chainagent.Agents.Operation
+  alias Chainagent.Research
+  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Refused}
+
+  @impl true
+  def run(input, opts, %{actor: %Agent{pairing: :active} = actor}) do
+    change = Keyword.fetch!(opts, :change)
+    args = input.arguments
+    capability = "chains_#{change}"
+    fingerprint = fingerprint(args)
+
+    case spent(actor, capability, args.operation_id) do
+      {:ok, nil} -> write(change, capability, fingerprint, args, actor)
+      {:ok, operation} -> reuse(operation, change, fingerprint, args, actor)
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  def run(_input, _opts, %{actor: %Agent{pairing: :none}}), do: refuse("agent_not_paired")
+  def run(_input, _opts, %{actor: %Agent{}}), do: refuse("person_not_here")
+
+  defp write(change, capability, fingerprint, args, actor) do
+    result =
+      Ash.transact([Chain, Operation], fn ->
+        with {:ok, chain} <- chain(change, args[:chain], actor),
+             {:ok, record} <- change(change, chain, args, actor),
+             do: settle(record, chain, capability, fingerprint, args, actor)
+      end)
+
+    case result do
+      {:ok, answer} -> {:ok, answer}
+      {:error, error} -> answer_spent(error, change, capability, fingerprint, args, actor)
+    end
+  end
+
+  # An add answered by the citation or link already there spends no key; any other
+  # change spends it on what it wrote, a new chain on itself.
+  defp settle(record, chain, capability, fingerprint, args, actor) do
+    cond do
+      record.__metadata__[:research_existing] ->
+        answer("duplicate", chain.id, chain.revision, record.id)
+
+      chain ->
+        spend(capability, fingerprint, args, actor, chain.id, record.id)
+
+      true ->
+        spend(capability, fingerprint, args, actor, record.id, record.id)
+    end
+  end
+
+  defp spend(capability, fingerprint, args, actor, chain_id, id) do
+    operation = %{
+      principal: actor.agent_id,
+      capability: capability,
+      operation_key: args.operation_id,
+      fingerprint: fingerprint,
+      result_id: id
+    }
+
+    with {:ok, _operation} <- Agents.record_operation(operation, actor: %System{}),
+         do: answer("accepted", chain_id, revision(args), id)
+  end
+
+  # The key was spent by a call that committed while this one waited.
+  defp answer_spent(error, change, capability, fingerprint, args, actor) do
+    case spent(actor, capability, args.operation_id) do
+      {:ok, %Operation{} = operation} -> reuse(operation, change, fingerprint, args, actor)
+      {:ok, nil} -> {:error, refusal(error)}
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp reuse(%Operation{fingerprint: fingerprint} = operation, change, fingerprint, args, actor) do
+    chain_id = if change == :create, do: operation.result_id, else: args.chain
+
+    with {:ok, chain} <- chain(:replay, chain_id, actor),
+         do: {:ok, answer("duplicate", chain.id, revision(args), operation.result_id)}
+  end
+
+  defp reuse(_operation, _change, _fingerprint, _args, _actor), do: refuse("idempotency_conflict")
+
+  # The chain the change is to, as the agent reads it, and its person's.
+  defp chain(:create, nil, _actor), do: {:ok, nil}
+
+  defp chain(_change, id, actor) do
+    case Research.get_chain(id, actor: actor) do
+      {:ok, %Chain{owner_id: owner} = chain} when owner == actor.human_account_id -> {:ok, chain}
+      {:ok, %Chain{}} -> refuse("not_chain_owner")
+      {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp change(:create, nil, args, actor),
+    do: Research.create_chain(Map.take(args, [:title, :claim, :description, :mode]), actor: actor)
+
+  defp change(:edit, chain, args, actor),
+    do:
+      Research.edit_chain(chain, take(args, [:title, :claim, :description, :mode]), actor: actor)
+
+  defp change(:publish, chain, args, actor),
+    do: Research.publish_chain(chain, take(args, []), actor: actor)
+
+  defp change(:unpublish, chain, args, actor),
+    do: Research.unpublish_chain(chain, take(args, []), actor: actor)
+
+  defp change(:add_evidence, chain, args, actor),
+    do: add_node(chain, :evidence, take(args, [:title, :comment, :event_on, :sources]), actor)
+
+  defp change(:add_point, chain, args, actor),
+    do: add_node(chain, :point, take(args, [:title, :comment, :event_on]), actor)
+
+  defp change(:add_reference, chain, args, actor) do
+    with {:ok, _referenced} <-
+           found(
+             Research.get_chain(args.referenced_chain_id, actor: actor),
+             "referenced_chain_not_found"
+           ),
+         do:
+           add_node(chain, :chain, take(args, [:referenced_chain_id, :comment, :event_on]), actor)
+  end
+
+  defp change(:edit_node, chain, args, actor) do
+    with {:ok, node} <-
+           in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found"),
+         do: Research.edit_node(node, take(args, [:title, :comment, :event_on]), actor: actor)
+  end
+
+  defp change(:remove_node, chain, args, actor) do
+    with {:ok, node} <-
+           in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found"),
+         do: Research.remove_node(node, take(args, []), actor: actor, return_destroyed?: true)
+  end
+
+  defp change(:add_source, chain, args, actor) do
+    with {:ok, node} <-
+           in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found") do
+      params = take(args, [:url, :title, :publisher, :published_on, :first_hand])
+      Research.add_citation(node.id, params, actor: actor)
+    end
+  end
+
+  defp change(:remove_source, chain, args, actor) do
+    citation = Research.get_citation(args.citation, actor: actor, load: [:node])
+
+    with {:ok, citation} <- found(citation, "citation_not_found"),
+         {:ok, _node} <- in_chain({:ok, citation.node}, chain, "citation_not_found"),
+         do:
+           Research.remove_citation(citation, take(args, []),
+             actor: actor,
+             return_destroyed?: true
+           )
+  end
+
+  defp change(:add_link, chain, args, actor),
+    do:
+      Research.add_link(chain.id, take(args, [:from_node_id, :to_node_id, :relation]),
+        actor: actor
+      )
+
+  defp change(:remove_link, chain, args, actor) do
+    with {:ok, link} <-
+           in_chain(Research.get_link(args.link, actor: actor), chain, "link_not_found"),
+         do: Research.remove_link(link, take(args, []), actor: actor, return_destroyed?: true)
+  end
+
+  defp add_node(chain, kind, params, actor),
+    do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
+
+  # The inputs sent of `fields`, with the revision the change was made against
+  # and its reason.
+  defp take(args, fields), do: Map.take(args, [:expected_revision, :reason | fields])
+
+  defp found({:ok, nil}, code), do: refuse(code)
+  defp found(read, _code), do: read
+
+  defp in_chain(read, chain, code) do
+    case found(read, code) do
+      {:ok, %{chain_id: id} = record} when id == chain.id -> {:ok, record}
+      {:ok, _elsewhere} -> refuse(code)
+      error -> error
+    end
+  end
+
+  # The chain's revision after the change: a new chain is 0, and every other
+  # change moves its chain on from `expected_revision` by one.
+  defp revision(%{expected_revision: expected}), do: expected + 1
+  defp revision(_create), do: 0
+
+  defp answer(outcome, chain_id, revision, id),
+    do: %{outcome: outcome, chain_id: chain_id, revision: revision, id: id}
+
+  defp fingerprint(args) do
+    args
+    |> Map.delete(:operation_id)
+    |> Enum.sort()
+    |> Enum.map(&Jason.encode!(Tuple.to_list(&1)))
+    |> Operation.fingerprint()
+  end
+
+  defp spent(actor, capability, key),
+    do: Agents.get_operation(actor.agent_id, capability, key, actor: %System{})
+
+  defp refusal(error) do
+    error = Ash.Error.to_error_class(error)
+    errors = error.errors
+
+    cond do
+      refused = Enum.find(errors, &is_struct(&1, AgentRefused)) ->
+        refused
+
+      conflict = Enum.find(errors, &is_struct(&1, Conflict)) ->
+        AgentRefused.exception(code: "revision_conflict", revision: conflict.revision)
+
+      rule = Enum.find(errors, &is_struct(&1, Refused)) ->
+        AgentRefused.exception(code: Atom.to_string(rule.code), ids: rule.ids)
+
+      # The pairing ended while the change ran.
+      is_struct(error, Ash.Error.Forbidden) ->
+        AgentRefused.exception(code: "agent_not_paired")
+
+      is_struct(error, Ash.Error.Invalid) ->
+        AgentRefused.exception(code: "invalid_change", cause: error)
+
+      true ->
+        error
+    end
+  end
+
+  defp refuse(code), do: {:error, AgentRefused.exception(code: code)}
+end

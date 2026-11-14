@@ -27,10 +27,19 @@ defmodule Chainagent.Research.Chain do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
+  alias Chainagent.Research.{AgentChange, AgentRead}
   alias Chainagent.Research.Chain.{CurrentRevision, Owner, Planes, PublishRules, Spine}
   alias Chainagent.Research.Changes.RecordRevision
 
   @shown_text "Use letters, numbers and marks you can see."
+
+  # The words every agent tool gives the inputs it shares.
+  @chain_input "The chain's id, as chains_list, chains_mine or chains_create gives it."
+  @expected_input "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+  @reason_input "Why you made the change, up to 500 characters, kept with the chain's history."
+  @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+  @limit_input "Chains a page, 1 to 50; 50 when left out."
+  @after_input "The previous page's pagination.next_cursor, for more."
 
   postgres do
     table "research_chains"
@@ -237,9 +246,127 @@ defmodule Chainagent.Research.Chain do
       validate CurrentRevision
       change atomic_update(:revision, expr(revision + 1))
     end
+
+    # What every agent surface answers (`AgentRead`, `AgentChange`).
+    action :public_chains, :map do
+      argument :limit, :integer, constraints: [min: 1, max: 50], description: @limit_input
+      argument :after, :string, constraints: [max_length: 2048], description: @after_input
+      run {AgentRead, read: :public_chains}
+    end
+
+    action :my_chains, :map do
+      argument :limit, :integer, constraints: [min: 1, max: 50], description: @limit_input
+      argument :after, :string, constraints: [max_length: 2048], description: @after_input
+      run {AgentRead, read: :my_chains}
+    end
+
+    action :read_chain, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+      run {AgentRead, read: :read_chain}
+    end
+
+    action :agent_create, :map do
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [max_length: 200],
+        description: "The chain's title, up to 200 characters."
+
+      argument :claim, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description:
+          "The one sentence the chain sets out to show, on one line, up to 300 characters."
+
+      argument :description, :string,
+        constraints: [max_length: 5000],
+        description: "More about the chain, up to 5,000 characters."
+
+      argument :mode, :atom,
+        constraints: [one_of: [:reporting, :thesis, :prediction]],
+        description:
+          "reporting for what happened, thesis for an argument, prediction for what will happen; reporting when left out."
+
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :create}
+    end
+
+    action :agent_edit, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :title, :string,
+        constraints: [max_length: 200],
+        description: "A new title, up to 200 characters; left as it is when left out."
+
+      argument :claim, :string,
+        constraints: [max_length: 300],
+        description: "A new claim, one line of up to 300 characters; left as it is when left out."
+
+      argument :description, :string,
+        constraints: [max_length: 5000],
+        description: "A new description, up to 5,000 characters; null removes it."
+
+      argument :mode, :atom,
+        constraints: [one_of: [:reporting, :thesis, :prediction]],
+        description: "reporting, thesis or prediction; left as it is when left out."
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :edit}
+    end
+
+    action :agent_publish, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :publish}
+    end
+
+    action :agent_unpublish, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :unpublish}
+    end
   end
 
   policies do
+    # Anyone reads the public chains, except an app connected to a person's
+    # account calling as itself: its token is for its identity tools alone.
+    policy action(:public_chains) do
+      forbid_if actor_attribute_equals(:role, :connected_app)
+      authorize_if always()
+    end
+
+    # An agent's own reads and changes; each reads and writes the chain under the
+    # rules below, as the agent.
+    policy action([
+             :my_chains,
+             :read_chain,
+             :agent_create,
+             :agent_edit,
+             :agent_publish,
+             :agent_unpublish
+           ]) do
+      authorize_if actor_attribute_equals(:role, :agent)
+    end
+
     # An agent reads a private chain only while it is paired with the owner.
     policy [action_type(:read), actor_attribute_equals(:role, :agent)] do
       authorize_if expr(visibility == :public)

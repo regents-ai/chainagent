@@ -10814,3 +10814,38 @@ Tests only; no code changed.
   ash-template, and that the required-fixes list is kept in ash-template;
   `platform/README.md` says `make check-required-fixes` reads ash-template's `main`.
 - No migration, no pin change; API version unchanged.
+
+## 2026-11-14 — Agents read and build chains
+
+- An agent does everything a person does with chains, on the API, the browser tools and
+  hosted MCP alike: anyone lists the public chains (`chains_list`, `GET /api/v1/chains`)
+  and asks whether a link is already cited (`sources_find`, `GET /api/v1/sources`); a
+  signed agent reads a chain it may read and its history (`chains_get`,
+  `chains_revisions`); a paired agent lists its person's chains (`chains_mine`) and makes
+  every change the editor makes: start, edit, publish and unpublish a chain, add evidence
+  with its sources, points and references, add and remove sources, edit and remove nodes,
+  and add and remove links. Each is a generic action on `Chainagent.Research`
+  (`AgentRead`, `AgentChange`) under the policies the pages use; no policy changed.
+- Every change takes an `operation_id`, spent once in the template's `agent_operations`
+  table in the same transaction as the change, behind its unique key, and every change
+  to a chain that exists takes `expected_revision`. It answers `accepted`, or `duplicate`
+  for a retry with the same input (nothing written, the revision unchanged) and for a
+  source or link already there; the same `operation_id` with other input is
+  `idempotency_conflict`, a stale revision `revision_conflict`. Every refusal is one
+  code with plain words and a hint (`Chainagent.Research.AgentRefused`), the same on
+  every surface. A private chain stays invisible to anyone else on every read, its
+  history and references included.
+- The served documents say how to build a chain well: ask about a link first, put
+  further reports on the node already there, date nodes by when the event happened,
+  `led_to` only from cause to effect, every point held up by evidence, and a request id
+  and the revision read with every change (`/agents.md`, "Chains"; `/skill.md`; `/docs`;
+  `/llms.txt`). The OpenAPI documents move to 17.1.0, additions only; the tool list,
+  `/capabilities.json`, `cli/commands.json` and `cli/COMMANDS.md` gain the eighteen
+  operations. The commands wait for the next regents-cli release; the change note is
+  `docs/handoffs/regents-cli-chains-commands.md`, not sent. `docs/agent-parity.md` G13 now
+  names only that wait.
+- Tests: `platform/test/chainagent_web/chains_api_test.exs`,
+  `platform/test/chainagent/research/agent_replay_test.exs` (property: replaying accepted
+  changes changes nothing) and `platform/test/chainagent/research/agent_operation_race_test.exs`
+  (property, real commits: one `operation_id` sent at once makes one change). No migration,
+  no pin change, no new dependency.

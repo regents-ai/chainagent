@@ -4,7 +4,9 @@ defmodule Chainagent.Research.Changes.ReturnExisting do
   link with the same ends and relation, a citation of the same source on the same
   node), as the actor reads it. That add changes nothing: its revision is not
   checked or moved on and nothing is recorded, so a repeat of an add that already
-  landed gets the row it made.
+  landed gets the row it made. That row carries `research_existing: true` in its
+  metadata, so the caller can tell it apart from a row the add wrote
+  (`Chainagent.Research.AgentChange`).
 
   The database holds one row for those fields, so two identical adds at once
   cannot both write; the one that loses the race on the chain's revision fails
@@ -28,7 +30,9 @@ defmodule Chainagent.Research.Changes.ReturnExisting do
         {:ok, existing} ->
           changeset
           |> Ash.Changeset.put_context(:research_existing, true)
-          |> Ash.Changeset.set_result({:ok, existing})
+          |> Ash.Changeset.set_result(
+            {:ok, Ash.Resource.put_metadata(existing, :research_existing, true)}
+          )
 
         {:error, error} ->
           Ash.Changeset.add_error(changeset, error)

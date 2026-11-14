@@ -67,9 +67,32 @@ defmodule Chainagent.Research.Revision do
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
       change Chainagent.Research.Revision.Snapshot
     end
+
+    # A page of a chain's revisions, as every agent surface answers it
+    # (`Chainagent.Research.AgentRead`).
+    action :chain_revisions, :map do
+      argument :chain, :uuid,
+        allow_nil?: false,
+        description: "The chain's id, as chains_list, chains_mine or chains_create gives it."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 50],
+        description: "Revisions a page, 1 to 50; 20 when left out."
+
+      argument :after, :string,
+        constraints: [max_length: 2048],
+        description: "The previous page's pagination.next_cursor, for older revisions."
+
+      run {Chainagent.Research.AgentRead, read: :chain_revisions}
+    end
   end
 
   policies do
+    # Reads the chain and its revisions under the rules below, as the agent.
+    policy action(:chain_revisions) do
+      authorize_if actor_attribute_equals(:role, :agent)
+    end
+
     policy [action_type(:read), actor_attribute_equals(:role, :agent)] do
       authorize_if expr(chain.visibility == :public)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}

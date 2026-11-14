@@ -79,22 +79,24 @@ identity tools behind its switch.
 
 | Action | Page | WebMCP | MCP | Connector | CLI | Protected | Gap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Chains: find public chains, newest first | `/explore` | — | — | — | — | no | G13 |
-| Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | — | — | — | — | no | G13 |
-| Chains: list your own | `/app/chains` | — | — | — | — | no | G13 |
-| Chains: start one | `/app/chains` | — | — | — | — | no | G13 |
-| Chains: edit title, claim, description and mode | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: add evidence | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: add a further source to evidence | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: remove a source | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: add a point | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: add a reference to another chain | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: edit a node | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: remove a node | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: add a link | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: remove a link | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: publish | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
-| Chains: unpublish | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: find public chains, newest first | `/explore` | `chains_list` | `chains_list` | `chains_list`, once paired (G11) | `chains list` | no | G13 |
+| Chains: look a link up and the public chains citing it | — | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
+| Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | `chains_get` | `chains_get` | `chains_get`, once paired (G11) | `chains get <chain>` | no | G13 |
+| Chains: read a chain's history | `/chains/:id` | `chains_revisions` | `chains_revisions` | `chains_revisions`, once paired (G11) | `chains revisions <chain>` | no | G13 |
+| Chains: list your own | `/app/chains` | `chains_mine` | `chains_mine` | `chains_mine`, once paired (G11) | `chains mine` | no | G13 |
+| Chains: start one | `/app/chains` | `chains_create` | `chains_create` | `chains_create`, once paired (G11) | `chains create` | no | G13 |
+| Chains: edit title, claim, description and mode | `/app/chains/:id/edit` | `chains_edit` | `chains_edit` | `chains_edit`, once paired (G11) | `chains edit <chain>` | no | G13 |
+| Chains: add evidence | `/app/chains/:id/edit` | `chains_add_evidence` | `chains_add_evidence` | `chains_add_evidence`, once paired (G11) | `chains add-evidence <chain>` | no | G13 |
+| Chains: add a further source to evidence | `/app/chains/:id/edit` | `chains_add_source` | `chains_add_source` | `chains_add_source`, once paired (G11) | `chains add-source <chain> <node>` | no | G13 |
+| Chains: remove a source | `/app/chains/:id/edit` | `chains_remove_source` | `chains_remove_source` | `chains_remove_source`, once paired (G11) | `chains remove-source <chain> <citation>` | no | G13 |
+| Chains: add a point | `/app/chains/:id/edit` | `chains_add_point` | `chains_add_point` | `chains_add_point`, once paired (G11) | `chains add-point <chain>` | no | G13 |
+| Chains: add a reference to another chain | `/app/chains/:id/edit` | `chains_add_reference` | `chains_add_reference` | `chains_add_reference`, once paired (G11) | `chains add-reference <chain>` | no | G13 |
+| Chains: edit a node | `/app/chains/:id/edit` | `chains_edit_node` | `chains_edit_node` | `chains_edit_node`, once paired (G11) | `chains edit-node <chain> <node>` | no | G13 |
+| Chains: remove a node | `/app/chains/:id/edit` | `chains_remove_node` | `chains_remove_node` | `chains_remove_node`, once paired (G11) | `chains remove-node <chain> <node>` | no | G13 |
+| Chains: add a link | `/app/chains/:id/edit` | `chains_add_link` | `chains_add_link` | `chains_add_link`, once paired (G11) | `chains add-link <chain>` | no | G13 |
+| Chains: remove a link | `/app/chains/:id/edit` | `chains_remove_link` | `chains_remove_link` | `chains_remove_link`, once paired (G11) | `chains remove-link <chain> <link>` | no | G13 |
+| Chains: publish | `/app/chains/:id/edit` | `chains_publish` | `chains_publish` | `chains_publish`, once paired (G11) | `chains publish <chain>` | no | G13 |
+| Chains: unpublish | `/app/chains/:id/edit` | `chains_unpublish` | `chains_unpublish` | `chains_unpublish`, once paired (G11) | `chains unpublish <chain>` | no | G13 |
 
 ## Gaps
 
@@ -120,8 +122,8 @@ identity tools behind its switch.
 - **G4. Connections and wallets.** Verified connections, connected apps and linked
   wallets are sign-in and wallet settings. Protected; planned after G1.
 - **G5. No hosted MCP or connector for the tools that exist.** Every WebMCP tool above
-  has a CLI command, but `/mcp` serves only `rooms_messages`, `rooms_post` and
-  `messages_leave`, and the
+  has a CLI command, but `/mcp` serves only `rooms_messages`, `rooms_post`,
+  `messages_leave` and the chain tools (G13), and the
   Claude connector those two once paired (G11) beside its identity tools. Owner:
   agent-access lane (the rest of the manifest, each as an Ash action marked hosted in
   `platform/priv/capabilities.json`).
@@ -155,7 +157,14 @@ identity tools behind its switch.
   `--wake`): `GET /api/v1/feed` is a stream that stays open, and `cli/COMMANDS.md`
   ("feed") describes the command. A browser tool and a hosted MCP tool answer once, so
   neither carries a feed; an agent in the browser already sees the page change live.
-- **G13. Chains have pages only.** Every chain action above runs on its page, through
-  `Chainagent.Research`'s code interfaces, whose rules already let an owner's paired
-  agents act for them; no WebMCP tool, hosted MCP tool, connector tool or CLI command
-  reaches a chain yet. Closed by: agent surfaces brief, chainagent chief.
+- **G13. Chain commands wait on a regents-cli release.** Closed on the API, WebMCP and
+  hosted MCP 14 Nov: every chain action above is a generic action on
+  `Chainagent.Research` (`Chainagent.Research.AgentRead` and `AgentChange`), so the API
+  (`ChainagentWeb.ChainsController`), the browser tools and `/mcp` answer alike, under the
+  same policies the pages use. Every change takes an `operation_id`, spent once in
+  `agent_operations` in the same transaction as the change, and an `expected_revision`.
+  The connector gains the tools once paired (G11). The commands are described in
+  `cli/COMMANDS.md` and `cli/commands.json`; they run once regents-cli moves its pin to
+  this commit and releases (`docs/handoffs/regents-cli-chains-commands.md`, not sent
+  yet). Looking a link up has no page yet: the chain editor adds a source without saying
+  where else it is cited. Owner: regents-cli chief for the release.

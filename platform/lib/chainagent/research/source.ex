@@ -96,10 +96,36 @@ defmodule Chainagent.Research.Source do
 
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
     end
+
+    # The source already here under a link and the public chains citing it, as
+    # every agent surface answers it (`Chainagent.Research.AgentRead`).
+    action :find_by_link, :map do
+      argument :url, :string,
+        allow_nil?: false,
+        constraints: [max_length: 2048],
+        description: "The full http or https link, in any spelling."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 50],
+        description: "Chains a page, 1 to 50; 50 when left out."
+
+      argument :after, :string,
+        constraints: [max_length: 2048],
+        description: "The previous page's pagination.next_cursor, for more."
+
+      run {Chainagent.Research.AgentRead, read: :find_by_link}
+    end
   end
 
   policies do
     policy action_type(:read) do
+      authorize_if always()
+    end
+
+    # Anyone looks a link up, except an app connected to a person's account
+    # calling as itself: its token is for its identity tools alone.
+    policy action(:find_by_link) do
+      forbid_if actor_attribute_equals(:role, :connected_app)
       authorize_if always()
     end
 
