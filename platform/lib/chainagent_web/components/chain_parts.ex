@@ -11,6 +11,7 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   use Phoenix.Component
 
+  alias Chainagent.Research.Graph
   alias ChainagentWeb.Components.Shell
   alias Regent.Primitives
 
@@ -100,6 +101,7 @@ defmodule ChainagentWeb.Components.ChainParts do
     doc: "the address that opens a node in the inspector, given its id; nil for none"
 
   attr :selected, :string, default: nil, doc: "the id of the node open in the inspector"
+  attr :hidden, :list, default: [], doc: "the relations whose links the reader turned off"
   slot :reference, doc: "what a chain node shows of the chain it refers to, given the node"
   slot :node_actions, doc: "a node's own controls, given the node"
   slot :source_actions, doc: "a source's own controls, given its citation"
@@ -120,6 +122,7 @@ defmodule ChainagentWeb.Components.ChainParts do
             prefix={@prefix}
             select={@select}
             selected={@selected}
+            hidden={@hidden}
             reference={@reference}
             node_actions={@node_actions}
             source_actions={@source_actions}
@@ -137,6 +140,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :prefix, :string, required: true
   attr :select, :any, required: true
   attr :selected, :string, required: true
+  attr :hidden, :list, required: true
   attr :reference, :list, required: true
   attr :node_actions, :list, required: true
   attr :source_actions, :list, required: true
@@ -171,6 +175,7 @@ defmodule ChainagentWeb.Components.ChainParts do
         nodes={@nodes}
         links={@links}
         prefix={@prefix}
+        hidden={@hidden}
         anchored
         link_actions={@link_actions}
       />
@@ -184,17 +189,20 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :links, :list, required: true
   attr :prefix, :string, default: ""
   attr :anchored, :boolean, default: false, doc: "whether each link leaving it sits at its anchor"
+  attr :hidden, :list, default: [], doc: "the relations whose links the reader turned off"
   attr :link_actions, :list, default: []
 
   @doc """
   A node's links, each to the node at its other end: those leaving it by their
-  relation, then those reaching it.
+  relation, then those reaching it, leaving out the relations turned off.
   """
   def links(assigns) do
+    shown = Enum.reject(assigns.links, &(&1.relation in assigns.hidden))
+
     assigns =
       assign(assigns,
-        leaving: Enum.filter(assigns.links, &(&1.from_node_id == assigns.node.id)),
-        reaching: Enum.filter(assigns.links, &(&1.to_node_id == assigns.node.id))
+        leaving: Enum.filter(shown, &(&1.from_node_id == assigns.node.id)),
+        reaching: Enum.filter(shown, &(&1.to_node_id == assigns.node.id))
       )
 
     ~H"""
@@ -245,11 +253,12 @@ defmodule ChainagentWeb.Components.ChainParts do
   end
 
   @doc """
-  A revision's chain as the Timeline draws it, `%{planes, nodes, links}`, with each
-  citation's source taken from `sources`. The nodes come on their dated planes the
-  way `Chainagent.Research.Graph.planes/1` orders them, by the order the revision
-  lists them in, which is the order the site learned of them. A chain node in it
-  names the chain it refers to only by its id.
+  A revision's chain as the Timeline and the Graph draw it, `%{planes, nodes, links,
+  spine}`, with each citation's source taken from `sources`. The nodes come on their
+  dated planes the way `Chainagent.Research.Graph.planes/1` orders them, by the order
+  the revision lists them in, which is the order the site learned of them; the spine
+  is `Chainagent.Research.Graph.spine/2`'s in that order. A chain node in it names
+  the chain it refers to only by its id.
   """
   def from_revision(%{"nodes" => nodes, "citations" => citations, "links" => links}, sources) do
     sources = Map.new(sources, &{&1.id, &1})
@@ -283,18 +292,21 @@ defmodule ChainagentWeb.Components.ChainParts do
         %{on: first.event_on, node_ids: Enum.map(plane, & &1.id)}
       end)
 
+    links =
+      Enum.map(links, fn link ->
+        %{
+          id: link["id"],
+          from_node_id: link["from_node_id"],
+          to_node_id: link["to_node_id"],
+          relation: Map.fetch!(@relation_names, link["relation"])
+        }
+      end)
+
     %{
       planes: planes,
       nodes: Map.new(nodes, &{&1.id, &1}),
-      links:
-        Enum.map(links, fn link ->
-          %{
-            id: link["id"],
-            from_node_id: link["from_node_id"],
-            to_node_id: link["to_node_id"],
-            relation: Map.fetch!(@relation_names, link["relation"])
-          }
-        end)
+      links: links,
+      spine: Graph.spine_in_order(Enum.flat_map(planes, & &1.node_ids), links)
     }
   end
 

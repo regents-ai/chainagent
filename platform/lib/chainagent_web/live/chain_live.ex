@@ -1,14 +1,21 @@
 defmodule ChainagentWeb.ChainLive do
   @moduledoc """
   A chain as its reader sees it (`Chainagent.Research`): its claim as the
-  headline, its Spine as a short numbered run of steps, then its Timeline, the
-  dated planes in date order and the undated nodes last. Each node and each link
-  has its own anchor. The node named by `?node=` opens in the inspector beside the
-  Timeline, or over it as a sheet on a narrow screen.
+  headline, its Spine as a short numbered run of steps, then its Graph and its
+  Timeline, two readings of the same planes: the dated planes in date order and
+  the undated nodes last. Each node and each link has its own anchor in the
+  Timeline. The node named by `?node=` opens in the inspector beside them, or over
+  them as a sheet on a narrow screen, and is the one marked in the Graph.
+
+  The Graph is drawn on the GPU (`assets/js/hooks/chain_graph.ts`) from the
+  chain's structure in `data-graph`, with every word on it placed from this page.
+  The Timeline is its full equivalent, and the page alone where the Graph cannot be
+  drawn. On a narrow screen the two take turns under Timeline and Graph tabs.
+  `?hide=` names the relations whose links the reader turned off, in both.
 
   A chain node shows the chain it refers to as a tile, which opens in place on the
-  revision it was pinned at, read only; a chain the reader may not see shows as not
-  available and nothing of it.
+  revision it was pinned at, read only, in the Timeline and in the Graph at once; a
+  chain the reader may not see shows as not available and nothing of it.
 
   The chain is read as the reader for the page, and again each time the shell
   says it changed (`Chainagent.Research.Chain.topic/1`).
@@ -28,6 +35,12 @@ defmodule ChainagentWeb.ChainLive do
 
   @load [:owner_person, :first_on, :last_on, :source_count]
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
+  @zoom_levels [
+    %{value: "far", label: "Far"},
+    %{value: "middle", label: "Middle"},
+    %{value: "near", label: "Near"}
+  ]
+  @views [%{value: "timeline", label: "Timeline"}, %{value: "graph", label: "Graph"}]
 
   @impl true
   def mount(socket) do
@@ -45,13 +58,27 @@ defmodule ChainagentWeb.ChainLive do
   # The shell renders this with every update of its own, so the chain is read
   # again only for a different reader or chain.
   def update(
-        %{id: id, lease: lease, account: account, chain_id: chain_id, node_id: node_id},
+        %{
+          id: id,
+          lease: lease,
+          account: account,
+          chain_id: chain_id,
+          node_id: node_id,
+          hide: hide
+        },
         socket
       ) do
     actor = account && Human.for_account(account)
 
     socket =
-      assign(socket, id: id, lease: lease, actor: actor, chain_id: chain_id, node_id: node_id)
+      assign(socket,
+        id: id,
+        lease: lease,
+        actor: actor,
+        chain_id: chain_id,
+        node_id: node_id,
+        hidden: hidden(hide)
+      )
 
     if socket.assigns.shown == {actor, chain_id},
       do: {:ok, socket},
@@ -65,6 +92,19 @@ defmodule ChainagentWeb.ChainLive do
 
   def handle_event("close", %{"node" => node_id}, socket),
     do: {:noreply, update(socket, :opened, &Map.delete(&1, node_id))}
+
+  # A relation's links turned off or on again, in the address so they stay so.
+  def handle_event("relation", %{"relation" => name}, socket) do
+    %{chain_id: chain_id, node_id: node_id, hidden: hidden} = socket.assigns
+    relation = Map.fetch!(Map.new(relation_names()), name)
+
+    hidden =
+      if relation in hidden,
+        do: List.delete(hidden, relation),
+        else: [relation | hidden]
+
+    {:noreply, push_patch(socket, to: chain_path(chain_id, node_id, hidden))}
+  end
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
   defp take_account(socket, account), do: assign(socket, :actor, Human.for_account(account))
@@ -115,32 +155,90 @@ defmodule ChainagentWeb.ChainLive do
         <h2 id="chain-spine-title">Spine</h2>
         <ol :for={path <- @shown_chain.spine} class="chain-spine">
           <li :for={node_id <- path}>
-            <a href={"#node-#{node_id}"}>{ChainParts.label(Map.fetch!(@nodes, node_id))}</a>
+            <.link
+              patch={chain_path(@shown_chain.id, node_id, @hidden)}
+              aria-current={to_string(node_id == @node_id)}
+            >
+              {ChainParts.label(Map.fetch!(@nodes, node_id))}
+            </.link>
           </li>
         </ol>
       </section>
 
+      <div
+        :if={@shown_chain.links != []}
+        id="chain-relations"
+        class="chain-relations"
+        role="group"
+        aria-labelledby="chain-relations-title"
+      >
+        <span id="chain-relations-title" class="chain-relations__title">Links</span>
+        <button
+          :for={{name, relation} <- ChainParts.relations()}
+          id={"chain-relation-#{relation}"}
+          type="button"
+          class="chain-relation"
+          data-relation={relation}
+          aria-pressed={to_string(relation not in @hidden)}
+          phx-click="relation"
+          phx-value-relation={relation}
+          phx-target={@myself}
+        >
+          <span class="chain-relation__line" aria-hidden="true"></span>
+          {name}
+        </button>
+      </div>
+
       <div class="chain-body">
-        <section id="chain-timeline" class="chain-section" aria-labelledby="chain-timeline-title">
-          <h2 id="chain-timeline-title">Timeline</h2>
-          <Primitives.empty_state
-            :if={@shown_chain.nodes == []}
-            id="chain-timeline-empty"
-            title="No nodes"
-          />
-          <ChainParts.timeline
-            id="chain-planes"
-            planes={@shown_chain.planes}
-            nodes={@nodes}
-            links={@shown_chain.links}
-            select={&node_path(@shown_chain.id, &1)}
-            selected={@node_id}
+        <div id="chain-views" class="chain-views">
+          <div
+            :if={@shown_chain.nodes != []}
+            id="chain-view-control"
+            class="chain-views__control"
+            phx-update="ignore"
           >
-            <:reference :let={node}>
-              <.reference node={node} opened={@opened[node.id]} myself={@myself} />
-            </:reference>
-          </ChainParts.timeline>
-        </section>
+            <Primitives.segmented
+              id="chain-view"
+              label="View"
+              name="chain-view"
+              phx-hook="MotionTravel"
+              options={views()}
+              value="timeline"
+            />
+          </div>
+
+          <.graph
+            :if={@shown_chain.nodes != []}
+            chain={@shown_chain}
+            nodes={@nodes}
+            opened={@opened}
+            selected={@selected && @selected.id}
+            hidden={@hidden}
+            myself={@myself}
+          />
+
+          <section id="chain-timeline" class="chain-section" aria-labelledby="chain-timeline-title">
+            <h2 id="chain-timeline-title">Timeline</h2>
+            <Primitives.empty_state
+              :if={@shown_chain.nodes == []}
+              id="chain-timeline-empty"
+              title="No nodes"
+            />
+            <ChainParts.timeline
+              id="chain-planes"
+              planes={@shown_chain.planes}
+              nodes={@nodes}
+              links={@shown_chain.links}
+              select={&chain_path(@shown_chain.id, &1, @hidden)}
+              selected={@node_id}
+              hidden={@hidden}
+            >
+              <:reference :let={node}>
+                <.reference node={node} opened={@opened[node.id]} myself={@myself} />
+              </:reference>
+            </ChainParts.timeline>
+          </section>
+        </div>
 
         <aside
           :if={@selected}
@@ -152,7 +250,8 @@ defmodule ChainagentWeb.ChainLive do
             node={@selected}
             nodes={@nodes}
             links={@shown_chain.links}
-            close={~p"/chains/#{@shown_chain.id}"}
+            hidden={@hidden}
+            close={chain_path(@shown_chain.id, nil, @hidden)}
           />
         </aside>
       </div>
@@ -173,6 +272,132 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   defp modes, do: @modes
+  defp views, do: @views
+  defp zoom_levels, do: @zoom_levels
+
+  attr :chain, :map, required: true
+  attr :nodes, :map, required: true
+  attr :opened, :map, required: true
+  attr :selected, :string, required: true, doc: "the id of the node open in the inspector, or nil"
+  attr :hidden, :list, required: true
+  attr :myself, :any, required: true
+
+  # The chain as a picture of its planes, drawn by the ChainGraph hook from
+  # `data-graph`, which holds no words: every word on it is placed from here, over
+  # the canvas, and hidden from assistive tech, which reads the Timeline instead.
+  # Each chain open in place is drawn inside it, with its own words.
+  defp graph(assigns) do
+    ~H"""
+    <section
+      id="chain-graph"
+      class="chain-section chain-graph"
+      aria-labelledby="chain-graph-title"
+      phx-hook="ChainGraph"
+      phx-mounted={JS.ignore_attributes(["data-chain-graph-ready"])}
+      data-graph={graph_data(@chain, @nodes, @opened)}
+      data-selected={@selected}
+      data-hidden={Enum.map_join(@hidden, ",", &Atom.to_string/1)}
+    >
+      <div class="chain-graph__head">
+        <h2 id="chain-graph-title">Graph</h2>
+        <div id="chain-zoom-control" phx-update="ignore">
+          <Primitives.segmented
+            id="chain-zoom"
+            label="Zoom"
+            name="chain-zoom"
+            phx-hook="MotionTravel"
+            options={zoom_levels()}
+            value="middle"
+          />
+        </div>
+      </div>
+      <div class="chain-graph__stage">
+        <div id="chain-graph-surface" class="chain-graph__surface" phx-update="ignore">
+          <canvas
+            class="chain-graph__canvas"
+            data-chain-graph-canvas
+            tabindex="0"
+            role="img"
+            aria-label="Picture of the Timeline"
+            aria-details="chain-timeline"
+            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight + - Escape"
+          ></canvas>
+        </div>
+        <div class="chain-graph__words" aria-hidden="true">
+          <div class="chain-graph__tile" data-graph-tile phx-mounted={JS.ignore_attributes(["style"])}>
+            <p class="chain-graph__claim">{@chain.claim}</p>
+            <p class="chain-graph__meta">
+              <span>{ChainParts.span(@chain.first_on, @chain.last_on)}</span>
+              <span><ChainParts.count value={@chain.source_count} one="source" many="sources" /></span>
+            </p>
+          </div>
+          <.graph_words
+            planes={@chain.planes}
+            nodes={@nodes}
+            selected={@selected}
+            opened={@opened}
+            myself={@myself}
+          />
+          <.graph_words
+            :for={{chain_node_id, {:ok, shape}} <- @opened}
+            group={chain_node_id}
+            planes={shape.planes}
+            nodes={shape.nodes}
+          />
+        </div>
+      </div>
+    </section>
+    """
+  end
+
+  attr :group, :string, default: nil, doc: "the chain node a chain open in place is drawn in"
+  attr :planes, :list, required: true
+  attr :nodes, :map, required: true
+  attr :selected, :string, default: nil
+  attr :opened, :map, default: %{}
+  attr :myself, :any, default: nil
+
+  # A chain's words in the Graph: each plane's day and each node's name, keyed as
+  # the hook keys them. A chain node of the reader's own chain carries its Open or
+  # Close beside its name, the same press as in the Timeline; a mouse reaches it,
+  # and the keyboard has the Timeline's.
+  defp graph_words(assigns) do
+    ~H"""
+    <span
+      :for={plane <- @planes}
+      id={"chain-graph-plane-#{graph_key(@group, plane_key(plane.on))}"}
+      class="chain-graph__plane"
+      data-graph-plane={graph_key(@group, plane_key(plane.on))}
+      phx-mounted={JS.ignore_attributes(["style"])}
+    >
+      {ChainParts.plane_name(plane.on)}
+    </span>
+    <span
+      :for={node <- in_order(@planes, @nodes)}
+      id={"chain-graph-node-#{graph_key(@group, node.id)}"}
+      class="chain-graph__label"
+      data-graph-node={graph_key(@group, node.id)}
+      data-selected={to_string(node.id == @selected)}
+      phx-mounted={JS.ignore_attributes(["style"])}
+    >
+      <span class="chain-graph__name">{ChainParts.label(node)}</span>
+      <span :if={@opened[node.id] == :unavailable} class="chain-graph__note">Not available</span>
+      <button
+        :if={
+          @myself && node.kind == :chain && node.referenced_chain && @opened[node.id] != :unavailable
+        }
+        type="button"
+        class="chain-graph__open"
+        tabindex="-1"
+        phx-click={if @opened[node.id], do: "close", else: "open"}
+        phx-value-node={node.id}
+        phx-target={@myself}
+      >
+        {if @opened[node.id], do: "Close", else: "Open"}
+      </button>
+    </span>
+    """
+  end
 
   attr :node, :map, required: true
   attr :opened, :any, required: true, doc: "nil while closed, else what it opened on"
@@ -234,6 +459,7 @@ defmodule ChainagentWeb.ChainLive do
   attr :node, :map, required: true
   attr :nodes, :map, required: true
   attr :links, :list, required: true
+  attr :hidden, :list, required: true
   attr :close, :string, required: true
 
   # Everything about one node.
@@ -265,11 +491,75 @@ defmodule ChainagentWeb.ChainLive do
     </p>
     <ChainParts.sources :if={@node.kind == :evidence} citations={@node.citations} />
     <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
-    <ChainParts.links node={@node} nodes={@nodes} links={@links} />
+    <ChainParts.links node={@node} nodes={@nodes} links={@links} hidden={@hidden} />
     """
   end
 
-  defp node_path(chain_id, node_id), do: ~p"/chains/#{chain_id}?node=#{node_id}"
+  # The chain's address with the node open in the inspector, if any, and the
+  # relations turned off, if any, in the order the page lists them.
+  defp chain_path(chain_id, node_id, hidden) do
+    hide = for {name, relation} <- relation_names(), relation in hidden, do: name
+    query = Enum.reject([node: node_id, hide: Enum.join(hide, ",")], &(elem(&1, 1) in [nil, ""]))
+    ~p"/chains/#{chain_id}?#{query}"
+  end
+
+  # Each relation as `?hide=` names it, in the order the page lists them.
+  defp relation_names,
+    do:
+      for({_label, relation} <- ChainParts.relations(), do: {Atom.to_string(relation), relation})
+
+  # The relations `?hide=` turns off; any other word in it names none.
+  defp hidden(nil), do: []
+
+  defp hidden(hide) do
+    names = String.split(hide, ",")
+    for {name, relation} <- relation_names(), name in names, do: relation
+  end
+
+  defp in_order(planes, nodes), do: for(plane <- planes, id <- plane.node_ids, do: nodes[id])
+
+  defp plane_key(nil), do: "undated"
+  defp plane_key(day), do: Date.to_iso8601(day)
+
+  defp graph_key(nil, key), do: key
+  defp graph_key(group, key), do: "#{group}/#{key}"
+
+  # The chain's structure as the Graph draws it (`assets/js/chain_graph/layout.ts`):
+  # its nodes in the order its planes list them, its links and its spine, and each
+  # chain open in place the same way. No words.
+  defp graph_data(chain, nodes, opened) do
+    Jason.encode!(%{
+      nodes: Enum.map(in_order(chain.planes, nodes), &graph_node(&1, opened[&1.id])),
+      links: Enum.map(chain.links, &graph_link/1),
+      spine: chain.spine,
+      opened: Map.new(for {id, {:ok, shape}} <- opened, do: {id, graph_shape(shape)})
+    })
+  end
+
+  defp graph_shape(shape) do
+    %{
+      nodes: Enum.map(in_order(shape.planes, shape.nodes), &graph_node(&1, nil)),
+      links: Enum.map(shape.links, &graph_link/1),
+      spine: shape.spine
+    }
+  end
+
+  defp graph_node(node, opened) do
+    base = %{id: node.id, kind: node.kind, on: node.event_on && Date.to_iso8601(node.event_on)}
+
+    if node.kind == :chain,
+      do: Map.put(base, :reference, reference_state(node, opened)),
+      else: base
+  end
+
+  # Whether a chain node's tile is shut, open in place, or not available to the reader.
+  defp reference_state(%{referenced_chain: nil}, _opened), do: "gone"
+  defp reference_state(_node, :unavailable), do: "gone"
+  defp reference_state(_node, {:ok, _shape}), do: "open"
+  defp reference_state(_node, nil), do: "closed"
+
+  defp graph_link(link),
+    do: %{id: link.id, from: link.from_node_id, to: link.to_node_id, relation: link.relation}
 
   defp read(%{assigns: %{chain_id: chain_id, actor: actor}} = socket) do
     socket =

@@ -85,13 +85,21 @@ said = Chainagent.Rooms.post_message!(%{room: "general", body: "Hello from the w
 # A room the friend started and wrote in, which the walk only reads, for each width to
 # report their message (reports.spec.ts): with nobody else writing there, the message
 # stays where its menu points.
-reports = Chainagent.Rooms.create_room!(%{name: "Walk Reports", topic: "Reports from the walk"}, as_friend)
+reports =
+  Chainagent.Rooms.create_room!(
+    %{name: "Walk Reports", topic: "Reports from the walk"},
+    as_friend
+  )
+
 Chainagent.Rooms.post_message!(%{room: reports.slug, body: "Report this one."}, as_friend)
 
 # A room for each width's busy room (busy_room.spec.ts), where only the person and
 # the friend write, so nothing else moves the list while the walk measures it.
 for width <- ["Desktop", "Phone"] do
-  Chainagent.Rooms.create_room!(%{name: "Walk Busy #{width}", topic: "A busy room on the walk"}, as_friend)
+  Chainagent.Rooms.create_room!(
+    %{name: "Walk Busy #{width}", topic: "A busy room on the walk"},
+    as_friend
+  )
 end
 
 # A room for each width where the friend likes the person's message and comes and
@@ -117,7 +125,8 @@ for n <- 1..51 do
 end
 
 # A poll the friend started, open for the whole walk, for the poll page to show.
-Chainagent.Polls.start_poll!(%{question: "Tea or coffee?", choices: ["Tea", "Coffee"], minutes: 60},
+Chainagent.Polls.start_poll!(
+  %{question: "Tea or coffee?", choices: ["Tea", "Coffee"], minutes: 60},
   actor: Human.for_account(friend)
 )
 
@@ -165,14 +174,24 @@ drought =
 risen =
   Chainagent.Research.add_node!(
     drought.id,
-    %{kind: :point, title: "Prices rose", event_on: ~D[2026-08-01], expected_revision: at.(drought.id)},
+    %{
+      kind: :point,
+      title: "Prices rose",
+      event_on: ~D[2026-08-01],
+      expected_revision: at.(drought.id)
+    },
     as_builder
   )
 
 for {from, to, relation} <- [{dry, harvest, :led_to}, {harvest, risen, :supports}] do
   Chainagent.Research.add_link!(
     drought.id,
-    %{from_node_id: from.id, to_node_id: to.id, relation: relation, expected_revision: at.(drought.id)},
+    %{
+      from_node_id: from.id,
+      to_node_id: to.id,
+      relation: relation,
+      expected_revision: at.(drought.id)
+    },
     as_builder
   )
 end
@@ -180,6 +199,70 @@ end
 Chainagent.Research.publish_chain!(
   Chainagent.Research.get_chain!(drought.id, as_builder),
   %{expected_revision: at.(drought.id)},
+  as_builder
+)
+
+# A second public chain of the friend's, for its Graph (chain_graph.spec.ts): the
+# drought chain as a chain node that led to dearer flour and then dearer bread and
+# holds that point up, one piece of evidence against it and an undated point beside it.
+bread =
+  Chainagent.Research.create_chain!(
+    %{title: "Bread prices", claim: "Bread cost more by autumn."},
+    as_builder
+  )
+
+add = fn attrs ->
+  Chainagent.Research.add_node!(
+    bread.id,
+    Map.put(attrs, :expected_revision, at.(bread.id)),
+    as_builder
+  )
+end
+
+grain = add.(%{kind: :chain, referenced_chain_id: drought.id, event_on: ~D[2026-08-01]})
+
+flour =
+  add.(%{
+    kind: :evidence,
+    title: "Mills raised flour prices",
+    event_on: ~D[2026-08-20],
+    sources: [%{url: "https://news.example.com/walk-flour", title: "Flour prices rise"}]
+  })
+
+held =
+  add.(%{
+    kind: :evidence,
+    title: "Bakers held prices",
+    event_on: ~D[2026-09-01],
+    sources: [%{url: "https://news.example.com/walk-bakers", title: "Bakers hold the line"}]
+  })
+
+loaf = add.(%{kind: :point, title: "Bread cost more", event_on: ~D[2026-09-15]})
+wages = add.(%{kind: :point, title: "Wages stayed flat"})
+
+for {from, to, relation} <- [
+      {grain, flour, :led_to},
+      {flour, loaf, :led_to},
+      {grain, loaf, :supports},
+      {held, loaf, :contradicts},
+      {wages, loaf, :related},
+      {flour, wages, :supports}
+    ] do
+  Chainagent.Research.add_link!(
+    bread.id,
+    %{
+      from_node_id: from.id,
+      to_node_id: to.id,
+      relation: relation,
+      expected_revision: at.(bread.id)
+    },
+    as_builder
+  )
+end
+
+Chainagent.Research.publish_chain!(
+  Chainagent.Research.get_chain!(bread.id, as_builder),
+  %{expected_revision: at.(bread.id)},
   as_builder
 )
 
@@ -197,7 +280,9 @@ for {name, digit} <- [
       {"Phone Agent", "e"}
     ] do
   code =
-    RegentAgents.issue_pairing_code!(actor: %RegentAgents.Person{privy_user_id: account.privy_user_id})
+    RegentAgents.issue_pairing_code!(
+      actor: %RegentAgents.Person{privy_user_id: account.privy_user_id}
+    )
 
   RegentAgents.pair_agent!(code.code, name, :hermes,
     actor: %RegentAgents.Agent{wallet: "0x" <> String.duplicate(digit, 40)}

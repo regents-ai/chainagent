@@ -10849,3 +10849,39 @@ Tests only; no code changed.
   changes changes nothing) and `platform/test/chainagent/research/agent_operation_race_test.exs`
   (property, real commits: one `operation_id` sent at once makes one change). No migration,
   no pin change, no new dependency.
+
+## 2026-11-14 — Chains: the Graph
+
+- A chain's page (`/chains/<id>`) draws the chain on the GPU beside its Timeline: the
+  Graph, a fixed isometric view of the dated planes in date order with Undated last.
+  Far shows the chain as one tile with its claim, its dates and its number of sources;
+  Middle the planes, the Spine and each plane's headline node, named; Near every node
+  and link, named. The wheel, a pinch, the Zoom control (Far, Middle, Near) and plus
+  and minus change the level; a drag pans; the arrows walk the selection along its
+  links and Escape clears it. A move starts from wherever the picture is, gives way to
+  the hand at once, and with less motion the state changes without travel.
+- The Spine runs heaviest on the centre line; a led-to link is heavy and points forward
+  in time, supports plain, contradicts dashed and related faint. Evidence is a round
+  mark, a point a diamond and a chain a square with another behind it.
+- The selection is one: a node pressed in the Graph sets `?node=` and opens the
+  inspector, and a node chosen in the Timeline or the Spine is marked in the Graph and
+  brought into view. Four Links buttons turn each kind of link off in the Graph and the
+  Timeline's link lists alike (`?hide=`). Both survive a patch and a reconnect.
+- A chain node opens the chain it refers to in place, in the Graph and the Timeline
+  together, on its pinned revision, read only and one level deep, from what the page
+  already reads; a chain the reader may not see stays a closed tile marked Not
+  available.
+- Every word on the Graph is HTML over the canvas; the canvas is described as a picture
+  of the Timeline, which is its equivalent. On a phone the Timeline comes first and the
+  Graph is a tab away, and never starts unseen; at 1280 both show. Without WebGPU, or
+  after a device the page cannot get back, the Timeline shows alone.
+- The Graph draws only when something changes, for up to 50 nodes, 6 planes and 100
+  links. Its layout is computed in one place (`platform/assets/js/chain_graph/layout.ts`)
+  and the canvas island is used as it is. The editor (`/app/chains/<id>/edit`) has no
+  Graph.
+- The friend's chain the browser walk starts with gains a public chain of its own,
+  "Bread cost more by autumn.", which refers to the drought chain
+  (`platform/test/browser/support/sign_in.exs`).
+- Tests: `platform/assets/test/chain_graph_layout.test.ts` (property test over 200
+  chains) and `platform/test/browser/chain_graph.spec.ts`. No migration, no pin change,
+  no new dependency, no API change.
