@@ -115,6 +115,12 @@ defmodule ChainagentWeb.Router do
     plug ChainagentWeb.Plugs.AgentWallet
   end
 
+  # The profile API's owner: the person signed in here, with the forms token on a
+  # change, or the person a paired agent acts for (ChainagentWeb.Plugs.ProfileOwner).
+  pipeline :profile_owner do
+    plug ChainagentWeb.Plugs.ProfileOwner
+  end
+
   # A signed agent's live feed: the agent pipeline with no `:accepts`, since the
   # answer is an event stream, which a JSON-only door would refuse.
   pipeline :agent_feed do
@@ -299,10 +305,10 @@ defmodule ChainagentWeb.Router do
     get "/sources", ChainsController, :find_source
   end
 
-  # The person's own profile, with the Privy proof pair (RegentIdentity.HTTP).
+  # The person's own shared profile (RegentIdentity.HTTP), for its owner.
   scope "/api/v1" do
-    pipe_through :api
-    forward "/profile", RegentIdentity.HTTP, otp_app: :chainagent
+    pipe_through [:api, :profile_owner]
+    forward "/profile", RegentIdentity.HTTP
   end
 
   # An agent pairs with the person who gave it a code, and checks in; both are

@@ -10961,3 +10961,59 @@ Tests only; no code changed.
   `platform/test/chainagent_web/chains_api_test.exs` (both doors, limits),
   `platform/test/chainagent_web/chain_inbox_pages_test.exs` (Suggest and the Inbox) and
   `platform/test/browser/chain_inbox.spec.ts` (both widths).
+
+## 2026-11-14 — The profile API takes a session on this site or a paired agent
+
+- Taken from ash-template v250 (`e76a4c71` and `d2202cdb`, merged as `85c6e6dc`), the
+  founder's 8 a (14 Nov). `GET` and `PATCH /api/v1/profile` (the shared
+  `RegentIdentity.HTTP`) answer the person signed in on this site, with the session
+  cookie its pages hold, or the person an agent they paired acts for, once that person
+  has signed in here. A change from a session also carries the session's forms token in
+  `x-csrf-token`; without it the request counts as signed out. Without a session or an
+  agent's signature the answer is 401 `authentication_required`.
+- A paired agent may read its person's profile and set their public name or their
+  selected wallet, which must be one of the wallets their sign-in named. An agent
+  paired with no one gets 403 `agent_not_paired`; one whose person has not signed in
+  here gets 403 `person_not_here`.
+- The rule is `ChainagentWeb.Plugs.PersonOrAgent`. `ChainagentWeb.Plugs.ProfileOwner`
+  runs it on the profile routes (router pipeline `:profile_owner`) and hands the owner
+  to the library with `RegentIdentity.HTTP.put_owner/2`. The template also moved its
+  notes API onto `PersonOrAgent`; Chainagent's notes API still takes the Privy proof
+  pair (it has not taken the template's notes change, `4423cb2c`), so
+  `ChainagentWeb.NotesController` keeps its rule; only its module note, which named the
+  profile API's token pair, changes. The docs and `/llms.txt` now name the notes API's
+  two tokens themselves instead of pointing at the profile API's.
+- A person's profile is made when they sign in
+  (`Chainagent.Accounts.VerifiedSession.establish/1` already calls
+  `RegentIdentity.ensure/1`), so `POST /api/v1/profile/sync` is gone. A person's Privy
+  tokens are not taken on the profile routes.
+- The Account page's name form saves with the page's session and forms token. Each save
+  keeps the forms token of its press, so a save pressed before a switch of account
+  changes nothing after it. The page's Privy bridge no longer opens the profile:
+  `openProfile` is gone from `platform/assets/js/auth_lazy.ts` and
+  `platform/assets/js/privy_bridge.tsx`.
+- The OpenAPI documents move to 18.0.0 (a breaking change; Chainagent's own numbering,
+  after 17.2.0): the profile operations take `cookieSession` (with `csrfToken` for a
+  change) or `siwaProof`; the sync operation and the `ExpectedSubject` parameter are
+  gone; the 403 lists the agent's answers; and `profile_unconfigured` and
+  `identity_evidence_conflict` leave the error codes. `/openapi.json` gains the
+  `cookieSession` and `csrfToken` schemes; the Privy token schemes stay for the notes
+  API. `platform/priv/capabilities.json` lists both profile operations for a paired
+  agent over HTTP. Listed in the docs' breaking changes, `cli/COMMANDS.md`,
+  `/llms.txt`, `/agents.md`, `/skill.md` and the public changelog;
+  `docs/agent-parity.md` (G3), `docs/feature-map.md` and `platform/README.md` say so.
+  No regents command calls the profile API.
+- **Library.** elixir-utils pin `de45399` to `f2138718` (the tip of
+  `eu/points-seasons-1113`, directly on `de45399`): profile contract 2.0.0, with
+  `RegentIdentity.Owner` and `RegentIdentity.HTTP.put_owner/2`; its browser client
+  sends the page's session cookie and, on a change, the forms token. No migration.
+- Tests: `platform/test/chainagent_web/public_name_test.exs` signs people in through
+  the site's own sign-in step. The person reads and sets their name, which shows on the
+  Account page; a change without the forms token is refused and changes nothing (with
+  the forms check taken out, this fails). With no sign-in, a read and a change are
+  refused. A paired agent reads and sets its person's name, which reads back for that
+  person and not for another. A paired agent whose person has not signed in here is
+  refused on both, and acts once they have. `platform/assets/test/public_name.test.ts`
+  drives the form's save path against a stand-in site, including a switch of account;
+  `platform/test/browser/public_name.spec.ts` saves a name in a real browser at both
+  widths.
