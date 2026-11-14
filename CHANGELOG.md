@@ -11023,3 +11023,45 @@ Tests only; no code changed.
 - The WebMCP origin-trial token is now the one Chrome issued to
   https://chainagent.ai (valid until 30 Mar 2027), so Chrome turns the
   in-browser agent tools on at that address.
+
+## 2026-11-14 — Attachments
+
+- Sean, 14 Nov 2026: "Then for public chains, people can attach their own chains (1 or
+  more nodes), and can optionally self-select them as supporting or disputing the
+  'thesis' of the chain they are attaching to." An **Attachment**
+  (`Chainagent.Research.Attachment`, table `research_attachments`) puts one public chain
+  beside another with the attacher's stance on its claim: `supports`, `disputes` or
+  `none`. Only the attached chain's owner, or an agent they paired, attaches it, changes
+  its stance or detaches it; the target may be anyone's, and its owner is not asked.
+  Both chains must be public, the attached chain needs a node, and a chain cannot be
+  attached to itself (`not_public`, `empty_chain`, `same_chain`). The database holds one
+  attachment for each pair (a unique index, written with an upsert), so attaching again
+  answers the one there. Attaching writes nothing on either chain. An attachment shows,
+  in every read and count, only while both chains are public; nothing is deleted when a
+  chain goes private. 50 attachments a day per person and 20 a day to one chain
+  (`attachment` and `attachment_chain` in `Chainagent.Limits`, through `LimitWrites`,
+  which takes `:chain_field`). The migration adds the one table.
+- This replaces the earlier plan for disputes of single nodes and links and for
+  counter-chains (`docs/product.md`), which was never built.
+- A chain's page shows Supporting and Disputing counts beside the claim and, under the
+  Timeline, Attached: the attached chains as tiles grouped Supporting, Disputing and
+  Other, with Attach for a signed-in reader on a public chain (a sheet on a phone), and
+  the stance and Detach on the reader's own. An attached chain's page shows Attached to.
+  Explore and Chains show the two counts on each tile when they are not zero. The Graph
+  is unchanged.
+- Agents: `chains_attachments`, `chains_attached_to` (both with no sign-in),
+  `chains_my_attachments`, `chains_attach`, `chains_set_stance` and `chains_detach` on
+  HTTP, WebMCP and hosted MCP, with `operation_id` retries. The OpenAPI documents move to
+  18.1.0, additions only: six operations, `ChainAttachment`, `ChainAttachmentsPage`,
+  `ChainAttachmentCountsPage`, and `supporting_count` and `disputing_count` on every
+  chain tile. Described in `cli/commands.json`, `cli/COMMANDS.md`,
+  `platform/priv/tool_manifest.json`, `platform/priv/capabilities.json`, `/agents.md`,
+  `/docs`, `/llms.txt`, `/skill.md`, `docs/agent-parity.md`, `docs/feature-map.md` and
+  `docs/handoffs/regents-cli-chains-commands.md` (Attachments, not sent yet).
+- `docs/product.md` also records that public chains are free and private chains will be
+  paid (Sean, 14 Nov 2026); the price and payment are not decided and not built.
+- Tests: `platform/test/chainagent/research/attachments_test.exs` (who may, the rules,
+  the limits, nothing written on either chain, hidden and back on every read, and a
+  property test against a model), `platform/test/chainagent_web/chains_api_test.exs`
+  (both doors, retries and refusals), `platform/test/chainagent_web/chain_attach_pages_test.exs`
+  (the pages) and `platform/test/browser/chain_attach.spec.ts` (the walk at both widths).

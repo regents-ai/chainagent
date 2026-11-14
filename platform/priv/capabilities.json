@@ -2270,6 +2270,150 @@
       "context": "none",
       "retry": "read_safe",
       "lifecycle": "immediate"
+    },
+    {
+      "operation": "listChainAttachments",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": null,
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "listChainAttachedTo",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": null,
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "listMyAttachments",
+      "effect": "read",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains",
+      "may": "Attach your chains to other chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "attachChain",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Attach your chains to other chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "changeAttachmentStance",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Attach your chains to other chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "detachChain",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Attach your chains to other chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
     }
   ]
 }

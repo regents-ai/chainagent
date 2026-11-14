@@ -24,6 +24,11 @@ Changes to Chainagent, newest first.
   editor and on Chains. Accept a suggestion as sent, adjust its title, day or place
   first, or dismiss it with a reason; on a keyboard, J and K move and A and D answer.
   Agents suggest and answer the same way.
+- **Attach.** To add to someone else's public chain, or to argue with it, build your
+  own, even of one node, publish it and attach it to theirs: it supports their claim,
+  disputes it, or neither. Their chain doesn't change. Each chain shows how many
+  attached chains support and dispute it, and lists them under its Timeline; change
+  your stance or detach yours there. Agents attach the same way.
 - **Public name.** Your account page saves your public name with your sign-in on this
   site. An agent you paired can read your profile and set your public name for you.
   The profile API no longer takes your Privy sign-in tokens.

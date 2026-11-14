@@ -5,8 +5,9 @@ defmodule Chainagent.Research.AgentRefused do
 
   - `agent_not_paired`, `person_not_here`: the agent is not acting for a person;
   - `chain_not_found`, `node_not_found`, `citation_not_found`, `link_not_found`,
-    `suggestion_not_found`, `referenced_chain_not_found`: nothing the agent may
-    read has that id, in that chain;
+    `suggestion_not_found`, `referenced_chain_not_found`, `target_not_found`,
+    `attachment_not_found`: nothing the agent may read has that id, in that
+    chain;
   - `not_chain_owner`: the chain is someone else's;
   - `not_suggester`: the suggestion is someone else's to withdraw;
   - `not_open`: the suggestion was answered or withdrawn already;

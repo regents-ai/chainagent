@@ -1,8 +1,9 @@
 defmodule ChainagentWeb.Components.ChainParts do
   @moduledoc """
   The pieces every chain page draws (`Chainagent.Research`): a chain as one tile,
-  the Far view of `docs/product.md`, its Timeline, the dated planes in date order
-  with the undated nodes last, and what its Graph draws and the words over it.
+  the Far view of `docs/product.md`, with the chains attached to it counted by
+  stance (`standing/1`), its Timeline, the dated planes in date order with the
+  undated nodes last, and what its Graph draws and the words over it.
 
   The Timeline draws a chain as the site holds it now, or as one of its revisions
   recorded it (`from_revision/2`), the same way. Each node and each link sits at
@@ -39,16 +40,27 @@ defmodule ChainagentWeb.Components.ChainParts do
     not_evidence: "Only evidence has sources.",
     last_citation: "Evidence keeps one source at least.",
     target_removed: "Its node was removed. Dismiss it.",
-    already_in_chain: "Already in this chain. Dismiss it."
+    already_in_chain: "Already in this chain. Dismiss it.",
+    same_chain: "A chain can’t be attached to itself.",
+    not_public: "Both chains must be public.",
+    empty_chain: "Add a node to your chain first."
   }
+
+  # Each stance an attached chain takes on the claim, as a person chooses it.
+  @stances [supports: "Supports", disputes: "Disputes", none: "Neither"]
 
   @doc "The relations a link takes, in the order a person chooses from them."
   def relations, do: Enum.map(@relations, &{elem(@relation_words[&1], 0), &1})
+
+  @doc "The stances an attachment takes, as `Regent.Primitives.segmented/1` options."
+  def stances,
+    do: for({stance, label} <- @stances, do: %{value: Atom.to_string(stance), label: label})
 
   attr :id, :string, required: true
   attr :chain, :map, required: true, doc: "with `first_on`, `last_on` and `source_count` loaded"
   attr :href, :string, required: true
   slot :meta, doc: "more of the line under the title, such as its owner"
+  slot :actions, doc: "the reader's own controls for it, under that line"
 
   @doc "A chain as one tile: its claim, its title, the dates its nodes span and its sources."
   def tile(assigns) do
@@ -61,7 +73,23 @@ defmodule ChainagentWeb.Components.ChainParts do
         <span><.count value={@chain.source_count} one="source" many="sources" /></span>
         {render_slot(@meta)}
       </p>
+      <div :if={@actions != []} class="chain-tile__actions">{render_slot(@actions)}</div>
     </article>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :chain, :map, required: true, doc: "with `supporting_count` and `disputing_count` loaded"
+
+  @doc "How many chains attached to a chain support its claim and dispute it; none at zero."
+  def standing(assigns) do
+    ~H"""
+    <span :if={@chain.supporting_count > 0} id={"#{@id}-supporting"}>
+      Supporting <Primitives.figure value={Integer.to_string(@chain.supporting_count)} />
+    </span>
+    <span :if={@chain.disputing_count > 0} id={"#{@id}-disputing"}>
+      Disputing <Primitives.figure value={Integer.to_string(@chain.disputing_count)} />
+    </span>
     """
   end
 
@@ -451,6 +479,9 @@ defmodule ChainagentWeb.Components.ChainParts do
   (`Chainagent.Research.Refused`), or nil for a code it has no words for.
   """
   def refusal(code), do: Map.get(@refusals, code)
+
+  @doc "A stance in a person's words: Supports, Disputes or Neither."
+  def stance(stance), do: Keyword.fetch!(@stances, stance)
 
   def kind(kind), do: Map.fetch!(@kinds, kind)
   def leaving(relation), do: elem(Map.fetch!(@relation_words, relation), 0)

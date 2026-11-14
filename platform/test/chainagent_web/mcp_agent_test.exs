@@ -157,10 +157,11 @@ defmodule ChainagentWeb.McpAgentTest do
     listed = mcp(rpc("tools/list"), from: from, proof: wallet())
 
     chains =
-      ~w(accept_suggestion add_evidence add_link add_point add_reference add_source create
-         dismiss_suggestion edit edit_node get inbox list mine my_suggestions publish remove_link
-         remove_node remove_source revisions suggest_evidence suggest_link suggest_source
-         suggestions unpublish withdraw_suggestion)
+      ~w(accept_suggestion add_evidence add_link add_point add_reference add_source attach
+         attached_to attachments create detach dismiss_suggestion edit edit_node get inbox list
+         mine my_attachments my_suggestions publish remove_link remove_node remove_source
+         revisions set_stance suggest_evidence suggest_link suggest_source suggestions unpublish
+         withdraw_suggestion)
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
              Enum.map(chains, &("chains_" <> &1)) ++

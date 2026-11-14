@@ -39,7 +39,10 @@ defmodule ChainagentWeb.ToolErrors do
     :find_by_link,
     :inbox_chains,
     :chain_suggestions,
-    :my_suggestions
+    :my_suggestions,
+    :chain_attachments,
+    :chain_attached_to,
+    :my_attachments
   ]
   @chain_changes [
     :agent_suggest_evidence,
@@ -60,7 +63,10 @@ defmodule ChainagentWeb.ToolErrors do
     :agent_add_source,
     :agent_remove_source,
     :agent_add_link,
-    :agent_remove_link
+    :agent_remove_link,
+    :agent_attach,
+    :agent_set_stance,
+    :agent_detach
   ]
 
   @doc """

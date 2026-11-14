@@ -102,6 +102,16 @@ defmodule Chainagent.Research.Chain do
 
     has_many :revisions, Chainagent.Research.Revision
     has_many :suggestions, Chainagent.Research.Suggestion
+
+    # The chains attached to this one, and this one's attachments to others
+    # (`Chainagent.Research.Attachment`).
+    has_many :attachments, Chainagent.Research.Attachment do
+      destination_attribute :target_chain_id
+    end
+
+    has_many :attached_to, Chainagent.Research.Attachment do
+      destination_attribute :attached_chain_id
+    end
   end
 
   calculations do
@@ -124,6 +134,23 @@ defmodule Chainagent.Research.Chain do
     # paired agents, their own for anyone else (`Chainagent.Research.Suggestion`).
     count :open_suggestion_count, :suggestions do
       filter expr(state == :open)
+      public? true
+    end
+
+    # The chains attached to it with each stance, counted while both chains are
+    # public (`Chainagent.Research.Attachment`).
+    count :supporting_count, :attachments do
+      filter expr(stance == :supports)
+      public? true
+    end
+
+    count :disputing_count, :attachments do
+      filter expr(stance == :disputes)
+      public? true
+    end
+
+    count :other_count, :attachments do
+      filter expr(stance == :none)
       public? true
     end
   end
@@ -172,6 +199,21 @@ defmodule Chainagent.Research.Chain do
       filter expr(visibility == :public)
       prepare build(sort: [published_at: :desc, id: :desc])
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
+    end
+
+    # The reader's own chains they may attach to the chain `target_id`: public,
+    # with a node, not that chain, and not attached to it already; most recently
+    # changed first.
+    read :attachable do
+      argument :target_id, :uuid, allow_nil?: false
+
+      filter expr(
+               owner_id == ^actor(:human_account_id) and visibility == :public and
+                 id != ^arg(:target_id) and exists(nodes, true) and
+                 not exists(attached_to, target_chain_id == ^arg(:target_id))
+             )
+
+      prepare build(sort: [updated_at: :desc, id: :desc])
     end
 
     # Public chains with a node citing the source, most recently published first.

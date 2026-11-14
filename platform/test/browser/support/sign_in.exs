@@ -318,6 +318,37 @@ for width <- ["desktop", "phone"] do
   )
 end
 
+# For each width, a public chain of the person's and one of the friend's, each with
+# one piece of evidence, for the friend to attach theirs to the person's, change its
+# stance and detach it (chain_attach.spec.ts).
+for width <- ["desktop", "phone"],
+    {as, title, claim, evidence, path} <- [
+      {as_person, "Canal #{width}", "The canal reopened in spring, #{width}.", "Locks repaired",
+       "locks"},
+      {as_builder, "Canal doubts #{width}", "The canal stayed shut until summer, #{width}.",
+       "Barges still moored", "barges"}
+    ] do
+  canal = Chainagent.Research.create_chain!(%{title: title, claim: claim}, as)
+
+  Chainagent.Research.add_node!(
+    canal.id,
+    %{
+      kind: :evidence,
+      title: evidence,
+      event_on: ~D[2026-03-10],
+      sources: [%{url: "https://news.example.com/walk-#{path}-#{width}", title: evidence}],
+      expected_revision: Chainagent.Research.get_chain!(canal.id, as).revision
+    },
+    as
+  )
+
+  Chainagent.Research.publish_chain!(
+    Chainagent.Research.get_chain!(canal.id, as),
+    %{expected_revision: Chainagent.Research.get_chain!(canal.id, as).revision},
+    as
+  )
+end
+
 # A fourth agent, paired first, which the account menu's three leave out
 # (account_menu.spec.ts); the agent the walk opens on the Agents page, and one for
 # each width to rename (agents.spec.ts).

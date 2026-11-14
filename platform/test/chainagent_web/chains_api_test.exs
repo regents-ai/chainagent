@@ -17,7 +17,13 @@ defmodule ChainagentWeb.ChainsApiTest do
   #   retry answers the first answer, and an answer to one already answered is
   #   not_open;
   # - a person sends 10 suggestions a day to one chain, then is told when to try
-  #   again, while a retry still answers the first.
+  #   again, while a retry still answers the first;
+  # - an agent attaches its person's public chain to another person's, changes its
+  #   stance and detaches it, through either door: a retry answers the first, the
+  #   same pair attached again answers the one there, the other chain's revision
+  #   never moves, and the rules and the other chain's owner are refused; anyone
+  #   reads the attachments and the counts with no sign-in;
+  # - an attachment shows on every read only while both chains are public.
   # The sign-in service is stubbed: it vouches for the wallet a request names when
   # the request carries the fixture proof. Each test calls from its own address.
   use ExUnit.Case, async: false
@@ -479,6 +485,109 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{"outcome" => "duplicate"} = send!(from, stranger, :post, "/api/v1/chains/#{chain.id}/suggestions/evidence", List.last(sent))
     assert %{"outcome" => "accepted"} = send!(from, stranger, :post, "/api/v1/chains/#{other.id}/suggestions/evidence", input.())
+  end
+
+  test "an agent attaches its person's chain to another person's, through either door",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    target = chain!(owner)
+    evidence!(target.id, owner)
+    {:ok, _public} = publish(target.id, owner)
+    at = revision(target.id)
+    path = &"/api/v1/chains/#{&1}/attach"
+
+    %{"id" => own} = send!(from, stranger, :post, "/api/v1/chains", %{title: "Doubt", claim: "The strike changed nothing."})
+    attach = %{target: target.id, stance: "disputes", operation_id: Ecto.UUID.generate()}
+
+    refused = signed(from, stranger, :post, path.(own), attach)
+    assert {refused.status, json(refused)["error"]["code"], json(refused)["error"]["ids"]} == {422, "not_public", [own]}
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/publish", %{expected_revision: 0})
+    refused = signed(from, stranger, :post, path.(own), %{attach | operation_id: Ecto.UUID.generate()})
+    assert {refused.status, json(refused)["error"]["code"]} == {422, "empty_chain"}
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/evidence", evidence_input("Prices fell", 1))
+
+    attached = signed(from, stranger, :post, path.(own), attach)
+    assert attached.status == 201, attached.resp_body
+    assert %{"outcome" => "accepted", "chain_id" => ^own, "revision" => 2, "id" => id} = json(attached)
+    again = signed(from, stranger, :post, path.(own), attach)
+    assert {again.status, json(again)} == {200, %{json(attached) | "outcome" => "duplicate"}}
+    other = signed(from, stranger, :post, path.(own), %{attach | stance: "supports"})
+    assert {other.status, json(other)["error"]["code"]} == {409, "idempotency_conflict"}
+    repeat = send!(from, stranger, :post, path.(own), %{attach | stance: "supports", operation_id: Ecto.UUID.generate()})
+    assert %{"outcome" => "duplicate", "id" => ^id} = repeat
+
+    for {chain, input, status, code} <- [
+          {own, %{attach | target: own}, 422, "same_chain"},
+          {own, %{attach | target: Ecto.UUID.generate()}, 422, "target_not_found"},
+          {target.id, %{attach | target: own}, 403, "not_chain_owner"}
+        ] do
+      refused = signed(from, stranger, :post, path.(chain), %{input | operation_id: Ecto.UUID.generate()})
+      assert {refused.status, json(refused)["error"]["code"]} == {status, code}
+    end
+
+    assert revision(target.id) == at
+    target_id = target.id
+
+    assert %{"attachments" => [%{"id" => ^id, "stance" => "disputes", "chain" => %{"id" => ^own}}], "counts" => %{"supports" => 0, "disputes" => 1, "none" => 0}} =
+             json(public(from, "/api/v1/chains/#{target.id}/attachments"))
+
+    assert %{"attachments" => []} = json(public(from, "/api/v1/chains/#{target.id}/attachments?stance=supports"))
+    assert %{"attachments" => [%{"id" => ^id, "target" => %{"id" => ^target_id}}]} = json(public(from, "/api/v1/chains/#{own}/attached-to"))
+    tile = Enum.find(json(public(from, "/api/v1/chains"))["chains"], &(&1["id"] == target_id))
+    assert %{"disputing_count" => 1, "supporting_count" => 0} = tile
+
+    stance = %{chain: own, attachment: id, stance: "supports", operation_id: Ecto.UUID.generate()}
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "id" => ^id}} = mcp(from, stranger, "chains_set_stance", stance)
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "duplicate", "id" => ^id}} = mcp(from, stranger, "chains_set_stance", stance)
+    assert %{"isError" => false, "structuredContent" => %{"counts" => %{"supports" => 1, "disputes" => 0}}} = mcp(from, agent, "chains_attachments", %{chain: target.id})
+
+    # The target's owner may neither change nor detach it.
+    assert %{"isError" => true, "content" => [%{"text" => text}]} = mcp(from, agent, "chains_detach", %{chain: target.id, attachment: id, operation_id: Ecto.UUID.generate()})
+    assert %{"code" => "attachment_not_found"} = Jason.decode!(text)["error"]
+    assert %{"attachments" => [%{"id" => ^id}]} = read!(from, stranger, :post, "/api/v1/chains/attachments/mine", %{})
+
+    detach = %{operation_id: Ecto.UUID.generate()}
+    assert %{"outcome" => "accepted", "id" => ^id} = send!(from, stranger, :post, "/api/v1/chains/#{own}/attached-to/#{id}/detach", detach)
+    assert %{"outcome" => "duplicate", "id" => ^id} = send!(from, stranger, :post, "/api/v1/chains/#{own}/attached-to/#{id}/detach", detach)
+    gone = signed(from, stranger, :post, "/api/v1/chains/#{own}/attached-to/#{id}/stance", %{stance: "none", operation_id: Ecto.UUID.generate()})
+    assert {gone.status, json(gone)["error"]["code"]} == {404, "attachment_not_found"}
+    assert %{"attachments" => [], "counts" => %{"supports" => 0, "disputes" => 0, "none" => 0}} = json(public(from, "/api/v1/chains/#{target.id}/attachments"))
+    assert revision(target.id) == at
+  end
+
+  test "an attachment shows on every surface only while both chains are public",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    target = chain!(owner)
+    evidence!(target.id, owner)
+    {:ok, _public} = publish(target.id, owner)
+
+    %{"id" => own} = send!(from, stranger, :post, "/api/v1/chains", %{title: "Doubt", claim: "The strike changed nothing."})
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/evidence", evidence_input("Prices fell", 0))
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/publish", %{expected_revision: 1})
+    %{"id" => id} = send!(from, stranger, :post, "/api/v1/chains/#{own}/attach", %{target: target.id, stance: "supports"})
+
+    shown = fn ->
+      on = json(public(from, "/api/v1/chains/#{target.id}/attachments"))
+      to = json(public(from, "/api/v1/chains/#{own}/attached-to"))
+      %{"structuredContent" => mine} = mcp(from, stranger, "chains_my_attachments", %{})
+      {Enum.map(on["attachments"] || [], & &1["id"]), on["counts"], Enum.map(to["attachments"] || [], & &1["id"]), Enum.map(mine["attachments"], & &1["id"])}
+    end
+
+    counts = %{"supports" => 1, "disputes" => 0, "none" => 0}
+    assert shown.() == {[id], counts, [id], [id]}
+
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/unpublish", %{expected_revision: 2})
+    hidden = public(from, "/api/v1/chains/#{target.id}/attachments")
+    assert %{"attachments" => [], "counts" => %{"supports" => 0}} = json(hidden)
+    assert {json(public(from, "/api/v1/chains/#{own}/attached-to"))["error"]["code"]} == {"chain_not_found"}
+    assert %{"structuredContent" => %{"attachments" => []}} = mcp(from, stranger, "chains_my_attachments", %{})
+
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/publish", %{expected_revision: 3})
+    assert shown.() == {[id], counts, [id], [id]}
+
+    {:ok, _private} = Research.unpublish_chain(Research.get_chain!(target.id, actor: owner), %{expected_revision: revision(target.id)}, actor: owner)
+    assert {json(public(from, "/api/v1/chains/#{target.id}/attachments"))["error"]["code"]} == {"chain_not_found"}
+    assert %{"attachments" => []} = json(public(from, "/api/v1/chains/#{own}/attached-to"))
+    assert %{"isError" => true} = mcp(from, agent, "chains_attachments", %{chain: target.id})
   end
 
   defp evidence_input(title, revision) do

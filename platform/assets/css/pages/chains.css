@@ -86,6 +86,30 @@
   display: flex;
 }
 
+/* Tiles in a row, as many across as fit, each under its own rule. */
+.chain-tiles--row {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: var(--space-4);
+}
+
+.chain-tiles--row > li:last-child {
+  border-block-end: 0;
+}
+
+/* The reader's own controls on a tile, under its line; the answer to a change
+   keeps its own line. */
+.chain-tile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.chain-tile__actions .rg-field-errors {
+  flex-basis: 100%;
+}
+
 /* ---- A chain's page ---- */
 
 /* The Graph's colours, read by its picture (hooks/chain_graph.ts) as well as worn
@@ -888,6 +912,106 @@ a.chain-node__title:hover {
   min-block-size: var(--type-caption-line);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
+}
+
+/* ---- Attached, under the Timeline ---- */
+
+/* Its title with Attach at the end; the form opens on its own line under them,
+   or rises from the bottom edge as a sheet on a phone. */
+.chain-attached__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.chain-attach {
+  display: contents;
+}
+
+.chain-attach__panel {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--ash-raised);
+}
+
+.chain-attach__panel > * {
+  max-inline-size: 28rem;
+}
+
+.chain-attach__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chain-attach__head h3,
+.chain-attached__group h3 {
+  margin: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.chain-attach__head .chain-edit__quiet {
+  margin-inline-end: calc(-1 * var(--space-1));
+}
+
+.chain-attach__none {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.chain-attach__none p {
+  margin: 0;
+}
+
+.chain-attached__group {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  scroll-margin-block-start: var(--space-8);
+}
+
+@media (max-width: 47.99rem) {
+  .chain-attach__panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--rg-layer-panel);
+    max-block-size: 80dvh;
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border: 0;
+    border-block-start: 1px solid var(--ash-quiet);
+    background: var(--ash-ground);
+    box-shadow: var(--rg-layer-panel-shadow);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateY(0);
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-attach__panel {
+      transform: translateY(100%);
+    }
+  }
+
+  .chain-attach__panel > * {
+    max-inline-size: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain-attach__panel {
+    transition: none;
+  }
 }
 
 /* ---- A chain's Inbox ---- */

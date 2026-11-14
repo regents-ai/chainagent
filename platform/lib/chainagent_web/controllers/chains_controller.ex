@@ -4,14 +4,16 @@ defmodule ChainagentWeb.ChainsController do
   a link up; an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
   them as its person can on the chain's page, suggests to any chain it may read,
-  and answers the suggestions to its person's chains.
+  answers the suggestions to its person's chains, and attaches its person's
+  public chains to other public chains. Anyone reads the chains attached to a
+  public chain, and the chains it is attached to.
 
   Each answer is the generic action's own (`Chainagent.Research.AgentRead`,
   `Chainagent.Research.AgentChange`), so HTTP, the hosted MCP tools and the
   browser tools answer alike. A change answers
   `{"outcome", "chain_id", "revision", "id"}`: 201 when an add was made, 200 for
   any other change and for a `duplicate`, the answer an earlier call with the same
-  `operation_id` (or the same citation or link) already had. Every refusal answers
+  `operation_id` (or the same citation, link or attachment) already had. Every refusal answers
   `{"error": {"code", "message", "hint"}}`, with `revision` on a
   `revision_conflict`, `ids` on a chain's rule and `details` on `invalid_change`.
   """
@@ -99,6 +101,20 @@ defmodule ChainagentWeb.ChainsController do
     "already_in_chain" =>
       {422, "The chain already has that citation or link.",
        "Dismiss the suggestion: what it would add is already there."},
+    "target_not_found" =>
+      {422, "There is no chain with that id you may read to attach to.",
+       "Attach to a public chain: GET /api/v1/chains lists them."},
+    "attachment_not_found" =>
+      {404, "That chain has no attachment with that id you may read.",
+       "List where the chain is attached with GET /api/v1/chains/{chain}/attached-to."},
+    "same_chain" =>
+      {422, "A chain cannot be attached to itself.", "Attach it to another public chain."},
+    "not_public" =>
+      {422, "Both chains must be public to attach one to the other.",
+       "ids names the chains that are not public. Publish your person's own with POST /api/v1/chains/{chain}/publish."},
+    "empty_chain" =>
+      {422, "A chain needs at least one node before it is attached.",
+       "Add evidence or a point to it first: POST /api/v1/chains/{chain}/evidence or /points."},
     "too_many_requests" =>
       {429, "That is as many as a day allows this person, on this chain or on all of them.",
        "Try again after retry_after seconds."},
@@ -121,7 +137,8 @@ defmodule ChainagentWeb.ChainsController do
     node: "node_not_found",
     citation: "citation_not_found",
     link: "link_not_found",
-    suggestion: "suggestion_not_found"
+    suggestion: "suggestion_not_found",
+    attachment: "attachment_not_found"
   }
 
   @doc """
@@ -221,7 +238,21 @@ defmodule ChainagentWeb.ChainsController do
   def withdraw_suggestion(conn, _params),
     do: change(conn, &Research.agent_withdraw_suggestion/2, :ok)
 
-  # The path names the chain, node, citation or link; the query or body the rest.
+  def attachments(conn, _params),
+    do: read(conn, &Research.chain_attachments/2, conn.query_params)
+
+  def attached_to(conn, _params),
+    do: read(conn, &Research.chain_attached_to/2, conn.query_params)
+
+  def my_attachments(conn, _params),
+    do: read(conn, &Research.my_attachments/2, conn.body_params)
+
+  def attach(conn, _params), do: change(conn, &Research.agent_attach/2, :created)
+  def set_stance(conn, _params), do: change(conn, &Research.agent_set_stance/2, :ok)
+  def detach(conn, _params), do: change(conn, &Research.agent_detach/2, :ok)
+
+  # The path names the chain, node, citation, link, suggestion or attachment; the
+  # query or body the rest.
   defp read(conn, action, input) do
     case action.(Map.merge(input, conn.path_params), actor: conn.assigns[:actor]) do
       {:ok, answer} -> json(conn, answer)

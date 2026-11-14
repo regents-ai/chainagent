@@ -1,6 +1,6 @@
 defmodule Chainagent.Research.StillOpen do
   @moduledoc """
-  Refuses an answer to a suggestion or dispute that is no longer open, with
+  Refuses an answer to a suggestion that is no longer open, with
   `Chainagent.Research.Settled`.
 
   Like `Chainagent.Research.Chain.CurrentRevision`, it runs only inside the row's

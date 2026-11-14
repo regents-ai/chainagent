@@ -106,6 +106,12 @@ identity tools behind its switch.
 | Chains: accept a suggestion, adjusted or as sent | `/app/chains/:id/inbox` | `chains_accept_suggestion` | `chains_accept_suggestion` | `chains_accept_suggestion`, once paired (G11) | `chains accept-suggestion <chain> <suggestion>` | no | G13 |
 | Chains: dismiss a suggestion with a reason | `/app/chains/:id/inbox` | `chains_dismiss_suggestion` | `chains_dismiss_suggestion` | `chains_dismiss_suggestion`, once paired (G11) | `chains dismiss-suggestion <chain> <suggestion>` | no | G13 |
 | Chains: withdraw a suggestion you sent | — | `chains_withdraw_suggestion` | `chains_withdraw_suggestion` | `chains_withdraw_suggestion`, once paired (G11) | `chains withdraw-suggestion <chain> <suggestion>` | no | G13 |
+| Chains: read the chains attached to a public chain, grouped by stance, with counts | `/chains/:id` | `chains_attachments` | `chains_attachments` | `chains_attachments`, no sign-in | `chains attachments <chain>` | no | G13 |
+| Chains: read the chains a chain is attached to | `/chains/:id` | `chains_attached_to` | `chains_attached_to` | `chains_attached_to`, no sign-in | `chains attached-to <chain>` | no | G13 |
+| Chains: list your own attachments | — | `chains_my_attachments` | `chains_my_attachments` | `chains_my_attachments`, once paired (G11) | `chains my-attachments` | no | G13 |
+| Chains: attach your public chain to a public chain, with a stance | `/chains/:id` | `chains_attach` | `chains_attach` | `chains_attach`, once paired (G11) | `chains attach <chain>` | no | G13 |
+| Chains: change the stance of your attachment | `/chains/:id` | `chains_set_stance` | `chains_set_stance` | `chains_set_stance`, once paired (G11) | `chains set-stance <chain> <attachment>` | no | G13 |
+| Chains: detach your chain | `/chains/:id` | `chains_detach` | `chains_detach` | `chains_detach`, once paired (G11) | `chains detach <chain> <attachment>` | no | G13 |
 
 ## Gaps
 
@@ -181,4 +187,7 @@ identity tools behind its switch.
   where else it is cited, though Suggest on a chain's page marks a link the chain cites
   already. The suggestion tools followed the same day, the same way, and their commands
   wait on the same release (the Suggestions note in that handoff). Listing and withdrawing
-  your own suggestions has no page yet. Owner: regents-cli chief for the release.
+  your own suggestions has no page yet. The attachment tools followed on 14 Nov, the same
+  way, and their commands wait on the same release (the Attachments note in that
+  handoff); listing your own attachments has no page of its own yet, though each shows
+  on the chain it is attached to. Owner: regents-cli chief for the release.

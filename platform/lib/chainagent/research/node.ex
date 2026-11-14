@@ -15,7 +15,7 @@ defmodule Chainagent.Research.Node do
   never taken from when the node was added. `inserted_at` is when the site learned
   of the node, `added_by` the owner it was added for and `via_agent` the paired
   agent that added it, nil when the owner did. A node the owner took from someone
-  else's suggestion or dispute is credited to them: `contributed_by` and
+  else's suggestion is credited to them: `contributed_by` and
   `contributed_via_agent` (`Chainagent.Research.Changes.Credit`). A change of
   `event_on` that would make a `led_to` link point backward is refused
   (`KeepLedToForward`).

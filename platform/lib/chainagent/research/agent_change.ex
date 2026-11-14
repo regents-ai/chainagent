@@ -6,11 +6,12 @@ defmodule Chainagent.Research.AgentChange do
   citation or link it made, changed or removed. A suggestion put to a chain, or
   one dismissed or withdrawn, answers the suggestion's `id` and leaves the
   chain's revision as it is; an accepted one answers the node, citation or link
-  it made.
+  it made. An attachment made, changed or removed answers the attachment's `id`
+  and the attached chain's, whose revision it leaves as it is.
 
-  Only the chain's owner, through the agent, changes the chain and answers its
-  suggestions; an agent suggests to any chain it may read, and withdraws its
-  person's own suggestion.
+  Only the chain's owner, through the agent, changes the chain, answers its
+  suggestions and attaches it to another chain; an agent suggests to any chain
+  it may read, and withdraws its person's own suggestion.
 
   The agent's `operation_id` is spent once (`Chainagent.Agents.Operation`, for
   the capability `chains_<change>`), in the same transaction as the change and
@@ -22,7 +23,7 @@ defmodule Chainagent.Research.AgentChange do
   A reuse with the same input answers `duplicate`, the first answer again, once
   the chain is read again as the agent and is still its person's; nothing is
   written. A reuse with any other input is refused as `idempotency_conflict`. An
-  add answered by the citation or link already there
+  add answered by the citation, link or attachment already there
   (`Chainagent.Research.Changes.ReturnExisting`) also answers `duplicate`, with
   the chain's revision as it stands, and spends no key.
 
@@ -30,7 +31,9 @@ defmodule Chainagent.Research.AgentChange do
   not read is `chain_not_found`, someone else's is `not_chain_owner`, a stale
   `expected_revision` is `revision_conflict`, a chain's rule its own code, a
   suggestion answered or withdrawn already `not_open`, someone else's suggestion
-  to withdraw `not_suggester`, a writer past their allowance `too_many_requests`
+  to withdraw `not_suggester`, a chain to attach to the agent may not read
+  `target_not_found`, an attachment that is not the chain's
+  `attachment_not_found`, a writer past their allowance `too_many_requests`
   with `retry_after`, and input the change cannot take `invalid_change`.
   """
 
@@ -78,8 +81,8 @@ defmodule Chainagent.Research.AgentChange do
     end
   end
 
-  # An add answered by the citation or link already there spends no key; any other
-  # change spends it on what it wrote, a new chain on itself.
+  # An add answered by the citation, link or attachment already there spends no
+  # key; any other change spends it on what it wrote, a new chain on itself.
   defp settle(record, chain, capability, fingerprint, args, actor) do
     cond do
       record.__metadata__[:research_existing] ->
@@ -282,6 +285,26 @@ defmodule Chainagent.Research.AgentChange do
          do: Research.withdraw_suggestion(suggestion, %{}, actor: actor, return_destroyed?: true)
   end
 
+  defp change(:attach, chain, args, actor) do
+    with {:ok, target} <- found(Research.get_chain(args.target, actor: actor), "target_not_found"),
+         do:
+           Research.attach_chain(
+             target.id,
+             Map.put(Map.take(args, [:stance]), :attached_chain_id, chain.id),
+             actor: actor
+           )
+  end
+
+  defp change(:set_stance, chain, args, actor) do
+    with {:ok, attachment} <- attachment(args, chain, actor),
+         do: Research.set_attachment_stance(attachment, %{stance: args.stance}, actor: actor)
+  end
+
+  defp change(:detach, chain, args, actor) do
+    with {:ok, attachment} <- attachment(args, chain, actor),
+         do: Research.detach_chain(attachment, %{}, actor: actor, return_destroyed?: true)
+  end
+
   defp add_node(chain, kind, params, actor),
     do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
 
@@ -292,6 +315,15 @@ defmodule Chainagent.Research.AgentChange do
         chain,
         "suggestion_not_found"
       )
+
+  # The attachment of `chain` to another the agent may read.
+  defp attachment(args, chain, actor) do
+    case found(Research.get_attachment(args.attachment, actor: actor), "attachment_not_found") do
+      {:ok, %{attached_chain_id: id} = attachment} when id == chain.id -> {:ok, attachment}
+      {:ok, _elsewhere} -> refuse("attachment_not_found")
+      error -> error
+    end
+  end
 
   defp sent_by(%{suggested_by_id: id}, %{human_account_id: id}), do: :ok
   defp sent_by(_suggestion, _actor), do: refuse("not_suggester")

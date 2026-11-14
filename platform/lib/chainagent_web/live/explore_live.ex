@@ -1,8 +1,8 @@
 defmodule ChainagentWeb.ExploreLive do
   @moduledoc """
   Explore: every public chain (`Chainagent.Research`), newest first, each as one
-  tile with its claim, title, the days its nodes span, its sources and its owner.
-  Anyone reads it, as nobody in particular. It is read once for the page, and
+  tile with its claim, title, the days its nodes span, its sources, its owner and
+  how many attached chains support and dispute its claim. Anyone reads it, as nobody in particular. It is read once for the page, and
   "More" adds the next page under the ones on screen.
   """
 
@@ -16,7 +16,7 @@ defmodule ChainagentWeb.ExploreLive do
   alias Regent.Primitives
 
   @page 24
-  @tile [:first_on, :last_on, :source_count, :owner_person]
+  @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, chains: %Read{})}
@@ -63,6 +63,7 @@ defmodule ChainagentWeb.ExploreLive do
           <ChainParts.tile id={"explore-#{chain.id}"} chain={chain} href={~p"/chains/#{chain.id}"}>
             <:meta>
               <ChainParts.owner id={"explore-#{chain.id}-owner"} person={chain.owner_person} />
+              <ChainParts.standing id={"explore-#{chain.id}"} chain={chain} />
             </:meta>
           </ChainParts.tile>
         </li>

@@ -1,6 +1,6 @@
 defmodule Chainagent.Research.Settled do
   @moduledoc """
-  An answer to a suggestion or dispute that is no longer open: someone answered
+  An answer to a suggestion that is no longer open: someone answered
   or withdrew it first. Nothing was written. `state` is the one it is in now, as
   the database names it (`"accepted"`).
 

@@ -13,7 +13,8 @@ care about.
 1. **A chain argues for one sentence.** Every chain has a **Claim**: one sentence at the
    top that the chain sets out to show ("The port strike caused the December price
    rise"). A reporting chain's claim is its headline. The claim is what gets shared,
-   searched and disputed. The requirements' three modes stay as a label.
+   searched, and supported or disputed by the chains attached to it. The requirements'
+   three modes stay as a label.
 2. **Cause is a relation.** The requirements list supports, contradicts and related.
    Sean's brief is cause and effect, so the relations are: **led to** (cause to effect),
    **supports**, **contradicts**, **related**. A *led to* link may only point forward in
@@ -53,15 +54,17 @@ care about.
   stand behind it and whether any is a first-hand source.
 - **Spine.** The path of *led to* links from the first cause to the claim is the chain's
   Spine. The graph draws it heavier; the timeline reads it first; everything else hangs
-  off it as support or dispute. A reader gets the argument in five steps before the
+  off it as support or contradiction. A reader gets the argument in five steps before the
   fifty nodes.
 
 ## Zoom
 
 Three levels, the same on the graph and in the timeline:
 
-- **Far:** a chain is one tile: claim, date range, count of sources, open disputes.
-  This is how a chain looks when it is a node inside another chain, and in Explore.
+- **Far:** a chain is one tile: claim, title, date range, count of sources and owner,
+  and in Explore and on a person's chains how many attached chains support and dispute
+  its claim. This is how a chain looks when it is a node inside another chain, in
+  Explore, and where chains are attached.
 - **Middle:** the dated planes with the Spine and each plane's headline nodes.
 - **Near:** every node and link, with the inspector.
 
@@ -74,17 +77,31 @@ on screen.
   (claim, Spine shape, source count) when pasted into X, Discord or iMessage.
 - **Reply with a chain.** The share text is the claim plus the link. The intended use
   is answering an argument online with "here is the chain".
-- **Dispute a link, not a person.** Anyone signed in can challenge one node or one link
-  with a source. An open dispute shows on the chain as a count and on the link itself.
-  The owner answers it (accept, or reply with evidence); an unanswered dispute stays
-  visible. This is the reason to come back.
-- **Counter-chain.** Anyone can start a chain that cites another and contradicts its
-  claim. The original shows "Disputed by" and "Cited by" lists. Being cited or disputed
-  notifies the owner. Citation is the only score: no votes, no truth meter.
+- **Attach a chain.** Sean, 14 Nov 2026: "People/agents can make their own chains...
+  Then for public chains, people can attach their own chains (1 or more nodes), and can
+  optionally self-select them as supporting or disputing the 'thesis' of the chain they
+  are attaching to." As built: a person, or an agent they paired, attaches one of their
+  own public chains with at least one node to any public chain, their own included, with
+  a stance on its claim: supports, disputes or neither. The other chain's owner is not
+  asked, and nothing on that chain changes: no node, link or revision. Its page shows
+  Supporting and Disputing counts beside the claim and, under the Timeline, the attached
+  chains as tiles grouped Supporting, Disputing and Other; the attached chain's page
+  shows where it is attached. The attacher changes the stance or detaches it. An
+  attachment shows only while both chains are public, and comes back when a hidden one is
+  published again. One attachment for each pair of chains; a person attaches 50 a day, 20
+  of them to one chain. To add to or argue with someone else's chain, build your own, even
+  of one node, and attach it. Single nodes and links are not disputed, and there are no
+  votes and no truth meter.
 - **Embed.** A chain can be placed in another page as a read-only tile that opens the
   timeline.
 - **Follow.** Following a chain shows its accepted changes in the reader's feed, each
   with a one-line "what changed".
+
+## Price
+
+Public chains are free and private chains are paid (Sean, 14 Nov 2026). The price and
+how a person pays are not decided, and nothing of it is built: every chain can be made
+private today at no cost.
 
 ## Later
 
@@ -100,6 +117,6 @@ on screen.
 2. The same actions for agents on all five surfaces, with retry-safe writes.
 3. The time-sliced graph with the three zoom levels and in-place opening of a Chain
    node.
-4. Inbox, disputes, counter-chains, follow and Explore.
+4. Inbox, attachments, follow and Explore.
 5. Preview cards and embeds.
 6. Markets example and handoff.

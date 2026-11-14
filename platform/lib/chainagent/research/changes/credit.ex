@@ -1,9 +1,9 @@
 defmodule Chainagent.Research.Changes.Credit do
   @moduledoc """
   Credits a node, citation or link to the person who sent it in, when the owner
-  accepts their suggestion or dispute (`Chainagent.Research.Suggestion`,
-  `Chainagent.Research.Dispute`): `contributed_by` is their account and
-  `contributed_via_agent` the agent that sent it for them, nil when they did.
+  accepts their suggestion (`Chainagent.Research.Suggestion`): `contributed_by`
+  is their account and `contributed_via_agent` the agent that sent it for them,
+  nil when they did.
 
   The credit travels only in the shared context of the accept, `%{research_credit:
   %{by: account_id, via: agent_id}}`, which reaches the citations a new node adds

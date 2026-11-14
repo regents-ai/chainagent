@@ -21,8 +21,17 @@ defmodule ChainagentWeb.ChainLive do
   revision it was pinned at, read only, in the Timeline and in the Graph at once; a
   chain the reader may not see shows as not available and nothing of it.
 
-  The chain is read as the reader for the page, and again each time the shell
-  says it changed (`Chainagent.Research.Chain.topic/1`).
+  Under the Timeline, Attached shows the public chains attached to it
+  (`Chainagent.Research.Attachment`) as tiles, grouped by whether they support
+  its claim, dispute it or neither, and how many support and dispute it shows
+  beside the claim. A signed-in reader attaches one of their own public chains
+  to a public chain from there (`ChainagentWeb.ChainAttachLive`), and changes the
+  stance of their own or detaches it on its tile. Attached to shows the public
+  chains this one is attached to.
+
+  The chain and its attachments are read as the reader for the page, and again
+  each time the shell says the chain changed (`Chainagent.Research.Chain.topic/1`),
+  which an attachment to it or from it does too.
   """
 
   use ChainagentWeb, :live_component
@@ -32,13 +41,29 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Chain, Revision}
-  alias ChainagentWeb.ChainSuggestLive
+  alias ChainagentWeb.{ChainAttachLive, ChainSuggestLive}
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.Read
   alias Regent.Primitives
 
-  @load [:owner_person, :first_on, :last_on, :source_count, :open_suggestion_count]
+  @load [
+    :owner_person,
+    :first_on,
+    :last_on,
+    :source_count,
+    :open_suggestion_count,
+    :supporting_count,
+    :disputing_count
+  ]
+  @tile [:first_on, :last_on, :source_count, :owner_person]
+  @page 50
+  @stance_groups [
+    {"supporting", "Supporting", :supports},
+    {"disputing", "Disputing", :disputes},
+    {"other", "Other", :none}
+  ]
+  @unchanged "That couldn’t be changed. Try again."
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
   @zoom_levels [
     %{value: "far", label: "Far"},
@@ -57,8 +82,11 @@ defmodule ChainagentWeb.ChainLive do
        actor: nil,
        shown: :nobody,
        chain: %Read{},
+       attached: %Read{},
+       attached_to: %Read{},
        editable?: false,
-       opened: %{}
+       opened: %{},
+       said: %{}
      )}
   end
 
@@ -119,6 +147,23 @@ defmodule ChainagentWeb.ChainLive do
     {:noreply, push_patch(socket, to: chain_path(chain_id, node_id, hidden))}
   end
 
+  # The next page of attachments, under the ones on screen.
+  def handle_event("more", %{"list" => list}, socket) do
+    name = Map.fetch!(%{"attached" => :attached, "attached-to" => :attached_to}, list)
+    {shown, more} = Map.fetch!(socket.assigns, name).value
+    {:noreply, read_page(socket, name, shown, more)}
+  end
+
+  # The reader's own attachment to this chain, with another stance or detached;
+  # the page reads it again when the shell hears of the change.
+  def handle_event("stance", %{"attachment" => id, "stance" => stance}, socket),
+    do:
+      {:noreply,
+       own_change(socket, id, &Research.set_attachment_stance(&1, %{stance: stance}, &2))}
+
+  def handle_event("detach", %{"attachment" => id}, socket),
+    do: {:noreply, own_change(socket, id, &Research.detach_chain/2)}
+
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
   defp take_account(socket, account),
     do: assign(socket, account: account, actor: Human.for_account(account))
@@ -126,22 +171,64 @@ defmodule ChainagentWeb.ChainLive do
   @impl true
   def render(%{chain: %Read{value: %Chain{} = chain}} = assigns) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
+    {attached, more_attached} = assigns.attached.value || {[], nil}
+    {attached_to, more_attached_to} = assigns.attached_to.value || {[], nil}
 
     assigns =
       assign(assigns,
         shown_chain: chain,
         nodes: nodes,
-        selected: assigns.node_id && Map.get(nodes, assigns.node_id)
+        selected: assigns.node_id && Map.get(nodes, assigns.node_id),
+        groups:
+          for(
+            {key, title, stance} <- @stance_groups,
+            do: {key, title, Enum.filter(attached, &(&1.stance == stance))}
+          ),
+        attached_shown: attached,
+        more_attached: more_attached,
+        attached_to_shown: attached_to,
+        more_attached_to: more_attached_to,
+        attachable?: assigns.actor != nil and chain.visibility == :public,
+        standing?: chain.supporting_count > 0 or chain.disputing_count > 0
       )
 
     ~H"""
     <article id="chain-page" class="chain-page" data-inspecting={to_string(@selected != nil)}>
       <.page_head title={@shown_chain.claim}>
-        <:actions :if={@editable?}>
-          <ChainParts.link_button id="chain-inbox" navigate={~p"/app/chains/#{@shown_chain.id}/inbox"}>
+        <:actions :if={@editable? or @standing?}>
+          <a
+            :if={@shown_chain.supporting_count > 0}
+            id="chain-supporting"
+            href="#chain-attached-supporting"
+            class="rg-button rg-button--quiet"
+          >
+            <span class="rg-button__label">
+              Supporting
+              <Primitives.figure value={Integer.to_string(@shown_chain.supporting_count)} />
+            </span>
+          </a>
+          <a
+            :if={@shown_chain.disputing_count > 0}
+            id="chain-disputing"
+            href="#chain-attached-disputing"
+            class="rg-button rg-button--quiet"
+          >
+            <span class="rg-button__label">
+              Disputing <Primitives.figure value={Integer.to_string(@shown_chain.disputing_count)} />
+            </span>
+          </a>
+          <ChainParts.link_button
+            :if={@editable?}
+            id="chain-inbox"
+            navigate={~p"/app/chains/#{@shown_chain.id}/inbox"}
+          >
             Inbox <Primitives.figure value={Integer.to_string(@shown_chain.open_suggestion_count)} />
           </ChainParts.link_button>
-          <ChainParts.link_button id="chain-edit" navigate={~p"/app/chains/#{@shown_chain.id}/edit"}>
+          <ChainParts.link_button
+            :if={@editable?}
+            id="chain-edit"
+            navigate={~p"/app/chains/#{@shown_chain.id}/edit"}
+          >
             Edit
           </ChainParts.link_button>
         </:actions>
@@ -281,6 +368,77 @@ defmodule ChainagentWeb.ChainLive do
           />
         </aside>
       </div>
+
+      <section
+        :if={@attachable? or @attached_shown != []}
+        id="chain-attached"
+        class="chain-section"
+        aria-labelledby="chain-attached-title"
+      >
+        <div class="chain-attached__head">
+          <h2 id="chain-attached-title">Attached</h2>
+          <.live_component
+            :if={@attachable?}
+            module={ChainAttachLive}
+            id="chain-attach"
+            lease={@lease}
+            account={@account}
+            chain={@shown_chain}
+          />
+        </div>
+        <Primitives.notice :if={@attached.state in [:error, :stale]} tone="error">
+          The attached chains couldn’t be loaded. Refresh the page to try again.
+        </Primitives.notice>
+        <Primitives.empty_state
+          :if={@attached.state == :ready and @attached_shown == []}
+          id="chain-attached-empty"
+          title="No attachments"
+        />
+        <div
+          :for={{key, title, attachments} <- @groups}
+          :if={attachments != []}
+          id={"chain-attached-#{key}"}
+          class="chain-attached__group"
+        >
+          <h3>{title}</h3>
+          <ul class="chain-tiles chain-tiles--row">
+            <li :for={attachment <- attachments}>
+              <.attached_tile
+                id={"attached-#{attachment.id}"}
+                attachment={attachment}
+                chain={attachment.attached_chain}
+                own?={own?(attachment, @actor)}
+                said={@said[attachment.id]}
+                myself={@myself}
+              />
+            </li>
+          </ul>
+        </div>
+        <.more :if={@more_attached} list="attached" myself={@myself} />
+      </section>
+
+      <section
+        :if={@attached_to_shown != []}
+        id="chain-attached-to"
+        class="chain-section"
+        aria-labelledby="chain-attached-to-title"
+      >
+        <h2 id="chain-attached-to-title">Attached to</h2>
+        <ul class="chain-tiles chain-tiles--row">
+          <li :for={attachment <- @attached_to_shown}>
+            <.attached_tile
+              id={"attached-to-#{attachment.id}"}
+              attachment={attachment}
+              chain={attachment.target_chain}
+            >
+              <Primitives.status :if={attachment.stance != :none}>
+                {ChainParts.stance(attachment.stance)}
+              </Primitives.status>
+            </.attached_tile>
+          </li>
+        </ul>
+        <.more :if={@more_attached_to} list="attached-to" myself={@myself} />
+      </section>
     </article>
     """
   end
@@ -373,6 +531,82 @@ defmodule ChainagentWeb.ChainLive do
         </div>
       </div>
     </section>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :attachment, :map, required: true
+  attr :chain, :map, required: true, doc: "the chain the tile shows, with its tile's fields"
+  attr :own?, :boolean, default: false, doc: "whether it is the reader's own attachment"
+  attr :said, :string, default: nil, doc: "the answer to the reader's last change of it"
+  attr :myself, :any, default: nil
+  slot :inner_block, doc: "more of the line under its title"
+
+  # A chain attached to this one, or one this one is attached to, as a tile that
+  # opens it; on the reader's own attachment, its stance to change and Detach.
+  defp attached_tile(assigns) do
+    ~H"""
+    <ChainParts.tile id={@id} chain={@chain} href={~p"/chains/#{@chain.id}"}>
+      <:meta>
+        <ChainParts.owner id={"#{@id}-owner"} person={@chain.owner_person} />
+        {render_slot(@inner_block)}
+      </:meta>
+      <:actions :if={@own?}>
+        <form
+          id={"#{@id}-stance"}
+          class="chain-attached__stance"
+          phx-change="stance"
+          phx-target={@myself}
+        >
+          <input type="hidden" name="attachment" value={@attachment.id} />
+          <div id={"#{@id}-stance-#{@attachment.stance}"} phx-update="ignore">
+            <Primitives.segmented
+              id={"#{@id}-stance-control"}
+              label="Stance"
+              name="stance"
+              phx-hook="MotionTravel"
+              options={ChainParts.stances()}
+              value={Atom.to_string(@attachment.stance)}
+            />
+          </div>
+        </form>
+        <button
+          id={"#{@id}-detach"}
+          type="button"
+          class="chain-edit__quiet"
+          phx-click="detach"
+          phx-value-attachment={@attachment.id}
+          phx-target={@myself}
+          phx-disable-with="Detaching…"
+        >
+          Detach
+        </button>
+        <div id={"#{@id}-said"} class="rg-field-errors" aria-live="polite">
+          <p :if={@said}>{@said}</p>
+        </div>
+      </:actions>
+    </ChainParts.tile>
+    """
+  end
+
+  attr :list, :string, required: true, doc: "attached or attached-to"
+  attr :myself, :any, required: true
+
+  defp more(assigns) do
+    ~H"""
+    <div class="chain-more">
+      <Primitives.button
+        id={"chain-#{@list}-more"}
+        type="button"
+        variant="secondary"
+        phx-click="more"
+        phx-value-list={@list}
+        phx-target={@myself}
+        phx-disable-with="Loading…"
+      >
+        More
+      </Primitives.button>
+    </div>
     """
   end
 
@@ -501,12 +735,64 @@ defmodule ChainagentWeb.ChainLive do
 
   defp read(%{assigns: %{chain_id: chain_id, actor: actor}} = socket) do
     socket =
-      Read.now(socket, :chain, {chain_id, actor && actor.human_account_id}, fn ->
+      socket
+      |> Read.now(:chain, reader(socket), fn ->
         Research.get_chain_for_display(chain_id, actor: actor, load: @load)
       end)
+      |> read_page(:attached, [], nil)
+      |> read_page(:attached_to, [], nil)
+      |> assign(:said, %{})
 
     assign(socket, :editable?, editable?(actor, socket.assigns.chain.value))
   end
+
+  # The attachments to the chain (`:attached`), or from it (`:attached_to`), on
+  # screen, and where the next page starts, nil after the last.
+  defp read_page(
+         %{assigns: %{chain_id: chain_id, actor: actor}} = socket,
+         name,
+         shown,
+         after_keyset
+       ) do
+    page = if after_keyset, do: [limit: @page, after: after_keyset], else: [limit: @page]
+
+    Read.now(socket, name, reader(socket), fn ->
+      with {:ok, page} <- list_page(name, chain_id, page: page, actor: actor) do
+        more = if page.more?, do: List.last(page.results).__metadata__.keyset
+        {:ok, {shown ++ page.results, more}}
+      end
+    end)
+  end
+
+  defp list_page(:attached, chain_id, opts),
+    do: Research.list_chain_attachments(chain_id, [load: [attached_chain: @tile]] ++ opts)
+
+  defp list_page(:attached_to, chain_id, opts),
+    do: Research.list_attached_to(chain_id, [load: [target_chain: @tile]] ++ opts)
+
+  defp reader(%{assigns: %{chain_id: chain_id, actor: actor}}),
+    do: {chain_id, actor && actor.human_account_id}
+
+  defp own_change(%{assigns: %{attached: attached, actor: actor}} = socket, id, change) do
+    {shown, _more} = attached.value
+
+    case Enum.find(shown, &(&1.id == id)) do
+      nil -> socket
+      attachment -> said(socket, id, change.(attachment, actor: actor))
+    end
+  end
+
+  defp said(socket, id, :ok), do: update(socket, :said, &Map.delete(&1, id))
+  defp said(socket, id, {:ok, _attachment}), do: said(socket, id, :ok)
+
+  defp said(socket, id, {:error, _refused}),
+    do: update(socket, :said, &Map.put(&1, id, @unchanged))
+
+  # The reader's own attachment, which they may change or detach.
+  defp own?(_attachment, nil), do: false
+
+  defp own?(attachment, actor),
+    do: attachment.attached_chain.owner_id == actor.human_account_id
 
   defp editable?(%Human{} = actor, %Chain{} = chain), do: Research.can_edit_chain?(actor, chain)
   defp editable?(_actor, _chain), do: false

@@ -79,3 +79,43 @@ withdraw-suggestion", and listed in `cli/commands.json`. The OpenAPI documents m
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Attachments
+
+A third note, for the commit that adds this section. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: <the full commit that adds the Attachments section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
+Added: chains attachments <chain>, chains attached-to <chain>, chains my-attachments, chains attach <chain>, chains set-stance <chain> <attachment>, chains detach <chain> <attachment>
+Changed: none
+Removed: none
+For callers: every chain tile answers supporting_count and disputing_count
+Docs: cli/COMMANDS.md#chains-attachments-chain
+```
+
+The commands are described in `cli/COMMANDS.md`, from "chains attachments" to "chains
+detach", and listed in `cli/commands.json`. The OpenAPI documents move to 18.1.0,
+additions only.
+
+- `chains attachments <chain>` and `chains attached-to <chain>` are public `GET` reads
+  with query flags `--limit` and `--after` and `pagination`; `chains attachments` also
+  takes `--stance` (`supports`, `disputes` or `none`) and answers `counts` of each.
+- `chains my-attachments` is a signed `POST` read for a paired agent, with body flags
+  `--limit` and `--after` and `pagination`.
+- The three changes are signed writes for a paired agent, each reading one JSON object
+  from stdin with `operation_id` (a UUID, required, kept on retry). `chains attach` takes
+  `target` (required) and `stance` (`none` when left out); `chains set-stance` takes
+  `stance` (required); `chains detach` takes nothing else. None takes
+  `expected_revision`: neither chain changes.
+- Every change answers `{"outcome", "chain_id", "revision", "id"}` as the other chain
+  changes do, `id` being the attachment's and `chain_id` the attached chain's. Attaching
+  the same pair again answers `duplicate` with the attachment already there.
+- Refusals to try: 422 `not_public` with `ids` (attach a private chain), 422
+  `empty_chain` (attach a chain with no node), 422 `same_chain` (attach a chain to
+  itself), 422 `target_not_found`, 404 `attachment_not_found`, 403 `not_chain_owner`
+  (attach someone else's chain), and 429 `too_many_requests` with `Retry-After` past 20
+  attachments a day to one chain.
+
+`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

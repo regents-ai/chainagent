@@ -18,12 +18,22 @@ defmodule Chainagent.Research.AgentRead do
     open suggestions, oldest first: all of them for its owner's agents, its
     person's own for any other agent;
   - `:my_suggestions`: the same for the suggestions the agent's person sent,
-    newest first, in any state.
+    newest first, in any state;
+  - `:chain_attachments`: `%{counts, attachments: [attachment], pagination}`,
+    the chains attached to a public chain, newest first, optionally of one
+    `stance`, with how many there are of each stance (`counts`, `supports`,
+    `disputes` and `none`), read as a signed-out reader reads them;
+  - `:chain_attached_to`: `%{attachments: [attachment], pagination}`, the
+    chains a public chain is attached to, newest first, read the same way;
+  - `:my_attachments`: the same for the attachments of the agent's person.
 
   `pagination` is `%{has_more, next_cursor}`. A chain the agent may not read is
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
   not read keeps the referenced chain's id and shows `referenced_chain: nil`.
-  A tile's `open_suggestion_count` counts the open suggestions the reader may see.
+  A tile's `open_suggestion_count` counts the open suggestions the reader may see,
+  and its `supporting_count` and `disputing_count` the chains attached to it
+  supporting or disputing its claim. An attachment is seen only while both its
+  chains are public (`Chainagent.Research.Attachment`).
   """
 
   use Ash.Resource.Actions.Implementation
@@ -32,11 +42,21 @@ defmodule Chainagent.Research.AgentRead do
   alias Chainagent.Research
   alias Chainagent.Research.{AgentRefused, Chain, SourceUrl}
 
-  @tile [:first_on, :last_on, :source_count, :owner_person, :open_suggestion_count]
+  @tile [
+    :first_on,
+    :last_on,
+    :source_count,
+    :owner_person,
+    :open_suggestion_count,
+    :supporting_count,
+    :disputing_count
+  ]
   @suggestion [:source, :suggester, :already_here, :target_removed]
+  @attachment [attached_chain: @tile, target_chain: @tile]
+  @counts [:supporting_count, :disputing_count, :other_count]
 
   # The reads of a person's own: an agent reads them only for its person.
-  @own [:my_chains, :inbox_chains, :chain_suggestions, :my_suggestions]
+  @own [:my_chains, :inbox_chains, :chain_suggestions, :my_suggestions, :my_attachments]
 
   @impl true
   def run(input, opts, context), do: read(Keyword.fetch!(opts, :read), input.arguments, context)
@@ -87,6 +107,15 @@ defmodule Chainagent.Research.AgentRead do
          do: {:ok, suggestions_page(page)}
   end
 
+  defp read(:my_attachments, args, %{actor: %Agent{pairing: :active} = actor}) do
+    with {:ok, page} <-
+           page(
+             args,
+             &Research.list_my_attachments(page: &1, load: @attachment, actor: actor)
+           ),
+         do: {:ok, attachments_page(page)}
+  end
+
   defp read(own, _args, %{actor: %Agent{pairing: :none}}) when own in @own,
     do: refuse("agent_not_paired")
 
@@ -108,6 +137,34 @@ defmodule Chainagent.Research.AgentRead do
          revisions: Enum.map(page.results, &revision/1),
          pagination: pagination(page)
        }}
+    else
+      {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp read(:chain_attachments, %{chain: id} = args, _context) do
+    with {:ok, %Chain{} = chain} <- Research.get_chain(id, load: @counts),
+         {:ok, page} <-
+           page(
+             args,
+             &Research.list_chain_attachments(chain.id, Map.take(args, [:stance]),
+               page: &1,
+               load: @attachment
+             )
+           ) do
+      {:ok, Map.put(attachments_page(page), :counts, counts(chain))}
+    else
+      {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp read(:chain_attached_to, %{chain: id} = args, _context) do
+    with {:ok, %Chain{} = chain} <- Research.get_chain(id),
+         {:ok, page} <-
+           page(args, &Research.list_attached_to(chain.id, page: &1, load: @attachment)) do
+      {:ok, attachments_page(page)}
     else
       {:ok, nil} -> refuse("chain_not_found")
       {:error, error} -> {:error, error}
@@ -158,6 +215,16 @@ defmodule Chainagent.Research.AgentRead do
   defp suggestions_page(page),
     do: %{suggestions: Enum.map(page.results, &suggestion/1), pagination: pagination(page)}
 
+  defp attachments_page(page),
+    do: %{attachments: Enum.map(page.results, &attachment/1), pagination: pagination(page)}
+
+  defp counts(chain),
+    do: %{
+      supports: chain.supporting_count,
+      disputes: chain.disputing_count,
+      none: chain.other_count
+    }
+
   defp pagination(page), do: %{has_more: page.more?, next_cursor: next_cursor(page)}
 
   defp next_cursor(%{more?: true, results: results}), do: List.last(results).__metadata__.keyset
@@ -177,7 +244,21 @@ defmodule Chainagent.Research.AgentRead do
       last_on: chain.last_on,
       source_count: chain.source_count,
       open_suggestion_count: chain.open_suggestion_count,
+      supporting_count: chain.supporting_count,
+      disputing_count: chain.disputing_count,
       owner: person(chain.owner_person)
+    }
+  end
+
+  defp attachment(attachment) do
+    %{
+      id: attachment.id,
+      stance: attachment.stance,
+      chain: tile(attachment.attached_chain),
+      target: tile(attachment.target_chain),
+      via_agent_id: attachment.via_agent_id,
+      inserted_at: attachment.inserted_at,
+      updated_at: attachment.updated_at
     }
   end
 
