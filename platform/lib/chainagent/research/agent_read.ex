@@ -12,13 +12,6 @@ defmodule Chainagent.Research.AgentRead do
   - `:find_by_link`: `%{url, source, chains: [tile], pagination}`, the source
     already here under the link, in its one spelling, and the public chains
     citing it; `source` is nil and `chains` empty when nobody has cited it;
-  - `:inbox_chains`: `%{chains: [tile], pagination}`, the chains of the agent's
-    person with a suggestion open, most recently changed first;
-  - `:chain_suggestions`: `%{suggestions: [suggestion], pagination}`, a chain's
-    open suggestions, oldest first: all of them for its owner's agents, its
-    person's own for any other agent;
-  - `:my_suggestions`: the same for the suggestions the agent's person sent,
-    newest first, in any state;
   - `:chain_attachments`: `%{counts, attachments: [attachment], pagination}`,
     the chains attached to a public chain, newest first, optionally of one
     `stance`, with how many there are of each stance (`counts`, `supports`,
@@ -30,9 +23,8 @@ defmodule Chainagent.Research.AgentRead do
   `pagination` is `%{has_more, next_cursor}`. A chain the agent may not read is
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
   not read keeps the referenced chain's id and shows `referenced_chain: nil`.
-  A tile's `open_suggestion_count` counts the open suggestions the reader may see,
-  and its `supporting_count` and `disputing_count` the chains attached to it
-  supporting or disputing its claim. An attachment is seen only while both its
+  A tile's `supporting_count` and `disputing_count` count the chains attached to
+  it supporting or disputing its claim. An attachment is seen only while both its
   chains are public (`Chainagent.Research.Attachment`).
   """
 
@@ -42,21 +34,12 @@ defmodule Chainagent.Research.AgentRead do
   alias Chainagent.Research
   alias Chainagent.Research.{AgentRefused, Chain, SourceUrl}
 
-  @tile [
-    :first_on,
-    :last_on,
-    :source_count,
-    :owner_person,
-    :open_suggestion_count,
-    :supporting_count,
-    :disputing_count
-  ]
-  @suggestion [:source, :suggester, :already_here, :target_removed]
+  @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @attachment [attached_chain: @tile, target_chain: @tile]
   @counts [:supporting_count, :disputing_count, :other_count]
 
   # The reads of a person's own: an agent reads them only for its person.
-  @own [:my_chains, :inbox_chains, :chain_suggestions, :my_suggestions, :my_attachments]
+  @own [:my_chains, :my_attachments]
 
   @impl true
   def run(input, opts, context), do: read(Keyword.fetch!(opts, :read), input.arguments, context)
@@ -79,32 +62,6 @@ defmodule Chainagent.Research.AgentRead do
              )
            ),
          do: {:ok, chains_page(page)}
-  end
-
-  defp read(:inbox_chains, args, %{actor: %Agent{pairing: :active} = actor}) do
-    with {:ok, page} <-
-           page(args, &Research.list_inbox_chains(page: &1, load: @tile, actor: actor)),
-         do: {:ok, chains_page(page)}
-  end
-
-  defp read(:chain_suggestions, %{chain: id} = args, %{actor: %Agent{pairing: :active} = actor}) do
-    with {:ok, %Chain{} = chain} <- Research.get_chain(id, actor: actor),
-         {:ok, page} <-
-           page(
-             args,
-             &Research.list_open_suggestions(chain.id, page: &1, load: @suggestion, actor: actor)
-           ) do
-      {:ok, suggestions_page(page)}
-    else
-      {:ok, nil} -> refuse("chain_not_found")
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  defp read(:my_suggestions, args, %{actor: %Agent{pairing: :active} = actor}) do
-    with {:ok, page} <-
-           page(args, &Research.list_my_suggestions(page: &1, load: @suggestion, actor: actor)),
-         do: {:ok, suggestions_page(page)}
   end
 
   defp read(:my_attachments, args, %{actor: %Agent{pairing: :active} = actor}) do
@@ -212,9 +169,6 @@ defmodule Chainagent.Research.AgentRead do
   defp chains_page(page),
     do: %{chains: Enum.map(page.results, &tile/1), pagination: pagination(page)}
 
-  defp suggestions_page(page),
-    do: %{suggestions: Enum.map(page.results, &suggestion/1), pagination: pagination(page)}
-
   defp attachments_page(page),
     do: %{attachments: Enum.map(page.results, &attachment/1), pagination: pagination(page)}
 
@@ -243,7 +197,6 @@ defmodule Chainagent.Research.AgentRead do
       first_on: chain.first_on,
       last_on: chain.last_on,
       source_count: chain.source_count,
-      open_suggestion_count: chain.open_suggestion_count,
       supporting_count: chain.supporting_count,
       disputing_count: chain.disputing_count,
       owner: person(chain.owner_person)
@@ -263,33 +216,6 @@ defmodule Chainagent.Research.AgentRead do
   end
 
   defp person(person), do: Map.take(person, [:name, :wallet, :ens_name, :picture])
-
-  defp suggestion(suggestion) do
-    %{
-      id: suggestion.id,
-      chain_id: suggestion.chain_id,
-      kind: suggestion.kind,
-      state: suggestion.state,
-      title: suggestion.title,
-      comment: suggestion.comment,
-      event_on: suggestion.event_on,
-      first_hand: suggestion.first_hand,
-      source: suggestion.source && source(suggestion.source),
-      node_id: suggestion.node_id,
-      from_node_id: suggestion.from_node_id,
-      to_node_id: suggestion.to_node_id,
-      relation: suggestion.relation,
-      reason: suggestion.reason,
-      answer: suggestion.answer,
-      chain_revision: suggestion.chain_revision,
-      already_here: suggestion.already_here,
-      target_removed: suggestion.target_removed,
-      suggester: person(suggestion.suggester),
-      via_agent_id: suggestion.via_agent_id,
-      inserted_at: suggestion.inserted_at,
-      updated_at: suggestion.updated_at
-    }
-  end
 
   defp chain(chain) do
     chain
@@ -315,14 +241,9 @@ defmodule Chainagent.Research.AgentRead do
       referenced_chain_id: node.referenced_chain_id,
       referenced_revision: node.referenced_revision,
       referenced_chain: node.referenced_chain && referenced(node.referenced_chain),
-      contributor: contributor(node),
       citations: Enum.map(node.citations, &citation/1)
     }
   end
-
-  # The person a node, citation or link was taken from, nil when the owner wrote it.
-  defp contributor(%{contributor: nil}), do: nil
-  defp contributor(%{contributor: person}), do: person(person)
 
   defp referenced(chain) do
     %{
@@ -340,7 +261,6 @@ defmodule Chainagent.Research.AgentRead do
       first_hand: citation.first_hand,
       via_agent_id: citation.via_agent_id,
       inserted_at: citation.inserted_at,
-      contributor: contributor(citation),
       source: source(citation.source)
     }
   end
@@ -361,8 +281,7 @@ defmodule Chainagent.Research.AgentRead do
       from_node_id: link.from_node_id,
       to_node_id: link.to_node_id,
       relation: link.relation,
-      inserted_at: link.inserted_at,
-      contributor: contributor(link)
+      inserted_at: link.inserted_at
     }
   end
 

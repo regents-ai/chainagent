@@ -26,7 +26,6 @@ defmodule ChainagentWeb.ShellLive do
     ActivityLive,
     AgentsPanel,
     ChainEditLive,
-    ChainInboxLive,
     ChainLive,
     ChatLive,
     DesignLive,
@@ -465,15 +464,6 @@ defmodule ChainagentWeb.ShellLive do
           chain_id={@chain && @chain.id}
         />
 
-        <.live_component
-          :if={@route_spec.route_id == :chain_inbox}
-          module={ChainInboxLive}
-          id="chain-inbox"
-          lease={@session_lease}
-          account={current_account(@access_context)}
-          chain_id={@chain && @chain.id}
-        />
-
         <DesignLive.page :if={@route_spec.route_id == :design} />
 
         <AccountLive.profile
@@ -597,12 +587,11 @@ defmodule ChainagentWeb.ShellLive do
   defp poll_in(_action, _params), do: nil
 
   # A chain opens for whoever may read it: anyone for a public one, its owner for
-  # a private one. Its editor and its Inbox open for its owner alone, and a
-  # visitor sees the sign-in prompt. For anyone else they are not there.
-  defp chain_in(action, _params, nil) when action in [:edit_chain, :chain_inbox], do: nil
+  # a private one. Its editor opens for its owner alone, and a visitor sees the
+  # sign-in prompt. For anyone else it is not there.
+  defp chain_in(:edit_chain, _params, nil), do: nil
 
-  defp chain_in(action, %{"id" => id}, actor)
-       when action in [:chain, :edit_chain, :chain_inbox] do
+  defp chain_in(action, %{"id" => id}, actor) when action in [:chain, :edit_chain] do
     with {:ok, %Chain{} = chain} <- Research.get_chain(id, actor: actor),
          true <- action == :chain or Research.can_edit_chain?(actor, chain) do
       chain
@@ -628,7 +617,6 @@ defmodule ChainagentWeb.ShellLive do
 
   defp chain_page(:chain), do: {ChainLive, "chain"}
   defp chain_page(:edit_chain), do: {ChainEditLive, "chain-edit"}
-  defp chain_page(:chain_inbox), do: {ChainInboxLive, "chain-inbox"}
 
   # The page hears the shared Points board while the Points page is open, and
   # not elsewhere.
@@ -681,13 +669,12 @@ defmodule ChainagentWeb.ShellLive do
 
   defp page_meta(nil, path), do: PublicDocuments.page(path)
 
-  # Every conversation shares the chat page's title, and a chain's editor and
-  # Inbox shown to a visitor the chains page's.
+  # Every conversation shares the chat page's title, and a chain's editor shown
+  # to a visitor the chains page's.
   defp page_path(:conversation, _uri), do: "/chat"
   defp page_path(:dm, _uri), do: "/dms"
   defp page_path(:poll, _uri), do: "/polls"
   defp page_path(:edit_chain, _uri), do: "/app/chains"
-  defp page_path(:chain_inbox, _uri), do: "/app/chains"
   defp page_path(_action, uri), do: URI.parse(uri).path
 
   defp on_conversation?(%{assigns: %{conversation: %{id: id}}}, id), do: true

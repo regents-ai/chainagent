@@ -3,10 +3,9 @@ defmodule ChainagentWeb.ChainsController do
   The chains API (`Chainagent.Research`): anyone reads the public chains and looks
   a link up; an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
-  them as its person can on the chain's page, suggests to any chain it may read,
-  answers the suggestions to its person's chains, and attaches its person's
-  public chains to other public chains. Anyone reads the chains attached to a
-  public chain, and the chains it is attached to.
+  them as its person can on the chain's page, and attaches its person's public
+  chains to other public chains. Anyone reads the chains attached to a public
+  chain, and the chains it is attached to.
 
   Each answer is the generic action's own (`Chainagent.Research.AgentRead`,
   `Chainagent.Research.AgentChange`), so HTTP, the hosted MCP tools and the
@@ -86,21 +85,6 @@ defmodule ChainagentWeb.ChainsController do
     "invalid_input" =>
       {422, "The request holds input this read does not take.",
        "Send only the fields the operation lists in /openapi.json."},
-    "suggestion_not_found" =>
-      {404, "That chain has no suggestion with that id you may read.",
-       "List the chain's open suggestions with POST /api/v1/chains/{chain}/suggestions."},
-    "not_suggester" =>
-      {403, "Only the person who sent a suggestion, or their agent, withdraws it.",
-       "Withdraw one of your person's own: POST /api/v1/chains/suggestions/mine lists them."},
-    "not_open" =>
-      {409, "That suggestion was answered or withdrawn already; nothing changed.",
-       "Read it again with POST /api/v1/chains/suggestions/mine or the chain's suggestions."},
-    "target_removed" =>
-      {422, "A node the suggestion names has been removed since; it can only be dismissed.",
-       @rule_hint},
-    "already_in_chain" =>
-      {422, "The chain already has that citation or link.",
-       "Dismiss the suggestion: what it would add is already there."},
     "target_not_found" =>
       {422, "There is no chain with that id you may read to attach to.",
        "Attach to a public chain: GET /api/v1/chains lists them."},
@@ -137,7 +121,6 @@ defmodule ChainagentWeb.ChainsController do
     node: "node_not_found",
     citation: "citation_not_found",
     link: "link_not_found",
-    suggestion: "suggestion_not_found",
     attachment: "attachment_not_found"
   }
 
@@ -216,28 +199,6 @@ defmodule ChainagentWeb.ChainsController do
   def add_link(conn, _params), do: change(conn, &Research.agent_add_link/2, :created)
   def remove_link(conn, _params), do: change(conn, &Research.agent_remove_link/2, :ok)
 
-  def inbox(conn, _params), do: read(conn, &Research.inbox_chains/2, conn.body_params)
-
-  def suggestions(conn, _params),
-    do: read(conn, &Research.chain_suggestions/2, conn.body_params)
-
-  def my_suggestions(conn, _params), do: read(conn, &Research.my_suggestions/2, conn.body_params)
-
-  def suggest_evidence(conn, _params),
-    do: change(conn, &Research.agent_suggest_evidence/2, :created)
-
-  def suggest_source(conn, _params), do: change(conn, &Research.agent_suggest_source/2, :created)
-  def suggest_link(conn, _params), do: change(conn, &Research.agent_suggest_link/2, :created)
-
-  def accept_suggestion(conn, _params),
-    do: change(conn, &Research.agent_accept_suggestion/2, :created)
-
-  def dismiss_suggestion(conn, _params),
-    do: change(conn, &Research.agent_dismiss_suggestion/2, :ok)
-
-  def withdraw_suggestion(conn, _params),
-    do: change(conn, &Research.agent_withdraw_suggestion/2, :ok)
-
   def attachments(conn, _params),
     do: read(conn, &Research.chain_attachments/2, conn.query_params)
 
@@ -251,8 +212,8 @@ defmodule ChainagentWeb.ChainsController do
   def set_stance(conn, _params), do: change(conn, &Research.agent_set_stance/2, :ok)
   def detach(conn, _params), do: change(conn, &Research.agent_detach/2, :ok)
 
-  # The path names the chain, node, citation, link, suggestion or attachment; the
-  # query or body the rest.
+  # The path names the chain, node, citation, link or attachment; the query or
+  # body the rest.
   defp read(conn, action, input) do
     case action.(Map.merge(input, conn.path_params), actor: conn.assigns[:actor]) do
       {:ok, answer} -> json(conn, answer)

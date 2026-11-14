@@ -39,8 +39,6 @@ defmodule ChainagentWeb.Components.ChainParts do
     not_in_chain: "Both ends must be in this chain.",
     not_evidence: "Only evidence has sources.",
     last_citation: "Evidence keeps one source at least.",
-    target_removed: "Its node was removed. Dismiss it.",
-    already_in_chain: "Already in this chain. Dismiss it.",
     same_chain: "A chain can’t be attached to itself.",
     not_public: "Both chains must be public.",
     empty_chain: "Add a node to your chain first."
@@ -467,9 +465,9 @@ defmodule ChainagentWeb.Components.ChainParts do
   def label(%{kind: :chain}), do: "Chain"
   def label(%{title: title}), do: title
 
-  @doc "Who published a source, or the site it is on when nobody named a publisher."
-  def publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
-  def publisher(%{publisher: publisher}), do: publisher
+  # Who published a source, or the site it is on when nobody named a publisher.
+  defp publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
+  defp publisher(%{publisher: publisher}), do: publisher
 
   @doc "What a page says when a change meets a newer revision of the chain."
   def conflict, do: "Changed elsewhere and reloaded. Try again."

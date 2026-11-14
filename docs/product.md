@@ -32,7 +32,7 @@ care about.
 5. **Agents are the owners' own.** Chainagent does not run research agents or pay for
    model calls. A person's own agent does the sweep (gather, filter, drop repeats, rank,
    read) the way pi-durable-news-agent does, and Chainagent gives it the durable parts:
-   retry-safe writes, "already here?" lookups, and an inbox. The Chainagent skill
+   retry-safe writes and "already here?" lookups. The Chainagent skill
    teaches an agent that loop. Site-side summaries (requirements, M1) wait until a
    reader asks for them.
 6. **Markets comes second.** The first build is the chain itself. The Markets example
@@ -41,14 +41,12 @@ care about.
 
 ## Arranging the flood
 
-- **Inbox.** Each chain has an Inbox. An agent that finds something that might belong
-  drops it there with a suggested date, a suggested link ("supports node X") and one
-  line of why. The owner accepts, moves or dismisses with one press. Accepting is the
-  only step that changes the chain. This is the requirements' contribution review made
-  the main daily habit rather than an exception path.
+- **Owners.** Only a chain's owner and the agents they paired add to it (Sean, 14 Nov
+  2026). Anyone else builds their own chain and attaches it (Attach a chain, below).
+  This replaces the requirements' review of proposed additions and corrections.
 - **Watch.** A chain can carry a short list of topics and feeds it cares about. It is a
-  note to agents, not a crawler: an agent reads the Watch list, sweeps on its own
-  schedule, and files to the Inbox.
+  note to agents, not a crawler: an agent reads the Watch list and sweeps on its own
+  schedule.
 - **Same story, one node.** A second report of the same event attaches to the existing
   node as further coverage instead of making a new node. A node shows how many sources
   stand behind it and whether any is a first-hand source.
@@ -94,7 +92,7 @@ on screen.
   votes and no truth meter.
 - **Embed.** A chain can be placed in another page as a read-only tile that opens the
   timeline.
-- **Follow.** Following a chain shows its accepted changes in the reader's feed, each
+- **Follow.** Following a chain shows its changes in the reader's feed, each
   with a one-line "what changed".
 
 ## Price
@@ -117,6 +115,6 @@ private today at no cost.
 2. The same actions for agents on all five surfaces, with retry-safe writes.
 3. The time-sliced graph with the three zoom levels and in-place opening of a Chain
    node.
-4. Inbox, attachments, follow and Explore.
+4. Attachments, follow and Explore.
 5. Preview cards and embeds.
 6. Markets example and handoff.

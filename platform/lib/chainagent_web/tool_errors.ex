@@ -37,20 +37,11 @@ defmodule ChainagentWeb.ToolErrors do
     :read_chain,
     :chain_revisions,
     :find_by_link,
-    :inbox_chains,
-    :chain_suggestions,
-    :my_suggestions,
     :chain_attachments,
     :chain_attached_to,
     :my_attachments
   ]
   @chain_changes [
-    :agent_suggest_evidence,
-    :agent_suggest_source,
-    :agent_suggest_link,
-    :agent_accept_suggestion,
-    :agent_dismiss_suggestion,
-    :agent_withdraw_suggestion,
     :agent_create,
     :agent_edit,
     :agent_publish,

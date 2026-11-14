@@ -13,10 +13,6 @@ defmodule ChainagentWeb.ChainLive do
   drawn. On a narrow screen the two take turns under Timeline and Graph tabs.
   `?hide=` names the relations whose links the reader turned off, in both.
 
-  A signed-in reader who cannot edit the chain may suggest a change to it about
-  the node open in the inspector (`ChainagentWeb.ChainSuggestLive`); its owner
-  finds its Inbox from here, with what waits there.
-
   A chain node shows the chain it refers to as a tile, which opens in place on the
   revision it was pinned at, read only, in the Timeline and in the Graph at once; a
   chain the reader may not see shows as not available and nothing of it.
@@ -41,7 +37,7 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Chain, Revision}
-  alias ChainagentWeb.{ChainAttachLive, ChainSuggestLive}
+  alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.Read
@@ -52,7 +48,6 @@ defmodule ChainagentWeb.ChainLive do
     :first_on,
     :last_on,
     :source_count,
-    :open_suggestion_count,
     :supporting_count,
     :disputing_count
   ]
@@ -219,13 +214,6 @@ defmodule ChainagentWeb.ChainLive do
           </a>
           <ChainParts.link_button
             :if={@editable?}
-            id="chain-inbox"
-            navigate={~p"/app/chains/#{@shown_chain.id}/inbox"}
-          >
-            Inbox <Primitives.figure value={Integer.to_string(@shown_chain.open_suggestion_count)} />
-          </ChainParts.link_button>
-          <ChainParts.link_button
-            :if={@editable?}
             id="chain-edit"
             navigate={~p"/app/chains/#{@shown_chain.id}/edit"}
           >
@@ -356,15 +344,6 @@ defmodule ChainagentWeb.ChainLive do
             links={@shown_chain.links}
             hidden={@hidden}
             close={chain_path(@shown_chain.id, nil, @hidden)}
-          />
-          <.live_component
-            :if={@actor && not @editable?}
-            module={ChainSuggestLive}
-            id="chain-suggest"
-            lease={@lease}
-            account={@account}
-            chain={@shown_chain}
-            node={@selected}
           />
         </aside>
       </div>
@@ -689,12 +668,6 @@ defmodule ChainagentWeb.ChainLive do
       <div>
         <dt>Added</dt>
         <dd>{ChainParts.date(DateTime.to_date(@node.inserted_at))}</dd>
-      </div>
-      <div :if={@node.contributor}>
-        <dt>From</dt>
-        <dd id="chain-inspector-from">
-          <ChainParts.owner id="chain-inspector-from-person" person={@node.contributor} />
-        </dd>
       </div>
       <div :if={@node.kind == :chain and @node.referenced_chain != nil}>
         <dt>Revision</dt>

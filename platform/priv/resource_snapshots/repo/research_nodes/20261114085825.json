@@ -61,18 +61,6 @@
       "type": "date"
     },
     {
-      "allow_nil?": false,
-      "default": "false",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "first_hand",
-      "type": "boolean"
-    },
-    {
       "allow_nil?": true,
       "default": "nil",
       "generated?": false,
@@ -81,56 +69,8 @@
       "references": null,
       "scale": null,
       "size": null,
-      "source": "relation",
-      "type": "text"
-    },
-    {
-      "allow_nil?": false,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "reason",
-      "type": "text"
-    },
-    {
-      "allow_nil?": false,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "chain_revision",
+      "source": "referenced_revision",
       "type": "bigint"
-    },
-    {
-      "allow_nil?": false,
-      "default": "\"open\"",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "state",
-      "type": "text"
-    },
-    {
-      "allow_nil?": true,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "answer",
-      "type": "text"
     },
     {
       "allow_nil?": false,
@@ -167,7 +107,7 @@
         "destination_attribute": "id",
         "destination_attribute_default": null,
         "destination_attribute_generated": null,
-        "index?": false,
+        "index?": true,
         "index_where": null,
         "match_tenant?": false,
         "match_type": null,
@@ -177,7 +117,7 @@
           "global": null,
           "strategy": null
         },
-        "name": "research_suggestions_chain_id_fkey",
+        "name": "research_nodes_chain_id_fkey",
         "on_delete": null,
         "on_update": null,
         "primary_key?": true,
@@ -200,7 +140,7 @@
         "destination_attribute": "id",
         "destination_attribute_default": null,
         "destination_attribute_generated": null,
-        "index?": false,
+        "index?": true,
         "index_where": null,
         "match_tenant?": false,
         "match_type": null,
@@ -210,52 +150,16 @@
           "global": null,
           "strategy": null
         },
-        "name": "research_suggestions_source_id_fkey",
+        "name": "research_nodes_referenced_chain_id_fkey",
         "on_delete": null,
         "on_update": null,
         "primary_key?": true,
         "schema": "chainagent_app",
-        "table": "research_sources"
+        "table": "research_chains"
       },
       "scale": null,
       "size": null,
-      "source": "source_id",
-      "type": "uuid"
-    },
-    {
-      "allow_nil?": true,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "node_id",
-      "type": "uuid"
-    },
-    {
-      "allow_nil?": true,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "from_node_id",
-      "type": "uuid"
-    },
-    {
-      "allow_nil?": true,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": null,
-      "scale": null,
-      "size": null,
-      "source": "to_node_id",
+      "source": "referenced_chain_id",
       "type": "uuid"
     },
     {
@@ -279,7 +183,7 @@
           "global": null,
           "strategy": null
         },
-        "name": "research_suggestions_suggested_by_id_fkey",
+        "name": "research_nodes_added_by_id_fkey",
         "on_delete": null,
         "on_update": null,
         "primary_key?": true,
@@ -288,7 +192,7 @@
       },
       "scale": null,
       "size": null,
-      "source": "suggested_by_id",
+      "source": "added_by_id",
       "type": "bigint"
     },
     {
@@ -312,7 +216,7 @@
           "global": null,
           "strategy": null
         },
-        "name": "research_suggestions_via_agent_id_fkey",
+        "name": "research_nodes_via_agent_id_fkey",
         "on_delete": null,
         "on_update": null,
         "primary_key?": true,
@@ -323,72 +227,6 @@
       "size": null,
       "source": "via_agent_id",
       "type": "uuid"
-    },
-    {
-      "allow_nil?": true,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": {
-        "deferrable": false,
-        "destination_attribute": "id",
-        "destination_attribute_default": null,
-        "destination_attribute_generated": null,
-        "index?": false,
-        "index_where": null,
-        "match_tenant?": false,
-        "match_type": null,
-        "match_with": null,
-        "multitenancy": {
-          "attribute": null,
-          "global": null,
-          "strategy": null
-        },
-        "name": "research_suggestions_answered_by_id_fkey",
-        "on_delete": null,
-        "on_update": null,
-        "primary_key?": true,
-        "schema": "regent_names",
-        "table": "platform_human_users"
-      },
-      "scale": null,
-      "size": null,
-      "source": "answered_by_id",
-      "type": "bigint"
-    },
-    {
-      "allow_nil?": true,
-      "default": "nil",
-      "generated?": false,
-      "precision": null,
-      "primary_key?": false,
-      "references": {
-        "deferrable": false,
-        "destination_attribute": "id",
-        "destination_attribute_default": null,
-        "destination_attribute_generated": null,
-        "index?": false,
-        "index_where": null,
-        "match_tenant?": false,
-        "match_type": null,
-        "match_with": null,
-        "multitenancy": {
-          "attribute": null,
-          "global": null,
-          "strategy": null
-        },
-        "name": "research_suggestions_answered_via_agent_id_fkey",
-        "on_delete": null,
-        "on_update": null,
-        "primary_key?": true,
-        "schema": "chainagent_app",
-        "table": "agents"
-      },
-      "scale": null,
-      "size": null,
-      "source": "answered_via_agent_id",
-      "type": "uuid"
     }
   ],
   "base_filter": null,
@@ -398,16 +236,32 @@
         "kind"
       ],
       "base_filter": null,
-      "check": "kind IN ('evidence', 'source', 'link')",
-      "name": "research_suggestions_kind"
+      "check": "kind IN ('evidence', 'point', 'chain')",
+      "name": "research_nodes_kind"
     },
     {
       "attribute": [
-        "state"
+        "title"
       ],
       "base_filter": null,
-      "check": "state IN ('open', 'accepted', 'dismissed')",
-      "name": "research_suggestions_state"
+      "check": "kind = 'chain' OR title IS NOT NULL",
+      "name": "research_nodes_titled"
+    },
+    {
+      "attribute": [
+        "referenced_chain_id"
+      ],
+      "base_filter": null,
+      "check": "(kind = 'chain') = (referenced_chain_id IS NOT NULL) AND (kind = 'chain') = (referenced_revision IS NOT NULL)",
+      "name": "research_nodes_reference"
+    },
+    {
+      "attribute": [
+        "referenced_chain_id"
+      ],
+      "base_filter": null,
+      "check": "referenced_chain_id <> chain_id",
+      "name": "research_nodes_not_self_reference"
     }
   ],
   "create_table_options": null,
@@ -416,17 +270,17 @@
       "all_tenants?": false,
       "concurrently": false,
       "error_fields": [
-        "chain_id",
-        "state"
+        "id",
+        "chain_id"
       ],
       "fields": [
+        {
+          "type": "atom",
+          "value": "id"
+        },
         {
           "type": "atom",
           "value": "chain_id"
-        },
-        {
-          "type": "atom",
-          "value": "state"
         }
       ],
       "include": null,
@@ -436,42 +290,14 @@
       "nulls_distinct": true,
       "prefix": null,
       "table": null,
-      "unique": false,
-      "using": null,
-      "where": null
-    },
-    {
-      "all_tenants?": false,
-      "concurrently": false,
-      "error_fields": [
-        "suggested_by_id",
-        "inserted_at"
-      ],
-      "fields": [
-        {
-          "type": "atom",
-          "value": "suggested_by_id"
-        },
-        {
-          "type": "atom",
-          "value": "inserted_at"
-        }
-      ],
-      "include": null,
-      "include_base_filter?": true,
-      "message": null,
-      "name": null,
-      "nulls_distinct": true,
-      "prefix": null,
-      "table": null,
-      "unique": false,
+      "unique": true,
       "using": null,
       "where": null
     }
   ],
   "custom_statements": [],
   "has_create_action": true,
-  "hash": "35F31EA1F2336B8D631858E83D6DA0BA40D8232A8D8A2D519388DB936FB31E7B",
+  "hash": "DAA8167BB8CBB7B5A06895C0B3F9BA32D9B19AD214DA8B6BA1A1AFED7FE8D33D",
   "identities": [],
   "multitenancy": {
     "attribute": null,
@@ -480,6 +306,6 @@
   },
   "repo": "Elixir.Chainagent.Repo",
   "schema": null,
-  "table": "research_suggestions",
+  "table": "research_nodes",
   "temporal": null
 }

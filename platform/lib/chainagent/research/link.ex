@@ -14,10 +14,7 @@ defmodule Chainagent.Research.Link do
   `CheckEnds` holds the rest, with the chain locked: a `led_to` link never points
   from a later date to an earlier one, and `led_to` links never form a loop.
 
-  Each add and removal is one change to the chain (`Chainagent.Research`), and a
-  new node may bring one link from itself in its own change (`:for_new_node`). A
-  link the owner took from someone else's suggestion is credited to them
-  (`contributed_by`, `Chainagent.Research.Changes.Credit`).
+  Each add and removal is one change to the chain (`Chainagent.Research`).
   """
 
   use Ash.Resource,
@@ -26,7 +23,7 @@ defmodule Chainagent.Research.Link do
     authorizers: [Ash.Policy.Authorizer]
 
   alias Chainagent.Research.AgentChange
-  alias Chainagent.Research.Changes.{Credit, RecordRevision, ReturnExisting, TakeTurn}
+  alias Chainagent.Research.Changes.{RecordRevision, ReturnExisting, TakeTurn}
   alias Chainagent.Research.Link.CheckEnds
 
   # The words every agent tool gives the inputs it shares.
@@ -96,15 +93,6 @@ defmodule Chainagent.Research.Link do
       public? true
       attribute_writable? true
     end
-
-    # Who sent it in, when the owner took it from someone else (`Credit`).
-    belongs_to :contributed_by, Chainagent.Accounts.HumanAccount, attribute_type: :integer
-    belongs_to :contributed_via_agent, Chainagent.Agents.Agent, public?: true
-  end
-
-  calculations do
-    calculate :contributor, :map, {Chainagent.Research.Person, field: :contributed_by_id},
-      public?: true
   end
 
   identities do
@@ -131,20 +119,11 @@ defmodule Chainagent.Research.Link do
           else: :ok
       end
 
-      change Credit
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change {ReturnExisting, fields: [:chain_id, :from_node_id, :to_node_id, :relation]}
       change TakeTurn
       change CheckEnds
       change RecordRevision
-    end
-
-    # The link a new node brings from itself, written with the node and recorded in
-    # its revision (`Chainagent.Research.Node` `:add`).
-    create :for_new_node do
-      accept [:chain_id, :to_node_id, :relation]
-      change Credit
-      change CheckEnds
     end
 
     destroy :remove do
@@ -231,10 +210,6 @@ defmodule Chainagent.Research.Link do
     # On an add, checked against the row written, inside the add's transaction.
     policy action_type([:create, :destroy]) do
       authorize_if expr(chain.owner_id == ^actor(:human_account_id))
-    end
-
-    policy action(:for_new_node) do
-      authorize_if accessing_from(Chainagent.Research.Node, :links_from)
     end
   end
 end

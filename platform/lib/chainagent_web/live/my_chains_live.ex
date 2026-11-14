@@ -1,11 +1,10 @@
 defmodule ChainagentWeb.MyChainsLive do
   @moduledoc """
   Chains: the signed-in person's own chains (`Chainagent.Research`), private and
-  public, most recently changed first, each with its editor and its Inbox and how
-  many suggestions wait there, how many attached chains support and dispute its
-  claim, and the form that starts a new one, which then
-  opens in its editor. The list is read once for the person, and "More" adds
-  the next page under the ones on screen.
+  public, most recently changed first, each with its editor and how many
+  attached chains support and dispute its claim, and the form that starts a new
+  one, which then opens in its editor. The list is read once for the person, and
+  "More" adds the next page under the ones on screen.
   """
 
   use ChainagentWeb, :live_component
@@ -21,14 +20,7 @@ defmodule ChainagentWeb.MyChainsLive do
   alias Regent.Primitives
 
   @page 24
-  @tile [
-    :first_on,
-    :last_on,
-    :source_count,
-    :open_suggestion_count,
-    :supporting_count,
-    :disputing_count
-  ]
+  @tile [:first_on, :last_on, :source_count, :supporting_count, :disputing_count]
 
   @impl true
   def mount(socket) do
@@ -150,13 +142,6 @@ defmodule ChainagentWeb.MyChainsLive do
                 <ChainParts.standing id={"mine-#{chain.id}"} chain={chain} />
                 <.link navigate={~p"/app/chains/#{chain.id}/edit"} class="chain-tile__edit">
                   Edit
-                </.link>
-                <.link
-                  id={"mine-#{chain.id}-inbox"}
-                  navigate={~p"/app/chains/#{chain.id}/inbox"}
-                  class="chain-tile__edit"
-                >
-                  Inbox <Primitives.figure value={Integer.to_string(chain.open_suggestion_count)} />
                 </.link>
               </:meta>
             </ChainParts.tile>

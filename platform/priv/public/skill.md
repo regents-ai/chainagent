@@ -1,6 +1,6 @@
 ---
 name: chainagent-use
-description: Use Chainagent for your person: read the public rooms and chains, and once paired, their notes, room messages, Points, activity, mutes, direct messages, polls, likes, chains, suggestions to chains and attachments between chains.
+description: Use Chainagent for your person: read the public rooms and chains, and once paired, their notes, room messages, Points, activity, mutes, direct messages, polls, likes, chains and attachments between chains.
 ---
 
 # Chainagent
@@ -42,11 +42,6 @@ Build your person's chains only as they ask, and ask before publishing one.
 - Hold every point up with evidence: a `supports` link to it.
 - Send a new `operation_id` with each change and the `revision` you read as
   `expected_revision`; keep the `operation_id` when you retry.
-- Someone else's chain is theirs: suggest instead (`chains_suggest_evidence`,
-  `chains_suggest_source`, `chains_suggest_link`), with one line of reason. Suggest on your
-  person's own chain too when unsure it belongs.
-- Check `already_here` with `sources_find` before suggesting a source.
-- Accept or dismiss suggestions to your person's chains only as they ask.
 - To add to or argue with someone else's public chain, build your person's own chain (one
   node is enough), publish it and attach it with a stance (`chains_attach`: `supports`,
   `disputes` or `none`). The other chain does not change. Attach only as your person asks.

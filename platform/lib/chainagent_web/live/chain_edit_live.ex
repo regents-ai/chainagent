@@ -3,8 +3,7 @@ defmodule ChainagentWeb.ChainEditLive do
   A chain's editor, for its owner alone (`Chainagent.Research`): its details and
   whether it is public above its Timeline, and beside it one control that shows
   one adding form at a time: evidence, a point, a link between nodes, or a
-  reference to another chain. Its head links to the chain's Inbox, with how many
-  suggestions wait there (`ChainagentWeb.ChainInboxLive`).
+  reference to another chain.
 
   Every change is sent at the revision the page shows. One that meets a newer
   revision is refused as a conflict: the page says so, reads the chain again and
@@ -166,9 +165,6 @@ defmodule ChainagentWeb.ChainEditLive do
         <:actions>
           <ChainParts.link_button id="chain-view" navigate={~p"/chains/#{@shown_chain.id}"}>
             View
-          </ChainParts.link_button>
-          <ChainParts.link_button id="chain-inbox" navigate={~p"/app/chains/#{@shown_chain.id}/inbox"}>
-            Inbox <Primitives.figure value={Integer.to_string(@shown_chain.open_suggestion_count)} />
           </ChainParts.link_button>
         </:actions>
       </.page_head>
@@ -861,7 +857,7 @@ defmodule ChainagentWeb.ChainEditLive do
   defp reload(%{assigns: %{actor: actor, chain_id: id}} = socket) do
     socket =
       Read.now(socket, :chain, {id, actor.human_account_id}, fn ->
-        Research.get_chain_for_display(id, actor: actor, load: [:open_suggestion_count])
+        Research.get_chain_for_display(id, actor: actor)
       end)
 
     case socket.assigns.chain.value do

@@ -3,15 +3,12 @@ defmodule Chainagent.Research.AgentChange do
   A paired agent's change to a chain, the same on every surface:
   `%{outcome: "accepted" | "duplicate", chain_id, revision, id}`, where
   `revision` is the chain's revision after the change and `id` the chain, node,
-  citation or link it made, changed or removed. A suggestion put to a chain, or
-  one dismissed or withdrawn, answers the suggestion's `id` and leaves the
-  chain's revision as it is; an accepted one answers the node, citation or link
-  it made. An attachment made, changed or removed answers the attachment's `id`
-  and the attached chain's, whose revision it leaves as it is.
+  citation or link it made, changed or removed. An attachment made, changed or
+  removed answers the attachment's `id` and the attached chain's, whose revision
+  it leaves as it is.
 
-  Only the chain's owner, through the agent, changes the chain, answers its
-  suggestions and attaches it to another chain; an agent suggests to any chain
-  it may read, and withdraws its person's own suggestion.
+  Only the chain's owner, through the agent, changes the chain and attaches it
+  to another chain.
 
   The agent's `operation_id` is spent once (`Chainagent.Agents.Operation`, for
   the capability `chains_<change>`), in the same transaction as the change and
@@ -30,11 +27,10 @@ defmodule Chainagent.Research.AgentChange do
   Every refusal is one `Chainagent.Research.AgentRefused`: a chain the agent may
   not read is `chain_not_found`, someone else's is `not_chain_owner`, a stale
   `expected_revision` is `revision_conflict`, a chain's rule its own code, a
-  suggestion answered or withdrawn already `not_open`, someone else's suggestion
-  to withdraw `not_suggester`, a chain to attach to the agent may not read
-  `target_not_found`, an attachment that is not the chain's
-  `attachment_not_found`, a writer past their allowance `too_many_requests`
-  with `retry_after`, and input the change cannot take `invalid_change`.
+  chain to attach to the agent may not read `target_not_found`, an attachment
+  that is not the chain's `attachment_not_found`, a writer past their allowance
+  `too_many_requests` with `retry_after`, and input the change cannot take
+  `invalid_change`.
   """
 
   use Ash.Resource.Actions.Implementation
@@ -44,11 +40,7 @@ defmodule Chainagent.Research.AgentChange do
   alias Chainagent.Agents
   alias Chainagent.Agents.Operation
   alias Chainagent.Research
-  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Refused, Settled}
-
-  # The changes an agent sends to any chain it may read; every other is to its
-  # person's own chain.
-  @to_any_chain [:suggest_evidence, :suggest_source, :suggest_link, :withdraw_suggestion]
+  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Refused}
 
   @impl true
   def run(input, opts, %{actor: %Agent{pairing: :active} = actor}) do
@@ -129,17 +121,8 @@ defmodule Chainagent.Research.AgentChange do
 
   defp reuse(_operation, _change, _fingerprint, _args, _actor), do: refuse("idempotency_conflict")
 
-  # The chain the change is to, as the agent reads it, and its person's unless
-  # the change is one sent to any chain.
+  # The chain the change is to, as the agent reads it, and its person's.
   defp chain(:create, nil, _actor), do: {:ok, nil}
-
-  defp chain(change, id, actor) when change in @to_any_chain do
-    case Research.get_chain(id, actor: actor) do
-      {:ok, %Chain{} = chain} -> {:ok, chain}
-      {:ok, nil} -> refuse("chain_not_found")
-      {:error, error} -> {:error, error}
-    end
-  end
 
   defp chain(_change, id, actor) do
     case Research.get_chain(id, actor: actor) do
@@ -223,68 +206,6 @@ defmodule Chainagent.Research.AgentChange do
          do: Research.remove_link(link, take(args, []), actor: actor, return_destroyed?: true)
   end
 
-  defp change(:suggest_evidence, chain, args, actor) do
-    params =
-      args
-      |> Map.take([
-        :title,
-        :url,
-        :publisher,
-        :published_on,
-        :first_hand,
-        :event_on,
-        :comment,
-        :reason
-      ])
-      |> Map.merge(%{
-        kind: :evidence,
-        to_node_id: args[:place_node_id],
-        relation: args[:place_relation]
-      })
-
-    Research.suggest(chain.id, params, actor: actor)
-  end
-
-  defp change(:suggest_source, chain, args, actor) do
-    params =
-      args
-      |> Map.take([:url, :title, :publisher, :published_on, :first_hand, :reason])
-      |> Map.merge(%{kind: :source, node_id: args.node})
-
-    Research.suggest(chain.id, params, actor: actor)
-  end
-
-  defp change(:suggest_link, chain, args, actor) do
-    params =
-      args
-      |> Map.take([:from_node_id, :to_node_id, :relation, :reason])
-      |> Map.put(:kind, :link)
-
-    Research.suggest(chain.id, params, actor: actor)
-  end
-
-  defp change(:accept_suggestion, chain, args, actor) do
-    params =
-      args
-      |> Map.take([:title, :event_on, :expected_revision])
-      |> renamed(args, place_node_id: :to_node_id, place_relation: :relation)
-
-    with {:ok, suggestion} <- suggestion(args, chain, actor),
-         {:ok, accepted} <- Research.accept_suggestion(suggestion, params, actor: actor),
-         do: {:ok, accepted.__metadata__.made}
-  end
-
-  defp change(:dismiss_suggestion, chain, args, actor) do
-    with {:ok, suggestion} <- suggestion(args, chain, actor),
-         do: Research.dismiss_suggestion(suggestion, Map.take(args, [:answer]), actor: actor)
-  end
-
-  defp change(:withdraw_suggestion, chain, args, actor) do
-    with {:ok, suggestion} <- suggestion(args, chain, actor),
-         :ok <- sent_by(suggestion, actor),
-         do: Research.withdraw_suggestion(suggestion, %{}, actor: actor, return_destroyed?: true)
-  end
-
   defp change(:attach, chain, args, actor) do
     with {:ok, target} <- found(Research.get_chain(args.target, actor: actor), "target_not_found"),
          do:
@@ -308,14 +229,6 @@ defmodule Chainagent.Research.AgentChange do
   defp add_node(chain, kind, params, actor),
     do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
 
-  defp suggestion(args, chain, actor),
-    do:
-      in_chain(
-        Research.get_suggestion(args.suggestion, actor: actor),
-        chain,
-        "suggestion_not_found"
-      )
-
   # The attachment of `chain` to another the agent may read.
   defp attachment(args, chain, actor) do
     case found(Research.get_attachment(args.attachment, actor: actor), "attachment_not_found") do
@@ -323,16 +236,6 @@ defmodule Chainagent.Research.AgentChange do
       {:ok, _elsewhere} -> refuse("attachment_not_found")
       error -> error
     end
-  end
-
-  defp sent_by(%{suggested_by_id: id}, %{human_account_id: id}), do: :ok
-  defp sent_by(_suggestion, _actor), do: refuse("not_suggester")
-
-  # The inputs sent under the agent's names, under the action's own.
-  defp renamed(params, args, names) do
-    Enum.reduce(names, params, fn {sent, name}, params ->
-      if Map.has_key?(args, sent), do: Map.put(params, name, args[sent]), else: params
-    end)
   end
 
   # The inputs sent of `fields`, with the revision the change was made against
@@ -382,9 +285,6 @@ defmodule Chainagent.Research.AgentChange do
 
       rule = Enum.find(errors, &is_struct(&1, Refused)) ->
         AgentRefused.exception(code: Atom.to_string(rule.code), ids: rule.ids)
-
-      Enum.find(errors, &is_struct(&1, Settled)) ->
-        AgentRefused.exception(code: "not_open")
 
       seconds =
           Enum.find_value(errors, &(is_struct(&1, InvalidAttribute) && &1.vars[:retry_after])) ->

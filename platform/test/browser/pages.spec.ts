@@ -23,8 +23,7 @@ const lists: Record<string, {from: string; link: string}> = {
   "/dms/{conversation}": {from: "/dms", link: '#shell-sidebar-page a[href^="/dms/"]'},
   "/polls/{poll}": {from: "/polls", link: '#shell-sidebar-page a[href^="/polls/"]'},
   "/chains/{chain}": {from: "/explore", link: '#explore-chains a[href^="/chains/"]'},
-  "/app/chains/{chain}/edit": {from: "/app/chains", link: '#my-chains-list a[href$="/edit"]'},
-  "/app/chains/{chain}/inbox": {from: "/app/chains", link: '#my-chains-list a[href$="/inbox"]'}
+  "/app/chains/{chain}/edit": {from: "/app/chains", link: '#my-chains-list a[href$="/edit"]'}
 }
 
 async function open(page: Page, path: string) {

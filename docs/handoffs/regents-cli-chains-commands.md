@@ -43,46 +43,9 @@ additions only.
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
 
-## Suggestions
-
-A second note, for the commit that adds this section. Send it the same way.
-
-```text
-Site: chainagent
-Commit on main: <the full commit that adds the Suggestions section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
-Added: chains suggest-evidence <chain>, chains suggest-source <chain> <node>, chains suggest-link <chain>, chains suggestions <chain>, chains my-suggestions, chains inbox, chains accept-suggestion <chain> <suggestion>, chains dismiss-suggestion <chain> <suggestion>, chains withdraw-suggestion <chain> <suggestion>
-Changed: none
-Removed: none
-For callers: every chain answers open_suggestion_count, and each node, citation and link answers contributor (null unless a suggestion made it)
-Docs: cli/COMMANDS.md#chains-suggest-evidence-chain
-```
-
-The commands are described in `cli/COMMANDS.md`, from "chains suggest-evidence" to "chains
-withdraw-suggestion", and listed in `cli/commands.json`. The OpenAPI documents move to
-17.2.0, additions only.
-
-- `chains suggestions <chain>`, `chains my-suggestions` and `chains inbox` are signed
-  `POST` reads for a paired agent, with body flags `--limit` and `--after` and
-  `pagination`.
-- The six changes are signed writes for a paired agent, each reading one JSON object from
-  stdin with `operation_id` (a UUID, required, kept on retry). The three suggests take a
-  required `reason`; `chains suggest-evidence` and `chains suggest-source` take
-  `--first-hand`. `chains accept-suggestion` needs `expected_revision`; the others take
-  none, since they leave the chain as it is.
-- Every change answers `{"outcome", "chain_id", "revision", "id"}` as the other chain
-  changes do; a suggest's `id` is the suggestion's, an accept's the node, citation or link
-  it made.
-- Refusals to try: 409 `not_open` (accept, dismiss or withdraw an answered suggestion),
-  422 `target_removed` (accept one whose node was removed since), 403 `not_suggester`
-  (withdraw someone else's), and 429 `too_many_requests` with `Retry-After` past 10
-  suggestions a day to one chain.
-
-`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
-regents-cli was changed from here.
-
 ## Attachments
 
-A third note, for the commit that adds this section. Send it the same way.
+A second note, for the commit that adds this section. Send it the same way.
 
 ```text
 Site: chainagent

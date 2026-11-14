@@ -3,8 +3,8 @@ defmodule Chainagent.Limits.LimitWrites do
   Holds each writer to the `:allowance` named in `Chainagent.Limits`, and, with
   `:address_allowance`, the client address the write came from as well, which
   the caller passes as `context: %{client_key: key}` (`ChainagentWeb.ClientAddress`).
-  With `:chain_allowance`, the writer on the one chain the write names
-  (`:chain_field`, `chain_id` when left out) is held to that allowance as well.
+  With `:chain_allowance`, the writer on the one chain the write names in
+  `:chain_field` is held to that allowance as well.
   A write counts when it is saved, not while it is typed, so checking a draft
   never uses the allowance.
   The count runs before the transaction opens, from the
@@ -63,7 +63,7 @@ defmodule Chainagent.Limits.LimitWrites do
         :ok
 
       allowance ->
-        chain = Ash.Changeset.get_attribute(changeset, Keyword.get(opts, :chain_field, :chain_id))
+        chain = Ash.Changeset.get_attribute(changeset, Keyword.fetch!(opts, :chain_field))
         Limits.spend_until(allowance, {writer(actor), chain})
     end
   end

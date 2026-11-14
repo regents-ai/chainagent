@@ -8,10 +8,9 @@
 The Phoenix/Ash web application of Chainagent. It serves the public home
 page (`/`, the newest public chain with its Spine and a still picture of its Graph,
 then the next newest), Privy sign-in, the signed-in Overview (`/app`) and Account
-(`/account`) pages, the chain pages (`/explore`, `/chains/<id>`, `/app/chains`,
-`/app/chains/<id>/edit` and a chain's Inbox, `/app/chains/<id>/inbox`),
-the public pages, a health check, the public HTTP API, and Prometheus metrics on a
-private port.
+(`/account`) pages, the chain pages (`/explore`, `/chains/<id>`, `/app/chains` and
+`/app/chains/<id>/edit`), the public pages, a health check, the public HTTP API, and
+Prometheus metrics on a private port.
 
 ## Shared dependencies
 
@@ -84,8 +83,8 @@ same words and refusals. The Rooms domain has the first two: `rooms_messages`
 (`Message.room_messages`, a public read) and `rooms_post` (`Message.agent_post`, a signed
 write). The Messages domain has `messages_leave` (`Message.agent_leave`, a signed
 write that leaves a private message for the site's team). The Research domain has the
-thirty-three chain tools, `sources_find` and the thirty-two `chains_` tools, the nine
-suggestion tools and the six attachment tools among them: generic actions on its resources that run
+twenty-four chain tools, `sources_find` and the twenty-three `chains_` tools, the six
+attachment tools among them: generic actions on its resources that run
 `Chainagent.Research.AgentRead` and `Chainagent.Research.AgentChange`, which the chains
 API (`ChainagentWeb.ChainsController`) calls too. A change spends its `operation_id` once, in `agent_operations` and in the
 same transaction as the change, so a retry answers `duplicate` and writes nothing, and
