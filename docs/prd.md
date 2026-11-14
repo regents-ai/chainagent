@@ -1,6 +1,6 @@
 # Chainagent Product Requirements
 
-**Version:** 0.3, for Sean's approval. 14 November 2026.
+**Version:** 0.3. Approved by Sean on 14 November 2026 (decision 21 a), defaults included.
 **Replaces:** v0.1 (13 Nov) and the cloud agent's v0.2 (14 Nov). The one-page summary is
 [spec-feed-chain.md](spec-feed-chain.md).
 **Status words:** *Decided* is Sean's own decision. *Default* is the chief's proposed
@@ -134,7 +134,11 @@ The admin also has Streams.
 - **Canvas.** An endless canvas with time down the page, in the look of Sean's reference
   video; attached chains are layers switched on and off, supporting and disputing told
   apart by line and shape as well as colour. A plain Timeline carries the same content on
-  phones and without the graphics card. The exact design is decision 20.
+  phones and without the graphics card. Sean, 14 Nov 2026 (decision 20): "if its just 3
+  different views of the same data we can ship all 3". So the three round-two designs are
+  three views of the same data a reader switches between: Edition (the daily page),
+  River (the Feed beside the chains) and Lake (one canvas, chains as layers over the
+  Lake). Prototypes: [designs/feed-chain](designs/feed-chain/index.html).
 
 ## 7 Feed
 
@@ -168,7 +172,7 @@ command-line). Every feature reaches all five together.
 | Streams, Jev labels, Lake page, Everyone's Feed | Being built |
 | Kept items, Yours, corrections, the change stream, the agent skill | Next |
 | Privacy notice, publish preview, earlier-claim rule, hide | Next |
-| Feed and canvas in the chosen design | After decision 20 |
+| The three views: Edition, River, Lake | After the pieces above |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
 ## 9 Acceptance
@@ -186,9 +190,10 @@ command-line). Every feature reaches all five together.
 | Sync | Repeats create no duplicates; late items and late labels are still delivered. |
 | Without graphics | Reading and editing work on a phone and without the graphics card. |
 
-## 10 Options, not chosen
+## 10 Backlog, not chosen
 
-Each needs its own decision and none is built by a side door: Personal Jev (the agent's
+Sean, 14 Nov 2026 (decision 19 a): the first build is the core only; these are kept in
+[backlog.md](backlog.md). Each needs its own decision and none is built by a side door: Personal Jev (the agent's
 own labels) · Label disputes (asking for a label to be looked at again, or a chain
 arguing a label) · Signal record · Predictions · Prediction-market prices and overlays ·
 Known as of · Subject pages · Editions · Embeds and cards · Markets and the Autolaunch
