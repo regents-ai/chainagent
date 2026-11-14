@@ -1,0 +1,62 @@
+/* Side River */
+/* The feed runs down the left as a river of days. Her chains stand beside it on the same days, so an item and its
+   place on a chain are always level: placing is one move sideways. A chain that is opened shows the public chains
+   attached to it as strands along its Spine. */
+.c1 .when{text-align:right}
+.c1 .when.wk{font-size:12px;color:var(--ink2)}
+.c1 .when.wk b{font-weight:620}
+.c1 .when.now{color:var(--ink)}
+.bed{position:absolute;border-radius:16px;background:var(--surface);opacity:.6;pointer-events:none}
+.dayhead{position:absolute;transform:translateY(-50%);padding:0 10px;display:flex;align-items:center}
+.dayhead .funnel{flex:1;justify-content:space-between}
+.dayhead .funnel .fbar{flex:1 1 auto}
+
+.rv{position:absolute;height:50px;transform:translateY(-50%);padding:6px 30px 6px 10px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:1px;transition:opacity .18s ease, background .14s ease, box-shadow .14s ease}
+.rv.k-hype{outline:1.25px dashed var(--ink3);outline-offset:-3px}
+.rv-1{display:flex;align-items:center;gap:7px;min-width:0}
+.rv-1 .gl{width:12px;height:12px}
+.rv-1 b{flex:0 1 auto;min-width:0;font-size:13px;font-weight:580;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-1 i{flex:0 1000 auto;min-width:34px;margin-left:auto;font-style:normal;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:118px}
+.rv-2{padding-left:19px;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-d{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.rv-d i{width:8px;height:8px;border-radius:50%;background:var(--solid)}
+.rv-d i.wait{background:none;box-shadow:inset 0 0 0 1.6px var(--solid)}
+.rv-d em{font-style:normal;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:650;color:var(--ink3);writing-mode:vertical-rl}
+.rv.sel,.rv.lifted{background:var(--surface);box-shadow:0 0 0 1px var(--hair), 0 4px 14px rgba(18,20,28,.07)}
+.rv.lifted{opacity:.45}
+@media (hover:hover) and (pointer:fine){ .rv:hover{background:var(--surface);box-shadow:0 0 0 1px var(--hair)} }
+.focusing .rv:not(.lit){opacity:.3}
+
+.rline{fill:none;stroke:var(--line);stroke-width:1.25;stroke-linecap:round;opacity:.75}
+.rline.wait{stroke-dasharray:1.5 4.5;opacity:.7}
+.world[data-open] [data-col]{opacity:.16}
+.world[data-open="ps"] [data-col="ps"],.world[data-open="rc"] [data-col="rc"],.world[data-open="ss"] [data-col="ss"]{opacity:1}
+.world[data-open] .rline.wait[data-col]{opacity:.16}
+.world[data-open="ps"] .rline.wait[data-col="ps"],.world[data-open="rc"] .rline.wait[data-col="rc"],.world[data-open="ss"] .rline.wait[data-col="ss"]{opacity:.7}
+.no-river .bed,.no-river .rv,.no-river .rline,.no-river .dayhead{display:none}
+
+/* attached chains as strands beside the Spine: solid supports, broken disputes, dotted neither */
+.strand{fill:none;stroke:var(--solid);stroke-width:2.4;stroke-linecap:round}
+.strand.s-disputes{stroke-dasharray:5 4.5;stroke-linecap:butt}
+.strand.s-neither{stroke-dasharray:.5 5}
+.twig{fill:none;stroke:var(--solid);stroke-width:1.2;opacity:.75}
+.twig.s-disputes{stroke-dasharray:3 3}
+.twig.s-neither{stroke-dasharray:.5 4;stroke-linecap:round}
+.bead{fill:var(--solid);stroke:var(--ground);stroke-width:1.5}
+.bead.s-disputes,.bead.s-neither{fill:var(--ground);stroke:var(--solid);stroke-width:2}
+.strand-hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.strand-g{animation:rise .36s var(--ease-out) both;animation-delay:calc(var(--i,0)*30ms)}
+@keyframes rise{from{opacity:0}to{opacity:1}}
+
+/* the river as a page, on a phone */
+.feedlist{display:none}
+.slice h2{font-size:20px;font-weight:640;letter-spacing:-.018em}
+.slice .funnel{margin-top:8px}
+.slice .kinds{margin-top:10px}
+.cards{display:grid;gap:10px;margin-top:16px}
+.c1[data-view="steer"] .stage,.c1[data-view="steer"] .heads,.c1[data-view="steer"] .tools,.c1[data-view="steer"] .panel{display:none}
+@media (max-width:699px){
+  .c1[data-view="river"] .stage,.c1[data-view="river"] .heads,.c1[data-view="river"] .panel,.c1[data-view="river"] .tools .fitb{display:none}
+  .c1[data-view="river"] .feedlist{display:block;padding-top:calc(var(--bar) + 62px)}
+}
+@media (prefers-reduced-motion: reduce){ .strand-g{animation:none} }

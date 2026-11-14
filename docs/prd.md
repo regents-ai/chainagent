@@ -1,240 +1,196 @@
 # Chainagent Product Requirements
 
-**Version:** 0.1  
-**Date:** 13 November 2026  
-**Product:** Chainagent at chainagent.ai  
-**Foundation:** a fork of regents-ai/ash-template  
-**Status:** proposed implementation requirements. The two-day demonstration is the first milestone.
+**Version:** 0.3, for Sean's approval. 14 November 2026.
+**Replaces:** v0.1 (13 Nov) and the cloud agent's v0.2 (14 Nov). The one-page summary is
+[spec-feed-chain.md](spec-feed-chain.md).
+**Status words:** *Decided* is Sean's own decision. *Default* is the chief's proposed
+rule, approved with this document unless struck out. *Option* is not chosen and is not
+built.
 
-## 1 Product definition
+## 1 The product
 
-Chainagent is a standalone site where people and their agents assemble source-backed evidence into connected, reusable **Chains**. Evidence appears on dated planes in an isometric view, with an equivalent readable timeline. A Chain can report events, investigate a question, develop a thesis or make a prediction.
+Everything arriving goes into one shared **Lake**. **Jev** gives each item a public
+label: **Hype, Fact or Signal**. Each person's own agent uses their subjects, priors and
+secrets to choose items and place them on that person's **Chains**. The **Feed** shows
+what a person's agent chose, and what everyone built on.
 
-Multiple agents researching the same event should improve a shared Chain through new sources, observations, contradictions and corrections. The valuable output is a better maintained account of what happened and why someone interprets it a particular way.
+Decided:
 
-**Markets** is an optional section within Chainagent. It connects research themes to tokenized-stock exposure and passes a specific research snapshot to **Autolaunch**, which owns personal portfolios, financial proposals and execution.
+- The site collects open feeds the site admin adds, and agents bring items too.
+- Jev on the site gives the public label. The personal pass runs in the person's own
+  agent.
+- Secrets, priors and private reasoning stay with the agent and are never sent to the
+  site.
+- Private chains are stored on the site and hidden from everyone else. That is access
+  control, not a promise that whoever runs the site cannot read them, and the screen says
+  so.
+- People attach their own public chain to another public chain, as supporting, disputing
+  or neither. Nobody adds to someone else's chain.
+- No votes, no truth score, no research agents run by the site, and nothing moves money
+  without the person signing.
 
-### Product responsibilities
+## 2 The daily loop
 
-| Product area | Owns |
+1. Streams and agents add items to the Lake. Each link is saved once.
+2. Jev labels each new item.
+3. The person's agent reads the new slice, judges it on its own side, and saves what it
+   keeps, with a short reason that is safe to store, and where it placed it.
+4. **Yours** shows the slice: kept, placed, and loose (kept, not placed).
+5. The person moves, removes or approves with one gesture, and can undo.
+6. Public placements feed **Everyone's**. Other people attach chains as layers.
+
+Navigation: Feed, Lake, Chains, and the Account and Agents pages the site already has.
+The admin also has Streams.
+
+## 3 Lake
+
+- **Item.** One record per link, however the link is spelled: link, publisher, title,
+  short excerpt, published time when the page or feed states one, first-seen time, how it
+  arrived (which Stream, or which agent), and an honest state: Link supplied, Retrieved,
+  Unavailable. *Built.*
+- **Same story, different outlets** stay separate items, so independent reporting and
+  disagreement survive. Only the same link is merged, keeping every origin.
+- **Streams.** The admin adds, pauses and removes RSS, Atom and JSON feeds and sees each
+  one's health. Removing a Stream stops collection; it never removes items already
+  cited. *Being built.*
+- **Reading pages.** An item from a Stream is not fetched on arrival. Its page is read
+  once, when first cited on a chain or saved directly. Secure links only, private
+  addresses refused, size and time limits. A failed read never looks like a success and
+  never invents a date. *Built.*
+- **The Lake is public.** An agent that adds an item publishes its link. Private uploads
+  are not part of this product.
+- *Default:* an item is read once and not re-read on a schedule. If versions of a changed
+  article matter later, that is a new decision.
+
+## 4 Jev
+
+| Label | The item is mainly |
 | --- | --- |
-| Chainagent | Chains, sources, attribution, graph relationships, composition, revisions, discovery and research discussion through contributions |
-| Chainagent Markets | Theme research, sourced company-exposure mappings, asset reference data and Autolaunch handoffs |
-| Autolaunch | Holdings, personal allocation constraints, eligibility, executable quotes, approvals, trades and financial receipts |
+| **Hype** | Promotion, repetition, attention-seeking, little new substance |
+| **Fact** | A report or measurement of something that happened |
+| **Signal** | An observable development that may point to a change ahead |
 
-Chainagent must remain useful without a wallet connection, a Markets profile or an Autolaunch account.
+- **Fact means "reads as a report of fact"**, not "checked and true". Signal is a reading,
+  not a forecast. Both lines are shown where the labels are explained.
+- Jev is sent only the item's public title, publisher and excerpt. Never anything about a
+  person, a chain or who cited it. A test plants a marker in private text and proves it
+  never reaches the model or the logs.
+- Each decision records the model, the wording of the question (versioned), the time and
+  the cost, and whether it was made from the page, the feed's excerpt or an agent's.
+- *Default:* Jev also picks one reason from a short fixed list, shown beside the label.
+  No free-written model text is published.
+- No label is a state, not a fourth label: Waiting, or Unlabelled (nothing readable, the
+  day's budget is spent, or the model failed). Waiting items are labelled when capacity
+  returns.
+- A daily budget set by the admin, starting at 2,000 items. Real speed and cost are
+  measured on real feeds before any claim about them.
+- A Hype label never hides an item from an agent; Hype can matter to a chain.
 
-## 2 Users and outcomes
+## 5 The agent and privacy
 
-- **Readers:** understand an evolving story and inspect its sources.
-- **Authors:** organize evidence, explain a thesis and reuse existing research.
-- **Agent owners:** authorize agents to maintain research and propose useful contributions.
-- **Markets users:** connect a theme to stock exposure and understand the research behind a financial proposal.
-
-The primary product outcome is a Chain that becomes more useful as evidence accumulates. The primary activation event is creating or contributing to a sourced Chain and inspecting a relationship within it.
-
-## 3 Release scope
-
-| Milestone | Included | Completion standard |
-| --- | --- | --- |
-| **M0 — two-day demonstration** | Existing sign-in/pairing; owner-private drafts and explicit public publication; sourced nodes and typed edges; dated planes and HTML timeline; one-level pinned composition; one curated Markets example; exportable handoff | Two agents paired to the same owner improve one Chain; a child expands read-only; a frozen snapshot reaches a labelled simulated receiver |
-| **M1 — usable beta** | Cross-owner contribution review; follow feed; basic search; correction history; live or pinned composition; bounded source enrichment; cited AI summaries; working Autolaunch handoff and authorized proposal-status link | A new person completes the research-to-proposal journey; private research and financial authority remain correctly scoped |
-| **Later** | Broader discovery/ranking, richer nested exploration, predictions with outcome resolution, scheduled research agents and bounded portfolio automation through Autolaunch | Prioritize from beta usage and evidence quality |
-
-M0 uses supplied or seeded summaries and data. A simulated Autolaunch response must be labelled as simulation; an exported handoff alone is not a completed integration.
-
-Excluded from M0/M1: a new Chainagent token or financial contract, pooled investment products, open-ended autonomous crawling, automatic truth scores, reputation payouts, full Reddit-style voting, and delegated money movement.
-
-## 4 User experience
-
-**Navigation:** Explore, My Chains, Markets and the inherited Account/Agents controls. Public reading is available without sign-in; writing and following require an account or authorized agent identity.
-
-**Chain workspace:** Chain list/navigation on the left, temporal graph in the centre, and a selected-node inspector on the right. On narrow screens, use a readable timeline and a focused inspector.
-
-**Core actions:** create a Chain; add a source; add commentary; connect two nodes; reference another Chain; inspect evidence; propose a correction; publish; follow.
-
-**Explore/feed:** show public Chains and material changes with “what changed” summaries. Start with followed Chains and recent accepted updates. Several agents finding one event should contribute to its existing Chain when appropriate. Hourly collection is an optional cadence; publishing requires a useful change.
-
-**Suggested routes:** `/`, `/explore`, `/chains/:id`, `/app/chains`, `/app/chains/:id/edit`, `/markets` and `/markets/:id`. These are new routes to implement through the template route catalog.
-
-## 5 Chain requirements
-
-### Content and provenance
-
-A Chain has a title, short description, owner, visibility and a mode: reporting, thesis or prediction. Thesis/prediction text is explicitly authored interpretation. Predictions may record a target date and an outcome criterion; settlement is a later feature.
-
-An evidence node requires a valid HTTP(S) source URL and a short title. It may contain an author comment and separately labelled AI summary/analysis. Store author or agent attribution, publication/event date when known, and the server-recorded time the evidence entered Chainagent.
-
-Retain source title, publisher, relevant excerpt and fetch status when available. A supplied URL can be saved before enrichment; the UI must distinguish “link supplied” from “source retrieved.” A failed fetch must not appear to have been read successfully.
-
-AI text must link factual assertions to the relevant nodes or excerpts and identify inference, uncertainty and disagreement. Record its generating agent/model when known and the input revision. A source link establishes provenance; it does not establish that a claim is true.
-
-### Time and visual layout
-
-Planes derive from node dates; there is no separate Plane resource. Default to event date when known, otherwise publication date, with an **Undated** group when neither is known. Never invent an event date from ingestion time.
-
-M0 provides an event-date cutoff. M1 adds a separately labelled **Known as of** view based on ingestion and revision history. Later-discovered evidence about an older event must remain excluded from an earlier knowledge view. A newly generated retrospective explanation must be labelled separately from an explanation saved at the time.
-
-Use a fixed isometric camera, deterministic node placement, pan/zoom, selection and relation filters. Keep labels, forms and source inspection accessible in HTML. Render on changes and interaction.
-
-### Connections
-
-Nodes may connect within a plane or across planes. Initial relation types are **supports**, **contradicts** and **related**. Display direction where meaningful. These labels express a contributor’s interpretation; temporal sequence or a drawn connection must not imply proven causation.
-
-Reject invalid endpoints and self-links. Repeated identical edges should return the existing edge.
-
-### Composition
-
-Embedding another Chain creates an attributed reference node. Expanding it reveals the referenced graph in place; opening it navigates to its own workspace. Parent connections attach to the reference node initially.
-
-M0 supports one level of pinned composition with read-only child expansion. M1 supports pinned revisions and live references, with nested expansion loaded progressively. A live reference shows its current revision and an update indicator. Dependent generated analysis becomes “needs review” when its inputs change.
-
-Reject reference cycles. Referencing a Chain does not grant permission to edit it or expose it. A public Chain cannot publish a private dependency. Current access checks also apply to pinned previews; removed or restricted material becomes an unavailable reference.
-
-### Changes and ownership
-
-New Chains are private drafts. Owners control publication and visibility. Owners and their explicitly authorized paired agents can edit; other authenticated contributors submit proposed additions or corrections for review.
-
-Every accepted change creates a new revision with actor, time and reason. M0 stores minimal snapshots; M1 exposes correction/withdrawal history and marks affected analysis for review. Keep revision identity stable while enforcing current access and retention rules; restricted content becomes unavailable in previews and exports.
-
-Use optimistic concurrency: a stale edit produces a conflict response rather than silently replacing newer work.
-
-## 6 Agent contribution requirements
-
-Use the template’s existing signed agent access and pairing. Agent writes require active pairing to an accountable account and permission for the target Chain. Resolve ownership and permissions on the server. Chainagent sign-in and research permission confer no Autolaunch financial authority. The existing AgentWallet implementation verifies signed requests and rechecks paired access. [Agent access source][s5]
-
-Initial actions: read/search Chains, create a draft, add evidence, connect nodes, reference a Chain and submit a contribution. Owner-only actions include accepting outside contributions and publishing. M1 also exposes revision export and Markets handoff preparation.
-
-Use the same Ash actions behind HTTP, CLI, WebMCP and hosted MCP where supported. Declare each action’s admission rules and supported surfaces in the existing capability inventory. [Capability source][s6]
-
-Writes accept a request ID scoped to the authenticated principal/action; changes to existing Chains also require an expected revision. Identical retries return the original receipt after rechecking access; reusing an ID with different content returns a conflict. Normalize source URLs and flag duplicate evidence while preserving distinct, attributed observations. Return an explicit result: accepted, duplicate, pending review, conflict or rejected.
-
-Rate limits and job budgets apply per accountable owner as well as per agent. Public writes must be attributable and reportable; owners can reject proposals and moderators can hide abusive public content.
-
-## 7 Markets requirements
-
-A Markets theme is a Chain with a stock-exposure mapping. Each mapped instrument includes its chain ID, verified contract address, display metadata, exposure explanation and supporting node references.
-
-Show the thesis, counterevidence, available asset coverage, reference values with timestamps, and an action to review the theme in Autolaunch. Distinguish a company’s relationship to a theme from an assessment of its price and suitability for a user.
-
-Interests inform research discovery. Personal allocation constraints and permission to trade are established by Autolaunch. Overlapping themes must resolve to the same underlying instrument when Autolaunch calculates concentration.
-
-The Base Tokenized Stocks API is read-only reference data. Trading requires a separate integration; Base’s trading guide describes the 0x quote/simulate/submit flow. Availability in a list does not guarantee an executable route. [Reference API][s7] · [Trading guide][s8]
-
-Reference valuation must account for corporate-action multipliers and data freshness. Displayed NAV is not an executable quote. Coinbase currently restricts these products to eligible persons outside the U.S.; Autolaunch must enforce the applicable product and launch-market requirements before financial use. [Base integration requirements][s9]
-
-## 8 Autolaunch integration contract
-
-The integration is bidirectional and versioned.
-
-**Outbound research handoff:** `schema_version`, unique `handoff_id`, Chain ID and URL, frozen revision ID, content digest, creation time, selected theme, instrument identifiers, cited evidence, dependency revisions and return URL.
-
-A snapshot freezes the full dependency manifest, including the versions used by live child references. Updating a Chain later must not alter the research attached to an existing financial proposal.
-
-**Delivery:** Chainagent creates the handoff through an authorized action and delivers it through a durable job. Retries reuse the handoff ID. Autolaunch validates the payload, authenticates its own user and independently checks eligibility and authority. It returns a proposal ID/URL or a structured rejection.
-
-**Return path:** Autolaunch may provide authorized proposal status and a receipt link. Chainagent displays these as Autolaunch records, with freshness and a link to the authoritative view. Receiving a callback must be authenticated and idempotent.
-
-Public research may be embedded directly. Private research requires an explicit, scoped sharing grant with Autolaunch and must not be placed in URL parameters. Revocation blocks subsequent access; already delivered copies follow agreed Autolaunch retention/deletion terms. A private portfolio summary is visible only to its authorized user.
-
-M0 supports snapshot export and a labelled simulated receiver. M1 requires an agreed endpoint/schema and an end-to-end test with Autolaunch. Chainagent does not write directly into Autolaunch’s database.
-
-## 9 Technical foundation
-
-Fork the template into the Chainagent repository, retain upstream tracking and initialize with:
-
-```sh
-scripts/init.sh chainagent Chainagent "Chainagent"
-```
-
-Configure chainagent.ai, site identity, Privy, SIWA audience, database schema and deployment targets. Preserve the template’s shared-library pins and inherited account/agent experience. The reviewed bootstrap is documented in the [template README][s1].
-
-The baseline already declares Phoenix/LiveView, Ash/AshPostgres, Oban/AshOban and shared Regents services. Chainagent adds product resources and policies; it does not require separate research microservices. [Dependency source][s2]
-
-| Area | Implementation requirement |
+| Kind | Lives |
 | --- | --- |
-| Product state | PostgreSQL and Ash actions/policies; one Chainagent research domain, with Markets integration kept separate from graph rules |
-| Pages | Extend ShellLive and RouteCatalog; every page using the account menu remains in the product shell |
-| Visuals | New graph hook/renderer through `createCanvasIsland`; use inherited vgpu and WGSL pins |
-| Background work | Oban for enrichment, bounded summaries and retried handoffs |
-| Live updates | Publish committed changes; LiveView reloads authorized state |
-| Agent interfaces | Update OpenAPI, tool manifest, capabilities, CLI descriptions and public agent documentation together |
+| Subjects, priors, secrets, the agent's full reasoning | With the agent only |
+| Items and Jev labels | The public Lake |
+| Claims, kept items, safe reasons, comments, links | The site, under the chain's and account's access rules |
+| Agent identity, pairing, receipts | The site |
 
-The template pins vgpu/`@vgpu/wgsl` to 0.6.0 and provides the canvas lifecycle wrapper. It does not provide a completed graph editor. Keep lifecycle, reduced-motion handling, fallback and device-loss recovery in that wrapper. [Assets][s3] · [Canvas guidance][s4] · [Shell guidance][s10]
+- The site never asks for the agent's private profile. Its actions accept only named
+  fields: add an item, keep, place, connect, correct.
+- **A kept item's reason is always private to its owner**, even when the item sits on a
+  public chain. Public commentary is written separately and never copied from the
+  reason. The guide for agents says: write a reason you would be content for the site to
+  hold ("Bears on this chain's claim about demand"), never the secret behind it.
+- **Publishing a private chain shows a preview** of exactly what becomes public: claim,
+  items, comments, links.
+- **Notice on every private chain:** "Private to your account. Stored on Chainagent, and
+  readable by the people who run it. Keep secrets with your agent."
+- Private chains never appear in, or add to, public pages, counts, search, the popular
+  Feed or anything sent to Jev.
+- *Default:* a paired agent may place on any of its person's chains. Making a chain
+  public is always the person's own action. An idle agent shows "Last synced"; the site
+  never does the personal pass in its place.
 
-Fetched pages and submitted summaries are untrusted content. Enrichment must use bounded requests, prevent access to private network endpoints, and keep source text out of the instruction/permission path. Private research must not enter public caches or logs.
+## 6 Chains
 
-## 10 Proposed data model
+- **Claim.** One sentence. Changing it makes a new revision. *Built.*
+- **Items on a chain.** Evidence (a Lake item), a Point (the author's own statement, held
+  up by evidence) or another whole Chain, pinned to the revision it was added at, with a
+  marker when a newer one exists. *Built.*
+- **Links.** Led to, supports, contradicts, related. "Led to" is the author's reading of
+  cause, never backward in time; a drawn link is not proof. *Built.*
+- **Dates.** Event date, else published date, else Undated. Never the date it was added.
+  *Built.*
+- **Attachments.** A person attaches their own public chain to another public chain as
+  supporting, disputing or neither. The other chain is never changed and no edit rights
+  pass either way. *Built.*
+- *Default:* an attachment records the claim revision it answered. If that claim changes,
+  the attachment is shown under "Earlier claim" until its author confirms it again, so
+  support for one thesis never becomes support for another.
+- *Default:* a chain's owner may hide an attached chain from their own page's default
+  view. It stays listed under "Hidden" for readers, and the attacher's chain is untouched.
+- A public chain cannot show a private one inside it. Something withdrawn shows as
+  unavailable.
+- **Canvas.** An endless canvas with time down the page, in the look of Sean's reference
+  video; attached chains are layers switched on and off, supporting and disputing told
+  apart by line and shape as well as colour. A plain Timeline carries the same content on
+  phones and without the graphics card. The exact design is decision 20.
 
-| Resource | Essential responsibility |
+## 7 Feed
+
+- **Yours.** What the person's agent kept in the slice, grouped by the public label, each
+  with its origin, private reason, and where it was placed or "Loose". Moving or removing
+  is saved and handed to the agent on its next read. A removed item is not put back unless
+  the person asks.
+- **Everyone's.** Items placed on public chains in the slice, with the chains that used
+  them.
+- *Default ranking:* by the number of different people who placed the item on a public
+  chain in the slice; the number of public chains is shown beside it. One person counts
+  once, however many agents or chains they have. Private placements count for nothing. A
+  chain inside a chain does not multiply counts. The rule is stated on the page: it shows
+  what people built on, not what is true.
+- **Slices.** Hour, day and week, on stated boundaries in UTC, shown in the reader's own
+  time zone.
+- **Agents read the Lake as a stream of changes**: new items, new labels, and the
+  person's corrections, in order, picking up exactly where they left off. Every write is
+  safe to repeat; a write against an out-of-date chain is refused, not merged silently.
+
+## 8 Build
+
+The site is a fork of ash-template, already running locally with sign-in, pairing, and
+all five agent surfaces (web API, browser tools, hosted tools, Claude connector,
+command-line). Every feature reaches all five together.
+
+| Piece | State |
 | --- | --- |
-| **Chain** | Owner, title, mode, authored thesis, visibility, publication state and current revision |
-| **Node** | Evidence or Chain reference; source data; event/publication/observed times; commentary; AI text; attribution |
-| **Edge** | Chain, endpoints and relation |
-| **ChainRevision** | Stable revision identity, accepted graph snapshot, actor, reason and timestamp; access and retention remain enforced |
-| **Contribution** | Proposed changes, accountable person/agent, request ID and review result |
-| **ChainFollow** | Account-to-Chain subscription |
-| **ThemeAsset** | Theme-to-instrument mapping, exposure rationale and evidence references |
-| **ResearchHandoff** | Frozen dependency snapshot, digest, destination, delivery state and Autolaunch references |
+| Chains, items, links, revisions, attachments, plain pages, first graph | Built |
+| Lake items read once, item pages, link search | Built |
+| Streams, Jev labels, Lake page, Everyone's Feed | Being built |
+| Kept items, Yours, corrections, the change stream, the agent skill | Next |
+| Privacy notice, publish preview, earlier-claim rule, hide | Next |
+| Feed and canvas in the chosen design | After decision 20 |
+| Go-live at chainagent.ai | After Sean's look; its own go |
 
-For M0, implement Chain, Node, Edge and a minimal revision/export record. Seed the Markets mapping and omit the contribution-review/follow UI. Existing template resources continue to own accounts and agent identity.
+## 9 Acceptance
 
-## 11 Acceptance criteria
+| Check | Passes when |
+| --- | --- |
+| One Lake | A Stream and an agent bringing the same link make one item with both origins. |
+| Honest states | A failed read or a failed label never shows as Retrieved, Fact or Signal. |
+| Secret boundary | Planted private text never reaches Jev, public pages or logs. |
+| Personal pass | An agent keeps and places items without sending any private profile. |
+| Private stays private | Private claims, reasons and placements are absent from every public page and count; the notice shows. |
+| Steering | Move, remove, approve and undo are saved and reach the agent; a removed item stays removed. |
+| Composition | A chain inside a chain stays pinned and credited; a changed claim does not inherit old support. |
+| Popularity | One person with many agents or chains counts once; private placements add nothing. |
+| Sync | Repeats create no duplicates; late items and late labels are still delivered. |
+| Without graphics | Reading and editing work on a phone and without the graphics card. |
 
-| ID | Milestone | Required behavior |
-| --- | --- | --- |
-| AC1 | M0 | A signed-in user creates a Chain, adds a source and date, connects two nodes and reloads without losing data. |
-| AC2 | M0 | Ordinary evidence cannot be saved without a valid source URL; comments and AI text remain separately attributed. |
-| AC3 | M0 | Same-plane and cross-plane relationships render and are inspectable in both graph and HTML views. |
-| AC4 | M0 | A child Chain expands with attribution; cycles are rejected; a pinned revision remains stable after the child changes. |
-| AC5 | M0 | Two agents paired to one owner add distinct evidence to one Chain; retrying a request produces no duplicate change. |
-| AC6 | M0/M1 | An agent lacking access cannot read or modify private content, including through references, exports or handoffs. |
-| AC7 | M0/M1 | M0 detects conflicting edits and records revisions; M1 exposes correction history and analysis needing review. |
-| AC8 | M1 | Known as of excludes evidence learned later and uses the correct historical revisions. |
-| AC9 | M0 | Graph selection and content survive LiveView patch/reconnect; the HTML path works without WebGPU and at 375-pixel width. |
-| AC10 | M0/M1 | M0 proves stable snapshot export and simulated receiver deduplication; M1 proves retries create only one Autolaunch proposal and later research cannot rewrite it. |
-| AC11 | M1 | Disconnected, rejected, unavailable and stale integration states are visible; none displays a completed transaction. |
-| AC12 | Each release | Applicable template gates pass, and browser checks cover the critical author, reader, agent and handoff journeys. |
+## 10 Options, not chosen
 
-**Initial performance budget:** 50 visible nodes, six dated planes and 100 edges in the demonstration. M1 must keep navigation usable beyond this through filtering and progressive expansion. Establish reference-device timings during implementation rather than treating GPU availability as a guarantee.
-
-## 12 Delivery and success measures
-
-**Day 1:** initialize the fork and prove the vgpu island; implement persistent Chain/node/edge actions and HTML editing; load a seeded example.
-
-**Day 2:** add fixed temporal layout, selection and read-only child expansion; demonstrate two agents paired to one owner; export a frozen Markets handoff to a simulated receiver; verify persistence, permissions and fallback.
-
-**Beta sequence:** contribution review and revisions → public discovery/following → source enrichment and summaries → live/pinned composition → agreed Autolaunch handoff and return status.
-
-Track time to first sourced Chain, weekly returning authors/readers, useful accepted contributions, duplicate/rejection rates, source-inspection activity, and correction latency. Track successful handoffs separately from proposals and completed Autolaunch transactions. Measure cost per useful accepted update, not cards generated.
-
-Before enabling real-money use, Autolaunch must settle its supported instruments, executable routes, customer eligibility and applicable advice/management obligations. These are launch dependencies for financial features; general Chainagent research can ship independently.
-
-## Sources and implementation baseline
-
-Template reviewed at commit **ae3577f10967f268dd4080520ff9a1cba7ead18c** on 13 November 2026. Repository facts below describe that baseline; the Chainagent features above are requirements to implement.
-
-- [Template bootstrap and structure][s1]
-- [Backend dependencies][s2]
-- [Frontend dependencies][s3]
-- [vgpu island integration][s4]
-- [Signed agent access][s5]
-- [Agent capability parity][s6]
-- [Base Tokenized Stocks API][s7]
-- [Base trading integration][s8]
-- [Base tokenized-stock accounting and eligibility][s9]
-- [Template frontend and shell conventions][s10]
-- [FCA guidance on automated advice and management][s11], an example of jurisdiction-specific requirements to assess for financial launch
-
-[s1]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/README.md
-[s2]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/platform/mix.exs
-[s3]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/platform/package.json
-[s4]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/skills/vgpu-island/SKILL.md
-[s5]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/platform/lib/ash_template_web/plugs/agent_wallet.ex
-[s6]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/platform/lib/ash_template_web/capabilities.ex
-[s7]: https://docs.base.org/sdks/tokenized-stocks/overview
-[s8]: https://docs.base.org/build-on-base/integrate-defi/integrate-trading
-[s9]: https://docs.base.org/build-on-base/integrate-defi/list-tokenized-stocks
-[s10]: https://github.com/regents-ai/ash-template/blob/ae3577f10967f268dd4080520ff9a1cba7ead18c/skills/ash-frontend/SKILL.md
-[s11]: https://www.fca.org.uk/firms/innovation/innovation-pathways/automated-advice-rules-guidance
-
+Each needs its own decision and none is built by a side door: Personal Jev (the agent's
+own labels) · Label disputes (asking for a label to be looked at again, or a chain
+arguing a label) · Signal record · Predictions · Prediction-market prices and overlays ·
+Known as of · Subject pages · Editions · Embeds and cards · Markets and the Autolaunch
+handoff · Paid private chains · Per-chain agent permissions · Re-reading changed
+articles.

@@ -1,0 +1,1337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Side River</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ground:#f6f6f7; --surface:#ffffff; --ink:#15161a; --ink2:#666a73; --ink3:#a2a6ae; --hair:#e3e4e9; --plane:#dfe0e5; --sunk:#eeeef1;
+  --shadow:0 1px 2px rgba(18,20,28,.05), 0 6px 20px rgba(18,20,28,.07);
+  --tintL:.945; --tintC:.034; --textL:.42; --textC:.135; --lineL:.68; --lineC:.125; --solidL:.62; --solidC:.165;
+  --cm:1; --accent:oklch(.55 .16 258); --swon:#15161a;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-io:cubic-bezier(.77,0,.175,1); --ease-sheet:cubic-bezier(.32,.72,0,1);
+  --bar:64px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#17181b; --surface:#1f2125; --ink:#f1f2f4; --ink2:#9da1aa; --ink3:#62666e; --hair:#2d2f35; --plane:#2a2c32; --sunk:#121316;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.4);
+    --tintL:.3; --tintC:.06; --textL:.87; --textC:.085; --lineL:.6; --lineC:.125; --solidL:.72; --solidC:.145;
+    --accent:oklch(.74 .13 258); --swon:#8e929b;
+  }
+}
+/* One hue per chain: a soft fill, darker words of the same hue, a hairline and a strong mark. */
+.hue{
+  --tint:oklch(var(--tintL) calc(var(--tintC)*var(--cm)) var(--h));
+  --text:oklch(var(--textL) calc(var(--textC)*var(--cm)) var(--h));
+  --line:oklch(var(--lineL) calc(var(--lineC)*var(--cm)) var(--h));
+  --solid:oklch(var(--solidL) calc(var(--solidC)*var(--cm)) var(--h));
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font:13px/1.4 var(--font);overflow:hidden;overscroll-behavior:none;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;touch-action:manipulation}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+button{cursor:pointer;text-align:left}
+h1,h2,h3,h4,p{margin:0}
+[hidden]{display:none !important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.gl{width:14px;height:14px;flex:none;display:block}
+.cap{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink3)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---- top bar ---- */
+.bar{position:fixed;z-index:20;top:0;left:0;right:0;height:var(--bar);display:flex;align-items:center;gap:14px;padding:0 20px;pointer-events:none}
+.bar::before{content:"";position:absolute;inset:0 0 -22px;background:linear-gradient(var(--ground) 70%, transparent);z-index:-1}
+.bar>*{pointer-events:auto}
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 9px;border-radius:9px;background:var(--surface);box-shadow:0 0 0 1px var(--hair), 0 1px 2px rgba(18,20,28,.05);color:var(--ink);font-weight:550;text-decoration:none;white-space:nowrap;transition:transform .16s var(--ease-out)}
+.chip:active{transform:scale(.97)}
+.chip svg{width:12px;height:12px;flex:none}
+.heading{min-width:0;flex:1 1 auto}
+.heading h1{font-size:15.5px;line-height:1.3;font-weight:620;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heading p{margin-top:1px;color:var(--ink2);display:flex;gap:0 12px;font-size:12.5px;white-space:nowrap;overflow:hidden}
+.seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--sunk)}
+.seg button{padding:5px 12px;border-radius:7px;color:var(--ink2);font-size:13px;font-weight:540;white-space:nowrap;transition:transform .14s var(--ease-out), background .14s ease, color .14s ease}
+.seg button:active{transform:scale(.97)}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--hair), 0 1px 2px rgba(18,20,28,.06)}
+.agent{gap:8px;padding:0 11px}
+.agent i{width:7px;height:7px;border-radius:50%;background:oklch(.68 .16 150);box-shadow:0 0 0 3px oklch(.68 .16 150 / .18)}
+.agent.away i{background:var(--ink3);box-shadow:none}
+.agent small{font-size:12px;font-weight:450;color:var(--ink2)}
+
+/* ---- cards, rows, switches ---- */
+.card{background:var(--surface);border-radius:14px;box-shadow:0 0 0 1px var(--hair), var(--shadow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 11px;border-radius:8px;font-weight:560;font-size:12.5px;white-space:nowrap;background:var(--sunk);color:var(--ink);transition:transform .14s var(--ease-out), background .14s ease}
+.btn:active{transform:scale(.96)}
+.btn.go{background:var(--ink);color:var(--surface)}
+.btn.hue.go{background:var(--solid);color:#fff}
+.btn.quiet{background:none;color:var(--ink2)}
+@media (prefers-color-scheme: dark){ .btn.hue.go{color:#111} }
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:5px 10px;border-radius:9px;transition:background .12s ease}
+.row .g{flex:none;width:16px;height:16px;color:var(--solid, var(--ink2));display:grid;place-items:center}
+.row .g .gl{width:16px;height:16px}
+.row .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.row .tx b{font-weight:560;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tx i{font-style:normal;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tx i.wrap{white-space:normal}
+.row .st{font-size:12px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sw{flex:none;width:28px;height:16px;border-radius:8px;background:var(--plane);position:relative;transition:background .16s ease}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s var(--ease-out)}
+[aria-checked="true"]>.sw{background:var(--solid, var(--swon))}
+[aria-checked="true"]>.sw::after{transform:translateX(12px)}
+[aria-checked="false"] .tx b{color:var(--ink2)}
+[aria-checked="false"] .g{opacity:.45}
+.row.sub{padding-left:30px;position:relative}
+.row.sub::before{content:"";position:absolute;left:18px;top:4px;height:16px;width:8px;border-left:1px solid var(--hair);border-bottom:1px solid var(--hair);border-bottom-left-radius:6px}
+.grp-t{display:flex;justify-content:space-between;align-items:baseline;margin:10px 10px 2px}
+.grp-t span+span{letter-spacing:0;text-transform:none;font-weight:450;font-size:12px;color:var(--ink2)}
+@media (hover:hover) and (pointer:fine){
+  button.row:hover{background:var(--ground)} .seg button:hover{color:var(--ink)} .btn:hover{background:var(--plane)} .btn.go:hover{background:var(--ink);opacity:.88} .btn.hue.go:hover{background:var(--solid)}
+}
+
+/* ---- side panel ---- */
+.panel{position:fixed;z-index:12;top:calc(var(--bar) + 12px);right:16px;width:272px;max-height:calc(100% - var(--bar) - 28px);overflow:auto;overscroll-behavior:contain;padding:6px;scrollbar-width:thin}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 10px;min-height:36px}
+.panel-h h2{font-size:13px;font-weight:620;display:flex;align-items:baseline;gap:8px;min-width:0}
+.panel-h h2 small{font-weight:450;color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums}
+.panel-h .chev{display:none}
+.panel .note{margin:6px 4px 2px;padding:10px 8px 6px;border-top:1px solid var(--hair);color:var(--ink2);font-size:12px;line-height:1.45}
+.xb{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--ink3);flex:none}
+.xb svg{width:12px;height:12px}
+
+/* ---- canvas ---- */
+.stage{position:fixed;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;overflow:hidden}
+.stage.dragging{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.world.glide{transition:transform .52s var(--ease-io)}
+.lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.when{position:absolute;transform:translateY(-50%);font-size:11.5px;font-weight:500;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.plane-l{stroke:var(--plane);stroke-width:1;stroke-dasharray:3 5}
+.tools{position:fixed;z-index:12;left:16px;bottom:16px;display:flex;align-items:center;padding:3px;gap:1px}
+.tools button{min-width:32px;height:32px;padding:0 9px;border-radius:9px;display:grid;place-items:center;color:var(--ink2);font-weight:560;transition:transform .14s var(--ease-out), background .12s ease}
+.tools button:active{transform:scale(.95)}
+.tools button:disabled{opacity:.35;cursor:default}
+.tools svg{width:14px;height:14px}
+.tools .sep{width:1px;height:18px;background:var(--hair);margin:0 4px}
+.tools .now{min-width:92px;text-align:center;font-weight:560;color:var(--ink);padding:0 4px;font-variant-numeric:tabular-nums}
+@media (hover:hover) and (pointer:fine){ .tools button:not(:disabled):hover{background:var(--ground);color:var(--ink)} }
+
+/* headings that stay put above their columns while the canvas moves under them */
+.heads{position:fixed;z-index:11;top:var(--bar);left:0;right:0;height:0;pointer-events:none}
+.heads::before{content:"";position:absolute;left:0;right:0;top:-10px;height:112px;background:linear-gradient(var(--ground) 80%, transparent)}
+.colhead{position:absolute;top:2px;pointer-events:auto;display:flex;flex-direction:column;gap:2px;padding:7px 10px 8px;border-radius:11px;min-width:0;transition:background .14s ease, box-shadow .14s ease}
+.colhead b{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:620;letter-spacing:-.008em;color:var(--text, var(--ink));white-space:nowrap}
+.colhead b .gl{width:12px;height:12px;color:var(--solid, var(--ink2))}
+.colhead span{font-size:12px;color:var(--ink2);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.colhead.narrow span{display:none}
+.colhead[aria-pressed="true"]{background:var(--surface);box-shadow:0 0 0 1px var(--hair), 0 2px 8px rgba(18,20,28,.06)}
+@media (hover:hover) and (pointer:fine){ button.colhead:hover{background:var(--surface);box-shadow:0 0 0 1px var(--hair)} }
+
+/* ---- a node on a chain. Colour says which chain; the mark and the outline say which kind. ---- */
+.pill{position:absolute;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 7px;border-radius:8px;background:var(--tint);color:var(--text);font-size:12.5px;font-weight:520;letter-spacing:-.003em;white-space:nowrap;transform:translateY(-50%);cursor:pointer;transition:opacity .18s ease, box-shadow .15s ease}
+.pill.ctr{transform:translate(-50%,-50%)}
+.pill .gl{width:12px;height:12px}
+.pill.k-hype{background:var(--ground);outline:1.25px dashed var(--line);outline-offset:-1.25px}
+.pill.k-point{background:var(--surface);box-shadow:inset 0 0 0 1.25px var(--line);padding-left:10px}
+.pill.k-chain{background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair), 0 1px 2px rgba(18,20,28,.05);color:var(--ink)}
+.pill.k-chain .gl{color:var(--solid)}
+/* held for her, or not on any chain: still a plain white chip */
+.pill.plain{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair), 0 1px 2px rgba(18,20,28,.05);outline:0}
+.pill.plain .gl{color:var(--ink2)}
+.pill.plain.k-hype{box-shadow:none;outline:1.25px dashed var(--ink3);outline-offset:-1.25px}
+.pill.sel,.pill:focus-visible{box-shadow:0 0 0 1.5px var(--surface), 0 0 0 3px var(--solid, var(--ink2));outline:0}
+.pill .also{width:7px;height:7px;border-radius:50%;background:var(--solid);margin-left:2px}
+.pill .also.wait{background:none;box-shadow:inset 0 0 0 1.5px var(--solid)}
+.bear{display:inline-flex;align-items:center;gap:2px;margin-left:4px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.bear .gl{width:11px;height:11px}
+.spine{fill:none;stroke:var(--line);stroke-opacity:.5;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.spine.thin{stroke-width:1.25}
+.link{fill:none;stroke:var(--line);stroke-width:1.25;stroke-linecap:round}
+.link.r-contradicts{stroke-dasharray:4 3.5}
+.link.r-related{stroke-dasharray:.5 4.5;stroke-width:1.6}
+.link.wait{opacity:.5}
+.end{fill:var(--line);stroke:none}
+.end.x{fill:none;stroke:var(--line);stroke-width:1.5;stroke-linecap:round}
+.station{fill:var(--surface);stroke:var(--line);stroke-width:1.6}
+.focusing .pill:not(.lit),.focusing .dimmable:not(.lit){opacity:.22}
+.dimmable{transition:opacity .18s ease}
+
+/* things arrive one after another */
+.enter{transition:opacity .34s ease, translate .5s var(--ease-out);transition-delay:calc(var(--i,0)*28ms)}
+.fresh .enter{opacity:0;translate:0 6px}
+.draw{transition:opacity .4s ease;transition-delay:calc(var(--i,0)*28ms + 160ms)}
+.fresh .draw{opacity:0}
+
+/* ---- an item in the feed ---- */
+.kind{display:inline-flex;align-items:center;gap:5px;font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink2)}
+.kind .gl{width:12px;height:12px;color:var(--ink)}
+.item{display:block;width:100%;padding:12px 14px 12px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--hair), 0 1px 2px rgba(18,20,28,.04);cursor:pointer;transition:transform .16s var(--ease-out), box-shadow .16s ease}
+.item:active{transform:scale(.99)}
+.item.k-hype{box-shadow:none;outline:1.25px dashed var(--ink3);outline-offset:-1.25px}
+.item .it-top{display:flex;align-items:center;gap:8px}
+.item .it-at{margin-left:auto;color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums}
+.item .it-t{display:block;margin-top:6px;font-size:14.5px;line-height:1.3;font-weight:600;letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
+.item .it-m{display:block;margin-top:2px;color:var(--ink3);font-size:12px}
+.item .it-w{display:block;margin-top:7px;color:var(--ink2);font-size:13px;line-height:1.4}
+.marks{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;align-items:center}
+.mark{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:540;white-space:nowrap;background:var(--tint);color:var(--text)}
+.mark.wait{background:none;box-shadow:inset 0 0 0 1px var(--line);border-radius:7px}
+.mark.none{background:var(--sunk);color:var(--ink2)}
+.mark small{font-size:11.5px;font-weight:450;opacity:.8}
+.mark .place{margin:0 -5px 0 2px;height:18px;padding:0 6px;border-radius:5px;background:var(--solid);color:#fff;font-size:11.5px;font-weight:600}
+@media (prefers-color-scheme: dark){ .mark .place{color:#111} }
+@media (hover:hover) and (pointer:fine){ .item:hover{box-shadow:0 0 0 1px var(--ink3), 0 4px 14px rgba(18,20,28,.06)} .item.k-hype:hover{outline-color:var(--ink2)} }
+
+/* how many arrived, how few survived */
+.funnel{display:flex;align-items:center;gap:10px;color:var(--ink2);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.funnel b{font-weight:600;color:var(--ink)}
+.kinds{display:flex;gap:14px;flex-wrap:wrap}
+.kinds .kind{gap:5px;color:var(--ink2)}
+.kinds .kind b{color:var(--ink);font-size:12px;letter-spacing:0}
+.funnel .fbar{flex:0 0 84px;height:6px;border-radius:3px;display:flex;gap:1.5px;overflow:hidden}
+.funnel .fbar i{display:block;height:100%}
+.funnel .fbar .f-rep{background:repeating-linear-gradient(135deg, var(--ink3) 0 1.5px, transparent 1.5px 4px)}
+.funnel .fbar .f-off{background:var(--plane)}
+.funnel .fbar .f-kept{background:var(--ink);min-width:3px}
+
+/* ---- inspector ---- */
+.pop{position:fixed;z-index:30;left:0;top:0;width:320px;padding:12px 6px 6px;opacity:0;transform:scale(.97);pointer-events:none;transition:opacity .13s ease, transform .16s var(--ease-out);max-height:calc(100% - 96px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.pop.show{opacity:1;transform:none;pointer-events:auto}
+.ins-h{display:flex;align-items:center;gap:8px;padding:0 4px 0 8px;color:var(--ink2);font-size:12px;min-height:24px}
+.ins-h .sp{flex:1}
+.ins-h .tagk{display:inline-flex;align-items:center;gap:5px;font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--text, var(--ink));background:var(--tint, var(--sunk));padding:3px 7px 3px 6px;border-radius:6px}
+.ins-h .tagk .gl{width:11px;height:11px}
+.ins-t{padding:8px 8px 0;font-size:15.5px;line-height:1.3;font-weight:620;letter-spacing:-.01em;text-wrap:balance}
+.ins-s{padding:2px 8px 0;color:var(--ink2);font-size:12.5px}
+.ins-f{display:grid;grid-template-columns:58px 1fr;gap:4px 10px;padding:10px 8px 2px;font-size:12.5px;line-height:1.4}
+.ins-f dt{color:var(--ink3);font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;padding-top:2px}
+.ins-f dd{margin:0;color:var(--ink)}
+.ins-f dd em{display:block;font-style:normal;color:var(--ink2);margin-top:2px}
+.ins-f dd em b{font-weight:650;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);margin-right:6px}
+.ins-b{margin-top:10px;border-top:1px solid var(--hair);padding-top:2px}
+.ins-b .grp-t{margin-top:8px}
+.ins-b .row{align-items:flex-start;padding-top:7px;padding-bottom:7px;min-height:0}
+.ins-b .row .g{margin-top:1px}
+.ins-b .row .acts{display:flex;gap:4px;flex:none}
+.ins-b .none{padding:6px 10px 10px;color:var(--ink2);font-size:12.5px;line-height:1.45}
+.ins-list{margin:0;padding:2px 10px 8px;list-style:none;color:var(--ink2);font-size:12.5px}
+.ins-list li{display:flex;gap:8px;align-items:center;padding:3px 0}
+.ins-list li .gl{width:11px;height:11px;color:var(--ink2)}
+.ins-list li span{margin-left:auto;color:var(--ink3);font-variant-numeric:tabular-nums}
+.keyline{display:flex;align-items:center;gap:10px;padding:5px 10px;font-size:12.5px;color:var(--ink)}
+.keyline svg.gl{color:var(--ink)} .keyline svg.ln{width:34px;height:10px;flex:none;color:var(--ink2)}
+.keyline span{color:var(--ink2);margin-left:auto;font-size:12px}
+.flying{position:fixed !important;z-index:60;margin:0 !important;pointer-events:none;transform-origin:0 50%;translate:none !important}
+[data-drag],.placing{user-select:none;-webkit-user-select:none}
+.dragghost{background:var(--surface);position:fixed;z-index:60;pointer-events:none;opacity:1 !important;box-shadow:0 0 0 1px var(--hair), 0 10px 30px rgba(18,20,28,.18) !important;transform:translate(-50%,-50%) scale(1.02) !important;max-width:300px}
+.drop-on{box-shadow:0 0 0 2px var(--solid, var(--accent)) !important}
+/* a chain's whole column takes a drop while something is being carried */
+.dropcol{position:absolute;border-radius:14px;background:var(--tint);opacity:0;pointer-events:none;transition:opacity .16s ease}
+.placing .dropcol{opacity:.4;pointer-events:auto}
+.dropcol.drop-on{opacity:.9}
+.link.r-led_to{stroke-width:3.5;stroke-opacity:.5}
+
+/* ---- pages that scroll (steer, and any feed that is a page) ---- */
+.view{position:fixed;inset:0;overflow:auto;overscroll-behavior:contain;padding:calc(var(--bar) + 20px) 20px 40px}
+.steer-in{max-width:1040px;margin:0 auto}
+.steer-in>header h2{font-size:22px;letter-spacing:-.018em;font-weight:640}
+.steer-in>header p{margin-top:6px;color:var(--ink2);font-size:14px;line-height:1.5;max-width:62ch}
+.zones{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.15fr) auto minmax(0,1.05fr);gap:0 20px;margin-top:28px;align-items:start}
+.zone h3{font-size:15.5px;font-weight:630;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.zone .who{color:var(--ink2);font-size:13px;margin-top:3px;min-height:36px;line-height:1.4}
+.zone .box{margin-top:12px;padding:6px}
+.zone .box h4{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink3);margin:10px 10px 6px}
+.zone .box h4:first-child{margin-top:8px}
+.zone .hint{margin:2px 10px 10px;color:var(--ink2);font-size:12.5px;line-height:1.45}
+.topics{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 4px}
+.topic{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 4px 0 10px;border-radius:8px;background:var(--sunk);font-weight:540}
+.topic .dots{display:inline-flex;gap:3px}
+.topic .dots i{width:7px;height:7px;border-radius:50%;background:var(--solid)}
+.topic button{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--ink3)}
+.topic button svg{width:9px;height:9px}
+.add{display:flex;gap:6px;padding:6px 8px 8px}
+.add input{flex:1;min-width:0;height:32px;padding:0 10px;border-radius:8px;background:var(--ground);box-shadow:inset 0 0 0 1px var(--hair);font-size:16px}
+@media (min-width:700px){ .add input{font-size:13px} }
+.add input::placeholder{color:var(--ink3)}
+.add input:focus{outline:2px solid var(--accent);outline-offset:0}
+/* the line between what the site holds and what only the agent holds */
+.wall{align-self:stretch;width:1px;position:relative;margin:0 4px}
+.wall::before{content:"";position:absolute;inset:0;width:0;border-left:1.5px dashed var(--ink3)}
+.zone.z-agent .box{background:none;box-shadow:none;outline:1.25px dashed var(--ink3);outline-offset:-1px;border-radius:14px}
+.prior{display:flex;gap:10px;padding:8px 10px;font-size:13px;line-height:1.45}
+.prior::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--ink3);margin-top:7px}
+.truth{margin:12px 2px 0;color:var(--ink2);font-size:12.5px;line-height:1.5}
+.away-note{padding:18px 12px 20px;color:var(--ink2);font-size:13px;line-height:1.5}
+
+/* ---- phone ---- */
+.tabbar{display:none}
+@media (max-width:699px){
+  :root{--bar:52px}
+  .bar{padding:0 12px;gap:10px}
+  .bar .chip.home{padding:0;width:30px;justify-content:center}
+  .bar .chip.home span,.bar .seg,.agent small{display:none}
+  .heading h1{font-size:14.5px}
+  .heading p{font-size:12px}
+  .tabbar{display:flex;position:fixed;z-index:25;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--ground);box-shadow:0 -1px 0 var(--hair)}
+  .tabbar .seg{flex:1}
+  .tabbar .seg button{flex:1;text-align:center;padding:8px 6px;min-height:36px}
+  .panel{top:auto;right:8px;left:8px;bottom:calc(64px + env(safe-area-inset-bottom));width:auto;max-height:58%;transform:translateY(calc(100% - 48px));transition:transform .42s var(--ease-sheet)}
+  .panel.open{transform:none}
+  .panel:not(.open){overflow:hidden}
+  .panel-h{min-height:36px;cursor:pointer}
+  .panel-h .chev{display:block;width:14px;height:14px;color:var(--ink3);transition:transform .25s var(--ease-out)}
+  .panel.open .chev{transform:rotate(180deg)}
+  .tools{left:8px;right:auto;top:calc(var(--bar) + 6px);bottom:auto}
+  .tools button{min-width:38px;height:38px}
+  .tools .zoom{display:none}
+  .heads{top:calc(var(--bar) + 50px)}
+  .heads::before{top:-60px;height:140px}
+  .pop{left:8px !important;right:8px;top:auto !important;bottom:calc(64px + env(safe-area-inset-bottom));width:auto;max-height:62%;transform:translateY(10px)}
+  .view{padding:calc(var(--bar) + 12px) 14px calc(84px + env(safe-area-inset-bottom))}
+  .zones{grid-template-columns:minmax(0,1fr);gap:22px 0}
+  .zone .who{min-height:0}
+  .wall{width:auto;height:1px;margin:2px 0}
+  .wall::before{width:auto;height:0;border-left:0;border-top:1.5px dashed var(--ink3)}
+  .steer-in>header h2{font-size:20px}
+}
+@media (prefers-reduced-motion: reduce){
+  .enter,.draw{transition-duration:.01s !important;transition-delay:0s !important}
+  .fresh .enter{translate:none}
+  .world.glide,.pop,.panel,.sw::after{transition-duration:.01s !important}
+  .pop{transform:none}
+}
+/* Side River */
+/* The feed runs down the left as a river of days. Her chains stand beside it on the same days, so an item and its
+   place on a chain are always level: placing is one move sideways. A chain that is opened shows the public chains
+   attached to it as strands along its Spine. */
+.c1 .when{text-align:right}
+.c1 .when.wk{font-size:12px;color:var(--ink2)}
+.c1 .when.wk b{font-weight:620}
+.c1 .when.now{color:var(--ink)}
+.bed{position:absolute;border-radius:16px;background:var(--surface);opacity:.6;pointer-events:none}
+.dayhead{position:absolute;transform:translateY(-50%);padding:0 10px;display:flex;align-items:center}
+.dayhead .funnel{flex:1;justify-content:space-between}
+.dayhead .funnel .fbar{flex:1 1 auto}
+
+.rv{position:absolute;height:50px;transform:translateY(-50%);padding:6px 30px 6px 10px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:1px;transition:opacity .18s ease, background .14s ease, box-shadow .14s ease}
+.rv.k-hype{outline:1.25px dashed var(--ink3);outline-offset:-3px}
+.rv-1{display:flex;align-items:center;gap:7px;min-width:0}
+.rv-1 .gl{width:12px;height:12px}
+.rv-1 b{flex:0 1 auto;min-width:0;font-size:13px;font-weight:580;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-1 i{flex:0 1000 auto;min-width:34px;margin-left:auto;font-style:normal;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:118px}
+.rv-2{padding-left:19px;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-d{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.rv-d i{width:8px;height:8px;border-radius:50%;background:var(--solid)}
+.rv-d i.wait{background:none;box-shadow:inset 0 0 0 1.6px var(--solid)}
+.rv-d em{font-style:normal;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:650;color:var(--ink3);writing-mode:vertical-rl}
+.rv.sel,.rv.lifted{background:var(--surface);box-shadow:0 0 0 1px var(--hair), 0 4px 14px rgba(18,20,28,.07)}
+.rv.lifted{opacity:.45}
+@media (hover:hover) and (pointer:fine){ .rv:hover{background:var(--surface);box-shadow:0 0 0 1px var(--hair)} }
+.focusing .rv:not(.lit){opacity:.3}
+
+.rline{fill:none;stroke:var(--line);stroke-width:1.25;stroke-linecap:round;opacity:.75}
+.rline.wait{stroke-dasharray:1.5 4.5;opacity:.7}
+.world[data-open] [data-col]{opacity:.16}
+.world[data-open="ps"] [data-col="ps"],.world[data-open="rc"] [data-col="rc"],.world[data-open="ss"] [data-col="ss"]{opacity:1}
+.world[data-open] .rline.wait[data-col]{opacity:.16}
+.world[data-open="ps"] .rline.wait[data-col="ps"],.world[data-open="rc"] .rline.wait[data-col="rc"],.world[data-open="ss"] .rline.wait[data-col="ss"]{opacity:.7}
+.no-river .bed,.no-river .rv,.no-river .rline,.no-river .dayhead{display:none}
+
+/* attached chains as strands beside the Spine: solid supports, broken disputes, dotted neither */
+.strand{fill:none;stroke:var(--solid);stroke-width:2.4;stroke-linecap:round}
+.strand.s-disputes{stroke-dasharray:5 4.5;stroke-linecap:butt}
+.strand.s-neither{stroke-dasharray:.5 5}
+.twig{fill:none;stroke:var(--solid);stroke-width:1.2;opacity:.75}
+.twig.s-disputes{stroke-dasharray:3 3}
+.twig.s-neither{stroke-dasharray:.5 4;stroke-linecap:round}
+.bead{fill:var(--solid);stroke:var(--ground);stroke-width:1.5}
+.bead.s-disputes,.bead.s-neither{fill:var(--ground);stroke:var(--solid);stroke-width:2}
+.strand-hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.strand-g{animation:rise .36s var(--ease-out) both;animation-delay:calc(var(--i,0)*30ms)}
+@keyframes rise{from{opacity:0}to{opacity:1}}
+
+/* the river as a page, on a phone */
+.feedlist{display:none}
+.slice h2{font-size:20px;font-weight:640;letter-spacing:-.018em}
+.slice .funnel{margin-top:8px}
+.slice .kinds{margin-top:10px}
+.cards{display:grid;gap:10px;margin-top:16px}
+.c1[data-view="steer"] .stage,.c1[data-view="steer"] .heads,.c1[data-view="steer"] .tools,.c1[data-view="steer"] .panel{display:none}
+@media (max-width:699px){
+  .c1[data-view="river"] .stage,.c1[data-view="river"] .heads,.c1[data-view="river"] .panel,.c1[data-view="river"] .tools .fitb{display:none}
+  .c1[data-view="river"] .feedlist{display:block;padding-top:calc(var(--bar) + 62px)}
+}
+@media (prefers-reduced-motion: reduce){ .strand-g{animation:none} }
+</style>
+</head>
+<body class="c1">
+<script>
+/* One sample, shared by all three concepts: one week of Mara Ellison's feed, her three chains,
+   and the public chains other people attached to one of them. Today is Tuesday 9 December 2025. */
+const ME = {name: 'Mara Ellison', feeds: 63};
+
+/* The lake, one slice a day. arrived = repeats + off topic + kept. */
+const DAYS = [
+  {on: '2025-12-03', arrived: 71, repeats: 24, kept: 4},
+  {on: '2025-12-04', arrived: 64, repeats: 19, kept: 4},
+  {on: '2025-12-05', arrived: 83, repeats: 31, kept: 5},
+  {on: '2025-12-06', arrived: 38, repeats: 9,  kept: 2},
+  {on: '2025-12-07', arrived: 29, repeats: 6,  kept: 2},
+  {on: '2025-12-08', arrived: 77, repeats: 26, kept: 5},
+  {on: '2025-12-09', arrived: 96, repeats: 37, kept: 8}
+];
+
+const KINDS = {hype: 'Hype', fact: 'Fact', signal: 'Signal', point: 'Point', chain: 'Chain'};
+const FORMS = {story: 'Story', data: 'Data', market: 'Market', post: 'Post', filing: 'Filing'};
+const RELS = {led_to: 'Led to', supports: 'Supports', contradicts: 'Contradicts', related: 'Related'};
+
+/* Her own chains as they stood before this week. Each argues for one sentence. */
+const CHAINS = [
+  { id: 'ps', title: 'Port strike', hue: 258, open: true, topic: 'Ports and prices',
+    claim: 'The port strike caused the December price rise.',
+    nodes: [
+      {id: 'n1',  kind: 'fact',   on: '2025-10-14', spine: true, label: 'Contract talks collapse',   source: 'Harbor Workers Union statement'},
+      {id: 'n2',  kind: 'fact',   on: '2025-10-21', spine: true, label: 'Dockworkers walk out',      source: 'Port Authority notice'},
+      {id: 'n3',  kind: 'fact',   on: '2025-10-21',              label: 'Port gates closed',         source: 'Terminal operator bulletin'},
+      {id: 'n4',  kind: 'fact',   on: '2025-10-28', spine: true, label: 'Ships queue offshore',      source: 'Coast Guard anchorage log'},
+      {id: 'n5',  kind: 'chain',  on: '2025-11-04', spine: true, label: 'Freight rates double',      source: 'Freight rates · Sofia Marchetti · 6 nodes'},
+      {id: 'n6',  kind: 'fact',   on: '2025-11-04',              label: 'Rail diversions fall short', source: 'Rail freight weekly'},
+      {id: 'n7',  kind: 'fact',   on: '2025-11-11', spine: true, label: 'Importers pay surcharges',  source: 'Importers Association survey'},
+      {id: 'n8',  kind: 'point',  on: '2025-11-18', spine: true, label: 'Retailers pass costs on',   source: 'Held up by two pieces of evidence'},
+      {id: 'n9',  kind: 'signal', on: '2025-11-18',              label: 'Grocers warn of rises',     source: 'Grocers Federation letter'},
+      {id: 'n10', kind: 'fact',   on: '2025-11-25',              label: 'Fuel costs eased',          source: 'Energy price bulletin'}
+    ],
+    links: [
+      {from: 'n1', to: 'n2', rel: 'led_to'}, {from: 'n2', to: 'n4', rel: 'led_to'}, {from: 'n4', to: 'n5', rel: 'led_to'},
+      {from: 'n5', to: 'n7', rel: 'led_to'}, {from: 'n7', to: 'n8', rel: 'led_to'},
+      {from: 'n3', to: 'n2', rel: 'supports'}, {from: 'n6', to: 'n5', rel: 'supports'},
+      {from: 'n9', to: 'n8', rel: 'supports'}, {from: 'n10', to: 'n8', rel: 'contradicts'}
+    ] },
+  { id: 'rc', title: 'Rate cut', hue: 150, open: false, topic: 'Interest rates',
+    claim: 'The central bank will cut rates in January.',
+    nodes: [
+      {id: 'r1', kind: 'fact',   on: '2025-11-19', spine: true, label: 'Governor signals patience', source: 'Central bank speech'},
+      {id: 'r2', kind: 'fact',   on: '2025-11-26', spine: true, label: 'Jobless rate rises to 4.6%', source: 'Labour force survey'},
+      {id: 'r3', kind: 'signal', on: '2025-12-02',              label: 'Bond yields slide',          source: 'Government bond market'}
+    ],
+    links: [{from: 'r1', to: 'r2', rel: 'led_to'}, {from: 'r3', to: 'r2', rel: 'supports'}] },
+  { id: 'ss', title: 'Solid state', hue: 305, open: false, topic: 'Batteries',
+    claim: 'Solid-state cells will not reach cars before 2028.',
+    nodes: [
+      {id: 'b1', kind: 'fact', on: '2025-11-12', spine: true, label: 'Pilot line opens',            source: 'Cell maker press notice'},
+      {id: 'b2', kind: 'fact', on: '2025-11-24', spine: true, label: 'Carmaker moves launch to 2028', source: 'Carmaker investor day'}
+    ],
+    links: [{from: 'b1', to: 'b2', rel: 'led_to'}] }
+];
+
+/* What her agent kept from the lake this week. fits says which chains an item bears on, how, and on which node;
+   by: 'agent' means the agent placed it on its own, no by means it is held for her. No fits: it fits no chain yet. */
+const ITEMS = [
+  {id: 'i01', on: '2025-12-03', at: '07:10', kind: 'fact',   form: 'filing', source: 'Port Authority',      title: 'Port reopens after deal',
+   why: 'Ends the walkout your chain begins with.', more: 6,
+   fits: [{chain: 'ps', rel: 'related', to: 'n2', by: 'agent'}]},
+  {id: 'i02', on: '2025-12-03', at: '09:40', kind: 'signal', form: 'market', source: 'Prediction market',   title: 'January cut odds 41% → 47%',
+   why: 'First close above 45% since October.',
+   fits: [{chain: 'rc', rel: 'supports', to: 'r2', by: 'agent'}]},
+  {id: 'i03', on: '2025-12-03', at: '13:05', kind: 'hype',   form: 'post',   source: 'Startup founder',     title: '‘In cars next year’',
+   why: 'No production figure stands behind the claim.', more: 11,
+   fits: [{chain: 'ss', rel: 'contradicts', to: 'b2'}]},
+  {id: 'i04', on: '2025-12-03', at: '15:30', kind: 'fact',   form: 'data',   source: 'Statistics office',   title: 'Factory orders fall 1.4%',
+   why: 'Weak demand favours a cut, though the bank rarely cites orders.',
+   fits: [{chain: 'rc', rel: 'supports', to: 'r2'}]},
+
+  {id: 'i05', on: '2025-12-04', at: '08:00', kind: 'fact',   form: 'filing', source: 'Cell maker filing',   title: 'Pilot yield at 31%',
+   why: 'Far below the 90% a car line needs.',
+   fits: [{chain: 'ss', rel: 'led_to', to: 'b2', by: 'agent'}]},
+  {id: 'i06', on: '2025-12-04', at: '10:15', kind: 'signal', form: 'data',   source: 'Container rate index', title: 'Spot freight down 12%',
+   why: 'Rates fall as the queue clears, as your chain would expect.',
+   fits: [{chain: 'ps', rel: 'supports', to: 'n5', by: 'agent'}, {chain: 'rc', rel: 'supports', to: 'r2'}]},
+  {id: 'i07', on: '2025-12-04', at: '12:20', kind: 'hype',   form: 'story',  source: 'Finance newsletter',  title: '‘A cut is a done deal’',
+   why: 'Opinion with no new data; widely forwarded.', more: 8,
+   fits: [{chain: 'rc', rel: 'related', to: 'r2'}]},
+  {id: 'i08', on: '2025-12-04', at: '16:45', kind: 'fact',   form: 'filing', source: 'Carrier advisory',    title: 'Carriers drop strike surcharge',
+   why: 'The surcharge your chain cites is withdrawn.',
+   fits: [{chain: 'ps', rel: 'related', to: 'n7', by: 'agent'}]},
+
+  {id: 'i09', on: '2025-12-05', at: '07:50', kind: 'fact',   form: 'story',  source: 'Trade press',         title: 'Grocer holds December prices',
+   why: 'Cuts against Retailers pass costs on; kept so the chain stays honest.',
+   fits: [{chain: 'ps', rel: 'contradicts', to: 'n8', by: 'agent'}]},
+  {id: 'i10', on: '2025-12-05', at: '08:30', kind: 'fact',   form: 'data',   source: 'Labour department',   title: 'Payrolls add 38,000',
+   why: 'The weakest month this year; jobs data moves this bank most.', more: 14,
+   fits: [{chain: 'rc', rel: 'led_to', to: 'r2', by: 'agent'}]},
+  {id: 'i11', on: '2025-12-05', at: '09:10', kind: 'signal', form: 'market', source: 'Prediction market',   title: 'January cut odds 47% → 63%',
+   why: 'The largest one-day move on this question.',
+   fits: [{chain: 'rc', rel: 'supports', to: 'i10', by: 'agent'}]},
+  {id: 'i12', on: '2025-12-05', at: '11:00', kind: 'signal', form: 'data',   source: 'Metals exchange',     title: 'Copper stocks at five-year low',
+   why: 'On your topic Supply chains; no chain covers metals.', fits: []},
+  {id: 'i13', on: '2025-12-05', at: '14:25', kind: 'hype',   form: 'story',  source: 'Business magazine',   title: '‘Ports are back to normal’',
+   why: 'Throughput was 71% that day; the headline outruns it.',
+   fits: [{chain: 'ps', rel: 'related', to: 'n4'}]},
+
+  {id: 'i14', on: '2025-12-06', at: '10:30', kind: 'fact',   form: 'story',  source: 'Wire service',        title: 'Rail union opens strike ballot',
+   why: 'The same pattern that began your port chain.', more: 5, fits: []},
+  {id: 'i15', on: '2025-12-06', at: '17:00', kind: 'signal', form: 'data',   source: 'Job listings tracker', title: 'Cell engineer listings halve',
+   why: 'Hiring slows before output does.',
+   fits: [{chain: 'ss', rel: 'supports', to: 'i05'}]},
+
+  {id: 'i16', on: '2025-12-07', at: '09:20', kind: 'hype',   form: 'story',  source: 'Tech blog',           title: '‘Breakthrough’ 900 km cell',
+   why: 'A coin-sized lab cell; no pack data.', more: 4,
+   fits: [{chain: 'ss', rel: 'contradicts', to: 'b2'}]},
+  {id: 'i17', on: '2025-12-07', at: '18:40', kind: 'signal', form: 'market', source: 'Prediction market',   title: 'Rail strike by March 18% → 34%',
+   why: 'Moved on the ballot; sits with one other loose item.', fits: []},
+
+  {id: 'i18', on: '2025-12-08', at: '08:15', kind: 'fact',   form: 'story',  source: 'Wire service',        title: 'Deputy governor: ‘no hurry’',
+   why: 'A voting member arguing against your claim.', more: 7,
+   fits: [{chain: 'rc', rel: 'contradicts', to: 'i10', by: 'agent'}]},
+  {id: 'i19', on: '2025-12-08', at: '10:05', kind: 'signal', form: 'market', source: 'Prediction market',   title: 'Price rise odds 62% → 81%',
+   why: 'Traders expect the rise a day before the figure.',
+   fits: [{chain: 'ps', rel: 'supports', to: 'n8'}]},
+  {id: 'i20', on: '2025-12-08', at: '11:30', kind: 'signal', form: 'market', source: 'Prediction market',   title: 'Cars by 2027 odds 22% → 15%',
+   why: 'Moved after the yield filing.',
+   fits: [{chain: 'ss', rel: 'supports', to: 'i05', by: 'agent'}]},
+  {id: 'i21', on: '2025-12-08', at: '13:45', kind: 'hype',   form: 'post',   source: 'Investor thread',     title: '‘Sodium cells end lithium’',
+   why: 'On your topic Batteries; outside the solid-state claim.', fits: []},
+  {id: 'i22', on: '2025-12-08', at: '16:00', kind: 'fact',   form: 'data',   source: 'Port Authority',      title: 'Port throughput back to 94%',
+   why: 'Marks the end of the disruption.',
+   fits: [{chain: 'ps', rel: 'related', to: 'n4', by: 'agent'}]},
+
+  {id: 'i23', on: '2025-12-09', at: '08:30', kind: 'fact',   form: 'data',   source: 'Statistics office',   title: 'Shelf prices up 0.9%',
+   why: 'The December figure your claim is about.', more: 21,
+   fits: [{chain: 'ps', rel: 'led_to', to: 'n8', by: 'agent'}, {chain: 'rc', rel: 'contradicts', to: 'i10'}]},
+  {id: 'i24', on: '2025-12-09', at: '08:32', kind: 'fact',   form: 'data',   source: 'Statistics office',   title: 'Food up 1.6%, goods 0.4%',
+   why: 'Imported food rose most, which fits a shipping cause.',
+   fits: [{chain: 'ps', rel: 'supports', to: 'i23'}]},
+  {id: 'i25', on: '2025-12-09', at: '09:05', kind: 'signal', form: 'market', source: 'Prediction market',   title: 'January cut odds 63% → 52%',
+   why: 'Fell within an hour of the price figure.',
+   fits: [{chain: 'rc', rel: 'contradicts', to: 'i10', by: 'agent'}]},
+  {id: 'i26', on: '2025-12-09', at: '09:50', kind: 'hype',   form: 'post',   source: 'Viral thread',        title: '‘The strike broke Christmas’',
+   why: 'Shared 40,000 times; overstates a 0.9% rise.', more: 12,
+   fits: [{chain: 'ps', rel: 'related', to: 'i23'}]},
+  {id: 'i27', on: '2025-12-09', at: '10:10', kind: 'hype',   form: 'post',   source: 'Markets commentator', title: '‘The January cut is dead’',
+   why: 'A reaction to one figure; odds are still above half.',
+   fits: [{chain: 'rc', rel: 'related', to: 'i10'}]},
+  {id: 'i28', on: '2025-12-09', at: '11:40', kind: 'fact',   form: 'filing', source: 'Supplier filing',     title: 'Supplier cancels separator order',
+   why: 'Kept on a private basis.', priv: 'Matches your note from the supplier call on 2 December.',
+   fits: [{chain: 'ss', rel: 'supports', to: 'i05'}]},
+  {id: 'i29', on: '2025-12-09', at: '12:15', kind: 'signal', form: 'data',   source: 'Government bond market', title: 'Two-year yield up 9 points',
+   why: 'Bond traders are pricing fewer cuts.',
+   fits: [{chain: 'rc', rel: 'contradicts', to: 'i10'}]},
+  {id: 'i30', on: '2025-12-09', at: '14:20', kind: 'signal', form: 'data',   source: 'Energy price bulletin', title: 'Diesel slips 3%',
+   why: 'On your topic Prices; fuel sits outside every chain.', fits: []}
+];
+
+/* Public chains other people attached to Port strike. target is the chain each is attached to; touches says which of its own
+   nodes bears on which node there. */
+const LAYERS = [
+  { id: 'L1', title: 'Queue data', author: 'Idris Okafor', stance: 'supports', target: 'ps', hue: 205,
+    claim: 'Ship queues tripled within a week of the walkout.',
+    nodes: [
+      {id: 'a1', kind: 'fact',   on: '2025-10-18', label: 'Four ships at anchor', source: 'Harbor radio log'},
+      {id: 'a2', kind: 'fact',   on: '2025-10-25', label: 'Queue reaches 31',     source: 'Vessel tracking count'},
+      {id: 'a3', kind: 'signal', on: '2025-11-01', label: 'Median wait 11 days',  source: 'Shipping line notices'}],
+    touches: [{from: 'a2', node: 'n4'}, {from: 'a3', node: 'n5'}] },
+  { id: 'L8', title: 'Satellite counts', author: 'Omar Haddad', stance: 'supports', target: 'L1', hue: 172,
+    claim: 'Satellite imagery confirms the size of the queue.',
+    nodes: [
+      {id: 'h1', kind: 'fact', on: '2025-10-16', label: 'First pass, 5 hulls',   source: 'Open satellite archive'},
+      {id: 'h2', kind: 'fact', on: '2025-10-22', label: 'Second pass, 29 hulls', source: 'Open satellite archive'}],
+    touches: [{from: 'h2', node: 'a2'}] },
+  { id: 'L2', title: 'Retail margins', author: 'Lena Vogt', stance: 'supports', target: 'ps', hue: 330,
+    claim: 'Shops raised prices by the size of the surcharge, no more.',
+    nodes: [
+      {id: 'm1', kind: 'fact', on: '2025-11-08', label: 'Surcharges on invoices', source: 'Wholesale invoices'},
+      {id: 'm2', kind: 'fact', on: '2025-11-15', label: 'Margins held flat',      source: 'Retailer quarterly filings'},
+      {id: 'm3', kind: 'fact', on: '2025-12-06', label: 'Shelf tags repriced',    source: 'Store price survey'}],
+    touches: [{from: 'm1', node: 'n7'}, {from: 'm2', node: 'n8'}, {from: 'm3', node: 'i23'}] },
+  { id: 'L3', title: 'Holiday demand', author: 'Tomás Reyes', stance: 'disputes', target: 'ps', hue: 62,
+    claim: 'Holiday demand, not the strike, set December prices.',
+    nodes: [
+      {id: 'd1', kind: 'signal', on: '2025-11-23', label: 'Card spending up 6%', source: 'Payments network report'},
+      {id: 'd2', kind: 'fact',   on: '2025-11-30', label: 'Parcel volumes peak', source: 'Postal service figures'},
+      {id: 'd3', kind: 'point',  on: '2025-12-09', label: 'Demand set prices',   source: 'Held up by two pieces of evidence'}],
+    touches: [{from: 'd1', node: 'n8'}, {from: 'd3', node: 'i23'}] },
+  { id: 'L7', title: 'Card spending', author: 'Hana Sato', stance: 'disputes', target: 'L3', hue: 112,
+    claim: 'After inflation, card spending did not rise.',
+    nodes: [
+      {id: 'c1', kind: 'fact', on: '2025-11-26', label: 'Real spending flat', source: 'Statistics office release'},
+      {id: 'c2', kind: 'fact', on: '2025-12-02', label: 'Baskets shrank',     source: 'Supermarket panel data'}],
+    touches: [{from: 'c1', node: 'd1'}] },
+  { id: 'L4', title: 'Early rates', author: 'Priya Nair', stance: 'disputes', target: 'ps', hue: 28,
+    claim: 'Freight rates were climbing before the walkout.',
+    nodes: [
+      {id: 'e1', kind: 'signal', on: '2025-10-03', label: 'Spot rates up 18%',        source: 'Container rate index'},
+      {id: 'e2', kind: 'fact',   on: '2025-10-10', label: 'Carriers add surcharge',   source: 'Carrier customer advisory'},
+      {id: 'e3', kind: 'point',  on: '2025-11-07', label: 'Rates rose before strike', source: 'Held up by two pieces of evidence'}],
+    touches: [{from: 'e3', node: 'n5'}] },
+  { id: 'L6', title: 'Tariff timing', author: 'Aiko Tanaka', stance: 'disputes', target: 'ps', hue: 355,
+    claim: 'New tariffs, not the strike, raised import costs in November.',
+    nodes: [
+      {id: 't1', kind: 'fact',  on: '2025-10-31', label: 'Tariff takes effect',  source: 'Customs gazette'},
+      {id: 't2', kind: 'fact',  on: '2025-11-14', label: 'Customs bills rise',   source: 'Broker fee schedules'},
+      {id: 't3', kind: 'point', on: '2025-11-20', label: 'Tariffs lifted costs', source: 'Held up by two pieces of evidence'}],
+    touches: [{from: 't2', node: 'n7'}, {from: 't3', node: 'n8'}] },
+  { id: 'L5', title: 'Wage rise', author: 'Jonas Berg', stance: 'neither', target: 'ps', hue: 260, grey: true,
+    claim: 'A minimum wage rise was announced in the second week of December.',
+    nodes: [
+      {id: 'w1', kind: 'fact', on: '2025-11-27', label: 'Pay review published', source: 'Pay commission report'},
+      {id: 'w2', kind: 'fact', on: '2025-12-09', label: 'Wage rise announced',  source: 'Labour ministry notice'}],
+    touches: [{from: 'w2', node: 'i23'}] }
+];
+LAYERS.forEach(l => { l.links = l.nodes.slice(1).map((n, i) => ({from: l.nodes[i].id, to: n.id, rel: 'led_to'})); l.nodes.forEach(n => n.spine = true); });
+
+/* What she steers with. Topics are held by the site; priors and notes are held by her agent alone. */
+const TOPICS = [
+  {name: 'Ports', chains: ['ps']}, {name: 'Freight', chains: ['ps']}, {name: 'Prices', chains: ['ps', 'rc']},
+  {name: 'Interest rates', chains: ['rc']}, {name: 'Jobs data', chains: ['rc']}, {name: 'Batteries', chains: ['ss']},
+  {name: 'Supply chains', chains: []}
+];
+const PRIORS = [
+  'This bank follows jobs data, not speeches.',
+  'Treat a battery range claim with no pack data as Hype.',
+  'The strike explains most of the price rise, not all of it.'
+];
+const NOTES = [
+  {title: 'Supplier call', sub: 'Notes · 2 December'},
+  {title: 'Broker rate sheet', sub: 'Spreadsheet · November'},
+  {title: 'Retail pricing memo', sub: 'Document · 14 pages'}
+];
+</script>
+<script>
+/* What every concept stands on: the sample's lookups, what is placed where, the canvas, the inspector, placing and steering.
+   A concept decides how the feed, the chains and the layers sit together, and draws that over this. */
+const FC = (() => {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, ...kids) => {
+    const e = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'html') e.innerHTML = v;
+      else if (k === 'style') e.style.cssText = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c);
+    return e;
+  };
+  const sv = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = matchMedia('(max-width:699px)');
+  const fine = matchMedia('(hover:hover) and (pointer:fine)');
+
+  /* Kind and stance are never colour alone: a square, a triangle and a broken ring; a disc with a plus, a broken ring with a minus, an open diamond. */
+  const G = {
+    fact: '<rect x="3" y="3" width="8" height="8" rx="1.6" fill="currentColor"/>',
+    signal: '<path d="M7 2.9 11.4 10.7H2.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
+    hype: '<circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.3 2.1"/>',
+    point: '<circle cx="7" cy="7" r="2.4" fill="currentColor"/>',
+    chain: [2.5, 7, 11.5].map(y => [2.5, 7, 11.5].map(x => `<circle cx="${x}" cy="${y}" r="1.35" fill="currentColor"/>`).join('')).join(''),
+    supports: '<circle cx="7" cy="7" r="5.6" fill="currentColor"/><path d="M7 4.2v5.6M4.2 7h5.6" stroke="var(--surface)" stroke-width="1.5" stroke-linecap="round"/>',
+    disputes: '<circle cx="7" cy="7" r="4.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.7 2.1"/><path d="M4.7 7h4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    neither: '<path d="M7 2 12 7 7 12 2 7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+    x: '<path d="M3.5 3.5l7 7M10.5 3.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    left: '<path d="M8.8 3 4.8 7l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    right: '<path d="M5.2 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    minus: '<path d="M3 7h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    plus: '<path d="M3 7h8M7 3v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    up: '<path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+  };
+  const glyph = (name, cls = '') => `<svg class="gl ${cls}" viewBox="0 0 14 14" aria-hidden="true">${G[name]}</svg>`;
+  const STANCE = {supports: 'Supports', disputes: 'Disputes', neither: 'Neither'};
+  const GROUPS = [['supports', 'Supporting'], ['disputes', 'Disputing'], ['neither', 'Other']];
+
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MLONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const date = on => new Date(on + 'T00:00:00Z');
+  const fmt = {
+    day: on => date(on).getUTCDate() + ' ' + MONTHS[date(on).getUTCMonth()],
+    wd: on => WD[date(on).getUTCDay()],
+    long: on => `${WDL[date(on).getUTCDay()]} ${date(on).getUTCDate()} ${MLONG[date(on).getUTCMonth()]}`
+  };
+
+  const CH = {}, LY = {}, IT = {}, DAYBY = {};
+  CHAINS.forEach(c => CH[c.id] = c); LAYERS.forEach(l => LY[l.id] = l); ITEMS.forEach(i => IT[i.id] = i); DAYS.forEach(d => DAYBY[d.on] = d);
+  const WEEK = new Set(DAYS.map(d => d.on));
+  const hueStyle = c => `--h:${c.hue}` + (c.grey ? ';--cm:.1' : '');
+  const itemsOf = on => ITEMS.filter(i => i.on === on);
+
+  /* ---- what is placed where ---- */
+  const key = (it, cid) => it.id + '@' + cid;
+  const placed = new Map(), skipped = new Set(), subs = [], log = [];
+  const rules = {fact: true, signal: true, hype: false};
+  const agent = {here: true};
+  ITEMS.forEach(it => it.fits.forEach(f => { if (f.by) placed.set(key(it, f.chain), f.by); }));
+  const emit = ev => subs.slice().forEach(fn => fn(ev));
+  const lastSpine = (cid, on) => {
+    const sp = nodesOf(cid, false).filter(n => n.spine && n.on <= on);
+    return sp.length ? sp[sp.length - 1].id : CH[cid].nodes[0].id;
+  };
+  const Store = {
+    on: fn => subs.push(fn), rules, agent, emit,
+    stateOf: (it, f) => placed.has(key(it, f.chain)) ? 'placed' : skipped.has(key(it, f.chain)) ? 'skipped' : 'held',
+    who: (it, f) => placed.get(key(it, f.chain)),
+    itemState(it) { const s = it.fits.map(f => Store.stateOf(it, f)); return s.includes('placed') ? 'placed' : s.includes('held') ? 'held' : 'loose'; },
+    place(it, cid, by = 'you', to) {
+      let f = it.fits.find(f => f.chain === cid);
+      if (!f) { f = {chain: cid, rel: 'related', to: to || lastSpine(cid, it.on), mine: true}; it.fits.push(f); }
+      if (placed.has(key(it, cid))) return;
+      skipped.delete(key(it, cid)); placed.set(key(it, cid), by);
+      log.unshift({now: true, by, text: `${it.title} on ${CH[cid].title}`});
+      emit({type: 'place', item: it, fit: f, by});
+    },
+    remove(it, cid) {
+      const f = it.fits.find(f => f.chain === cid);
+      if (!f || !placed.delete(key(it, cid))) return;
+      if (f.mine) it.fits.splice(it.fits.indexOf(f), 1);
+      emit({type: 'remove', item: it, fit: f});
+    },
+    skip(it, cid) { skipped.add(key(it, cid)); emit({type: 'skip', item: it, fit: it.fits.find(f => f.chain === cid)}); },
+    counts() {
+      const c = {placed: 0, held: 0, loose: 0};
+      ITEMS.forEach(it => c[Store.itemState(it)]++);
+      return c;
+    },
+    /* Steering: letting a kind be placed without asking places what the agent was holding of that kind, one after another. */
+    setRule(kind, alone) {
+      rules[kind] = alone; emit({type: 'rule'});
+      if (!alone) return;
+      const todo = ITEMS.flatMap(it => it.kind === kind ? it.fits.filter(f => Store.stateOf(it, f) === 'held').map(f => [it, f]) : []);
+      todo.forEach(([it, f], i) => setTimeout(() => Store.place(it, f.chain, 'agent'), reduce.matches ? 0 : 140 * i));
+    },
+    setAgent(here) { agent.here = here; emit({type: 'agent'}); }
+  };
+  ITEMS.slice().reverse().forEach(it => it.fits.forEach(f => {
+    log.push({when: `${fmt.wd(it.on)} ${it.at}`, by: 'agent', held: !f.by, text: `${it.title} ${f.by ? 'on' : 'for'} ${CH[f.chain].title}`});
+  }));
+
+  const onChain = (cid, held) => ITEMS.flatMap(it => it.fits.filter(f => f.chain === cid).map(f => ({it, f, st: Store.stateOf(it, f)})))
+    .filter(x => x.st === 'placed' || (held && x.st === 'held'));
+  /* A chain as it stands now: its own nodes, the items placed on it, and (if asked) the ones held for it. */
+  function nodesOf(cid, held = true) {
+    return [...CH[cid].nodes, ...onChain(cid, held).map(({it, f, st}) =>
+      ({id: it.id, item: it, fit: f, kind: it.kind, on: it.on, at: it.at, label: it.title, source: it.source, spine: f.rel === 'led_to' && st === 'placed', held: st === 'held'}))];
+  }
+  function linksOf(cid, held = true) {
+    const ids = new Set(nodesOf(cid, held).map(n => n.id));
+    return [...CH[cid].links, ...onChain(cid, held).map(({it, f, st}) =>
+      f.rel === 'led_to' ? {from: f.to, to: it.id, rel: f.rel, held: st === 'held'} : {from: it.id, to: f.to, rel: f.rel, held: st === 'held'})]
+      .filter(l => ids.has(l.from) && ids.has(l.to));
+  }
+  const labelOf = (cid, id) => {
+    const n = (CH[cid] ? CH[cid].nodes : LY[cid].nodes).find(n => n.id === id);
+    return n ? n.label : IT[id] ? IT[id].title : '';
+  };
+  /* Weight is only this: which attached chains bear on a node, and which way each leans. */
+  const bearing = (cid, nid, on) => LAYERS.filter(l => l.target === cid && (!on || on.has(l.id)) && l.touches.some(t => t.node === nid));
+  const attached = cid => LAYERS.filter(l => l.target === cid);
+  const bearBadge = (cid, nid, on) => {
+    const b = bearing(cid, nid, on), out = [];
+    for (const [s] of GROUPS) { const n = b.filter(l => l.stance === s).length; if (n) out.push(`<span class="bear" title="${n} ${STANCE[s].toLowerCase()}">${glyph(s)}${n}</span>`); }
+    return out.join('');
+  };
+
+  /* ---- time down the page: every date is a plane; a day of this week gives each kept item a row of its own ---- */
+  function layout(entries, o) {
+    o = Object.assign({pitchOld: 38, pitchWeek: 60, head: 44, gapOld: 12, gapWeek: 18, top: 0, days: true}, o);
+    const byDay = new Map();
+    entries.forEach(e => { if (!byDay.has(e.on)) byDay.set(e.on, []); byDay.get(e.on).push(e); });
+    if (o.days) DAYS.forEach(d => byDay.has(d.on) || byDay.set(d.on, []));
+    const y = new Map(), planes = [];
+    let top = o.top;
+    [...byDay.keys()].sort().forEach(on => {
+      const es = byDay.get(on), week = WEEK.has(on), pitch = !week ? o.pitchOld : on === o.open ? o.pitchOpen : o.pitchWeek, head = week ? o.head : 0;
+      es.sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+      let rows = 0; const colRows = {};
+      es.forEach(e => {
+        if (week || o.solo) e.row = rows++;
+        else { e.row = colRows[e.col] = (colRows[e.col] == null ? 0 : colRows[e.col] + 1); rows = Math.max(rows, e.row + 1); }
+        y.set(e.key, top + head + e.row * pitch + pitch / 2);
+      });
+      const h = head + Math.max(1, rows) * pitch;
+      planes.push({on, top, h, week, head, mid: top + head + pitch / 2});
+      top += h + (week ? o.gapWeek : o.gapOld);
+    });
+    return {y, planes, height: top, plane: on => planes.find(p => p.on === on)};
+  }
+
+  /* ---- pan by drag, zoom by wheel and pinch ---- */
+  function panzoom(stage, world, o = {}) {
+    const v = {x: 0, y: 0, k: 1}, min = o.min || .25, max = o.max || 2.5, ptrs = new Map();
+    let moved = false, grab = null, gap = 0, mid = null;
+    const apply = () => { world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.k})`; if (o.onView) o.onView(v); };
+    const still = () => world.classList.remove('glide');
+    const zoomAt = (px, py, k) => { k = clamp(k, min, max); v.x = px - (px - v.x) * k / v.k; v.y = py - (py - v.y) * k / v.k; v.k = k; apply(); };
+    const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const two = () => { const [a, b] = [...ptrs.values()]; return {m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1}; };
+    stage.addEventListener('pointerdown', e => {
+      if (e.button || e.target.closest('[data-drag]')) return;
+      still(); ptrs.set(e.pointerId, local(e));
+      if (ptrs.size === 1) { grab = {p: local(e), x: v.x, y: v.y}; moved = false; }
+      else if (ptrs.size === 2) { const t = two(); gap = t.d; mid = t.m; moved = true; }
+    });
+    addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return;
+      const p = local(e);
+      ptrs.set(e.pointerId, p);
+      if (ptrs.size === 1 && grab) {
+        const dx = p[0] - grab.p[0], dy = p[1] - grab.p[1];
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        if (!moved) { moved = true; stage.classList.add('dragging'); if (o.onDrag) o.onDrag(); }
+        v.x = grab.x + dx; v.y = grab.y + dy; apply();
+      } else if (ptrs.size === 2) {
+        const t = two();
+        v.x += t.m[0] - mid[0]; v.y += t.m[1] - mid[1]; mid = t.m;
+        zoomAt(t.m[0], t.m[1], v.k * t.d / gap); gap = t.d;
+      }
+    });
+    const lift = e => {
+      if (!ptrs.delete(e.pointerId)) return;
+      if (ptrs.size === 1) grab = {p: [...ptrs.values()][0], x: v.x, y: v.y};
+      if (!ptrs.size) { stage.classList.remove('dragging'); grab = null; }
+    };
+    addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+    stage.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    stage.addEventListener('wheel', e => { e.preventDefault(); still(); const [px, py] = local(e); zoomAt(px, py, v.k * Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0018))); }, {passive: false});
+    let g0 = 1;
+    stage.addEventListener('gesturestart', e => { e.preventDefault(); g0 = v.k; });
+    stage.addEventListener('gesturechange', e => { e.preventDefault(); const [px, py] = local(e); zoomAt(px, py, g0 * e.scale); });
+    const to = (nv, glide = true) => { world.classList.toggle('glide', glide && !reduce.matches); Object.assign(v, nv); apply(); };
+    /* show a rectangle of the world inside the stage, leaving room for whatever lies over its edges */
+    const fit = (r, glide = true, f = {}) => {
+      const pad = Object.assign({t: 20, r: 20, b: 20, l: 20}, f.pad), W = stage.clientWidth - pad.l - pad.r, H = stage.clientHeight - pad.t - pad.b;
+      const k = clamp(Math.min(W / r.w, f.width ? Infinity : H / r.h), min, f.maxK || 1);
+      to({k, x: pad.l + (W - r.w * k) / 2 - r.x * k, y: f.width ? pad.t - r.y * k : pad.t + (H - r.h * k) / 2 - r.y * k}, glide);
+    };
+    const nudge = f => { world.classList.toggle('glide', !reduce.matches); zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, v.k * f); };
+    return {v, to, fit, zoomAt, nudge, apply, still};
+  }
+
+  /* ---- inspector: a card beside what was pressed; a sheet on a phone ---- */
+  const pop = el('div', {class: 'pop card', role: 'dialog', 'aria-label': 'Details'});
+  let popNow = null;
+  const Pop = {
+    el: pop,
+    open(anchor, build, mark) {
+      if (popNow && popNow.mark) popNow.mark(false);
+      popNow = {anchor, build, mark};
+      if (mark) mark(true);
+      pop.replaceChildren(build());
+      pop.scrollTop = 0;
+      Pop.place();
+      pop.classList.add('show');
+    },
+    place() {
+      if (!popNow || phone.matches) { pop.style.left = pop.style.top = ''; return; }
+      const a = popNow.anchor, r = a && a.isConnected ? a.getBoundingClientRect() : null, w = 320, h = pop.offsetHeight;
+      if (!r) return;
+      let x = r.right + 12;
+      if (x + w > innerWidth - 12) x = r.left - 12 - w;
+      if (x < 12) x = clamp(r.left, 12, innerWidth - w - 12);
+      const below = x < r.right && x + w > r.left;
+      pop.style.left = x + 'px';
+      pop.style.top = clamp(below ? r.bottom + 10 : r.top - 14, 72, Math.max(72, innerHeight - h - 16)) + 'px';
+      pop.style.transformOrigin = (x > r.left ? 'left ' : 'right ') + 'top';
+    },
+    refresh() { if (popNow) { const s = pop.scrollTop; pop.replaceChildren(popNow.build()); pop.scrollTop = s; Pop.place(); } },
+    close() { if (!popNow) return; if (popNow.mark) popNow.mark(false); popNow = null; pop.classList.remove('show'); }
+  };
+  addEventListener('keydown', e => { if (e.key === 'Escape') Pop.close(); });
+  document.addEventListener('pointerdown', e => { if (popNow && !pop.contains(e.target) && !e.target.closest('[data-pop]')) Pop.close(); }, true);
+  const xBtn = () => el('button', {class: 'xb', 'aria-label': 'Close', html: glyph('x'), onclick: Pop.close});
+  const btn = (label, fn, cls = '', style) => el('button', {class: 'btn ' + cls, style, onclick: e => { e.stopPropagation(); fn(e); }}, label);
+  const kindTag = (kind, c) => el('span', {class: 'tagk' + (c ? ' hue' : ''), style: c ? hueStyle(c) : null, html: glyph(kind)}, KINDS[kind]);
+
+  const fitRow = (it, f) => {
+    const c = CH[f.chain], st = Store.stateOf(it, f), target = labelOf(f.chain, f.to);
+    const phrase = f.rel === 'led_to' ? `Led on from ${target}` : `${RELS[f.rel]} ${target}`;
+    const state = st === 'placed' ? (Store.who(it, f) === 'you' ? 'Placed by you' : 'Placed by agent') : st === 'held' ? 'Held for you' : 'Skipped';
+    return el('div', {class: 'row hue', style: hueStyle(c)},
+      el('span', {class: 'g', html: glyph('chain')}),
+      el('span', {class: 'tx'}, el('b', {}, c.title), el('i', {class: 'wrap'}, phrase), el('i', {}, state)),
+      el('span', {class: 'acts'}, st === 'placed' ? btn('Remove', () => Store.remove(it, f.chain), 'quiet')
+        : [btn('Place', () => Store.place(it, f.chain), 'hue go'), st === 'held' && btn('Skip', () => Store.skip(it, f.chain), 'quiet')]));
+  };
+  const bearBox = (cid, nid) => {
+    const b = bearing(cid, nid);
+    if (!b.length) return null;
+    const sum = GROUPS.map(([s, name]) => [b.filter(l => l.stance === s).length, name]).filter(x => x[0]).map(x => `${x[0]} ${x[1].toLowerCase()}`).join(' · ');
+    return el('div', {class: 'ins-b'}, el('div', {class: 'grp-t cap'}, el('span', {}, 'Bearing'), el('span', {}, sum)),
+      b.map(l => el('button', {class: 'row hue', style: hueStyle(l), 'data-pop': true, onclick: e => Pop.open(popNow.anchor, () => layerView(l))},
+        el('span', {class: 'g', html: glyph(l.stance)}), el('span', {class: 'tx'}, el('b', {}, l.title), el('i', {}, `${STANCE[l.stance]} · ${l.author}`)))));
+  };
+  /* what an item is, why it was kept, and where it sits */
+  function itemView(it, cid) {
+    const d = DAYBY[it.on], others = CHAINS.filter(c => !it.fits.some(f => f.chain === c.id));
+    const reason = el('dd', {}, it.why, it.priv ? (agent.here ? el('em', {html: '<b>From agent</b>'}, it.priv) : el('em', {}, 'Your agent is away, so the rest cannot be shown.')) : null);
+    return el('div', {class: 'ins'},
+      el('div', {class: 'ins-h'}, kindTag(it.kind), el('span', {}, `${FORMS[it.form]} · ${it.at}`), el('span', {class: 'sp'}), xBtn()),
+      el('h3', {class: 'ins-t'}, it.title),
+      el('p', {class: 'ins-s'}, `${it.source} · ${fmt.wd(it.on)} ${fmt.day(it.on)}`),
+      el('dl', {class: 'ins-f'}, el('dt', {}, 'Reason'), reason,
+        el('dt', {}, 'Slice'), el('dd', {}, `One of ${d.kept} kept from ${d.arrived}`, it.more ? el('em', {}, `${it.more} repeats folded into it`) : null)),
+      el('div', {class: 'ins-b'}, el('div', {class: 'grp-t cap'}, el('span', {}, 'Chains')),
+        it.fits.length ? it.fits.map(f => fitRow(it, f)) : el('p', {class: 'none'}, 'Fits no chain yet. Your agent keeps it in case one grows around it.'),
+        others.length ? el('div', {class: 'row'}, el('span', {class: 'tx'}, el('i', {}, 'Add to')),
+          el('span', {class: 'acts'}, others.map(c => btn(c.title, () => Store.place(it, c.id), 'hue', hueStyle(c) + ';background:var(--tint);color:var(--text)')))) : null),
+      cid ? bearBox(cid, it.id) : null);
+  }
+  const INV = {led_to: 'Led on from', supports: 'Supported by', contradicts: 'Contradicted by', related: 'Related to'};
+  function nodeView(cid, n) {
+    if (n.item) return itemView(n.item, cid);
+    const c = CH[cid] || LY[cid], links = CH[cid] ? linksOf(cid, false) : c.links;
+    const lines = links.filter(l => l.from === n.id || l.to === n.id).map(l => l.from === n.id ? `${RELS[l.rel]} ${labelOf(cid, l.to)}` : `${INV[l.rel]} ${labelOf(cid, l.from)}`);
+    return el('div', {class: 'ins'},
+      el('div', {class: 'ins-h'}, kindTag(n.kind, c), el('span', {}, fmt.day(n.on)), el('span', {class: 'sp'}), xBtn()),
+      el('h3', {class: 'ins-t'}, n.label),
+      el('p', {class: 'ins-s'}, n.source),
+      el('dl', {class: 'ins-f'}, el('dt', {}, 'Chain'), el('dd', {}, c.title, c.author ? el('em', {}, c.author) : null),
+        lines.length ? [el('dt', {}, 'Links'), el('dd', {}, lines.map((t, i) => i ? el('em', {style: 'color:var(--ink)'}, t) : t))] : null),
+      CH[cid] ? bearBox(cid, n.id) : null);
+  }
+  function layerView(l) {
+    const kids = attached(l.id), host = CH[l.target] || LY[l.target];
+    return el('div', {class: 'ins'},
+      el('div', {class: 'ins-h'}, el('span', {class: 'tagk hue', style: hueStyle(l), html: glyph(l.stance)}, STANCE[l.stance]), el('span', {}, l.author), el('span', {class: 'sp'}), xBtn()),
+      el('h3', {class: 'ins-t'}, l.title),
+      el('p', {class: 'ins-s', style: 'color:var(--ink);font-size:13px;line-height:1.45;padding-top:4px'}, l.claim),
+      el('dl', {class: 'ins-f'}, el('dt', {}, 'Bears on'), el('dd', {}, [...new Set(l.touches.map(t => labelOf(l.target, t.node)))].map((t, i) => i ? el('em', {style: 'color:var(--ink)'}, t) : t),
+        el('em', {}, `in ${host.title}`))),
+      el('div', {class: 'ins-b'}, el('div', {class: 'grp-t cap'}, el('span', {}, 'Nodes'), el('span', {}, l.nodes.length)),
+        el('ul', {class: 'ins-list'}, l.nodes.map(n => el('li', {html: glyph(n.kind)}, n.label, el('span', {}, fmt.day(n.on))))),
+        kids.length ? [el('div', {class: 'grp-t cap'}, el('span', {}, 'Attached')), kids.map(k => el('button', {class: 'row hue', style: hueStyle(k), 'data-pop': true, onclick: () => Pop.open(popNow.anchor, () => layerView(k))},
+          el('span', {class: 'g', html: glyph(k.stance)}), el('span', {class: 'tx'}, el('b', {}, k.title), el('i', {}, `${STANCE[k.stance]} · ${k.author}`))))] : null));
+  }
+  function chainView(c, extra) {
+    const ns = nodesOf(c.id, false), at = attached(c.id);
+    const lean = GROUPS.map(([s, name]) => [at.filter(l => l.stance === s).length, name]).filter(x => x[0]).map(x => `${x[0]} ${x[1].toLowerCase()}`).join(' · ');
+    return el('div', {class: 'ins'},
+      el('div', {class: 'ins-h'}, el('span', {class: 'tagk hue', style: hueStyle(c), html: glyph('chain')}, 'Chain'), el('span', {}, c.open ? 'Public' : 'Private'), el('span', {class: 'sp'}), xBtn()),
+      el('h3', {class: 'ins-t'}, c.title),
+      el('p', {class: 'ins-s', style: 'color:var(--ink);font-size:13px;line-height:1.45;padding-top:4px'}, c.claim),
+      el('dl', {class: 'ins-f'}, el('dt', {}, 'Nodes'), el('dd', {}, `${ns.length}, ${ns.filter(n => n.item).length} of them from this week`),
+        el('dt', {}, 'Held'), el('dd', {}, String(onChain(c.id, true).filter(x => x.st === 'held').length)),
+        el('dt', {}, 'Attached'), el('dd', {}, lean || 'Nothing yet')),
+      extra ? el('div', {class: 'ins-b', style: 'padding:8px'}, extra) : null);
+  }
+  const ln = dash => `<svg class="ln" viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" fill="none" stroke="currentColor" stroke-linecap="round" ${dash}/></svg>`;
+  const keyView = () => el('div', {class: 'ins'},
+    el('div', {class: 'ins-h'}, el('span', {class: 'cap'}, 'Key'), el('span', {class: 'sp'}), xBtn()),
+    el('div', {class: 'grp-t cap'}, el('span', {}, 'Kinds')),
+    [['fact', 'Happened or was measured'], ['signal', 'A move that hints ahead'], ['hype', 'Loud, with little behind it']].map(([k, t]) =>
+      el('div', {class: 'keyline', html: glyph(k)}, KINDS[k], el('span', {}, t))),
+    el('div', {class: 'ins-b'}, el('div', {class: 'grp-t cap'}, el('span', {}, 'Links')),
+      [['Led to', 'stroke-width="3.5" opacity=".55"', 'The Spine'], ['Supports', 'stroke-width="1.4"', 'Solid'], ['Contradicts', 'stroke-width="1.4" stroke-dasharray="4 3.5"', 'Broken'], ['Related', 'stroke-width="1.7" stroke-dasharray=".5 4.5"', 'Dotted']]
+        .map(([n, d, t]) => el('div', {class: 'keyline', html: ln(d)}, n, el('span', {}, t)))),
+    el('div', {class: 'ins-b'}, el('div', {class: 'grp-t cap'}, el('span', {}, 'Colour')),
+      el('p', {class: 'none'}, 'Each chain has one colour. An item is a white chip until it is placed, then it takes its chain’s colour.')));
+  const logView = () => {
+    const c = Store.counts();
+    return el('div', {class: 'ins'},
+      el('div', {class: 'ins-h'}, el('span', {class: 'cap'}, 'Agent'), el('span', {}, agent.here ? 'Here on this device' : 'Away'), el('span', {class: 'sp'}), xBtn()),
+      el('dl', {class: 'ins-f'}, el('dt', {}, 'Week'), el('dd', {}, `${DAYS.reduce((s, d) => s + d.arrived, 0)} arrived, ${ITEMS.length} kept`),
+        el('dt', {}, 'Now'), el('dd', {}, `${c.placed} placed · ${c.held} held · ${c.loose} loose`)),
+      el('div', {class: 'ins-b'}, el('div', {class: 'grp-t cap'}, el('span', {}, 'Latest')),
+        el('ul', {class: 'ins-list'}, log.slice(0, 7).map(l => el('li', {style: 'align-items:flex-start'},
+          el('div', {style: 'min-width:0;color:var(--ink)'}, `${l.by === 'you' ? 'You placed' : l.held ? 'Held' : 'Placed'} ${l.text}`), el('span', {style: 'white-space:nowrap'}, l.now ? 'Now' : l.when))))));
+  };
+
+  /* ---- shared pieces of screen ---- */
+  const funnel = d => el('div', {class: 'funnel'}, el('span', {}, el('b', {class: 'num'}, d.arrived), ' arrived'),
+    el('span', {class: 'fbar', title: `${d.repeats} repeats, ${d.arrived - d.repeats - d.kept} off topic, ${d.kept} kept`},
+      el('i', {class: 'f-rep', style: `flex:${d.repeats}`}), el('i', {class: 'f-off', style: `flex:${d.arrived - d.repeats - d.kept}`}), el('i', {class: 'f-kept', style: `flex:${d.kept}`})),
+    el('span', {}, el('b', {class: 'num'}, d.kept), ' kept'));
+  const marks = (it, withPlace) => it.fits.length
+    ? it.fits.filter(f => Store.stateOf(it, f) !== 'skipped').map(f => {
+        const c = CH[f.chain], st = Store.stateOf(it, f);
+        return el('span', {class: 'mark hue' + (st === 'held' ? ' wait' : ''), style: hueStyle(c), 'data-fit': c.id}, c.title, el('small', {}, RELS[f.rel].toLowerCase()),
+          st === 'held' && withPlace ? el('button', {class: 'place', 'data-pop': true, onclick: e => { e.stopPropagation(); Store.place(it, c.id); }}, 'Place') : null);
+      })
+    : [el('span', {class: 'mark none'}, 'Loose')];
+  /* the full card: kind, where it came from, the one line of why, and where it sits */
+  const card = (it, o = {}) => {
+    const e = el('div', {class: `item k-${it.kind}`, 'data-item': it.id, 'data-pop': true, role: 'button', tabindex: 0},
+      el('span', {class: 'it-top'}, el('span', {class: 'kind', html: glyph(it.kind)}, KINDS[it.kind]), el('span', {class: 'it-at'}, o.day ? `${fmt.wd(it.on)} ${it.at}` : it.at)),
+      el('span', {class: 'it-t'}, it.title),
+      el('span', {class: 'it-m'}, `${FORMS[it.form]} · ${it.source}`),
+      el('span', {class: 'it-w'}, it.why),
+      el('span', {class: 'marks'}, marks(it, true)));
+    const open = () => Pop.open(e, () => itemView(it), on => e.classList.toggle('sel', on));
+    e.addEventListener('click', open);
+    e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+    return e;
+  };
+  const pill = (n, c, o = {}) => el('button', {class: `pill hue k-${n.kind}` + (n.held || o.plain ? ' plain' : '') + (o.ctr ? ' ctr' : '') + (o.cls ? ' ' + o.cls : ''),
+    style: hueStyle(c) + (o.style ? ';' + o.style : ''), 'data-pop': true, 'data-node': o.key || n.id,
+    html: (n.kind === 'point' ? '' : glyph(n.kind)) + `<span>${n.label}</span>` + (o.tail || '')});
+
+  /* everything off the Spine hangs from it by its relation: solid supports, broken contradicts, dotted related */
+  /* the Spine runs as far as the chain has led; a hairline carries on to whatever still hangs beyond it */
+  function spine(g, x, sp, all) {
+    const a = Math.min(...sp), b = Math.max(...sp), a0 = Math.min(a, ...all), b0 = Math.max(b, ...all);
+    if (a0 < a || b0 > b) sv('path', {class: 'spine thin dimmable', d: `M${x} ${a0}V${b0}`}, g);
+    sv('path', {class: 'spine dimmable', d: `M${x} ${a}V${b}`}, g);
+  }
+  function stub(g, rel, x, cx, y, key, wait) {
+    const d = x < cx ? -1 : 1, w = wait ? ' wait' : '';
+    sv('path', {class: `link r-${rel} dimmable${w}`, 'data-st': key, d: `M${x} ${y}H${cx + d * (rel === 'led_to' ? 0 : rel === 'related' ? 4 : 10)}`}, g);
+    if (rel === 'supports') sv('circle', {class: 'end dimmable' + w, 'data-st': key, cx: cx + d * 5, cy: y, r: 2.6}, g);
+    if (rel === 'contradicts') sv('path', {class: 'end x dimmable' + w, 'data-st': key, d: `M${cx + d * 2.5} ${y - 3}l${d * 6} 6m0 -6l${-d * 6} 6`}, g);
+  }
+
+  /* an element flies from one place to another, then is gone; used when an item is placed */
+  function fly(node, from, to, ms = 480) {
+    if (reduce.matches || !from || !to || !from.width) return Promise.resolve();
+    const g = node.cloneNode(true);
+    g.classList.add('flying');
+    g.style.cssText += `;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;transform:none`;
+    document.body.append(g);
+    const dx = to.left - from.left, dy = to.top + to.height / 2 - from.top - from.height / 2, s = clamp(to.width / from.width, .35, 1);
+    return g.animate([{transform: 'none', opacity: 1}, {opacity: 1, offset: .7}, {transform: `translate(${dx}px,${dy}px) scale(${s})`, opacity: 0}],
+      {duration: ms, easing: 'cubic-bezier(.77,0,.175,1)'}).finished.then(() => g.remove(), () => g.remove());
+  }
+  /* pick an item up and set it down on a chain: the one gesture for placing by hand */
+  function draggable(node, onDrop) {
+    node.setAttribute('data-drag', '');
+    let st = null;
+    const hit = e => { const t = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest && x.closest('[data-drop]')); return t ? t.closest('[data-drop]') : null; };
+    node.addEventListener('pointerdown', e => { if (e.button || !fine.matches) return; st = {x: e.clientX, y: e.clientY, id: e.pointerId, ghost: null, over: null}; });
+    addEventListener('pointermove', e => {
+      if (!st || e.pointerId !== st.id) return;
+      if (!st.ghost) {
+        if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
+        Pop.close();
+        const r = node.getBoundingClientRect();
+        st.ghost = node.cloneNode(true); st.ghost.classList.add('dragghost');
+        st.ghost.style.cssText += `;width:${Math.min(r.width, 300)}px;height:auto`;
+        document.body.append(st.ghost); document.body.classList.add('placing'); node.classList.add('lifted');
+      }
+      st.ghost.style.left = e.clientX + 'px'; st.ghost.style.top = e.clientY + 'px';
+      const over = hit(e);
+      if (over !== st.over) { if (st.over) st.over.classList.remove('drop-on'); if (over) over.classList.add('drop-on'); st.over = over; }
+    });
+    const end = (e, let_go) => {
+      if (!st || e.pointerId !== st.id) return;
+      const s = st; st = null;
+      if (!s.ghost) return;
+      const over = let_go && hit(e);   // it lands where it was let go
+      s.ghost.remove(); document.body.classList.remove('placing'); node.classList.remove('lifted');
+      if (s.over) s.over.classList.remove('drop-on');
+      const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };   // the press that ended a drag is not a click
+      node.addEventListener('click', swallow, true);
+      setTimeout(() => node.removeEventListener('click', swallow, true), 0);
+      if (over) onDrop(over.dataset.drop, e);
+    };
+    addEventListener('pointerup', e => end(e, true)); addEventListener('pointercancel', e => end(e, false));
+  }
+
+  /* ---- top bar, tabs, the agent's chip ---- */
+  function bar(o) {
+    const tabs = (list, where) => el('div', {class: 'seg', role: 'tablist'}, list.map(t => el('button', {role: 'tab', 'data-tab': t.id, 'aria-selected': 'false', onclick: () => go(t.id)}, t.label)));
+    const agentChip = el('button', {class: 'chip agent', 'data-pop': true, onclick: e => Pop.open(agentChip, logView)}, el('i'), 'Agent', el('small'));
+    const head = el('header', {class: 'bar'},
+      el('a', {class: 'chip home', href: 'index.html', 'aria-label': 'Designs', html: glyph('chain')}, el('span', {}, 'Designs')),
+      el('div', {class: 'heading'}, el('h1', {}, ME.name), el('p', {}, el('span', {}, `${CHAINS.length} chains`), el('span', {}, `${ME.feeds} feeds`), el('span', {class: 'cap', style: 'align-self:center'}, o.name))),
+      tabs(o.tabs), agentChip);
+    const foot = el('nav', {class: 'tabbar'}, tabs(o.phoneTabs || o.tabs));
+    document.body.append(head, foot, pop);
+    const paint = () => {
+      const c = Store.counts();
+      agentChip.classList.toggle('away', !agent.here);
+      agentChip.querySelector('small').textContent = agent.here ? `${c.placed} placed · ${c.held} held` : 'Away';
+    };
+    let now = null;
+    function go(id) {
+      if (phone.matches === false && !o.tabs.some(t => t.id === id)) id = o.tabs[0].id;
+      now = id; Pop.close();
+      document.body.dataset.view = id;
+      document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+      o.onTab(id);
+    }
+    Store.on(paint); paint();
+    return {go, get now() { return now; }};
+  }
+  /* zoom, the day being looked at, and the key */
+  function tools(o) {
+    const b = (label, name, fn, cls) => el('button', {'aria-label': label, class: cls, html: name ? glyph(name) : null, onclick: fn}, name ? null : label);
+    const now = el('span', {class: 'now'});
+    const prev = b('Earlier day', 'left', () => o.onDay(-1)), next = b('Later day', 'right', () => o.onDay(1));
+    const keyB = b('Key', null, () => Pop.open(keyB, keyView));
+    keyB.dataset.pop = true;
+    const t = el('div', {class: 'tools card'},
+      o.pz ? [b('Zoom out', 'minus', () => o.pz.nudge(.8), 'zoom'), b('Zoom in', 'plus', () => o.pz.nudge(1.25), 'zoom'), b('Fit', null, o.onFit, 'fitb'), el('span', {class: 'sep fitb'})] : null,
+      prev, now, next, el('span', {class: 'sep'}), keyB);
+    const set = i => { now.textContent = `${fmt.wd(DAYS[i].on)} ${fmt.day(DAYS[i].on)}`; prev.disabled = i === 0; next.disabled = i === DAYS.length - 1; };
+    return {el: t, set};
+  }
+
+  /* ---- topics and secrets: who can read what ---- */
+  function steer(title, lede) {
+    const root = el('section', {class: 'view steer', hidden: true});
+    const draw = () => {
+      const sw = (label, sub, on, fn, hue) => el('button', {class: 'row' + (hue != null ? ' hue' : ''), style: hue != null ? `--h:${hue}` : null, role: 'switch', 'aria-checked': String(on), onclick: fn},
+        el('span', {class: 'tx'}, el('b', {}, label), el('i', {}, sub)), el('span', {class: 'sw'}));
+      const adder = (ph, fn) => { const i = el('input', {placeholder: ph, 'aria-label': ph, maxlength: 80}); const add = () => { const v = i.value.trim(); if (v) { fn(v); draw(); } };
+        i.addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); return el('div', {class: 'add'}, i, btn('Add', add)); };
+      const pub = CHAINS.filter(c => c.open), priv = CHAINS.filter(c => !c.open);
+      const chainRow = c => el('div', {class: 'row hue', style: hueStyle(c)}, el('span', {class: 'g', html: glyph('chain')}), el('span', {class: 'tx'}, el('b', {}, c.title), el('i', {class: 'wrap'}, c.claim)));
+      root.replaceChildren(el('div', {class: 'steer-in'},
+        el('header', {}, el('h2', {}, title), el('p', {}, lede)),
+        el('div', {class: 'zones'},
+          el('div', {class: 'zone'}, el('h3', {}, 'Public'), el('p', {class: 'who'}, 'Anyone can read this.'),
+            el('div', {class: 'box card'}, el('h4', {}, 'Chains'), pub.map(chainRow),
+              el('p', {class: 'hint'}, `${attached('ps').length} chains by other people are attached to it. Their owners chose a stance; nothing on your chain changed.`))),
+          el('div', {class: 'zone'}, el('h3', {}, 'Site'), el('p', {class: 'who'}, 'You and Chainagent can read this.'),
+            el('div', {class: 'box card'},
+              el('h4', {}, 'Topics'),
+              el('div', {class: 'topics'}, TOPICS.map(t => el('span', {class: 'topic'}, t.name,
+                el('span', {class: 'dots'}, t.chains.map(id => el('i', {class: 'hue', style: hueStyle(CH[id]), title: CH[id].title}))),
+                el('button', {'aria-label': `Remove ${t.name}`, html: glyph('x'), onclick: () => { TOPICS.splice(TOPICS.indexOf(t), 1); draw(); }})))),
+              adder('Add a topic', v => TOPICS.push({name: v, chains: []})),
+              el('h4', {}, 'Placing'),
+              ['fact', 'signal', 'hype'].map(k => sw(KINDS[k], rules[k] ? 'Your agent places it alone' : 'Your agent asks first', rules[k], () => { Store.setRule(k, !rules[k]); draw(); })),
+              el('h4', {}, 'Chains'), priv.map(chainRow),
+              el('h4', {}, 'Feed'),
+              el('p', {class: 'hint'}, `${ME.feeds} feeds, and every kept item with its one line of reason. Your agent writes each reason knowing the site can read it, so it leaves private notes out.`))),
+          el('div', {class: 'wall', role: 'separator'}),
+          el('div', {class: 'zone z-agent'}, el('h3', {}, 'Agent'), el('p', {class: 'who'}, 'Held by your agent alone. Chainagent never receives it.'),
+            el('div', {class: 'box'},
+              sw('Agent', agent.here ? 'Here on this device' : 'Away', agent.here, () => { Store.setAgent(!agent.here); draw(); }, 150),
+              agent.here ? [
+                el('h4', {}, 'Priors'), PRIORS.map(p => el('div', {class: 'prior'}, p)),
+                adder('Add a prior', v => PRIORS.push(v)),
+                el('h4', {}, 'Notes'), NOTES.map(n => el('div', {class: 'row'}, el('span', {class: 'tx'}, el('b', {}, n.title), el('i', {}, n.sub))))
+              ] : el('p', {class: 'away-note'}, 'Your agent is away. This side is empty because the site has no copy to show.')),
+            el('p', {class: 'truth'}, 'This side is drawn by your agent on this device. Priors and notes go from here to your agent and nowhere else, so nobody at Chainagent can read them.')))));
+    };
+    draw();
+    return {el: root, draw};
+  }
+
+  /* the switches for the public chains attached to a chain, grouped by the stance their owners chose */
+  function layerRows(cid, on, toggle) {
+    const row = (l, sub) => el('button', {class: 'row hue' + (sub ? ' sub' : ''), style: hueStyle(l), role: 'switch', 'aria-checked': String(on.has(l.id)), onclick: () => toggle(l)},
+      el('span', {class: 'g', html: glyph(l.stance)}), el('span', {class: 'tx'}, el('b', {}, l.title), el('i', {}, sub ? `${STANCE[l.stance]} ${LY[l.target].title}` : l.author)), el('span', {class: 'sw'}));
+    return GROUPS.flatMap(([s, name]) => {
+      const ls = attached(cid).filter(l => l.stance === s);
+      return ls.length ? [el('div', {class: 'grp-t cap'}, el('span', {}, name)), ...ls.flatMap(l => [row(l), ...attached(l.id).map(k => row(k, true))])] : [];
+    });
+  }
+  const kindCounts = items => el('div', {class: 'kinds'}, ['fact', 'signal', 'hype'].map(k =>
+    el('span', {class: 'kind', html: glyph(k)}, el('b', {class: 'num'}, items.filter(i => i.kind === k).length), KINDS[k])));
+  Store.on(() => Pop.refresh());
+
+  const entered = root => { root.classList.add('fresh'); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('fresh'))); };
+
+  return {el, sv, clamp, reduce, phone, fine, glyph, fmt, STANCE, GROUPS, CH, LY, IT, DAYBY, WEEK, hueStyle, itemsOf, Store, nodesOf, linksOf, labelOf, bearing, attached, bearBadge,
+    layout, panzoom, spine, stub, Pop, itemView, nodeView, layerView, chainView, keyView, funnel, marks, card, pill, fly, draggable, bar, tools, steer, entered, btn, xBtn, layerRows, kindCounts};
+})();
+</script>
+<script>
+/* Side River: the feed and the chains share one clock. */
+(() => {
+  'use strict';
+  const {el, sv, CH, LY, IT, Store, Pop, fmt, hueStyle, glyph, phone, reduce, clamp} = FC;
+  const RX = 78, RW = 330, PITCH = 330;
+  const xsOf = {}, on = new Set(LAYERS.map(l => l.id));
+  let L, worldW = 0, day = DAYS.length - 1, open = null, focusT = null;
+
+  const stage = el('div', {class: 'stage'}), world = el('div', {class: 'world'}), lines = sv('svg', {class: 'lines'});
+  const heads = el('div', {class: 'heads'}), panel = el('aside', {class: 'panel card', hidden: true}), list = el('section', {class: 'view feedlist'});
+  stage.append(world);
+  const pz = FC.panzoom(stage, world, {min: .3, max: 2, onView: placeHeads, onDrag: Pop.close});
+  const tools = FC.tools({pz, onFit: () => { if (open) setOpen(null); else home(true); }, onDay: d => setDay(day + d)});
+  const steer = FC.steer('Steer', 'Your topics decide what the river carries. Your priors decide what your agent keeps from it. The two are held in different places.');
+  document.body.append(stage, heads, panel, tools.el, list, steer.el);
+
+  const yOf = (cid, id) => L.y.get(IT[id] ? id : cid + ':' + id);
+
+  function draw() {
+    const ph = phone.matches, x0 = ph ? 150 : RX + RW + 128;
+    CHAINS.forEach((c, i) => xsOf[c.id] = x0 + PITCH * i);
+    L = FC.layout([...ITEMS.map(it => ({key: it.id, on: it.on, at: it.at, col: 'river'})),
+      ...CHAINS.flatMap(c => c.nodes.map(n => ({key: c.id + ':' + n.id, on: n.on, col: c.id})))], {pitchOld: 38, pitchWeek: 58, head: 50, top: 20});
+    worldW = x0 + PITCH * CHAINS.length - 30;
+    world.classList.toggle('no-river', ph);
+    if (open) world.dataset.open = open; else delete world.dataset.open;
+    world.style.width = worldW + 'px'; world.style.height = L.height + 'px';
+    lines.setAttribute('width', worldW); lines.setAttribute('height', L.height);
+    lines.replaceChildren(); world.replaceChildren();
+
+    CHAINS.forEach(c => world.append(el('div', {class: 'dropcol hue', 'data-drop': c.id, style: `${hueStyle(c)};left:${xsOf[c.id] - 26}px;top:0;width:${PITCH - 24}px;height:${L.height}px`})));
+    const wk = L.plane(DAYS[0].on);
+    world.append(el('div', {class: 'bed', style: `left:${RX - 8}px;top:${wk.top}px;width:${RW + 16}px;height:${L.height - wk.top - 8}px`}), lines);
+
+    L.planes.forEach(p => {
+      const i = DAYS.findIndex(d => d.on === p.on);
+      if (!p.week) return world.append(el('div', {class: 'when', style: `left:0;width:64px;top:${p.mid}px`}, fmt.day(p.on)));
+      sv('path', {class: 'plane-l', d: `M0 ${p.top - 9}H${worldW}`}, lines);
+      world.append(el('div', {class: 'when wk' + (i === day ? ' now' : ''), 'data-day': i, style: `left:0;width:64px;top:${p.top + 25}px`}, el('b', {}, fmt.wd(p.on)), ' ' + fmt.day(p.on)),
+        el('div', {class: 'dayhead', style: `left:${RX}px;width:${RW}px;top:${p.top + 25}px`}, FC.funnel(DAYS[i])));
+    });
+
+    /* the river: what was kept, each on a row of its own, with a hairline to every place it has on a chain */
+    ITEMS.forEach((it, i) => {
+      const y = L.y.get(it.id), live = it.fits.filter(f => Store.stateOf(it, f) !== 'skipped');
+      const e = el('div', {class: `rv k-${it.kind} enter`, 'data-item': it.id, 'data-pop': true, role: 'button', tabindex: 0, 'aria-label': `${KINDS[it.kind]}: ${it.title}`, style: `left:${RX}px;width:${RW}px;top:${y}px;--i:${i}`},
+        el('span', {class: 'rv-1', html: glyph(it.kind)}, el('b', {}, it.title), el('i', {}, it.source)),
+        el('span', {class: 'rv-2'}, it.why),
+        el('span', {class: 'rv-d'}, live.length ? live.map(f => el('i', {class: 'hue' + (Store.stateOf(it, f) === 'held' ? ' wait' : ''), style: hueStyle(CH[f.chain])})) : el('em', {}, 'Loose')));
+      e.addEventListener('click', () => inspect(e, {item: it}));
+      e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); inspect(e, {item: it}); } });
+      FC.draggable(e, cid => Store.place(it, cid));
+      world.append(e);
+      live.slice().sort((a, b) => xsOf[b.chain] - xsOf[a.chain]).forEach(f => {
+        const held = Store.stateOf(it, f) === 'held';
+        sv('path', {class: 'rline hue dimmable draw' + (held ? ' wait' : ''), style: `${hueStyle(CH[f.chain])};--i:${i}`, 'data-rl': `${it.id}@${f.chain}`, 'data-col': f.chain,
+          d: `M${RX + RW + 6} ${y}H${xsOf[f.chain] - 8}`}, lines);
+      });
+    });
+
+    /* the chains: a Spine down each column, a station for each step on it, and everything else hung off it by its relation */
+    heads.replaceChildren();
+    if (!ph) heads.append(el('div', {class: 'colhead', 'data-x': RX, 'data-w': RW}, el('b', {}, 'River'),
+      el('span', {}, `${DAYS.reduce((s, d) => s + d.arrived, 0)} arrived this week, ${ITEMS.length} kept`)));
+    CHAINS.forEach(c => {
+      const xs = xsOf[c.id], ns = FC.nodesOf(c.id), ls = FC.linksOf(c.id), g = sv('g', {class: 'hue', style: hueStyle(c), 'data-col': c.id}, lines);
+      const sp = ns.filter(n => n.spine).map(n => yOf(c.id, n.id));
+      FC.spine(g, xs, sp, ns.map(n => yOf(c.id, n.id)));
+      ns.forEach((n, i) => {
+        const y = yOf(c.id, n.id), k = `${c.id}:${n.id}`, wait = n.held ? ' wait' : '';
+        let x = xs + 14;
+        if (n.spine) sv('circle', {class: 'station dimmable', cx: xs, cy: y, r: 4.5}, g);
+        else {
+          const l = ls.find(l => l.from === n.id) || ls.find(l => l.to === n.id), rel = l ? l.rel : 'related';
+          x = xs + 40;
+          sv('path', {class: `link r-${rel} dimmable${wait}`, 'data-st': k, d: `M${xs + (rel === 'related' ? 4 : 10)} ${y}H${x - 3}`}, g);
+          if (rel === 'supports') sv('circle', {class: 'end dimmable' + wait, 'data-st': k, cx: xs + 5, cy: y, r: 2.6}, g);
+          if (rel === 'contradicts') sv('path', {class: 'end x dimmable' + wait, 'data-st': k, d: `M${xs + 2.5} ${y - 3}l6 6m0 -6l-6 6`}, g);
+        }
+        const p = FC.pill(n, c, {key: k, cls: 'enter', tail: open === c.id ? FC.bearBadge(c.id, n.id, on) : '', style: `left:${x}px;top:${y}px;--i:${n.item ? ITEMS.indexOf(n.item) : i}`});
+        p.dataset.col = c.id;
+        p.addEventListener('click', () => inspect(p, {cid: c.id, node: n}));
+        world.append(p);
+      });
+      if (open === c.id) strands(c, g, new Set(ns.filter(n => !n.held).map(n => n.id)));
+      heads.append(el('button', {class: 'colhead hue', style: hueStyle(c), 'data-x': xs - 12, 'data-w': 286, 'aria-pressed': String(open === c.id), onclick: () => setOpen(open === c.id ? null : c.id)},
+        el('b', {html: glyph('chain')}, c.title), el('span', {}, c.claim)));
+    });
+    placeHeads(pz.v);
+    paintFocus();
+  }
+
+  function strands(c, g, present) {
+    const act = LAYERS.filter(l => on.has(l.id) && (l.target === c.id || (LY[l.target] && LY[l.target].target === c.id && on.has(l.target)))), xOf = {};
+    act.forEach((l, i) => {
+      const x = xOf[l.id] = xsOf[c.id] - 16 - 11 * i, parent = LY[l.target];
+      const ids = l.touches.flatMap(t => parent ? parent.touches.filter(p => p.from === t.node).map(p => p.node) : [t.node]).filter(id => present.has(id));
+      const ys = [...new Set(ids.map(id => yOf(c.id, id)))].sort((a, b) => a - b);
+      if (!ys.length) return;
+      const h = sv('g', {class: 'hue strand-g', style: `${hueStyle(l)};--i:${i}`, 'data-pop': ''}, g), tx = parent && xOf[parent.id] ? xOf[parent.id] : xsOf[c.id], d = `M${x} ${ys[0] - 22}V${ys[ys.length - 1]}`;
+      sv('path', {class: `strand s-${l.stance}`, d}, h);
+      ys.forEach(y => {
+        sv('path', {class: `twig s-${l.stance}`, d: `M${x} ${y}H${tx - 6}`}, h);
+        if (l.stance === 'neither') sv('path', {class: 'bead s-neither', d: `M${x} ${y - 5}l5 5-5 5-5-5z`}, h);
+        else sv('circle', {class: `bead s-${l.stance}`, cx: x, cy: y, r: 4}, h);
+      });
+      const hit = sv('path', {class: 'strand-hit', d}, h);
+      hit.addEventListener('click', () => Pop.open(hit, () => FC.layerView(l)));
+    });
+  }
+
+  function placeHeads(v) {
+    heads.querySelectorAll('.colhead').forEach(h => {
+      const w = +h.dataset.w * v.k;
+      h.style.left = +h.dataset.x * v.k + v.x + 'px'; h.style.width = Math.max(w, 110) + 'px';
+      h.classList.toggle('narrow', w < 200);
+    });
+  }
+
+  /* looking at one thing quiets the rest and lights what it is joined to */
+  function inspect(anchor, t) { Pop.open(anchor, () => t.item ? FC.itemView(t.item) : FC.nodeView(t.cid, t.node), lit => { focusT = lit ? t : null; paintFocus(); }); }
+  function paintFocus() {
+    world.querySelectorAll('.lit,.sel').forEach(e => e.classList.remove('lit', 'sel'));
+    world.classList.toggle('focusing', !!focusT);
+    if (!focusT) return;
+    const lit = (s, sel) => world.querySelectorAll(s).forEach(e => e.classList.add('lit', ...(sel ? ['sel'] : [])));
+    const node = (cid, id, sel) => { lit(`[data-node="${cid}:${id}"]`, sel); lit(`[data-st="${cid}:${id}"]`); };
+    const item = (it, sel) => { lit(`[data-item="${it.id}"]`, sel); it.fits.forEach(f => { lit(`[data-rl="${it.id}@${f.chain}"]`); node(f.chain, it.id); node(f.chain, f.to); }); };
+    if (focusT.item) return item(focusT.item, true);
+    const {cid, node: n} = focusT;
+    if (n.item) item(n.item);
+    node(cid, n.id, true);
+    FC.linksOf(cid).forEach(l => { if (l.from === n.id) node(cid, l.to); if (l.to === n.id) node(cid, l.from); });
+  }
+
+  /* opening a chain: the others step back, and the public chains attached to it come in as strands */
+  function setOpen(id) {
+    open = id; Pop.close(); draw(); drawPanel();
+    if (phone.matches) return;
+    if (!id) return home(true);
+    const W = stage.clientWidth - 304, x1 = xsOf[id] + 300, k = clamp(W / x1, .3, 1), H = stage.clientHeight, cy = (H / 2 - pz.v.y) / pz.v.k;
+    pz.to({k, x: 16, y: H / 2 - cy * k});
+  }
+  function drawPanel() {
+    panel.hidden = !open;
+    if (!open) return;
+    const all = LAYERS.filter(l => l.target === open || (LY[l.target] && LY[l.target].target === open));
+    const set = v => { all.forEach(l => v ? on.add(l.id) : on.delete(l.id)); draw(); drawPanel(); };
+    panel.replaceChildren(
+      el('div', {class: 'panel-h', onclick: e => { if (phone.matches && !e.target.closest('button')) panel.classList.toggle('open'); }},
+        el('h2', {}, 'Layers', el('small', {}, all.length ? `${all.filter(l => on.has(l.id)).length} of ${all.length}` : CH[open].title)),
+        all.length ? el('div', {class: 'seg'}, el('button', {onclick: () => set(true)}, 'All'), el('button', {onclick: () => set(false)}, 'None')) : null,
+        el('span', {class: 'chev', html: glyph('up')}), el('button', {class: 'xb', 'aria-label': 'Close', html: glyph('x'), onclick: () => setOpen(null)})),
+      ...(all.length ? FC.layerRows(open, on, l => { on.has(l.id) ? on.delete(l.id) : on.add(l.id); draw(); drawPanel(); })
+        : [el('p', {class: 'note', style: 'border:0;margin-top:0'}, 'No public chain is attached to this one yet. It is private, so nobody else can attach to it.')]),
+      all.length ? el('p', {class: 'note'}, 'Each attached chain runs beside the Spine as a strand: solid if it supports, broken if it disputes, with a bead at every node it bears on.') : '');
+  }
+
+  const yFor = (p, k) => stage.clientHeight - (phone.matches ? 150 : 78) - (p.top + p.h) * k;
+  function home(glide) {
+    const W = stage.clientWidth, ph = phone.matches, w = ph ? 150 + PITCH - 60 : worldW, k = clamp((W - (ph ? 10 : 32)) / w, .3, 1);
+    pz.to({k, x: ph ? 5 : Math.max(16, (W - w * k) / 2), y: yFor(L.plane(DAYS[day].on), k)}, glide);
+  }
+  function setDay(i) {
+    day = clamp(i, 0, DAYS.length - 1);
+    tools.set(day);
+    world.querySelectorAll('.when.wk').forEach(w => w.classList.toggle('now', +w.dataset.day === day));
+    pz.to({y: yFor(L.plane(DAYS[day].on), pz.v.k)});
+    drawList();
+  }
+  function drawList() {
+    const d = DAYS[day], items = FC.itemsOf(d.on);
+    list.replaceChildren(el('div', {class: 'slice'}, el('h2', {}, fmt.long(d.on)), FC.funnel(d), FC.kindCounts(items)), el('div', {class: 'cards'}, items.map(it => FC.card(it))));
+  }
+
+  Store.on(ev => {
+    draw(); drawList();
+    if (ev.type !== 'place' || reduce.matches || phone.matches) return;
+    /* the item slides along its row from the river to its place, and its hairline follows */
+    const p = world.querySelector(`[data-node="${ev.fit.chain}:${ev.item.id}"]`), ln = lines.querySelector(`[data-rl="${ev.item.id}@${ev.fit.chain}"]`);
+    if (p) p.animate([{translate: `${RX + RW - parseFloat(p.style.left)}px 0`, opacity: .35}, {translate: '0 0', opacity: 1}], {duration: 620, easing: 'cubic-bezier(.23,1,.32,1)'});
+    if (ln) { const len = ln.getTotalLength(); ln.animate([{strokeDasharray: `0 ${len}`}, {strokeDasharray: `${len} 0`}], {duration: 560, easing: 'cubic-bezier(.23,1,.32,1)'}); }
+  });
+
+  const ui = FC.bar({name: 'Side River', tabs: [{id: 'river', label: 'River'}, {id: 'steer', label: 'Steer'}],
+    phoneTabs: [{id: 'river', label: 'River'}, {id: 'chains', label: 'Chains'}, {id: 'steer', label: 'Steer'}],
+    onTab: id => { steer.el.hidden = id !== 'steer'; if (id !== 'steer') { draw(); home(false); } }});
+  const start = () => { draw(); drawList(); drawPanel(); tools.set(day); ui.go(ui.now && (phone.matches || ui.now !== 'chains') ? ui.now : 'river'); };
+  phone.addEventListener('change', start);
+  addEventListener('resize', () => { if (ui.now !== 'steer') home(false); Pop.place(); });
+  start();
+  FC.entered(world);
+})();
+</script>
+</body>
+</html>

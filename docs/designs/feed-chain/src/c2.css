@@ -1,0 +1,90 @@
+/* Open Lake */
+/* One canvas. The lake is the bottom layer: a dot for everything that arrived, a white chip for what was kept, days running
+   down and subjects running across. A chain is a layer lifted out of it: its items take its colour and its lines are drawn
+   between them. Other people's public chains are further layers over the same lake. */
+.slice{position:absolute;border-radius:18px;background:var(--surface);opacity:.62;pointer-events:none}
+.dot{fill:var(--ink3);opacity:.7}
+.dot.rep{opacity:.95}
+.c2 .pill.mute{opacity:.1;pointer-events:none}
+.c2 .pill.lifted{opacity:.4}
+.c2 .pill .also{position:absolute;right:-3px;top:-3px;margin:0;box-shadow:0 0 0 1.5px var(--ground)}
+.c2 .pill .also.wait{background:var(--ground);box-shadow:inset 0 0 0 1.6px var(--solid), 0 0 0 1.5px var(--ground)}
+.c2 .pill .also+.also{right:8px}
+.placing .pill[data-drop]{box-shadow:0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--line)}
+/* the day being read opens up: each kept item says why it was kept and where it came from */
+.c2 .pill.big{width:220px;height:auto;display:grid;grid-template-columns:12px minmax(0,1fr);column-gap:7px;row-gap:2px;align-items:start;padding:8px 11px 8px 9px;border-radius:11px;white-space:normal;text-align:left}
+.c2 .pill.big .gl{margin-top:3px}
+.c2 .pill.big>span{font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c2 .pill.big em{grid-column:2;font-style:normal;font-weight:450;font-size:12px;line-height:1.35;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c2 .pill.big .meta{grid-column:2;display:flex;align-items:center;gap:4px;margin-top:1px;font-style:normal;font-weight:450;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden}
+.c2 .pill.big:not(.plain) em{color:var(--text);opacity:.82}
+.c2 .pill.big:not(.plain) .meta{color:var(--text);opacity:.62}
+.c2 .pill.big .bear{color:inherit}
+/* seen from far off, a chip is only its mark */
+.c2.far .pill>span,.c2.far .pill .bear,.c2.far .tagl span{display:none}
+.c2.far .pill{height:32px;min-width:32px;padding:0 6px;justify-content:center;border-radius:10px}
+.c2.far .pill .gl{width:18px;height:18px}
+.c2.far .pill.k-point{min-width:18px;height:18px;padding:0;border-radius:50%}
+.c2.far .tagl{height:28px;padding:0 6px}
+.c2.far .tagl .gl{width:16px;height:16px}
+
+/* other people's chains: each keeps its own colour; solid supports, broken disputes, dotted does neither */
+.strand{fill:none;stroke:var(--solid);stroke-width:2;stroke-linecap:round;opacity:.8}
+.strand.s-disputes{stroke-dasharray:5 4.5;stroke-linecap:butt}
+.strand.s-neither{stroke-dasharray:.5 5}
+.reach{fill:none;stroke:var(--solid);stroke-width:1.2}
+.reach.s-disputes{stroke-dasharray:3.5 3.5}
+.reach.s-neither{stroke-dasharray:.5 4.5;stroke-linecap:round}
+.tagl{position:absolute;z-index:1;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px 0 5px;border-radius:6px;background:var(--ground);color:var(--text);font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.tagl .gl{width:12px;height:12px;color:var(--solid)}
+.lyr{animation:rise .4s var(--ease-out) both}
+@keyframes rise{from{opacity:0}to{opacity:1}}
+.focusing .tagl{opacity:.5}
+.colhead.off{opacity:.45}
+
+/* dates that stay at the left edge while the canvas moves */
+.rail{position:fixed;z-index:10;left:0;top:0;bottom:0;width:0;pointer-events:none}
+.rail::before{content:"";position:absolute;left:0;top:0;bottom:0;width:118px;background:linear-gradient(90deg, var(--ground) 45%, transparent)}
+.rl{position:absolute;left:20px;display:flex;flex-direction:column;gap:1px;font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap;transform:translateY(-50%);transition:opacity .15s ease}
+.rl.wk{transform:none;color:var(--ink2);pointer-events:auto;line-height:1.35}
+.rl.wk b{font-size:12.5px;font-weight:620}
+.rl.now b{color:var(--ink);margin-bottom:2px}
+.rl.now .k{color:var(--ink);font-weight:600}
+.rl .kinds{flex-direction:column;gap:3px;margin-top:8px}
+.rl.gone{opacity:0;pointer-events:none}
+.far .rl.now span:not(.k),.far .rl .kinds{display:none}
+
+/* the stack of layers, always in reach */
+.strip{position:fixed;z-index:12;right:16px;bottom:16px;display:flex;align-items:center;gap:1px;padding:3px}
+.lchip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 11px 0 9px;border-radius:9px;font-weight:560;color:var(--ink);white-space:nowrap;flex:none;transition:transform .14s var(--ease-out), background .12s ease}
+.lchip:active{transform:scale(.96)}
+.lchip>i{width:9px;height:9px;border-radius:3px;background:var(--solid, var(--ink2));flex:none}
+.lchip[aria-checked="false"],.lchip.pub:not(.has){color:var(--ink3)}
+.lchip[aria-checked="false"]>i,.lchip.pub:not(.has)>i{background:none;box-shadow:inset 0 0 0 1.5px var(--ink3)}
+.lchip small{font-size:12px;font-weight:450;color:var(--ink2);font-variant-numeric:tabular-nums}
+.lchip.pub>i{border-radius:50%}
+.lchip.pub[aria-expanded="true"]{background:var(--sunk)}
+.strip .sep{width:1px;height:18px;background:var(--hair);margin:0 4px;flex:none}
+.c2 .panel .row{min-height:36px;padding-top:3px;padding-bottom:3px}
+.kindsw{display:flex;gap:5px;padding:4px 8px 4px}
+.kchip{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:28px;border-radius:8px;background:var(--sunk);font-size:12px;font-weight:560;color:var(--ink);transition:transform .14s var(--ease-out)}
+.kchip:active{transform:scale(.96)}
+.kchip .gl{width:11px;height:11px}
+.kchip b{font-weight:500;color:var(--ink2)}
+.kchip[aria-checked="false"]{background:none;box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink3)}
+.kchip[aria-checked="false"] b{color:var(--ink3)}
+.agentrow{margin-top:2px;outline:1.25px dashed var(--ink3);outline-offset:-2px}
+.c2[data-view="steer"] .stage,.c2[data-view="steer"] .heads,.c2[data-view="steer"] .tools,.c2[data-view="steer"] .panel,.c2[data-view="steer"] .rail,.c2[data-view="steer"] .strip{display:none}
+@media (hover:hover) and (pointer:fine){ .lchip:hover{background:var(--ground)} }
+@media (max-width:699px){
+  .rail::before{width:84px}
+  .rl{left:8px}
+  .rl.wk:not(.now) span{display:none}
+  .strip{left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));overflow-x:auto;scrollbar-width:none}
+  .strip::-webkit-scrollbar{display:none}
+  .lchip{height:38px}
+  .lchip.pub{order:-1}
+  .strip .sep{display:none}
+  .c2 .panel{z-index:13}
+}
+@media (prefers-reduced-motion: reduce){ .lyr{animation:none} }
