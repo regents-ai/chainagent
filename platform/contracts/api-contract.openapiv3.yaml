@@ -4620,7 +4620,7 @@ components:
           schema: {$ref: "#/components/schemas/RecoveryError"}
           examples:
             notSignedJson:
-              value: {error: {code: missing_signed_body, message: "Send the body as JSON, signed with the rest of the request.", hint: "Sign in with regents auth login --site chainagent (how: https://template.regents.sh/agents.md), then send the request again."}}
+              value: {error: {code: missing_signed_body, message: "Send the body as JSON, signed with the rest of the request.", hint: "Sign in with regents auth login --site chainagent (how: https://chainagent.ai/agents.md), then send the request again."}}
     MessageLeft:
       description: The message is left for the site's team; its receipt
       content:

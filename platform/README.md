@@ -29,10 +29,11 @@ commit: `regent_identity` names `regent_privy` (see `mix.exs`),
 `{:siwa, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "siwa/siwa-elixir/apps/siwa", override: true}`.
 `ens_elixir` also needs Req 0.7.
 
-`../security/required-fixes.json` lists every shared library with its one
+ash-template's `security/required-fixes.json` (copied here as
+`../security/required-fixes.json`) lists every shared library with its one
 repository and folder, and the security fixes every Regent site must carry.
-`make check-required-fixes` fetches that list and `scripts/check_required_fixes.exs`
-from this repository's `main` on GitHub and runs the script, printing the
+`make check-required-fixes` fetches that list and `platform/scripts/check_required_fixes.exs`
+from ash-template's `main` on GitHub and runs the script, printing the
 revision it used. It fails when a shared library loads from a local folder or a
 vendored copy, names another URL or folder, is not pinned to a full commit, has
 no fetched history, or lacks a listed fix, and when a Hex package's locked version

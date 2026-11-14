@@ -10164,7 +10164,7 @@
                   "error": {
                     "code": "verification_failed",
                     "message": "The signed agent request could not be verified.",
-                    "hint": "Sign in with regents auth login --site chainagent (how: https://template.regents.sh/agents.md), then send the request again."
+                    "hint": "Sign in with regents auth login --site chainagent (how: https://chainagent.ai/agents.md), then send the request again."
                   }
                 }
               },
@@ -10172,7 +10172,7 @@
                 "value": {
                   "error": {
                     "code": "http_headers_missing",
-                    "hint": "The request's signature headers are missing, too old or malformed. Sign each request fresh, just before sending: regents-cli does (https://template.regents.sh/agents.md). Each signature works once, for two minutes.",
+                    "hint": "The request's signature headers are missing, too old or malformed. Sign each request fresh, just before sending: regents-cli does (https://chainagent.ai/agents.md). Each signature works once, for two minutes.",
                     "message": "missing required signed agent headers"
                   }
                 }

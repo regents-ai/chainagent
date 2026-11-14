@@ -8,9 +8,10 @@
   (`cli/README.md`).
 - `contracts/`: optional Foundry workspace, empty until contracts are needed.
 - `plugins/`: home for standalone runtime plugin packages; none exist yet.
-- `skills/`: every shared skill Regent writes (each product's own agent skill lives in
-  that product's repository), linked into the Regent workspace's
-  `.agents/skills` and `.claude/skills`. `regent-workflow` is the entry point
+- `skills/`: a copy of the shared skills Regent writes in ash-template (each
+  product's own agent skill lives in that product's repository); the Regent
+  workspace's `.agents/skills` and `.claude/skills` link to ash-template's, not
+  to this copy. `regent-workflow` is the entry point
   for Regent work; `regent-notion` covers the Notion data room and `checkpoint`
   a local handoff. For code, load `regent-workflow`, `ash-stack` and
   `elixir-stack` first: `elixir-stack` names the standard Elixir, Phoenix, Ecto
@@ -20,8 +21,8 @@
   one resource reacting to another's action. `animejs` covers Anime.js in
   LiveView hooks, `vgpu-island` every GPU picture (vgpu inside the shared canvas island), `onchain-buttons` wallet and on-chain buttons, and
   `chain-events` watching a chain and saving its events; load `ash-stack` and
-  `ash-frontend` before each. Change a skill here, never through a copy in
-  another repository. The web app serves the `ash-*`, `animejs`,
+  `ash-frontend` before each. Change a shared skill in ash-template, never in
+  this copy. The web app serves the `ash-*`, `animejs`,
   `onchain-buttons` and `chain-events` skills publicly as its build skills
   (`ChainagentWeb.AgentSkills` names them), so a change to one is published
   with the app's next release.
@@ -42,14 +43,15 @@
 - There is no `identity/` folder. The shared profile domain comes from the
   `regents/identity` package. It and the `design-system` and `elixir-utils`
   libraries are git dependencies pinned to one commit each in `platform/mix.exs`.
-- `security/required-fixes.json` lists every shared library (app, repository and
-  folder), including Regent's own copy of ash_postgres, and the security fixes
-  every Regent site must carry: a `git` fix is a commit the pin must contain, a
-  `hex` fix is a version requirement the locked Hex version must meet
-  (`>= 3.34.3`).
-  Add an entry the day such a fix is published and push it to `main`; every
-  site's `make check-required-fixes` reads `main` and fails until the site takes
-  it. A new shared library must be listed before any site can use it.
+- `security/required-fixes.json` is a copy of ash-template's list of every shared
+  library (app, repository and folder), including Regent's own copy of
+  ash_postgres, and the security fixes every Regent site must carry: a `git` fix
+  is a commit the pin must contain, a `hex` fix is a version requirement the
+  locked Hex version must meet (`>= 3.34.3`).
+  The list is kept in ash-template, which adds an entry the day such a fix is
+  published; `make check-required-fixes` here reads ash-template's `main` and
+  fails until this site takes it. A new shared library is listed there before
+  any site can use it.
 - `make check` runs every gate: the design system's style check (`make check-style`),
   the platform's `mix precommit` (which ends with the
   TypeScript typecheck, the script tests and the browser walk) and `mix test`, the

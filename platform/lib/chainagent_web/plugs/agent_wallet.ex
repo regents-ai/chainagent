@@ -23,7 +23,7 @@ defmodule ChainagentWeb.Plugs.AgentWallet do
   alias Chainagent.Actors.{Agent, System}
   alias RegentHttp.UnexpectedFailure
 
-  @hint "Sign in with regents auth login --site chainagent (how: https://template.regents.sh/agents.md), then send the request again."
+  @hint "Sign in with regents auth login --site chainagent (how: https://chainagent.ai/agents.md), then send the request again."
 
   # What an agent that is not acting as its person is told, the same at every door.
   @not_person %{

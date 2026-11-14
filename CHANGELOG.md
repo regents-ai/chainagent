@@ -10791,3 +10791,26 @@ Tests only; no code changed.
   and the `Makefile`'s note on `check-browser` say so. No migration, no pin change, no
   new dependency; nothing served changes. The walk itself is the check: it passes with
   both settings unset.
+
+## 2026-11-14 — The site's address is chainagent.ai
+
+- The founder's decision 3 a (13 Nov 2026): this site's address is chainagent.ai, legal
+  pages included. It replaces template.regents.sh, left from the template cut, wherever
+  that meant this site: the address in the Terms of Use and the Privacy Policy (no other
+  legal wording changed); the CLI description's `base_url` and agent-guide link
+  (`cli/commands.json`, `cli/COMMANDS.md`, `cli/README.md`); the sign-in hint in a
+  refused signed request (`ChainagentWeb.Plugs.AgentWallet`) and the same hint in the
+  served API documents (`platform/priv/public/openapi.json` and the API contract, synced
+  with `mix chainagent.sync_api_contract`); the live check (`scripts/live-check.sh`, the
+  `Makefile`'s help line and `docs/feature-map.md`).
+- The sitemap, robots, capabilities and served agent documents already take the
+  running site's address; the route handoff digest does not carry it and is unchanged.
+- Kept, as they mean the template itself: the shared skills under `skills/`, the dated
+  plans, `docs/oauth-reference.md`'s notes on the template's code and rollout, the
+  showcase's `public` setting row in `platform/README.md` (the template's hosted demo),
+  the WebMCP origin trial token's comment in `ChainagentWeb.Endpoint` (the token is
+  issued to template.regents.sh) and this changelog's history.
+- `AGENTS.md` and `README.md` now say `skills/` is a copy of the shared skills written in
+  ash-template, and that the required-fixes list is kept in ash-template;
+  `platform/README.md` says `make check-required-fixes` reads ash-template's `main`.
+- No migration, no pin change; API version unchanged.

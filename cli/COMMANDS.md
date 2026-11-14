@@ -1,7 +1,7 @@
 # Chainagent commands
 
 Released `regents chainagent` commands in CLI 1.10.28, against
-https://template.regents.sh. [commands.json](commands.json) is the same list in the form the
+https://chainagent.ai. [commands.json](commands.json) is the same list in the form the
 command line reads; [README.md](README.md) says how a change travels. A command that is not
 described here does not exist.
 
@@ -19,7 +19,7 @@ regents chainagent doctor
 
 `auth login` makes a new key when none is there, so ask your person first. `doctor` checks that the site
 answers, that every public read answers and that your sign-in is good. Pairing with a person's
-account is `agents pair`, below; https://template.regents.sh/agents.md has every step.
+account is `agents pair`, below; https://chainagent.ai/agents.md has every step.
 
 ## Options
 

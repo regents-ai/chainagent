@@ -107,4 +107,4 @@ under `/api/v1/`, apart from the shared agent sign-in under `/api/agents/v1/` an
 which stays open. Two commands have no browser tool: `agents pair`, since an agent pairs
 once, where it keeps its key, and `feed`, since a tool call answers once.
 
-Set `base_url` to the site's own address; the template's is its demo, template.regents.sh.
+`base_url` is the site's own address, https://chainagent.ai.

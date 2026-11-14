@@ -3,7 +3,7 @@
 help:
 	@echo "Run make check for every gate, or check-style, check-platform, check-browser, check-required-fixes, check-cli, check-siwa-latest or check-contracts for one component."
 	@echo "Run make release to run every gate, then build the committed tree into an image and start it against a throwaway database."
-	@echo "Run SIWA_AGENT_HOME=<the agent's key folder> SIWA_CLIENT=<its siwa_agent.py> make live-check to check template.regents.sh the way a paired agent does: the CLI, then WebMCP and every public page in headless Chromium."
+	@echo "Run SIWA_AGENT_HOME=<the agent's key folder> SIWA_CLIENT=<its siwa_agent.py> make live-check to check chainagent.ai the way a paired agent does: the CLI, then WebMCP and every public page in headless Chromium."
 	@echo "Run make readiness to start the local server and check what the agent-readiness scorer looks for."
 check: check-style check-platform check-required-fixes check-cli check-siwa-latest check-contracts
 # The design system's style check (STYLE.md): every break of a style rule in the

@@ -3,7 +3,7 @@
 **Effective date:** October 27, 2026  
 **Version:** 1.3
 
-This Privacy Policy explains how **Regents Labs, Inc.** ("Regents Labs," "we," "us," or "our") collects, uses, discloses, and protects personal information when you use the website, applications, APIs, documentation, and related services that we operate under the **Chainagent** name at `template.regents.sh` (collectively, the "Services").
+This Privacy Policy explains how **Regents Labs, Inc.** ("Regents Labs," "we," "us," or "our") collects, uses, discloses, and protects personal information when you use the website, applications, APIs, documentation, and related services that we operate under the **Chainagent** name at `chainagent.ai` (collectively, the "Services").
 
 This Policy does not govern third-party websites, wallets, sign-in providers, or other services that we do not control. Those parties have their own privacy practices.
 

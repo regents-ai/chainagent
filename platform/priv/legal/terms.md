@@ -3,7 +3,7 @@
 **Effective date:** October 12, 2026  
 **Version:** 1.1
 
-These Terms of Use ("Terms") are a binding agreement between you and **Regents Labs, Inc.** ("Regents Labs," "we," "us," or "our"). They govern your access to and use of the website, applications, APIs, documentation, and related services that we operate under the **Chainagent** name at `template.regents.sh` (collectively, the "Services").
+These Terms of Use ("Terms") are a binding agreement between you and **Regents Labs, Inc.** ("Regents Labs," "we," "us," or "our"). They govern your access to and use of the website, applications, APIs, documentation, and related services that we operate under the **Chainagent** name at `chainagent.ai` (collectively, the "Services").
 
 **Please read these Terms carefully. By accessing or using the Services, clicking to accept these Terms, signing in with a wallet, or directing an automated agent to use the Services, you agree to these Terms.**
 

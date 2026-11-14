@@ -252,7 +252,7 @@ on a first request with no credential, so `/mcp` serves no anonymous call.
 ## Live site
 
 `SIWA_AGENT_HOME=<the agent's key folder> SIWA_CLIENT=<its siwa_agent.py> make live-check`
-checks template.regents.sh the way a paired agent does (skills/regent-workflow, "Live
+checks chainagent.ai the way a paired agent does (skills/regent-workflow, "Live
 checks"): through the CLI, then in headless Chromium at 1280 and 390 wide. It writes only
 the agent's own row on the site: when the agent was last seen, added the first time.
 

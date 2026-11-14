@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live check (skills/regent-workflow, "Live checks"): template.regents.sh read
+# The live check (skills/regent-workflow, "Live checks"): chainagent.ai read
 # the way an agent reads it, never with raw curl.
 #
 #   SIWA_AGENT_HOME=<the agent's key folder> SIWA_CLIENT=<its siwa_agent.py> make live-check
@@ -22,7 +22,7 @@
 # the same.
 set -euo pipefail
 
-live_url="https://template.regents.sh"
+live_url="https://chainagent.ai"
 cli_site="chainagent"
 
 : "${SIWA_AGENT_HOME:?Set SIWA_AGENT_HOME to the folder holding the key of the agent this check runs as.}"
