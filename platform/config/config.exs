@@ -34,6 +34,7 @@ config :chainagent,
     Chainagent.Polls,
     Chainagent.Notes,
     Chainagent.Points,
+    Chainagent.Research,
     Chainagent.Rooms
   ],
   ecto_repos: [Chainagent.Repo],

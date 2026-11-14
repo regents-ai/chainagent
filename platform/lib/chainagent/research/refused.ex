@@ -1,0 +1,21 @@
+defmodule Chainagent.Research.Refused do
+  @moduledoc """
+  A change refused by one of a chain's rules, named by the refusal `code` every
+  surface answers with, and the `ids` of the nodes or chains it concerns:
+
+  - `reference_cycle`: the referenced chain already reaches this one through its
+    own references, at any depth, or is this chain;
+  - `led_to_backward`: a `led_to` link would point from a later date to an earlier
+    one, by being added or by a node's date changing;
+  - `led_to_loop`: a `led_to` link would close a loop of `led_to` links;
+  - `not_in_chain`: a link's ends are not both nodes of its chain;
+  - `not_evidence`: only an evidence node cites sources;
+  - `last_citation`: an evidence node keeps at least one source;
+  - `unsupported_point`: publishing needs every point held up by a `supports` link
+    from an evidence or chain node;
+  - `private_reference`: publishing needs every referenced chain to be public.
+  """
+  use Splode.Error, fields: [:code, :ids], class: :invalid
+
+  def message(%{code: code}), do: "Refused: #{code}"
+end

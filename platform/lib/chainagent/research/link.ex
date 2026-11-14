@@ -1,0 +1,158 @@
+defmodule Chainagent.Research.Link do
+  @moduledoc """
+  A link from one node of a chain to another node of the same chain:
+
+  - `led_to`: cause to effect;
+  - `supports`, `contradicts`, `related`: how one node bears on another.
+
+  The database holds the rules it can: no link from a node to itself, both ends
+  in the link's chain (each end's foreign key matches the node and the chain
+  together), and one link for each pair of ends and relation, so adding an
+  identical link answers the one already there
+  (`Chainagent.Research.Changes.ReturnExisting`).
+
+  `CheckEnds` holds the rest, with the chain locked: a `led_to` link never points
+  from a later date to an earlier one, and `led_to` links never form a loop.
+
+  Each add and removal is one change to the chain (`Chainagent.Research`).
+  """
+
+  use Ash.Resource,
+    domain: Chainagent.Research,
+    data_layer: AshPostgres.DataLayer,
+    authorizers: [Ash.Policy.Authorizer]
+
+  alias Chainagent.Research.Changes.{RecordRevision, ReturnExisting, TakeTurn}
+  alias Chainagent.Research.Link.CheckEnds
+
+  postgres do
+    table "research_links"
+    repo(Chainagent.Repo)
+
+    references do
+      reference(:chain, index?: true)
+
+      reference(:from_node,
+        match_with: [chain_id: :chain_id],
+        match_type: :full,
+        on_delete: :delete
+      )
+
+      reference(:to_node,
+        match_with: [chain_id: :chain_id],
+        match_type: :full,
+        on_delete: :delete,
+        index?: true
+      )
+    end
+
+    check_constraints do
+      check_constraint(:to_node_id, "research_links_not_to_itself",
+        check: "from_node_id <> to_node_id"
+      )
+
+      check_constraint(:relation, "research_links_relation",
+        check: "relation IN ('led_to', 'supports', 'contradicts', 'related')"
+      )
+    end
+  end
+
+  attributes do
+    uuid_primary_key :id
+
+    attribute :relation, :atom,
+      allow_nil?: false,
+      public?: true,
+      constraints: [one_of: [:led_to, :supports, :contradicts, :related]]
+
+    create_timestamp :inserted_at, public?: true
+  end
+
+  relationships do
+    belongs_to :chain, Chainagent.Research.Chain do
+      allow_nil? false
+      public? true
+      attribute_writable? true
+    end
+
+    belongs_to :from_node, Chainagent.Research.Node do
+      allow_nil? false
+      public? true
+      attribute_writable? true
+    end
+
+    belongs_to :to_node, Chainagent.Research.Node do
+      allow_nil? false
+      public? true
+      attribute_writable? true
+    end
+  end
+
+  identities do
+    identity :unique_link, [:from_node_id, :to_node_id, :relation]
+  end
+
+  actions do
+    defaults [:read]
+
+    create :add do
+      primary? true
+      accept [:chain_id, :from_node_id, :to_node_id, :relation]
+      argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      argument :reason, :string, constraints: [max_length: 500]
+
+      validate match(:reason, RegentFormat.Text.pattern()),
+        message: "Use letters, numbers and marks you can see."
+
+      validate fn changeset, _context ->
+        from = Ash.Changeset.get_attribute(changeset, :from_node_id)
+
+        if from && from == Ash.Changeset.get_attribute(changeset, :to_node_id),
+          do: {:error, field: :to_node_id, message: "Link two different nodes."},
+          else: :ok
+      end
+
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change {ReturnExisting, fields: [:chain_id, :from_node_id, :to_node_id, :relation]}
+      change TakeTurn
+      change CheckEnds
+      change RecordRevision
+    end
+
+    destroy :remove do
+      primary? true
+      argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      argument :reason, :string, constraints: [max_length: 500]
+      require_atomic? false
+
+      validate match(:reason, RegentFormat.Text.pattern()),
+        message: "Use letters, numbers and marks you can see."
+
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change TakeTurn
+      change RecordRevision
+    end
+  end
+
+  policies do
+    policy [action_type(:read), actor_attribute_equals(:role, :agent)] do
+      authorize_if expr(chain.visibility == :public)
+      authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
+    end
+
+    policy action_type(:read) do
+      authorize_if expr(chain.visibility == :public)
+      authorize_if expr(chain.owner_id == ^actor(:human_account_id))
+    end
+
+    policy action_type([:create, :destroy]) do
+      authorize_if actor_attribute_equals(:role, :human)
+      authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
+    end
+
+    # On an add, checked against the row written, inside the add's transaction.
+    policy action_type([:create, :destroy]) do
+      authorize_if expr(chain.owner_id == ^actor(:human_account_id))
+    end
+  end
+end

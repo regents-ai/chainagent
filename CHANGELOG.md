@@ -10720,3 +10720,19 @@ Tests only; no code changed.
   does not start and 24 of 284 Elixir tests fail, all for one reason: the shared
   `regent_mcp_agents` library (elixir-utils) accepts only the five sites' and the
   template's audiences, so it refuses `chainagent` when the Claude connector is on.
+
+## 2026-11-13 — Chains: their data and rules
+
+- Added `Chainagent.Research`, where chains are kept: sources (one per link, shared by
+  the whole site), chains with the one sentence each argues for, their nodes (evidence,
+  points and references to other chains), the citations and links between them, and a
+  revision recorded with every accepted change. No page, API or agent tool reaches it yet.
+- The rules it holds: only a chain's owner and the agents they paired change it or read
+  it while private; anyone reads a public one. Every change names the revision it was
+  made against, and one sent against an older revision is a conflict that writes
+  nothing. Cause-to-effect links never point back in time or loop, and references
+  between chains never loop. Publishing needs every point held up by evidence or a
+  chain, and every referenced chain public.
+- Migration `20261113234613_research_chains` adds six tables and changes none.
+- The compile-reference ceiling in `mix precommit` is 53: the new domain's six
+  resources add one each.
