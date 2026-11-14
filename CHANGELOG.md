@@ -10773,3 +10773,21 @@ Tests only; no code changed.
   commit on top: an agent's activity now lists its days on this site as "Chainagent";
   before, a day here was left out because the shared library did not know the site.
   No migration, no new dependency; API unchanged.
+
+## 2026-11-14 — The browser walk makes its own Privy settings
+
+- Taken from ash-template (`9d0bff17`). The browser walk (`make check-browser`, and the
+  end of `mix precommit`) now starts on a machine with no Privy settings, such as a
+  fresh worktree. Its server never talked to Privy: its person is signed in by
+  `platform/test/browser/support/sign_in.exs` and the browser's Privy bridge is a
+  stand-in. In walk mode `platform/config/runtime.exs` sets a fixed app id and a
+  verification key made as each command starts, with Erlang's own key library, and
+  throws the key's private half away, so no Privy sign-in can pass on that server. The
+  shell's `PRIVY_APP_ID` and `PRIVY_VERIFICATION_KEY` are ignored there.
+- Outside the walk nothing changes: a development server still refuses to start without
+  both settings, production reads them as before, tests keep `config/test.exs`, and
+  `make release` still needs the real settings for its image check.
+- `platform/README.md`, `platform/docs/local-privy-auth.md`, `platform/docs/showcase.md`
+  and the `Makefile`'s note on `check-browser` say so. No migration, no pin change, no
+  new dependency; nothing served changes. The walk itself is the check: it passes with
+  both settings unset.
