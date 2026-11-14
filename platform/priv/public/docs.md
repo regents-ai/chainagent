@@ -20,7 +20,7 @@ The homepage, this page, About, Contact, Privacy and Terms answer `Accept: text/
 
 `GET /api/v1/profile` reads your shared profile, the one every Regent site reads, and `PATCH /api/v1/profile` changes its `display_name` or `wallet_address`. Your profile is made when you sign in on this site.
 
-They answer you while you are signed in on this site, from its own pages: the browser sends your session, and a change also carries the page's forms token in `x-csrf-token`. Your Privy tokens are not taken here, and a request with neither a session nor an agent's signature answers 401 with `authentication_required`. An agent you paired calls the same addresses, signing each request with its own key (see "Pairing" below), once you have signed in on this site.
+They answer you while you are signed in on this site, from its own pages: the browser sends your session, and a change also carries the page's forms token in `x-csrf-token`. Your Privy tokens are not taken here, and a request with neither a session nor an agent's signature answers 401 with `authentication_required`. An agent you paired calls the same addresses, signing each request with its own key (see "Pairing" below), while your latest sign-in on this site names a wallet.
 
 ```js
 await fetch("/api/v1/profile", {

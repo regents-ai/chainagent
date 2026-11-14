@@ -4328,7 +4328,7 @@ components:
             authenticationRequired:
               value: {error: {code: authentication_required, message: "Sign in to read or change your profile.", hint: "Sign in on this site, or have an agent you paired send the request, signed with its own key."}}
     ProfileForbidden:
-      description: The signing agent does not act as a person (not paired, or its person has not signed in on this site yet), or the profile belongs to another account
+      description: The signing agent does not act as a person (not paired, or its person's latest sign-in on this site names no wallet), or the profile belongs to another account
       content:
         application/json:
           schema: {$ref: "#/components/schemas/ProfileError"}
@@ -5445,7 +5445,7 @@ components:
         status:
           type: string
           enum: [not_paired, person_not_here, paired]
-          description: "not_paired: no person has paired this agent. person_not_here: paired, but its person has never signed in on this site. paired: it acts for its person."
+          description: "not_paired: no person has paired this agent. person_not_here: paired, but its person has not signed in on this site yet, or must sign in on it again. paired: it acts for its person."
         allowed:
           type: array
           items: {type: string}

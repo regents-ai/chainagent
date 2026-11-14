@@ -425,7 +425,8 @@ defmodule ChainagentWeb.PublicDocuments do
 
   @statuses [
     {"not_paired", "no person has paired you with their account"},
-    {"person_not_here", "paired, but your person hasn't signed in on this site yet"},
+    {"person_not_here",
+     "paired, but your person hasn't signed in on this site yet, or must sign in again"},
     {"paired", "you act for your person"}
   ]
 

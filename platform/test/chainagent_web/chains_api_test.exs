@@ -5,6 +5,9 @@ defmodule ChainagentWeb.ChainsApiTest do
   #   its history and its person's chains back; anyone reads it once public, and
   #   finds it by a link it cites;
   # - two agents paired with one person add their own evidence to one chain;
+  # - after its person signs in with no wallet, an agent reads and changes none of
+  #   its person's chains through either door, and does again after a sign-in
+  #   with one;
   # - a retry with the same operation_id and input answers the first change and
   #   changes nothing, through either door; the same operation_id with other input
   #   is idempotency_conflict, and a stale revision revision_conflict;
@@ -25,6 +28,7 @@ defmodule ChainagentWeb.ChainsApiTest do
   import Plug.Test
   import Chainagent.ResearchFixtures
 
+  alias Chainagent.Accounts.VerifiedSession
   alias Chainagent.Repo
   alias Chainagent.Research
 
@@ -268,6 +272,46 @@ defmodule ChainagentWeb.ChainsApiTest do
              {"The strike began", agent.agent_id},
              {"Ships waited", second.agent_id}
            ]
+  end
+
+  test "an agent stops building its person's chains after a sign-in with no wallet, through either door, and builds again after one with a wallet",
+       %{from: from, owner: owner, agent: agent} do
+    %{"id" => chain} = send!(from, agent, :post, "/api/v1/chains", %{title: "Port strike", claim: "The strike raised prices."})
+    [wallet] = owner.wallet_addresses
+
+    session = %RegentPrivy.Session{
+      app_id: "test-app",
+      session_id: "test-session",
+      privy_user_id: agent.privy_user_id,
+      wallet_address: wallet,
+      wallet_addresses: [wallet],
+      linked_socials: [],
+      issued_at: System.system_time(:second),
+      expires_at: System.system_time(:second) + 3600
+    }
+
+    # The person signs in with no wallet linked: the account's wallet evidence is withdrawn.
+    assert {:error, :missing_linked_wallet} =
+             VerifiedSession.establish(%{session | wallet_address: nil, wallet_addresses: []})
+
+    for refused <- [
+          signed(from, agent, :post, "/api/v1/chains/mine", %{}),
+          signed(from, agent, :post, "/api/v1/chains/#{chain}/evidence", evidence_input("The strike began", 0))
+        ] do
+      assert refused.status == 403, refused.resp_body
+      assert json(refused)["error"]["code"] == "person_not_here"
+    end
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             mcp(from, agent, "chains_add_evidence", Map.put(evidence_input("The strike began", 0), :chain, chain))
+
+    assert Jason.decode!(text)["error"]["code"] == "person_not_here"
+    # It reads as anyone does, so its person's private chain is not there for it.
+    assert json(signed(from, agent, :get, "/api/v1/chains/#{chain}"))["error"]["code"] == "chain_not_found"
+    assert revision(chain) == 0
+
+    assert {:ok, _account, []} = VerifiedSession.establish(session)
+    assert %{"revision" => 1} = send!(from, agent, :post, "/api/v1/chains/#{chain}/evidence", evidence_input("The strike began", 0))
   end
 
   test "a retry with the same operation_id answers the first change and changes nothing, through either door",

@@ -38,6 +38,8 @@ Changes to Chainagent, newest first.
 - **Notes API.** The notes API answers you from this site's own pages while you are
   signed in, or through an agent you paired. It no longer takes your Privy sign-in
   tokens. Agents' notes commands work as before.
+- **Agents.** Your agent works for you while your last sign-in here had a wallet linked.
+  If you sign in with none, your agent waits until you sign in again with one.
 
 ## 13 November 2026
 

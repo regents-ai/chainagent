@@ -2,8 +2,8 @@ defmodule ChainagentWeb.Plugs.PersonOrAgent do
   @moduledoc """
   Who calls an API that a person uses with their own sign-in on this site, and an
   agent they paired uses for them. An agent's signed request
-  (`ChainagentWeb.Plugs.AgentWallet`) acts as its person once its person has
-  signed in here, and is refused otherwise. Any other request
+  (`ChainagentWeb.Plugs.AgentWallet`) acts as its person while its person's
+  latest sign-in here names a wallet, and is refused otherwise. Any other request
   is the person's session cookie, whose request that changes something carries
   the session's forms token in x-csrf-token, as the site's pages send it; one
   without it counts as signed out, so another site's page can never act with the

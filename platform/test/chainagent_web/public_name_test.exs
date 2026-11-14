@@ -2,7 +2,7 @@ defmodule ChainagentWeb.PublicNameTest do
   # A person's Public Display Name lives in the shared profile every Regent site
   # reads (`RegentIdentity.HTTP` at /api/v1/profile). It is read and changed for
   # the person signed in on this site, from its pages, or for the person an agent
-  # they paired acts for, once that person has signed in here
+  # they paired acts for, while that person's latest sign-in here names a wallet
   # (`ChainagentWeb.Plugs.ProfileOwner`), and for nobody else. People sign in
   # through the site's own sign-in step, with tokens signed as Privy signs them;
   # the sign-in service is stood in for and vouches for the agent's wallet.
@@ -118,7 +118,7 @@ defmodule ChainagentWeb.PublicNameTest do
     assert read(someone_else)["display_name"] == nil
   end
 
-  test "a paired agent whose person has not signed in here changes nothing, and acts once they have" do
+  test "a paired agent whose person's latest sign-in names no wallet changes nothing, and acts again after one with a wallet" do
     session = %RegentPrivy.Session{
       app_id: "test-app",
       session_id: "public-name",
@@ -130,7 +130,11 @@ defmodule ChainagentWeb.PublicNameTest do
       expires_at: System.system_time(:second) + 3600
     }
 
+    assert {:ok, _account, []} = VerifiedSession.establish(session)
     pair(@did)
+
+    assert {:error, :missing_linked_wallet} =
+             VerifiedSession.establish(%{session | wallet_address: nil, wallet_addresses: []})
 
     for {method, body} <- [{:get, nil}, {:patch, %{display_name: "Unsent"}}] do
       refused = agent(method, body)
