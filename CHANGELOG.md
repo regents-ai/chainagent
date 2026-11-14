@@ -10736,3 +10736,11 @@ Tests only; no code changed.
 - Migration `20261113234613_research_chains` adds six tables and changes none.
 - The compile-reference ceiling in `mix precommit` is 53: the new domain's six
   resources add one each.
+
+## 2026-11-13 — Shared library and CLI release
+
+- elixir-utils moves to 4654f72: the Claude connector accepts "chainagent" as
+  the site name, so its tests pass.
+- The Credits removal migration matches the template's current one and no
+  longer touches the protected-tables list.
+- The site names regents-cli 1.10.28.
