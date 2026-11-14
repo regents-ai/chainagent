@@ -164,6 +164,8 @@ defmodule ChainagentWeb.RouteCatalog do
       {:explore, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
     chain:
       {:explore, %{route_id: :chain, destination: "/chains/:id", page_display_label: "Chain"}},
+    source:
+      {:explore, %{route_id: :source, destination: "/sources/:id", page_display_label: "Source"}},
     my_chains:
       {:chains, %{route_id: :my_chains, destination: "/app/chains", page_display_label: "Chains"}},
     edit_chain:
@@ -290,8 +292,8 @@ defmodule ChainagentWeb.RouteCatalog do
   end
 
   @doc """
-  The spec of a live action; a room's, conversation's, poll's or agent's
-  destination is the one its `params` name.
+  The spec of a live action; a room's, conversation's, poll's, chain's, source's
+  or agent's destination is the one its `params` name.
   """
   def fetch!(:room, %{"room" => room}), do: %{fetch!(:room) | destination: "/rooms/#{room}"}
 
@@ -301,6 +303,7 @@ defmodule ChainagentWeb.RouteCatalog do
   def fetch!(:dm, %{"conversation_id" => id}), do: %{fetch!(:dm) | destination: "/dms/#{id}"}
   def fetch!(:poll, %{"poll_id" => id}), do: %{fetch!(:poll) | destination: "/polls/#{id}"}
   def fetch!(:chain, %{"id" => id}), do: %{fetch!(:chain) | destination: "/chains/#{id}"}
+  def fetch!(:source, %{"id" => id}), do: %{fetch!(:source) | destination: "/sources/#{id}"}
 
   def fetch!(:edit_chain, %{"id" => id}),
     do: %{fetch!(:edit_chain) | destination: "/app/chains/#{id}/edit"}
@@ -357,7 +360,7 @@ defmodule ChainagentWeb.RouteCatalog do
 
   defp parameter_schema(:poll), do: %{poll_id: %{type: "string", format: "uuid"}}
 
-  defp parameter_schema(action) when action in [:chain, :edit_chain],
+  defp parameter_schema(action) when action in [:chain, :edit_chain, :source],
     do: %{id: %{type: "string", format: "uuid"}}
 
   defp parameter_schema(:agent),

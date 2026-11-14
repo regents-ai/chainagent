@@ -11248,3 +11248,46 @@ Tests only; no code changed.
   changelog entries to say seven days; here the day-long entry above and its line in
   the public changelog stay as written, and this entry and a new public changelog line
   say seven days.
+
+## 2026-11-14 — Sources are read once and have their own page
+
+- Already there: one `Chainagent.Research.Source` row per link in its one spelling
+  (`SourceUrl`), shared by every citation, with `fetch_state` holding only
+  `link_supplied`; `sources_find` and `GET /api/v1/sources?url=…`; the shared safe
+  outbound client `RegentHttp.Public` (secure links only, every resolved address public,
+  no redirects, a byte cap); `Chainagent.Limits`; AshOban, AshPostgres and PubSub.
+- Retrieval: `Source` gains the AshOban trigger `:retrieve` (queue `source_reads`, two at
+  a time, three tries, one job a source, no cron), queued by `Source.ReadOnce` in the
+  transaction that saves a new link. The job's `:retrieve` action runs with no
+  transaction and reads the page once through `Chainagent.Research.SourcePage`, which
+  checks each redirect again from the start, at most 4 of them, inside one 10-second
+  deadline and 2 MB, reading HTML and plain text only and running nothing. It records
+  `retrieved` with `read_at`, the page's title and site name, a short excerpt and the
+  date it states when nobody gave one, or `unavailable` with `read_at` and
+  `unavailable_reason`. A failure another try may change fails the attempt; the last
+  attempt records it. Allowances: `source` (200 new links a writer a day), `source_retry`
+  (20 reads asked for again a day) and `source_host` (10 reads of one site a minute,
+  past which the job waits). A change of state is told on `research:source:<id>` with
+  the id and state alone.
+- Migration `20261114200508_source_reads` (from `mix ash.codegen source_reads`) adds
+  `unavailable_reason`, `read_at` and `excerpt` to `chainagent_app.research_sources` and
+  holds them to `fetch_state` in its one check. Every existing row stays
+  `link_supplied`; down puts every row back to it and drops the three columns. Queue
+  existing rows once after release with the step in `docs/feature-map.md` ("Sources").
+- Pages: `/sources/:id` (`ChainagentWeb.SourceLive`, in the route catalog and the
+  product shell) shows the source, its state and every public chain citing it as
+  Explore's tile with the citing nodes, and the reader's own private chains apart under
+  Private. Every source in a chain's Timeline and inspector links to its page and shows
+  its state, and an open chain page or source page shows a new state without a reload.
+  Explore's search takes a link and answers the public chains citing it, or offers New
+  chain. The editor offers a dateless evidence node its source's published date.
+- Agents: `sources_get` (`GET /api/v1/sources/{source}`) and `sources_retry` (signed
+  `POST /api/v1/sources/{source}/retry`) as browser tools, hosted MCP tools and CLI
+  commands; every source answers `fetch_state`, `read_at`, `unavailable_reason` and
+  `excerpt`. OpenAPI 20.1.0; 82 browser tools, up from 80. The guides, the capability
+  inventory, `cli/COMMANDS.md`, `docs/agent-parity.md` and a third regents-cli change
+  note say so.
+- Tests: `platform/test/chainagent/research/source_reads_test.exs`,
+  `platform/test/chainagent_web/source_pages_test.exs`, a new test in
+  `chains_api_test.exs` and `platform/test/browser/sources.spec.ts`. The walk's server
+  answers the walk's own news links itself (`Chainagent.WalkOffline`).

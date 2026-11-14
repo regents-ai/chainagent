@@ -25,9 +25,13 @@ defmodule ChainagentWeb.ChainLive do
   stance of their own or detaches it on its tile. Attached to shows the public
   chains this one is attached to.
 
+  Each source opens its own page (`ChainagentWeb.SourceLive`) and says whether the
+  site could read it.
+
   The chain and its attachments are read as the reader for the page, and again
   each time the shell says the chain changed (`Chainagent.Research.Chain.topic/1`),
-  which an attachment to it or from it does too.
+  which an attachment to it or from it does too, or that the site read one of its
+  sources (`ChainagentWeb.ShellLive.cites/2`).
   """
 
   use ChainagentWeb, :live_component
@@ -40,7 +44,7 @@ defmodule ChainagentWeb.ChainLive do
   alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Read, ShellLive}
   alias Regent.Primitives
 
   @load [
@@ -716,7 +720,13 @@ defmodule ChainagentWeb.ChainLive do
       |> read_page(:attached_to, [], nil)
       |> assign(:said, %{})
 
-    assign(socket, :editable?, editable?(actor, socket.assigns.chain.value))
+    case socket.assigns.chain.value do
+      %Chain{} = chain ->
+        socket |> assign(:editable?, editable?(actor, chain)) |> ShellLive.cites(chain)
+
+      _gone ->
+        assign(socket, :editable?, false)
+    end
   end
 
   # The attachments to the chain (`:attached`), or from it (`:attached_to`), on

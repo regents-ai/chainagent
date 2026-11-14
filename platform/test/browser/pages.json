@@ -19,6 +19,7 @@
     {"route": "/app/activity", "purpose": "See what happened on your account.", "check": "#activity-title", "signed_in": true},
     {"route": "/explore", "purpose": "Find public chains, newest first.", "check": "#explore-chains"},
     {"route": "/chains/:id", "paths": ["/chains/{chain}"], "purpose": "Read a chain: its claim, its Spine and its Timeline.", "check": "#chain-timeline"},
+    {"route": "/sources/:id", "paths": ["/sources/{source}"], "purpose": "Read a source: whether the site could read it and every public chain citing it.", "check": "#source-state"},
     {"route": "/app/chains", "purpose": "See your chains and start one.", "check": "#chain-new-form", "signed_in": true},
     {"route": "/app/chains/:id/edit", "paths": ["/app/chains/{chain}/edit"], "purpose": "Edit a chain: its evidence, points, references, links and whether it is public.", "check": "#details-form", "signed_in": true},
     {"route": "/notes", "purpose": "Write and pin notes.", "check": "#note-form", "signed_in": true},

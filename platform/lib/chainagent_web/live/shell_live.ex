@@ -5,6 +5,10 @@ defmodule ChainagentWeb.ShellLive do
   navigation. Besides the page, it keeps the frame's own parts current: the
   account menu's agents, the bell's unread count, the background jobs running,
   and search.
+
+  It hears the changes its page shows: the chain on screen, and whether the site
+  could read each source the page shows, a chain's sources as its page names them
+  (`cites/2`) or the one on a source's page.
   """
 
   use ChainagentWeb, :live_view
@@ -18,7 +22,7 @@ defmodule ChainagentWeb.ShellLive do
   alias Chainagent.Notes.Note
   alias Chainagent.Points.Board
   alias Chainagent.PublicIdentity
-  alias Chainagent.Research.Chain
+  alias Chainagent.Research.{Chain, Source}
   alias Chainagent.Rooms.{Message, Mute, Room}
 
   alias ChainagentWeb.{
@@ -44,7 +48,8 @@ defmodule ChainagentWeb.ShellLive do
     Read,
     RoomsLive,
     RouteCatalog,
-    Showcase
+    Showcase,
+    SourceLive
   }
 
   @actions %{"link" => :link, "unlink" => :unlink}
@@ -69,6 +74,8 @@ defmodule ChainagentWeb.ShellLive do
        poll_id: nil,
        heard_polls: [],
        chain: nil,
+       source: nil,
+       heard_sources: [],
        node_id: nil,
        hide: nil,
        hearing_board?: false,
@@ -96,13 +103,16 @@ defmodule ChainagentWeb.ShellLive do
     dm = dm_in(action, params, human_actor(socket))
     poll_id = poll_in(action, params)
     chain = chain_in(action, params, human_actor(socket))
+    source = source_in(action, params)
     route_spec = RouteCatalog.fetch!(action, params)
 
     {:noreply,
      socket
-     |> assign(page_meta(room || chain, page_path(action, uri)))
+     |> assign(page_meta(room || chain || source, page_path(action, uri)))
      |> assign(:route_spec, route_spec)
      |> hear_chain(chain)
+     |> assign(:source, source)
+     |> hear_sources(sources_in(action, source, socket))
      |> assign(node_id: params["node"], hide: params["hide"])
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
@@ -334,9 +344,57 @@ defmodule ChainagentWeb.ShellLive do
 
   def handle_info(%{topic: "research:chain:" <> _}, socket), do: {:noreply, socket}
 
+  # The chain page, or its editor, names the sources it shows each time it reads
+  # the chain.
+  def handle_info({:cites, source_ids}, %{assigns: %{live_action: action}} = socket)
+      when action in [:chain, :edit_chain],
+      do: {:noreply, hear_sources(socket, source_ids)}
+
+  def handle_info({:cites, _source_ids}, socket), do: {:noreply, socket}
+
+  # A source on screen was read, or asked to be read again: the page showing it
+  # reads it again as its own reader. One still in the mailbox from a page just
+  # left is dropped.
+  def handle_info(%{topic: "research:source:" <> id}, socket) do
+    case {id in socket.assigns.heard_sources, socket.assigns.live_action} do
+      {true, :source} ->
+        send_update(SourceLive, id: "source", changed: true)
+
+        case Research.get_source(id) do
+          {:ok, %Source{} = source} ->
+            {:noreply, socket |> assign(:source, source) |> assign(page_meta(source, nil))}
+
+          _gone ->
+            {:noreply, socket}
+        end
+
+      {true, action} when action in [:chain, :edit_chain] ->
+        {page, page_id} = chain_page(action)
+        send_update(page, id: page_id, changed: true)
+        {:noreply, socket}
+
+      _left ->
+        {:noreply, socket}
+    end
+  end
+
   # A read of this page, or of one of its parts, that failed: the bottom bar says
   # something is not answering for as long as the page stays open.
   def handle_info({Read, :failed}, socket), do: {:noreply, assign(socket, :healthy, false)}
+
+  @doc """
+  Tells the shell, from a chain's page or its editor, which sources the chain it
+  just read cites, so a change in whether the site could read one reaches the
+  page. Only on a connected page; it hands back the socket.
+  """
+  def cites(socket, %Chain{nodes: nodes}) do
+    if connected?(socket) do
+      ids = for node <- nodes, citation <- node.citations, uniq: true, do: citation.source_id
+      send(self(), {:cites, ids})
+    end
+
+    socket
+  end
 
   @doc "The search box before anything is typed: every page and action, as suggestions."
   def unsearched, do: %{query: "", results: search("", nil)}
@@ -445,6 +503,15 @@ defmodule ChainagentWeb.ShellLive do
           chain_id={@chain.id}
           node_id={@node_id}
           hide={@hide}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :source}
+          module={SourceLive}
+          id="source"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+          source_id={@source.id}
         />
 
         <.live_component
@@ -615,6 +682,38 @@ defmodule ChainagentWeb.ShellLive do
     assign(socket, :chain, chain)
   end
 
+  # Anyone reads every source; an id that names none is not found.
+  defp source_in(:source, %{"id" => id}) do
+    case Research.get_source(id) do
+      {:ok, %Source{} = source} -> source
+      _none -> raise NotFoundError
+    end
+  end
+
+  defp source_in(_action, _params), do: nil
+
+  # The sources a page shows: a source's page its own; a chain's page and its
+  # editor name theirs once they read the chain (`cites/2`), so until then the
+  # page keeps hearing the ones it heard.
+  defp sources_in(:source, source, _socket), do: [source.id]
+
+  defp sources_in(action, _source, socket) when action in [:chain, :edit_chain],
+    do: socket.assigns.heard_sources
+
+  defp sources_in(_action, _source, _socket), do: []
+
+  defp hear_sources(socket, wanted) do
+    heard = socket.assigns.heard_sources
+
+    if connected?(socket) and heard != wanted do
+      Enum.each(heard -- wanted, &Phoenix.PubSub.unsubscribe(Chainagent.PubSub, Source.topic(&1)))
+      Enum.each(wanted -- heard, &Phoenix.PubSub.subscribe(Chainagent.PubSub, Source.topic(&1)))
+      assign(socket, :heard_sources, wanted)
+    else
+      socket
+    end
+  end
+
   defp chain_page(:chain), do: {ChainLive, "chain"}
   defp chain_page(:edit_chain), do: {ChainEditLive, "chain-edit"}
 
@@ -666,6 +765,13 @@ defmodule ChainagentWeb.ShellLive do
   # A chain's are its own title and claim.
   defp page_meta(%Chain{} = chain, _path),
     do: [page_title: chain.title, page_description: chain.claim]
+
+  # A source's are its own title and the excerpt read from its page.
+  defp page_meta(%Source{} = source, _path),
+    do: [
+      page_title: source.title,
+      page_description: source.excerpt || "The public chains citing this source."
+    ]
 
   defp page_meta(nil, path), do: PublicDocuments.page(path)
 

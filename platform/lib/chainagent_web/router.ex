@@ -87,11 +87,13 @@ defmodule ChainagentWeb.Router do
                   "sources and pair the agents that work for them. " <>
                   "Every call is signed by an agent's own wallet, or carries the token of an app a person connected " <>
                   "to their account here. An agent reads a room with rooms_messages and posts with rooms_post, " <>
-                  "reads chains with chains_list, chains_get and sources_find and, paired, builds its person's " <>
+                  "reads chains with chains_list, chains_get and sources_find, a source and whether the site " <>
+                  "could read its page with sources_get and, paired, builds its person's " <>
                   "with the other chains_ tools, each change naming the revision it read and an operation_id, " <>
                   "adds to or argues with someone else's public chain by publishing its person's own chain, " <>
                   "even of one node, and attaching it with chains_attach and a stance, reads a chain's " <>
-                  "attachments with chains_attachments and chains_attached_to, " <>
+                  "attachments with chains_attachments and chains_attached_to, asks for a source that " <>
+                  "couldn't be read to be read again with sources_retry, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
                   "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
@@ -302,6 +304,7 @@ defmodule ChainagentWeb.Router do
     get "/polls/:poll", PollsController, :show
     get "/chains", ChainsController, :index
     get "/sources", ChainsController, :find_source
+    get "/sources/:source", ChainsController, :get_source
     get "/chains/:chain/attachments", ChainsController, :attachments
     get "/chains/:chain/attached-to", ChainsController, :attached_to
   end
@@ -362,6 +365,7 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/attach", ChainsController, :attach
     post "/chains/:chain/attached-to/:attachment/stance", ChainsController, :set_stance
     post "/chains/:chain/attached-to/:attachment/detach", ChainsController, :detach
+    post "/sources/:source/retry", ChainsController, :retry_source
   end
 
   scope "/api/v1", ChainagentWeb do
@@ -439,6 +443,7 @@ defmodule ChainagentWeb.Router do
       live "/app/activity", ShellLive, :activity
       live "/explore", ShellLive, :explore
       live "/chains/:id", ShellLive, :chain
+      live "/sources/:id", ShellLive, :source
       live "/app/chains", ShellLive, :my_chains
       live "/app/chains/:id/edit", ShellLive, :edit_chain
       live "/notes", ShellLive, :notes

@@ -981,4 +981,105 @@ a.chain-node__title:hover {
     transition: none;
   }
 }
+
+/* ---- Sources ---- */
+
+/* A source in the Timeline: its title opens its page, the site it is on links
+   out, and its state sits beside them. */
+.chain-source__title {
+  color: var(--ash-ink);
+}
+
+.chain-source__out {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  text-decoration: none;
+}
+
+.chain-source__out:hover {
+  color: var(--ash-ink);
+  text-decoration: underline;
+}
+
+.chain-source__out .rg-icon {
+  font-size: 0.875em;
+}
+
+.chain-source__state {
+  white-space: nowrap;
+}
+
+/* The date a node's sources state they were published, offered in its form. */
+.chain-node__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-1);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-node__offer .chain-edit__quiet {
+  min-block-size: 0;
+  padding: 0;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chain-node__offer .chain-edit__quiet {
+    min-block-size: 2.75rem;
+  }
+}
+
+/* On a tile of a chain citing a source, the nodes that cite it. */
+.chain-cited {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-2);
+  min-width: 0;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  overflow-wrap: anywhere;
+}
+
+.chain-cited__label {
+  color: var(--ash-quiet);
+}
+
+/* A source's page: the excerpt its own page gave, set off as a quotation. */
+.source-excerpt {
+  max-width: 44rem;
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--ash-raised);
+  color: var(--ash-ink);
+  overflow-wrap: anywhere;
+}
+
+.source-about {
+  max-width: 44rem;
+}
+
+.source-about .chain-facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.source-about__link a {
+  color: var(--ash-ink);
+}
+
+.source-about__retry {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+/* Explore's search: one box, as wide as reads well. */
+.explore-search {
+  max-width: 36rem;
+}
 }

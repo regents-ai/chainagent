@@ -27,6 +27,8 @@ defmodule Chainagent.Research.Node do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  require Ash.Query
+
   alias Chainagent.Research.AgentChange
   alias Chainagent.Research.Changes.{RecordRevision, TakeTurn}
   alias Chainagent.Research.Node.{KeepLedToForward, PinReference}
@@ -368,5 +370,15 @@ defmodule Chainagent.Research.Node do
     policy action_type([:create, :update, :destroy]) do
       authorize_if expr(chain.owner_id == ^actor(:human_account_id))
     end
+  end
+
+  @doc """
+  A chain's nodes that cite the source `source_id`, oldest first: loaded as a
+  chain's `nodes`, they are the ones a page names beside it.
+  """
+  def citing(source_id) do
+    __MODULE__
+    |> Ash.Query.filter(exists(citations, source_id == ^source_id))
+    |> Ash.Query.sort(inserted_at: :asc, id: :asc)
   end
 end

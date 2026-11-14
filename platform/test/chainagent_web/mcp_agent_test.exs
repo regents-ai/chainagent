@@ -163,7 +163,8 @@ defmodule ChainagentWeb.McpAgentTest do
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
              Enum.map(chains, &("chains_" <> &1)) ++
-               ["messages_leave", "rooms_messages", "rooms_post", "sources_find"]
+               ["messages_leave", "rooms_messages", "rooms_post"] ++
+               ["sources_find", "sources_get", "sources_retry"]
 
     read = mcp(call("rooms_messages", %{room: "general"}), from: from, proof: wallet())
     assert %{"isError" => false, "structuredContent" => %{"messages" => _}} = result(read)

@@ -2,8 +2,14 @@ defmodule ChainagentWeb.ExploreLive do
   @moduledoc """
   Explore: every public chain (`Chainagent.Research`), newest first, each as one
   tile with its claim, title, the days its nodes span, its sources, its owner and
-  how many attached chains support and dispute its claim. Anyone reads it, as nobody in particular. It is read once for the page, and
-  "More" adds the next page under the ones on screen.
+  how many attached chains support and dispute its claim. Anyone reads it, as
+  nobody in particular. It is read once for the page, and "More" adds the next
+  page under the ones on screen.
+
+  Its search takes a link: pasted or sent, the link is put in the one spelling
+  saving a source puts it in (`Chainagent.Research.SourceUrl`), and the public
+  chains citing the source kept under it take the list's place, each with the
+  nodes that cite it. A link nobody has cited yet offers to start a chain.
   """
 
   use ChainagentWeb, :live_component
@@ -11,15 +17,20 @@ defmodule ChainagentWeb.ExploreLive do
   import ChainagentWeb.Components.PageHead
 
   alias Chainagent.Research
+  alias Chainagent.Research.{Node, Source, SourceUrl}
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Read
   alias Regent.Primitives
 
   @page 24
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
+  @not_a_link "Paste a full link, such as https://example.com/story."
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, chains: %Read{})}
+  def mount(socket),
+    do:
+      {:ok,
+       assign(socket, chains: %Read{}, found: %Read{}, link: nil, typed: "", link_error: nil)}
 
   # The shell renders this with every update of its own; the list is read once.
   @impl true
@@ -31,14 +42,46 @@ defmodule ChainagentWeb.ExploreLive do
       else: {:ok, socket}
   end
 
+  # A link pasted or typed is looked up as soon as it is one; anything else waits
+  # to be sent, and an empty box brings the newest chains back.
   @impl true
-  def handle_event("more", _params, %{assigns: %{chains: %Read{value: {_shown, more}}}} = socket),
-    do: {:noreply, read(socket, more)}
+  def handle_event("typed", %{"link" => typed}, socket) do
+    case SourceUrl.normalize(String.trim(typed)) do
+      {:ok, url} -> {:noreply, look_up(socket, typed, url)}
+      :error -> {:noreply, typed(socket, typed)}
+    end
+  end
+
+  def handle_event("look_up", %{"link" => typed}, socket) do
+    case SourceUrl.normalize(String.trim(typed)) do
+      {:ok, url} -> {:noreply, look_up(socket, typed, url)}
+      :error -> {:noreply, socket |> typed(typed) |> assign(:link_error, @not_a_link)}
+    end
+  end
+
+  def handle_event("more", _params, %{assigns: %{link: nil}} = socket) do
+    {_shown, more} = socket.assigns.chains.value
+    {:noreply, read(socket, more)}
+  end
+
+  def handle_event("more", _params, socket) do
+    {_source, _shown, more} = socket.assigns.found.value
+    {:noreply, find(socket, more)}
+  end
 
   @impl true
   def render(assigns) do
     {shown, more} = assigns.chains.value || {[], nil}
-    assigns = assign(assigns, shown: shown, more: more)
+    {source, found, more_found} = assigns.found.value || {nil, [], nil}
+
+    assigns =
+      assign(assigns,
+        shown: shown,
+        more: more,
+        source: source,
+        found_shown: found,
+        more_found: more_found
+      )
 
     ~H"""
     <article id="explore-page" class="account-page">
@@ -48,17 +91,84 @@ defmodule ChainagentWeb.ExploreLive do
         </:actions>
       </.page_head>
 
-      <Primitives.notice :if={@chains.state in [:error, :stale]} tone="error">
+      <form
+        id="explore-search"
+        class="explore-search"
+        role="search"
+        phx-change="typed"
+        phx-submit="look_up"
+        phx-target={@myself}
+      >
+        <Primitives.field
+          :let={field}
+          id="explore-link"
+          label="Search"
+          errors={List.wrap(@link_error)}
+        >
+          <input
+            id={field.id}
+            type="search"
+            name="link"
+            value={@typed}
+            placeholder="Paste a link"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            phx-debounce="300"
+            aria-invalid={field.aria_invalid}
+            aria-describedby={field.described_by}
+          />
+        </Primitives.field>
+      </form>
+
+      <section
+        :if={@link}
+        id="explore-found"
+        class="chain-section"
+        aria-labelledby="explore-found-title"
+      >
+        <h2 id="explore-found-title">Results</h2>
+        <Primitives.notice :if={@found.state in [:error, :stale]} tone="error">
+          That link couldn’t be looked up. Try again.
+        </Primitives.notice>
+        <p :if={@source} id="explore-found-source" class="chain-meta">
+          <.link navigate={~p"/sources/#{@source.id}"} class="chain-meta__title">{@source.title}</.link>
+          <span>{ChainParts.publisher(@source)}</span>
+          <ChainParts.source_state source={@source} />
+        </p>
+        <Primitives.empty_state
+          :if={@found.state == :ready and @found_shown == []}
+          id="explore-found-empty"
+          title="No chains"
+        >
+          {if @source,
+            do: "No public chain cites this link yet.",
+            else: "Nobody has cited this link yet."}
+          <:action>
+            <ChainParts.link_button id="explore-found-start" navigate={~p"/app/chains"}>
+              New chain
+            </ChainParts.link_button>
+          </:action>
+        </Primitives.empty_state>
+        <ChainParts.citing_tiles
+          :if={@found_shown != []}
+          id="explore-found-chains"
+          chains={@found_shown}
+        />
+        <.more :if={@more_found} myself={@myself} />
+      </section>
+
+      <Primitives.notice :if={!@link and @chains.state in [:error, :stale]} tone="error">
         The chains couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
 
       <Primitives.empty_state
-        :if={@chains.state == :ready and @shown == []}
+        :if={!@link and @chains.state == :ready and @shown == []}
         id="explore-empty"
         title="No chains"
       />
 
-      <ul :if={@shown != []} id="explore-chains" class="chain-tiles">
+      <ul :if={!@link and @shown != []} id="explore-chains" class="chain-tiles">
         <li :for={chain <- @shown}>
           <ChainParts.tile id={"explore-#{chain.id}"} chain={chain} href={~p"/chains/#{chain.id}"}>
             <:meta>
@@ -69,32 +179,87 @@ defmodule ChainagentWeb.ExploreLive do
         </li>
       </ul>
 
-      <div :if={@more} class="chain-more">
-        <Primitives.button
-          id="explore-more"
-          type="button"
-          variant="secondary"
-          phx-click="more"
-          phx-target={@myself}
-          phx-disable-with="Loading…"
-        >
-          More
-        </Primitives.button>
-      </div>
+      <.more :if={!@link and @more} myself={@myself} />
     </article>
     """
+  end
+
+  attr :myself, :any, required: true
+
+  defp more(assigns) do
+    ~H"""
+    <div class="chain-more">
+      <Primitives.button
+        id="explore-more"
+        type="button"
+        variant="secondary"
+        phx-click="more"
+        phx-target={@myself}
+        phx-disable-with="Loading…"
+      >
+        More
+      </Primitives.button>
+    </div>
+    """
+  end
+
+  # What is in the box, not a link (yet): the newest chains come back once it is empty.
+  defp typed(socket, typed) do
+    socket = assign(socket, typed: typed, link_error: nil)
+
+    if String.trim(typed) == "",
+      do: socket |> assign(:link, nil) |> Read.clear(:found),
+      else: socket
+  end
+
+  defp look_up(%{assigns: %{link: url}} = socket, typed, url),
+    do: assign(socket, typed: typed, link_error: nil)
+
+  defp look_up(socket, typed, url) do
+    socket
+    |> assign(typed: typed, link: url, link_error: nil)
+    |> Read.clear(:found)
+    |> find(nil)
   end
 
   # The chains on screen and where the next page starts, nil after the last.
   defp read(socket, after_keyset) do
     {shown, _more} = socket.assigns.chains.value || {[], nil}
-    page = if after_keyset, do: [limit: @page, after: after_keyset], else: [limit: @page]
 
     Read.now(socket, :chains, :everyone, fn ->
-      with {:ok, page} <- Research.list_public_chains(page: page, load: @tile) do
-        more = if page.more?, do: List.last(page.results).__metadata__.keyset
-        {:ok, {shown ++ page.results, more}}
+      with {:ok, page} <- Research.list_public_chains(page: page(after_keyset), load: @tile) do
+        {:ok, {shown ++ page.results, next(page)}}
       end
     end)
   end
+
+  # The source kept under the link, if any, and the public chains citing it, read
+  # as nobody in particular: on screen, and where the next page starts.
+  defp find(%{assigns: %{link: url}} = socket, after_keyset) do
+    {_source, shown, _more} = socket.assigns.found.value || {nil, [], nil}
+
+    Read.now(socket, :found, url, fn ->
+      with {:ok, source} <- Research.get_source_by_url(url),
+           {:ok, chains, more} <- citing(source, after_keyset),
+           do: {:ok, {source, shown ++ chains, more}}
+    end)
+  end
+
+  # A link nobody has cited has no source, and no chain cites it.
+  defp citing(nil, _after_keyset), do: {:ok, [], nil}
+
+  defp citing(%Source{id: id}, after_keyset) do
+    with {:ok, page} <-
+           Research.list_public_chains_citing(id,
+             page: page(after_keyset),
+             load: @tile ++ [nodes: Node.citing(id)]
+           ),
+         do: {:ok, page.results, next(page)}
+  end
+
+  defp page(nil), do: [limit: @page]
+  defp page(after_keyset), do: [limit: @page, after: after_keyset]
+
+  defp next(%{more?: true, results: results}), do: List.last(results).__metadata__.keyset
+  defp next(_page), do: nil
 end

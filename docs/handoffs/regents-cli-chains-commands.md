@@ -82,3 +82,33 @@ additions only.
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Sources
+
+A third note, for the commit that adds this section. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: <the full commit that adds the Sources section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
+Added: sources get <source>, sources retry <source>
+Changed: sources find - its source also answers fetch_state, read_at, unavailable_reason and excerpt
+Removed: none
+For callers: nothing; every source answers four more fields
+Docs: cli/COMMANDS.md#sources-get-source
+```
+
+The commands are described in `cli/COMMANDS.md`, "sources get" and "sources retry", and
+listed in `cli/commands.json`. The OpenAPI documents move to 20.1.0, additions only.
+
+- `sources get <source>` is a public `GET` read with query flags `--limit` and `--after`
+  and `pagination`, as `sources find` is.
+- `sources retry <source>` is a signed `POST` for a paired agent with no stdin and no
+  `operation_id`: asking twice is refused, not repeated. It answers 200 `{"source": {…}}`
+  with `fetch_state` `link_supplied`, and its `next_steps` runs `sources get <source>`
+  with `source.id`.
+- Refusals to try: 409 `source_not_unavailable` (ask for a source that was read, or is
+  waiting to be), 404 `source_not_found`, and 429 `too_many_requests` with `Retry-After`
+  past 20 a day for one person.
+
+`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

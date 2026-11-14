@@ -15,6 +15,8 @@ defmodule Chainagent.Actors.Human do
     role: :human
   ]
 
+  @type t :: %__MODULE__{}
+
   def for_account(account) do
     %__MODULE__{
       human_account_id: account.id,

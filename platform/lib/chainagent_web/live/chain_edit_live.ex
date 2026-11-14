@@ -11,7 +11,11 @@ defmodule ChainagentWeb.ChainEditLive do
   answered in plain words beside the control that sent it.
 
   The chain is read for the page, after each change sent from it, and each time
-  the shell says it changed anywhere (`Chainagent.Research.Chain.topic/1`).
+  the shell says it changed anywhere (`Chainagent.Research.Chain.topic/1`) or that
+  the site read one of its sources (`ChainagentWeb.ShellLive.cites/2`).
+
+  A node without a date whose sources state when they were published is offered
+  the earliest of those dates in its own form, which the person may take or leave.
   """
 
   use ChainagentWeb, :live_component
@@ -24,7 +28,7 @@ defmodule ChainagentWeb.ChainEditLive do
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.FormErrors
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Read, ShellLive}
   alias Regent.Primitives
 
   @forms %{
@@ -94,6 +98,19 @@ defmodule ChainagentWeb.ChainEditLive do
     {:noreply,
      update(socket, :forms, fn forms ->
        Map.update!(forms, key, &AshPhoenix.Form.validate(&1, Map.get(params, name, %{})))
+     end)}
+  end
+
+  # The date the node's sources were published, put in its open form; saved only
+  # when the person saves the form.
+  def handle_event("use_date", %{"date" => date}, socket) do
+    {:noreply,
+     update(socket, :forms, fn forms ->
+       Map.update!(
+         forms,
+         :node,
+         &AshPhoenix.Form.validate(&1, Map.put(&1.params, "event_on", date))
+       )
      end)}
   end
 
@@ -500,7 +517,7 @@ defmodule ChainagentWeb.ChainEditLive do
         _elsewhere -> nil
       end
 
-    assigns = assign(assigns, :open_here, open_here)
+    assigns = assign(assigns, open_here: open_here, offered: offered_date(assigns.node))
 
     ~H"""
     <div class="chain-node__controls">
@@ -566,6 +583,23 @@ defmodule ChainagentWeb.ChainEditLive do
         label="Date"
         type="date"
       />
+      <p
+        :if={@offered && to_string(@forms.node[:event_on].value) == ""}
+        id={"node-#{@node.id}-offer"}
+        class="chain-node__offer"
+      >
+        <span>Published {ChainParts.date(@offered)}</span>
+        <button
+          id={"node-#{@node.id}-use-date"}
+          type="button"
+          class="chain-edit__press chain-edit__quiet"
+          phx-click="use_date"
+          phx-value-date={Date.to_iso8601(@offered)}
+          phx-target={@myself}
+        >
+          Use date
+        </button>
+      </p>
       <.comment_field form={@forms.node} id={"node-#{@node.id}-comment"} />
       <.actions id={"node-#{@node.id}"} close={@myself}>Save</.actions>
     </.form>
@@ -746,6 +780,17 @@ defmodule ChainagentWeb.ChainEditLive do
     """
   end
 
+  # The earliest day a node's sources say they were published, while the node has
+  # no date of its own; never one the sources do not state.
+  defp offered_date(%{event_on: nil, citations: [_ | _] = citations}) do
+    citations
+    |> Enum.map(& &1.source.published_on)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.min(Date, fn -> nil end)
+  end
+
+  defp offered_date(_node), do: nil
+
   # A node as a choice: its title, after its date when it has one.
   defp option(%{event_on: nil} = node), do: ChainParts.label(node)
   defp option(node), do: "#{ChainParts.date(node.event_on)} · #{ChainParts.label(node)}"
@@ -861,7 +906,7 @@ defmodule ChainagentWeb.ChainEditLive do
       end)
 
     case socket.assigns.chain.value do
-      %Chain{} = chain -> socket |> refresh_forms(chain) |> open_form()
+      %Chain{} = chain -> socket |> refresh_forms(chain) |> open_form() |> ShellLive.cites(chain)
       _gone -> socket
     end
   end

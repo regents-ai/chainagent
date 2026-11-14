@@ -6,6 +6,11 @@ defmodule Chainagent.WalkOffline do
   and IndexNow's receipt of the site's pages are answered here, and any other is written to the walk's list of outside
   requests and refused by raising, so a quick call fails the walk as surely as
   one that holds a connection open.
+
+  Every request through the safe client for addresses someone supplied
+  (`RegentHttp.Public`) comes here too (`request/3`): the walk's sources on
+  news.example.com are answered as the site reads a source's page, a link ending
+  in `-gone` as a page that site no longer has; any other is refused the same way.
   """
 
   @this_machine ["127.0.0.1", "localhost", "::1"]
@@ -32,6 +37,25 @@ defmodule Chainagent.WalkOffline do
     do: {request, Req.Response.new(status: 202)}
 
   def run(%Req.Request{method: method, url: url}), do: refuse(method, url)
+
+  @page """
+  <!doctype html>
+  <html>
+    <head>
+      <meta property="og:site_name" content="Walk News">
+      <meta name="description" content="A report the walk's own server answers with, read once by the site.">
+    </head>
+    <body><article><p>The walk's report.</p></article></body>
+  </html>
+  """
+
+  def request(:get, "https://news.example.com/" <> path, _opts) do
+    if String.ends_with?(path, "-gone"),
+      do: {:ok, %{status: 404, headers: [], body: ""}},
+      else: {:ok, %{status: 200, headers: [{"content-type", "text/html"}], body: @page}}
+  end
+
+  def request(method, url, _opts), do: refuse(method, URI.parse(url))
 
   # Three tools for each site: one for every page, one for its home page and one
   # for another page.

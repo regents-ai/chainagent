@@ -167,6 +167,45 @@ the first check it opens one signed-in page once, so no check meets a cold serve
 | Anyone reads the chains attached to a public chain, grouped Supporting, Disputing and Other, with the counts beside its claim, and the attached chain's page shows where it is attached, only while both chains are public; Attach is offered to a signed-in reader, with only their own public chains that have a node, or New chain when they have none; the reader changes the stance of their own on its tile and detaches it, and nobody else is offered either | `platform/test/chainagent_web/chain_attach_pages_test.exs` |
 | A friend attaches their chain to a person's as Disputes from Attach (under the Timeline at 1280, a sheet on the phone, its height unchanged by the answer), changes it to Supports on its tile, and sees Attached to on their own chain; a visitor sees the counts and the groups and no form; the friend detaches and the section empties, at both widths | `platform/test/browser/chain_attach.spec.ts`; light and dark at 1280 and 375 checked by hand in headless Chromium (14 Nov) |
 
+## Sources
+
+Every link a chain cites is one source, shared by every chain citing it. The site reads
+each new source's page once, in an Oban job (`source_reads` queue, two at a time, three
+tries) queued in the transaction that saves the link, through the shared safe outbound
+client (`RegentHttp.Public`): secure links only, no private, loopback or link-local
+address, also after a redirect, at most 4 redirects, 10 seconds and 2 MB in all, HTML and
+plain text only, nothing run (`platform/lib/chainagent/research/source_page.ex`).
+
+| What | Check |
+| --- | --- |
+| A source is cited before it is read, as Link supplied; its job names the source alone; once read it is Retrieved with the page's title, site name, excerpt and date, and a date someone gave is kept | `platform/test/chainagent/research/source_reads_test.exs` |
+| A page that can't be read is Unavailable with its reason and when it was tried, never shown as read; a busy site is tried three times before that | same |
+| A link to a private, loopback or link-local address is refused before any request, a name resolving to one by the safe client, and a redirect to either alike; a link that is not secure is not read | same |
+| Each read is held to 2 MB, one 10-second deadline shared by every redirect, and 4 redirects; a file that is not a page is not read | same |
+| Saving a link again, queueing its job again or running it again once read reads the page no second time | same |
+| New links (200 a day for a writer), reads asked for again (20 a day) and reads of one site (10 a minute; past it the job waits) are each held to an allowance | same |
+| A signed-in person, or an agent they paired, asks for an Unavailable source to be read again, and it is; a source that was read is not asked again; nobody signed out asks | same |
+| A source's page lists every public chain citing it with the nodes that cite it; a private chain citing it is shown to its owner alone, under Private, and to nobody else | `platform/test/chainagent_web/source_pages_test.exs` |
+| Any spelling of a link pasted into Explore's search answers the public chains citing it; a link nobody cited, or only a private chain, offers New chain; an empty box brings the newest chains back | same |
+| An open chain page and the source's own page show its new state once the site reads it, without a reload | same |
+| A signed-in reader is offered Read again on an Unavailable source and a visitor is not | same |
+| A node with no date is offered the date its source says it was published, and keeps it once saved | same |
+| Anyone reads a source and its state over the API and hosted MCP; a paired agent of any person asks for an Unavailable one to be read again; asked twice, it is refused with `source_not_unavailable`; an unknown id answers `source_not_found` | `platform/test/chainagent_web/chains_api_test.exs` |
+| A visitor looks a link up in Explore in another spelling, opens the chain citing it, sees Retrieved, Link supplied and Unavailable in its Timeline and follows them to their pages; the person sees their private chain apart on a source's page and asks for their own notice to be read again, which the page shows read without a reload, at both widths | `platform/test/browser/sources.spec.ts`; the Source page, a Timeline with the three states and Explore's lookup, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
+
+Sources saved before pages were read are Link supplied. Queue each for its one read once,
+after the migration (`20261114200508_source_reads`), from a console on the site:
+
+```elixir
+Chainagent.Research.Source
+|> Ash.Query.filter(fetch_state == :link_supplied)
+|> Ash.read!()
+|> AshOban.run_triggers(:retrieve)
+```
+
+A source already queued is not queued twice, and the jobs read at most 10 pages of one
+site a minute.
+
 ## Agents
 
 | What | Check |

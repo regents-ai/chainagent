@@ -1,7 +1,8 @@
 defmodule ChainagentWeb.ChainsController do
   @moduledoc """
-  The chains API (`Chainagent.Research`): anyone reads the public chains and looks
-  a link up; an agent with per-request SIWA proof reads a chain and its history
+  The chains API (`Chainagent.Research`): anyone reads the public chains, looks
+  a link up and reads a source; a paired agent asks for a source that couldn't be
+  read to be read again (`{"source"}`, 200); an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
   them as its person can on the chain's page, and attaches its person's public
   chains to other public chains. Anyone reads the chains attached to a public
@@ -99,6 +100,12 @@ defmodule ChainagentWeb.ChainsController do
     "empty_chain" =>
       {422, "A chain needs at least one node before it is attached.",
        "Add evidence or a point to it first: POST /api/v1/chains/{chain}/evidence or /points."},
+    "source_not_found" =>
+      {404, "There is no source with that id.",
+       "Look a link up with GET /api/v1/sources?url=…, or read a chain's sources with GET /api/v1/chains/{chain}."},
+    "source_not_unavailable" =>
+      {409, "Only a source that couldn’t be read is read again; nothing changed.",
+       "Read it with GET /api/v1/sources/{source}: fetch_state says whether the site has read its page yet."},
     "too_many_requests" =>
       {429, "That is as many as a day allows this person, on this chain or on all of them.",
        "Try again after retry_after seconds."},
@@ -110,6 +117,7 @@ defmodule ChainagentWeb.ChainsController do
   # The input a read refuses, by the field that holds it.
   @read_fields %{
     chain: "chain_not_found",
+    source: "source_not_found",
     url: "invalid_url",
     limit: "invalid_limit",
     after: "invalid_cursor"
@@ -121,7 +129,8 @@ defmodule ChainagentWeb.ChainsController do
     node: "node_not_found",
     citation: "citation_not_found",
     link: "link_not_found",
-    attachment: "attachment_not_found"
+    attachment: "attachment_not_found",
+    source: "source_not_found"
   }
 
   @doc """
@@ -180,6 +189,9 @@ defmodule ChainagentWeb.ChainsController do
 
   def find_source(conn, _params),
     do: read(conn, &Research.find_source_by_link/2, conn.query_params)
+
+  def get_source(conn, _params), do: read(conn, &Research.read_source/2, conn.query_params)
+  def retry_source(conn, _params), do: change(conn, &Research.agent_retry_source/2, :ok)
 
   def mine(conn, _params), do: read(conn, &Research.my_chains/2, conn.body_params)
   def show(conn, _params), do: read(conn, &Research.read_chain/2, %{})

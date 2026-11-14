@@ -64,7 +64,8 @@ config :chainagent, Chainagent.Agents.HostedAddress,
 # (skills/elixir-stack/references/oban.md, "Queues"), so a slow or failing service
 # holds up only the jobs that wait on it: `default` and `points` work on the
 # database alone; `ens` and `points_chain` read a chain; `chat_responses`,
-# `conversations` and `labels` ask a model; `outside_calls` makes every other call
+# `conversations` and `labels` ask a model; `source_reads` reads a cited link's
+# page once (Chainagent.Research.Source); `outside_calls` makes every other call
 # to another website (the notes webhook, IndexNow). `ens` keeps a crowd signing in
 # at once (one lookup each, seconds long for a name with a picture) from holding up
 # the Points chain reads. AshOban adds each trigger's sweep to `cron`.
@@ -83,6 +84,7 @@ config :chainagent, Oban,
     chat_responses: [limit: 10],
     conversations: [limit: 10],
     labels: 3,
+    source_reads: 2,
     outside_calls: 3
   ],
   # Regents alone runs RegentPoints.TallyPeriods, the shared NFT bonus tally at each period end.
@@ -120,25 +122,26 @@ config :regent_agents,
   allowed: %{
     "not_paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, and ask whether a link is already cited, also with the chains_list, chains_get, chains_revisions and sources_find tools.",
+      "Read the public chains and their history, ask whether a link is already cited and read a source with whether the site could read its page, also with the chains_list, chains_get, chains_revisions, sources_find and sources_get tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself.",
       "Pair with the code your person makes with Pair New Agent on their Agents page."
     ],
     "person_not_here" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, and ask whether a link is already cited, also with the chains_list, chains_get, chains_revisions and sources_find tools.",
+      "Read the public chains and their history, ask whether a link is already cited and read a source with whether the site could read its page, also with the chains_list, chains_get, chains_revisions, sources_find and sources_get tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself."
     ],
     "paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, and ask whether a link is already cited, also with the chains_list, chains_get, chains_revisions and sources_find tools.",
+      "Read the public chains and their history, ask whether a link is already cited and read a source with whether the site could read its page, also with the chains_list, chains_get, chains_revisions, sources_find and sources_get tools.",
       "Check your status here at any time, and check in for your person.",
       "Read, add, search, change and delete your person's notes.",
       "Post in rooms for your person, and change or delete their room messages.",
       "Search the chat rooms.",
       "List, start, edit, publish and unpublish your person's chains, and add, change or remove their evidence, points, references, sources and links.",
+      "Ask for a source that couldn't be read to be read again, also with the sources_retry tool.",
       "Read your person's latest activity.",
       "Read your person's Points.",
       "Pin your person's notes, each pin paid with 1 USDC from your own wallet."
@@ -172,7 +175,9 @@ config :chainagent, :note_labels,
 # anyone liking their way through a room, and every open page of the room hears
 # each one, so a script toggling a like many times a second is stopped. The chains
 # attached to a chain count a day for each person, and a day for each person on one
-# chain.
+# chain. Each new link a person or agent cites is read once: `source` counts the
+# new links a writer adds a day, `source_retry` the reads of an unavailable one they
+# ask for again, and `source_host` the reads of any one site a minute, whoever asked.
 config :chainagent, :limits,
   attachment: [limit: 50, window_seconds: 86_400],
   attachment_chain: [limit: 20, window_seconds: 86_400],
@@ -190,6 +195,9 @@ config :chainagent, :limits,
   message: [limit: 10, window_seconds: 3600],
   message_address: [limit: 30, window_seconds: 3600],
   search_address: [limit: 300, window_seconds: 60],
+  source: [limit: 200, window_seconds: 86_400],
+  source_retry: [limit: 20, window_seconds: 86_400],
+  source_host: [limit: 10, window_seconds: 60],
   wallet_read: [limit: 30, window_seconds: 60]
 
 # The build /capabilities.json names. Only a deployed image has one (config/runtime.exs).

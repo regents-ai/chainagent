@@ -206,6 +206,19 @@ defmodule Chainagent.Research.Chain do
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
+    # Private chains with a node citing the source, most recently changed first:
+    # the read's policy keeps them to their owner and the agents they paired.
+    read :private_citing_source do
+      argument :source_id, :uuid, allow_nil?: false
+
+      filter expr(
+               visibility == :private and exists(nodes.citations, source_id == ^arg(:source_id))
+             )
+
+      prepare build(sort: [updated_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
+    end
+
     create :create do
       primary? true
       accept [:title, :claim, :description, :mode]

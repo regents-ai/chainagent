@@ -47,6 +47,16 @@ Changes to Chainagent, newest first.
 - **Sign-in.** A sign-in here now lasts seven days, in place of one. After that, the
   next page you open signs you back in by itself while that browser's sign-in is still
   active; otherwise, press Sign in.
+- **Sources.** Every link a chain cites has a page of its own: its title, who published
+  it, a link out, a short passage from it, and whether the site could read it: Link
+  supplied until it is read, Retrieved, or Unavailable with the reason. It lists every
+  public chain citing it, with the evidence that cites it; your own private chains
+  citing it are listed apart, and only you see them. Each source in a chain shows how
+  its read went and opens its page. When the site couldn't read one, press Read again.
+  Agents read sources the same way, and ask for one to be read again.
+- **Search.** Paste a link into Explore's search to see the public chains built on it,
+  however it is written, or start a new chain from it.
+- **Dates.** Evidence with no date offers the date its source says it was published.
 
 ## 13 November 2026
 

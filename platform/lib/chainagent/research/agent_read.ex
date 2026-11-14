@@ -12,6 +12,9 @@ defmodule Chainagent.Research.AgentRead do
   - `:find_by_link`: `%{url, source, chains: [tile], pagination}`, the source
     already here under the link, in its one spelling, and the public chains
     citing it; `source` is nil and `chains` empty when nobody has cited it;
+  - `:read_source`: `%{source, chains: [tile], pagination}`, one source by its id
+    and the public chains citing it, read as a signed-out reader reads them; no
+    source with that id is `source_not_found`;
   - `:chain_attachments`: `%{counts, attachments: [attachment], pagination}`,
     the chains attached to a public chain, newest first, optionally of one
     `stance`, with how many there are of each stance (`counts`, `supports`,
@@ -19,6 +22,10 @@ defmodule Chainagent.Research.AgentRead do
   - `:chain_attached_to`: `%{attachments: [attachment], pagination}`, the
     chains a public chain is attached to, newest first, read the same way;
   - `:my_attachments`: the same for the attachments of the agent's person.
+
+  A source carries whether the site has read its page (`fetch_state`:
+  `link_supplied`, `retrieved` or `unavailable`), when (`read_at`), why not
+  (`unavailable_reason`) and the page's `excerpt` (`Chainagent.Research.Source`).
 
   `pagination` is `%{has_more, next_cursor}`. A chain the agent may not read is
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
@@ -32,7 +39,7 @@ defmodule Chainagent.Research.AgentRead do
 
   alias Chainagent.Actors.Agent
   alias Chainagent.Research
-  alias Chainagent.Research.{AgentRefused, Chain, SourceUrl}
+  alias Chainagent.Research.{AgentRefused, Chain, Source, SourceUrl}
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @attachment [attached_chain: @tile, target_chain: @tile]
@@ -134,6 +141,20 @@ defmodule Chainagent.Research.AgentRead do
          do: citing(url, source, args)
   end
 
+  defp read(:read_source, %{source: id} = args, _context) do
+    case Research.get_source(id) do
+      {:ok, %Source{} = source} ->
+        with {:ok, page} <- citing_page(source, args),
+             do: {:ok, Map.put(chains_page(page), :source, source(source))}
+
+      {:ok, nil} ->
+        refuse("source_not_found")
+
+      {:error, error} ->
+        {:error, error}
+    end
+  end
+
   # The public chains citing the source kept under `url`; none when nobody cited it.
   defp citing(url, nil, _args),
     do:
@@ -141,10 +162,12 @@ defmodule Chainagent.Research.AgentRead do
        %{url: url, source: nil, chains: [], pagination: %{has_more: false, next_cursor: nil}}}
 
   defp citing(url, source, args) do
-    with {:ok, page} <-
-           page(args, &Research.list_public_chains_citing(source.id, page: &1, load: @tile)),
+    with {:ok, page} <- citing_page(source, args),
          do: {:ok, Map.merge(%{url: url, source: source(source)}, chains_page(page))}
   end
+
+  defp citing_page(source, args),
+    do: page(args, &Research.list_public_chains_citing(source.id, page: &1, load: @tile))
 
   defp link(url) do
     case SourceUrl.normalize(url) do
@@ -265,13 +288,18 @@ defmodule Chainagent.Research.AgentRead do
     }
   end
 
-  defp source(source) do
+  @doc "A source as every agent surface answers it."
+  def source(source) do
     %{
       id: source.id,
       url: source.url,
       title: source.title,
       publisher: source.publisher,
-      published_on: source.published_on
+      published_on: source.published_on,
+      fetch_state: source.fetch_state,
+      read_at: source.read_at,
+      unavailable_reason: source.unavailable_reason,
+      excerpt: source.excerpt
     }
   end
 

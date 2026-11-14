@@ -18,6 +18,12 @@ unless to_string(repo[:hostname]) in ["127.0.0.1", "::1"] and
 
 Chainagent.LocalDatabaseFixture.ensure_human_accounts!()
 
+# Each link the chains below cite is read once, by the job saving it queues
+# (Chainagent.Research.Source), from the walk's own answers (Chainagent.WalkOffline).
+# The queue waits while they are made and is run to its end before the server
+# starts, so the walk opens on them already read; the server reads the walk's own.
+Oban.pause_queue(queue: :source_reads)
+
 # The person signed in with their own wallet, and Privy made their Regents wallet.
 wallet = "0x" <> String.duplicate("b", 40)
 embedded = "0x" <> String.duplicate("9", 40)
@@ -302,6 +308,76 @@ for width <- ["desktop", "phone"],
     as
   )
 end
+
+# A source in each state the site reads one into (sources.spec.ts), all cited by one
+# piece of evidence in a public chain of the friend's: the rain report, read like
+# the others; a ledger saved as a link only, as every link saved before the site
+# read pages was, and never read; and an archive whose page is gone. The person
+# cites the rain report in a private chain of their own, which its page shows to
+# them alone. Each width also has a notice of its own to ask to be read again,
+# uncited: the site was too slow when it first read it, and answers now.
+Ash.Seed.seed!(Chainagent.Research.Source, %{
+  url: "https://news.example.com/walk-ledger",
+  title: "Harbour ledger"
+})
+
+for project <- ["desktop", "phone"] do
+  Ash.Seed.seed!(Chainagent.Research.Source, %{
+    url: "https://news.example.com/walk-back-#{project}",
+    title: "Harbour notice",
+    fetch_state: :unavailable,
+    unavailable_reason: :timed_out,
+    read_at: DateTime.utc_now()
+  })
+end
+
+ledger =
+  Chainagent.Research.create_chain!(
+    %{title: "Harbour ledger", claim: "The harbour kept its own ledger."},
+    as_builder
+  )
+
+Chainagent.Research.add_node!(
+  ledger.id,
+  %{
+    kind: :evidence,
+    title: "Ledger published",
+    event_on: ~D[2026-06-01],
+    sources: [
+      %{url: "https://news.example.com/walk-rain", title: "Rain stopped"},
+      %{url: "https://news.example.com/walk-ledger", title: "Harbour ledger"},
+      %{url: "https://news.example.com/walk-ledger-gone", title: "Ledger archive"}
+    ],
+    expected_revision: at.(ledger.id)
+  },
+  as_builder
+)
+
+Chainagent.Research.publish_chain!(
+  Chainagent.Research.get_chain!(ledger.id, as_builder),
+  %{expected_revision: at.(ledger.id)},
+  as_builder
+)
+
+diary =
+  Chainagent.Research.create_chain!(
+    %{title: "Rain diary", claim: "The rain stopped in May."},
+    as_person
+  )
+
+Chainagent.Research.add_node!(
+  diary.id,
+  %{
+    kind: :evidence,
+    title: "Rain stopped",
+    event_on: ~D[2026-05-02],
+    sources: [%{url: "https://news.example.com/walk-rain", title: "Rain stopped"}],
+    expected_revision: Chainagent.Research.get_chain!(diary.id, as_person).revision
+  },
+  as_person
+)
+
+Oban.drain_queue(queue: :source_reads)
 
 # A fourth agent, paired first, which the account menu's three leave out
 # (account_menu.spec.ts); the agent the walk opens on the Agents page, and one for

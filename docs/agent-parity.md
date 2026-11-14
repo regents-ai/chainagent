@@ -80,7 +80,9 @@ identity tools behind its switch.
 | Action | Page | WebMCP | MCP | Connector | CLI | Protected | Gap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Chains: find public chains, newest first | `/explore` | `chains_list` | `chains_list` | `chains_list`, once paired (G11) | `chains list` | no | G13 |
-| Chains: look a link up and the public chains citing it | — | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
+| Chains: look a link up and the public chains citing it | `/explore` | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
+| Sources: read a source, whether the site could read its page, and the public chains citing it | `/sources/:id` | `sources_get` | `sources_get` | `sources_get`, once paired (G11) | `sources get <source>` | no | G13 |
+| Sources: ask for one the site couldn't read to be read again | `/sources/:id` | `sources_retry` | `sources_retry` | `sources_retry`, once paired (G11) | `sources retry <source>` | no | G13 |
 | Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | `chains_get` | `chains_get` | `chains_get`, once paired (G11) | `chains get <chain>` | no | G13 |
 | Chains: read a chain's history | `/chains/:id` | `chains_revisions` | `chains_revisions` | `chains_revisions`, once paired (G11) | `chains revisions <chain>` | no | G13 |
 | Chains: list your own | `/app/chains` | `chains_mine` | `chains_mine` | `chains_mine`, once paired (G11) | `chains mine` | no | G13 |

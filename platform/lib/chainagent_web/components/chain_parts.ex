@@ -8,14 +8,17 @@ defmodule ChainagentWeb.Components.ChainParts do
   The Timeline draws a chain as the site holds it now, or as one of its revisions
   recorded it (`from_revision/2`), the same way. Each node and each link sits at
   its own anchor, `node-<id>` and `link-<id>`, after the timeline's `prefix`.
+  Each source in it opens its own page and says whether the site could read it
+  (`source_state/1`).
   """
 
   use Phoenix.Component
+  use ChainagentWeb, :verified_routes
 
   alias Chainagent.Research.Graph
   alias ChainagentWeb.Components.Shell
   alias Phoenix.LiveView.JS
-  alias Regent.Primitives
+  alias Regent.{Icons, Primitives}
 
   @kinds %{evidence: "Evidence", point: "Point", chain: "Chain"}
   @kind_names %{"evidence" => :evidence, "point" => :point, "chain" => :chain}
@@ -46,6 +49,28 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   # Each stance an attached chain takes on the claim, as a person chooses it.
   @stances [supports: "Supports", disputes: "Disputes", none: "Neither"]
+
+  # Whether the site could read a source's page (`Chainagent.Research.Source`),
+  # its tone, and why not in plain words.
+  @source_states %{
+    link_supplied: {"Link supplied", "neutral"},
+    retrieved: {"Retrieved", "success"},
+    unavailable: {"Unavailable", "warning"}
+  }
+
+  @unread_reasons %{
+    not_secure: "Only secure links are read.",
+    private_address: "The link leads to a private network.",
+    not_found: "The site has no page at this link.",
+    refused: "The site turned the visit away.",
+    site_error: "The site had a problem answering.",
+    timed_out: "The site took too long to answer.",
+    unreachable: "The site couldn’t be reached.",
+    not_a_page: "The link is a file, not a page.",
+    too_large: "The page is too large to read.",
+    too_many_redirects: "The link sends visitors on too many times.",
+    unreadable: "The page couldn’t be read."
+  }
 
   @doc "The relations a link takes, in the order a person chooses from them."
   def relations, do: Enum.map(@relations, &{elem(@relation_words[&1], 0), &1})
@@ -112,6 +137,42 @@ defmodule ChainagentWeb.Components.ChainParts do
   def owner(assigns) do
     ~H"""
     <span class="chain-owner"><Shell.person_name id={@id} person={@person} /></span>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :chains, :list, required: true, doc: "each with its tile's fields and its citing `nodes`"
+  attr :private, :boolean, default: false, doc: "whether they are the reader's private chains"
+
+  @doc """
+  The chains citing a source as Explore's tiles, each with the nodes that cite it
+  (`Chainagent.Research.Node.citing/1`), every one opening in its chain.
+  """
+  def citing_tiles(assigns) do
+    ~H"""
+    <ul id={@id} class="chain-tiles">
+      <li :for={chain <- @chains}>
+        <.tile id={"#{@id}-#{chain.id}"} chain={chain} href={~p"/chains/#{chain.id}"}>
+          <:meta>
+            <.owner id={"#{@id}-#{chain.id}-owner"} person={chain.owner_person} />
+            <.standing id={"#{@id}-#{chain.id}"} chain={chain} />
+            <Primitives.status :if={@private}>Private</Primitives.status>
+          </:meta>
+          <:actions>
+            <span class="chain-cited">
+              <span class="chain-cited__label">Cited in</span>
+              <.link
+                :for={node <- chain.nodes}
+                id={"#{@id}-#{chain.id}-node-#{node.id}"}
+                navigate={~p"/chains/#{chain.id}?#{[node: node.id]}"}
+              >
+                {node.title}
+              </.link>
+            </span>
+          </:actions>
+        </.tile>
+      </li>
+    </ul>
     """
   end
 
@@ -266,8 +327,9 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :source_actions, :list, default: []
 
   @doc """
-  An evidence node's sources, each linking out with who published it (the site it
-  is on when nobody named a publisher), and how many when there is more than one.
+  An evidence node's sources, and how many when there is more than one. Each opens
+  its own page, links out with who published it (the site it is on when nobody
+  named a publisher), and says whether the site could read it.
   """
   def sources(assigns) do
     ~H"""
@@ -277,13 +339,21 @@ defmodule ChainagentWeb.Components.ChainParts do
       </p>
       <ul class="chain-sources__list">
         <li :for={citation <- @citations} class="chain-source">
-          <a href={citation.source.url} target="_blank" rel="noopener noreferrer">
+          <.link navigate={~p"/sources/#{citation.source.id}"} class="chain-source__title">
             {citation.source.title}
+          </.link>
+          <a
+            href={citation.source.url}
+            class="chain-source__note chain-source__out"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {publisher(citation.source)}<Icons.icon name="arrow-up-right" />
           </a>
-          <span class="chain-source__note">{publisher(citation.source)}</span>
           <span :if={citation.source.published_on} class="chain-source__note">
             {date(citation.source.published_on)}
           </span>
+          <.source_state source={citation.source} />
           <Primitives.status :if={citation.first_hand} tone="info">First-hand</Primitives.status>
           {render_slot(@source_actions, citation)}
         </li>
@@ -291,6 +361,33 @@ defmodule ChainagentWeb.Components.ChainParts do
     </div>
     """
   end
+
+  attr :id, :string, default: nil
+  attr :source, :map, required: true, doc: "with its `fetch_state`"
+
+  @doc "Whether the site could read a source's page: Link supplied, Retrieved or Unavailable."
+  def source_state(assigns) do
+    {name, tone} = Map.fetch!(@source_states, assigns.source.fetch_state)
+    assigns = assign(assigns, name: name, tone: tone)
+
+    ~H"""
+    <Primitives.status
+      id={@id}
+      class="chain-source__state"
+      tone={@tone}
+      data-fetch-state={@source.fetch_state}
+    >
+      {@name}
+    </Primitives.status>
+    """
+  end
+
+  @doc "Why the site couldn't read a source's page, in plain words."
+  def unread_reason(reason), do: Map.fetch!(@unread_reasons, reason)
+
+  @doc "Who published a source, or the site it is on when nobody named a publisher."
+  def publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
+  def publisher(%{publisher: publisher}), do: publisher
 
   @doc """
   A revision's chain as the Timeline and the Graph draw it, `%{planes, nodes, links,
@@ -464,10 +561,6 @@ defmodule ChainagentWeb.Components.ChainParts do
   def label(%{kind: :chain, referenced_chain: nil}), do: "Not available"
   def label(%{kind: :chain}), do: "Chain"
   def label(%{title: title}), do: title
-
-  # Who published a source, or the site it is on when nobody named a publisher.
-  defp publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
-  defp publisher(%{publisher: publisher}), do: publisher
 
   @doc "What a page says when a change meets a newer revision of the chain."
   def conflict, do: "Changed elsewhere and reloaded. Try again."

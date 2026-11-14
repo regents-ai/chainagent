@@ -53,8 +53,9 @@ defmodule Chainagent.MixProject do
       {:phoenix, "~> 1.8.9"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:phoenix_live_view, "~> 1.2.6", override: true},
-      # Reads whole pages in LiveView tests.
-      {:lazy_html, "~> 0.1", only: :test},
+      # Parses a source's page when the site reads it (Chainagent.Research.SourcePage),
+      # and whole pages in LiveView tests.
+      {:lazy_html, "~> 0.1"},
       {:ash, "~> 3.37"},
       # ash_postgres main with #910 until a Hex release carries it: upserts use the
       # repo's prefix, which picks each site's schema on the shared database. It

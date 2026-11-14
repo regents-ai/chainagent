@@ -31,6 +31,7 @@ if walk? do
 
   config :regent_agents, :siwa, url: closed, audience: "chainagent"
   config :req, default_options: [adapter: Chainagent.WalkOffline]
+  config :regent_http, :public_client, Chainagent.WalkOffline
   config :chainagent, :walk_outside_file, Path.expand("../tmp/walk-outside.txt", __DIR__)
   config :chainagent, :indexnow_key, "walk-indexnow-key"
   # The walk is many visitors from this one machine. Each check arrives with its own

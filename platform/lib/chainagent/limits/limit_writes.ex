@@ -19,7 +19,6 @@ defmodule Chainagent.Limits.LimitWrites do
   use Ash.Resource.Change
 
   alias Ash.Error.Changes.InvalidAttribute
-  alias Chainagent.Actors.{Agent, Human}
   alias Chainagent.Limits
 
   @quickly "You're going quickly. Wait a moment and try again."
@@ -52,7 +51,7 @@ defmodule Chainagent.Limits.LimitWrites do
   end
 
   defp spend(changeset, opts, actor) do
-    with :ok <- Limits.spend_until(opts[:allowance], writer(actor)),
+    with :ok <- Limits.spend_until(opts[:allowance], Limits.writer(actor)),
          :ok <- spend_chain(changeset, opts, actor),
          do: spend_address(changeset, opts[:address_allowance])
   end
@@ -64,14 +63,9 @@ defmodule Chainagent.Limits.LimitWrites do
 
       allowance ->
         chain = Ash.Changeset.get_attribute(changeset, Keyword.fetch!(opts, :chain_field))
-        Limits.spend_until(allowance, {writer(actor), chain})
+        Limits.spend_until(allowance, {Limits.writer(actor), chain})
     end
   end
-
-  # Who an actor's writing counts against: the person, or the agent.
-  defp writer(%Human{human_account_id: id}), do: {:human, id}
-  defp writer(%Agent{pairing: :active, human_account_id: id}), do: {:human, id}
-  defp writer(%Agent{agent_id: id}), do: {:agent, id}
 
   defp spend_address(_changeset, nil), do: :ok
 
