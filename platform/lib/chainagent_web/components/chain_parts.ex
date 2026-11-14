@@ -1,0 +1,333 @@
+defmodule ChainagentWeb.Components.ChainParts do
+  @moduledoc """
+  The pieces every chain page draws (`Chainagent.Research`): a chain as one tile,
+  the Far view of `docs/product.md`, and its Timeline, the dated planes in date
+  order with the undated nodes last.
+
+  The Timeline draws a chain as the site holds it now, or as one of its revisions
+  recorded it (`from_revision/2`), the same way. Each node and each link sits at
+  its own anchor, `node-<id>` and `link-<id>`, after the timeline's `prefix`.
+  """
+
+  use Phoenix.Component
+
+  alias ChainagentWeb.Components.Shell
+  alias Regent.Primitives
+
+  @kinds %{evidence: "Evidence", point: "Point", chain: "Chain"}
+  @kind_names %{"evidence" => :evidence, "point" => :point, "chain" => :chain}
+  @relations [:led_to, :supports, :contradicts, :related]
+  @relation_names Map.new(@relations, &{Atom.to_string(&1), &1})
+
+  # Each relation as the node it leaves says it, then as the node it reaches does.
+  @relation_words %{
+    led_to: {"Led to", "Because of"},
+    supports: {"Supports", "Supported by"},
+    contradicts: {"Contradicts", "Contradicted by"},
+    related: {"Related", "Related"}
+  }
+
+  @doc "The relations a link takes, in the order a person chooses from them."
+  def relations, do: Enum.map(@relations, &{elem(@relation_words[&1], 0), &1})
+
+  attr :id, :string, required: true
+  attr :chain, :map, required: true, doc: "with `first_on`, `last_on` and `source_count` loaded"
+  attr :href, :string, required: true
+  slot :meta, doc: "more of the line under the title, such as its owner"
+
+  @doc "A chain as one tile: its claim, its title, the dates its nodes span and its sources."
+  def tile(assigns) do
+    ~H"""
+    <article id={@id} class="chain-tile">
+      <.link navigate={@href} class="chain-tile__claim">{@chain.claim}</.link>
+      <p class="chain-tile__title">{@chain.title}</p>
+      <p class="chain-tile__meta">
+        <span>{span(@chain.first_on, @chain.last_on)}</span>
+        <span><.count value={@chain.source_count} one="source" many="sources" /></span>
+        {render_slot(@meta)}
+      </p>
+    </article>
+    """
+  end
+
+  attr :navigate, :string, required: true
+  attr :variant, :string, default: "secondary", values: ~w(primary secondary quiet)
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  @doc "A step to another page that wears a button's look (`Regent.Primitives.button`)."
+  def link_button(assigns) do
+    ~H"""
+    <.link navigate={@navigate} class={["rg-button", "rg-button--#{@variant}"]} {@rest}>
+      <span class="rg-button__label">{render_slot(@inner_block)}</span>
+    </.link>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :person, :map, required: true, doc: "the chain's `owner_person`"
+
+  @doc "Who owns a chain, for the line under its title."
+  def owner(assigns) do
+    ~H"""
+    <span class="chain-owner"><Shell.person_name id={@id} person={@person} /></span>
+    """
+  end
+
+  attr :value, :integer, required: true
+  attr :one, :string, required: true
+  attr :many, :string, required: true
+
+  @doc "A count and the word for what it counts."
+  def count(assigns) do
+    ~H"""
+    <Primitives.figure value={Integer.to_string(@value)} /> {if @value == 1, do: @one, else: @many}
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :prefix, :string, default: "", doc: "what each node's and link's anchor starts with"
+
+  attr :planes, :list,
+    required: true,
+    doc: "`%{on, node_ids}`, as `Chainagent.Research.Graph.planes/1` gives them"
+
+  attr :nodes, :map, required: true, doc: "each node by its id, with its citations' sources"
+  attr :links, :list, required: true
+
+  attr :select, :any,
+    default: nil,
+    doc: "the address that opens a node in the inspector, given its id; nil for none"
+
+  attr :selected, :string, default: nil, doc: "the id of the node open in the inspector"
+  slot :reference, doc: "what a chain node shows of the chain it refers to, given the node"
+  slot :node_actions, doc: "a node's own controls, given the node"
+  slot :source_actions, doc: "a source's own controls, given its citation"
+  slot :link_actions, doc: "a link's own controls, given the link"
+
+  @doc "A chain's Timeline: its dated planes in date order, then its undated nodes."
+  def timeline(assigns) do
+    ~H"""
+    <ol id={@id} class="chain-planes">
+      <li :for={plane <- @planes} class="chain-plane">
+        <h3 class="chain-plane__date">{plane_name(plane.on)}</h3>
+        <ol class="chain-nodes">
+          <.node_card
+            :for={node_id <- plane.node_ids}
+            node={Map.fetch!(@nodes, node_id)}
+            nodes={@nodes}
+            links={@links}
+            prefix={@prefix}
+            select={@select}
+            selected={@selected}
+            reference={@reference}
+            node_actions={@node_actions}
+            source_actions={@source_actions}
+            link_actions={@link_actions}
+          />
+        </ol>
+      </li>
+    </ol>
+    """
+  end
+
+  attr :node, :map, required: true
+  attr :nodes, :map, required: true
+  attr :links, :list, required: true
+  attr :prefix, :string, required: true
+  attr :select, :any, required: true
+  attr :selected, :string, required: true
+  attr :reference, :list, required: true
+  attr :node_actions, :list, required: true
+  attr :source_actions, :list, required: true
+  attr :link_actions, :list, required: true
+
+  defp node_card(assigns) do
+    ~H"""
+    <li
+      id={"#{@prefix}node-#{@node.id}"}
+      class="chain-node"
+      data-kind={@node.kind}
+      data-selected={to_string(@selected == @node.id)}
+    >
+      <div class="chain-node__head">
+        <Primitives.status class="chain-node__kind">{kind(@node.kind)}</Primitives.status>
+        <.link :if={@select} patch={@select.(@node.id)} class="chain-node__title">
+          {label(@node)}
+        </.link>
+        <span :if={!@select} class="chain-node__title">{label(@node)}</span>
+      </div>
+      <div :if={@node.kind == :chain} class="chain-node__reference">
+        {render_slot(@reference, @node)}
+      </div>
+      <.sources
+        :if={@node.kind == :evidence}
+        citations={@node.citations}
+        source_actions={@source_actions}
+      />
+      <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
+      <.links
+        node={@node}
+        nodes={@nodes}
+        links={@links}
+        prefix={@prefix}
+        anchored
+        link_actions={@link_actions}
+      />
+      {render_slot(@node_actions, @node)}
+    </li>
+    """
+  end
+
+  attr :node, :map, required: true
+  attr :nodes, :map, required: true
+  attr :links, :list, required: true
+  attr :prefix, :string, default: ""
+  attr :anchored, :boolean, default: false, doc: "whether each link leaving it sits at its anchor"
+  attr :link_actions, :list, default: []
+
+  @doc """
+  A node's links, each to the node at its other end: those leaving it by their
+  relation, then those reaching it.
+  """
+  def links(assigns) do
+    assigns =
+      assign(assigns,
+        leaving: Enum.filter(assigns.links, &(&1.from_node_id == assigns.node.id)),
+        reaching: Enum.filter(assigns.links, &(&1.to_node_id == assigns.node.id))
+      )
+
+    ~H"""
+    <ul :if={@leaving != [] or @reaching != []} class="chain-links">
+      <li :for={link <- @leaving} id={@anchored && "#{@prefix}link-#{link.id}"} class="chain-link">
+        <span class="chain-link__relation">{leaving(link.relation)}</span>
+        <a href={"##{@prefix}node-#{link.to_node_id}"}>{label(Map.fetch!(@nodes, link.to_node_id))}</a>
+        {render_slot(@link_actions, link)}
+      </li>
+      <li :for={link <- @reaching} class="chain-link">
+        <span class="chain-link__relation">{reaching(link.relation)}</span>
+        <a href={"##{@prefix}node-#{link.from_node_id}"}>
+          {label(Map.fetch!(@nodes, link.from_node_id))}
+        </a>
+      </li>
+    </ul>
+    """
+  end
+
+  attr :citations, :list, required: true
+  attr :source_actions, :list, default: []
+
+  @doc """
+  An evidence node's sources, each linking out with who published it (the site it
+  is on when nobody named a publisher), and how many when there is more than one.
+  """
+  def sources(assigns) do
+    ~H"""
+    <div class="chain-sources">
+      <p :if={length(@citations) > 1} class="chain-sources__count">
+        <.count value={length(@citations)} one="source" many="sources" />
+      </p>
+      <ul class="chain-sources__list">
+        <li :for={citation <- @citations} class="chain-source">
+          <a href={citation.source.url} target="_blank" rel="noopener noreferrer">
+            {citation.source.title}
+          </a>
+          <span class="chain-source__note">{publisher(citation.source)}</span>
+          <span :if={citation.source.published_on} class="chain-source__note">
+            {date(citation.source.published_on)}
+          </span>
+          <Primitives.status :if={citation.first_hand} tone="info">First-hand</Primitives.status>
+          {render_slot(@source_actions, citation)}
+        </li>
+      </ul>
+    </div>
+    """
+  end
+
+  @doc """
+  A revision's chain as the Timeline draws it, `%{planes, nodes, links}`, with each
+  citation's source taken from `sources`. The nodes come on their dated planes the
+  way `Chainagent.Research.Graph.planes/1` orders them, by the order the revision
+  lists them in, which is the order the site learned of them. A chain node in it
+  names the chain it refers to only by its id.
+  """
+  def from_revision(%{"nodes" => nodes, "citations" => citations, "links" => links}, sources) do
+    sources = Map.new(sources, &{&1.id, &1})
+    cited = Enum.group_by(citations, & &1["node_id"])
+
+    nodes =
+      Enum.map(nodes, fn node ->
+        %{
+          id: node["id"],
+          kind: Map.fetch!(@kind_names, node["kind"]),
+          title: node["title"],
+          comment: node["comment"],
+          event_on: node["event_on"] && Date.from_iso8601!(node["event_on"]),
+          referenced_chain_id: node["referenced_chain_id"],
+          citations:
+            for citation <- Map.get(cited, node["id"], []) do
+              %{
+                id: citation["id"],
+                first_hand: citation["first_hand"],
+                source: Map.fetch!(sources, citation["source_id"])
+              }
+            end
+        }
+      end)
+
+    planes =
+      nodes
+      |> Enum.sort_by(&{is_nil(&1.event_on), &1.event_on && Date.to_iso8601(&1.event_on)})
+      |> Enum.chunk_by(& &1.event_on)
+      |> Enum.map(fn [first | _] = plane ->
+        %{on: first.event_on, node_ids: Enum.map(plane, & &1.id)}
+      end)
+
+    %{
+      planes: planes,
+      nodes: Map.new(nodes, &{&1.id, &1}),
+      links:
+        Enum.map(links, fn link ->
+          %{
+            id: link["id"],
+            from_node_id: link["from_node_id"],
+            to_node_id: link["to_node_id"],
+            relation: Map.fetch!(@relation_names, link["relation"])
+          }
+        end)
+    }
+  end
+
+  @doc "The sources a revision cites, by id, for `Chainagent.Research.list_sources/1`."
+  def cited_sources(%{"citations" => citations}),
+    do: citations |> Enum.map(& &1["source_id"]) |> Enum.uniq()
+
+  @doc """
+  What a node is called wherever another part of the page names it: its title; for
+  a chain node, the title of the chain it refers to, or that it is not available
+  to this reader; inside a revision, where that chain is not read, "Chain".
+  """
+  def label(%{kind: :chain, referenced_chain: %{title: title}}), do: title
+  def label(%{kind: :chain, referenced_chain: nil}), do: "Not available"
+  def label(%{kind: :chain}), do: "Chain"
+  def label(%{title: title}), do: title
+
+  # Who published a source, or the site it is on when nobody named a publisher.
+  defp publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
+  defp publisher(%{publisher: publisher}), do: publisher
+
+  def kind(kind), do: Map.fetch!(@kinds, kind)
+  def leaving(relation), do: elem(Map.fetch!(@relation_words, relation), 0)
+  def reaching(relation), do: elem(Map.fetch!(@relation_words, relation), 1)
+
+  @doc "A day as every chain page writes one, such as 3 Mar 2024."
+  def date(%Date{} = date), do: Calendar.strftime(date, "%-d %b %Y")
+
+  @doc "The days a chain's dated nodes span, or that it has none."
+  def span(nil, nil), do: "Undated"
+  def span(day, day), do: date(day)
+  def span(first, last), do: "#{date(first)} – #{date(last)}"
+
+  def plane_name(nil), do: "Undated"
+  def plane_name(day), do: date(day)
+end

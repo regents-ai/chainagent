@@ -11,23 +11,28 @@ defmodule ChainagentWeb.ShellLive do
 
   import ChainagentWeb.Components.Shell
 
-  alias Chainagent.{Accounts, Activity, Chat, Dms, Notes, Polls, Rooms, SharedReading}
+  alias Chainagent.{Accounts, Activity, Chat, Dms, Notes, Polls, Research, Rooms, SharedReading}
   alias Chainagent.Accounts.LinkedIdentity.Providers
   alias Chainagent.Activity.Notification
   alias Chainagent.Actors.Human
   alias Chainagent.Notes.Note
   alias Chainagent.Points.Board
   alias Chainagent.PublicIdentity
+  alias Chainagent.Research.Chain
   alias Chainagent.Rooms.{Message, Mute, Room}
 
   alias ChainagentWeb.{
     AccountLive,
     ActivityLive,
     AgentsPanel,
+    ChainEditLive,
+    ChainLive,
     ChatLive,
     DesignLive,
     DmsLive,
+    ExploreLive,
     MenuAgents,
+    MyChainsLive,
     NotesLive,
     NotFoundError,
     OverviewLive,
@@ -63,6 +68,8 @@ defmodule ChainagentWeb.ShellLive do
        dm: nil,
        poll_id: nil,
        heard_polls: [],
+       chain: nil,
+       node_id: nil,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -87,12 +94,15 @@ defmodule ChainagentWeb.ShellLive do
     conversation = conversation_in(action, params, human_actor(socket))
     dm = dm_in(action, params, human_actor(socket))
     poll_id = poll_in(action, params)
+    chain = chain_in(action, params, human_actor(socket))
     route_spec = RouteCatalog.fetch!(action, params)
 
     {:noreply,
      socket
-     |> assign(page_meta(room, page_path(action, uri)))
+     |> assign(page_meta(room || chain, page_path(action, uri)))
      |> assign(:route_spec, route_spec)
+     |> hear_chain(chain)
+     |> assign(:node_id, params["node"])
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
      |> load_points(route_spec)
@@ -302,6 +312,27 @@ defmodule ChainagentWeb.ShellLive do
     {:noreply, socket}
   end
 
+  # A change to the chain on screen, made here or anywhere: the page reads it
+  # again as its own reader, and the tab takes its new title.
+  # One still in the mailbox from a chain just left is dropped.
+  def handle_info(
+        %{topic: "research:chain:" <> id},
+        %{assigns: %{chain: %Chain{id: id}}} = socket
+      ) do
+    {page, page_id} = chain_page(socket.assigns.live_action)
+    send_update(page, id: page_id, changed: true)
+
+    case Research.get_chain(id, actor: human_actor(socket)) do
+      {:ok, %Chain{} = chain} ->
+        {:noreply, socket |> assign(:chain, chain) |> assign(page_meta(chain, nil))}
+
+      _gone ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_info(%{topic: "research:chain:" <> _}, socket), do: {:noreply, socket}
+
   # A read of this page, or of one of its parts, that failed: the bottom bar says
   # something is not answering for as long as the page stays open.
   def handle_info({Read, :failed}, socket), do: {:noreply, assign(socket, :healthy, false)}
@@ -395,6 +426,40 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           poll_id={@poll_id}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :explore}
+          module={ExploreLive}
+          id="explore"
+          account={current_account(@access_context)}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :chain}
+          module={ChainLive}
+          id="chain"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+          chain_id={@chain.id}
+          node_id={@node_id}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :my_chains}
+          module={MyChainsLive}
+          id="my-chains"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :edit_chain}
+          module={ChainEditLive}
+          id="chain-edit"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+          chain_id={@chain && @chain.id}
         />
 
         <DesignLive.page :if={@route_spec.route_id == :design} />
@@ -519,6 +584,38 @@ defmodule ChainagentWeb.ShellLive do
 
   defp poll_in(_action, _params), do: nil
 
+  # A chain opens for whoever may read it: anyone for a public one, its owner for
+  # a private one. Its editor opens for its owner alone, and a visitor sees the
+  # sign-in prompt. For anyone else it is not there.
+  defp chain_in(:edit_chain, _params, nil), do: nil
+
+  defp chain_in(action, %{"id" => id}, actor) when action in [:chain, :edit_chain] do
+    with {:ok, %Chain{} = chain} <- Research.get_chain(id, actor: actor),
+         true <- action == :chain or Research.can_edit_chain?(actor, chain) do
+      chain
+    else
+      _not_theirs -> raise NotFoundError
+    end
+  end
+
+  defp chain_in(_action, _params, _actor), do: nil
+
+  # The page hears the chain it shows, and no other.
+  defp hear_chain(socket, chain) do
+    heard = socket.assigns.chain && socket.assigns.chain.id
+    wanted = chain && chain.id
+
+    if connected?(socket) and heard != wanted do
+      if heard, do: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, Chain.topic(heard))
+      if wanted, do: Phoenix.PubSub.subscribe(Chainagent.PubSub, Chain.topic(wanted))
+    end
+
+    assign(socket, :chain, chain)
+  end
+
+  defp chain_page(:chain), do: {ChainLive, "chain"}
+  defp chain_page(:edit_chain), do: {ChainEditLive, "chain-edit"}
+
   # The page hears the shared Points board while the Points page is open, and
   # not elsewhere.
   defp hear_board(socket, %{route_id: route}) do
@@ -564,12 +661,18 @@ defmodule ChainagentWeb.ShellLive do
   defp page_meta(%Room{} = room, _path),
     do: [page_title: "#{room.name} room", page_description: room.topic]
 
+  # A chain's are its own title and claim.
+  defp page_meta(%Chain{} = chain, _path),
+    do: [page_title: chain.title, page_description: chain.claim]
+
   defp page_meta(nil, path), do: PublicDocuments.page(path)
 
-  # Every conversation shares the chat page's title.
+  # Every conversation shares the chat page's title, and a chain's editor shown
+  # to a visitor the chains page's.
   defp page_path(:conversation, _uri), do: "/chat"
   defp page_path(:dm, _uri), do: "/dms"
   defp page_path(:poll, _uri), do: "/polls"
+  defp page_path(:edit_chain, _uri), do: "/app/chains"
   defp page_path(_action, uri), do: URI.parse(uri).path
 
   defp on_conversation?(%{assigns: %{conversation: %{id: id}}}, id), do: true

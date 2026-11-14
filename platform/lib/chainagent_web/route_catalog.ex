@@ -8,6 +8,8 @@ defmodule ChainagentWeb.RouteCatalog do
   # the section's own list and its tabs the section's views.
   @sections [
     %{id: :home, label: "Home", path: "/app", icon: "house"},
+    %{id: :explore, label: "Explore", path: "/explore", icon: "compass"},
+    %{id: :chains, label: "Chains", path: "/app/chains", icon: "waypoints"},
     %{id: :notes, label: "Notes", path: "/notes", icon: "file-text"},
     %{id: :rooms, label: "Rooms", path: @first_room, icon: "message-square-text"},
     %{id: :dms, label: "Messages", path: "/dms", icon: "mail"},
@@ -43,6 +45,22 @@ defmodule ChainagentWeb.RouteCatalog do
           label: "Connect an account",
           path: "/account/connections"
         }
+      ]
+    },
+    explore: %{
+      id: :explore,
+      title: "Explore",
+      targets: [
+        %{route_id: :explore, label: "Newest", path: "/explore"},
+        %{route_id: :my_chains, label: "Your chains", path: "/app/chains"}
+      ]
+    },
+    chains: %{
+      id: :chains,
+      title: "Chains",
+      targets: [
+        %{route_id: :my_chains, label: "Your chains", path: "/app/chains"},
+        %{route_id: :explore, label: "Explore", path: "/explore"}
       ]
     },
     notes: %{id: :notes, title: "Your notes", targets: []},
@@ -142,6 +160,15 @@ defmodule ChainagentWeb.RouteCatalog do
     activity:
       {:home,
        %{route_id: :activity, destination: "/app/activity", page_display_label: "Activity"}},
+    explore:
+      {:explore, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
+    chain:
+      {:explore, %{route_id: :chain, destination: "/chains/:id", page_display_label: "Chain"}},
+    my_chains:
+      {:chains, %{route_id: :my_chains, destination: "/app/chains", page_display_label: "Chains"}},
+    edit_chain:
+      {:chains,
+       %{route_id: :edit_chain, destination: "/app/chains/:id/edit", page_display_label: "Edit"}},
     notes: {:notes, %{route_id: :notes, destination: "/notes", page_display_label: "Notes"}},
     room: {:rooms, %{route_id: :room, destination: "/rooms/:room", page_display_label: "Rooms"}},
     dms: {:dms, %{route_id: :dms, destination: "/dms", page_display_label: "Messages"}},
@@ -208,6 +235,8 @@ defmodule ChainagentWeb.RouteCatalog do
   @pages [
     %{label: "Overview", path: "/app"},
     %{label: "Activity", path: "/app/activity"},
+    %{label: "Explore", path: "/explore"},
+    %{label: "Chains", path: "/app/chains"},
     %{label: "Notes", path: "/notes"},
     %{label: "Rooms", path: @first_room},
     %{label: "Messages", path: "/dms"},
@@ -225,6 +254,7 @@ defmodule ChainagentWeb.RouteCatalog do
   ]
 
   @actions [
+    %{label: "Start a chain", path: "/app/chains"},
     %{label: "Write a note", path: "/notes"},
     %{label: "Start a chat", path: "/chat"},
     %{label: "Post in a room", path: @first_room},
@@ -270,6 +300,11 @@ defmodule ChainagentWeb.RouteCatalog do
 
   def fetch!(:dm, %{"conversation_id" => id}), do: %{fetch!(:dm) | destination: "/dms/#{id}"}
   def fetch!(:poll, %{"poll_id" => id}), do: %{fetch!(:poll) | destination: "/polls/#{id}"}
+  def fetch!(:chain, %{"id" => id}), do: %{fetch!(:chain) | destination: "/chains/#{id}"}
+
+  def fetch!(:edit_chain, %{"id" => id}),
+    do: %{fetch!(:edit_chain) | destination: "/app/chains/#{id}/edit"}
+
   def fetch!(:agent, %{"agent" => agent}), do: %{fetch!(:agent) | destination: "/agents/#{agent}"}
 
   def fetch!(action, _params), do: fetch!(action)
@@ -321,6 +356,9 @@ defmodule ChainagentWeb.RouteCatalog do
     do: %{conversation_id: %{type: "string", format: "uuid"}}
 
   defp parameter_schema(:poll), do: %{poll_id: %{type: "string", format: "uuid"}}
+
+  defp parameter_schema(action) when action in [:chain, :edit_chain],
+    do: %{id: %{type: "string", format: "uuid"}}
 
   defp parameter_schema(:agent),
     do: %{agent: %{type: "string", pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}

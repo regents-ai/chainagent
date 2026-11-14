@@ -33,6 +33,8 @@ defmodule ChainagentWeb.PublicDocuments do
     "/" => {"Chainagent", @description},
     "/app" => {"Overview", "Your Chainagent overview, with the wallet you signed in with."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
+    "/explore" => {"Explore", "Public chains of cause and effect, newest first."},
+    "/app/chains" => {"Chains", "Your chains, private and public, and a new one."},
     "/notes" => {"Notes", "Notes only you can read, kept current on every page you have open."},
     "/chat" => {"Chat", "Talk with the assistant; its replies arrive a few words at a time."},
     "/dms" => {"Messages", "Write privately to someone you met in a room."},

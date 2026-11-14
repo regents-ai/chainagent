@@ -16,19 +16,21 @@ const pages = map.pages.filter(entry => !("spec" in entry))
 
 const paths = (entry: {route: string; paths?: string[]}) => entry.paths ?? [entry.route]
 
-// A chat's or a conversation's address is only known once it exists: open the
-// person's first one from its page's list, as they would.
-const lists: Record<string, string> = {
-  "/chat/{conversation}": "/chat",
-  "/dms/{conversation}": "/dms",
-  "/polls/{poll}": "/polls"
+// A chat's, a conversation's or a chain's address is only known once it exists:
+// open the first one from the page that lists it, as a person would.
+const lists: Record<string, {from: string; link: string}> = {
+  "/chat/{conversation}": {from: "/chat", link: '#shell-sidebar-page a[href^="/chat/"]'},
+  "/dms/{conversation}": {from: "/dms", link: '#shell-sidebar-page a[href^="/dms/"]'},
+  "/polls/{poll}": {from: "/polls", link: '#shell-sidebar-page a[href^="/polls/"]'},
+  "/chains/{chain}": {from: "/explore", link: '#explore-chains a[href^="/chains/"]'},
+  "/app/chains/{chain}/edit": {from: "/app/chains", link: '#my-chains-list a[href$="/edit"]'}
 }
 
 async function open(page: Page, path: string) {
   const list = lists[path]
   if (!list) return page.goto(path, {waitUntil: "load"})
-  await page.goto(list)
-  const href = await page.locator(`#shell-sidebar-page a[href^="${list}/"]`).first().getAttribute("href")
+  await page.goto(list.from)
+  const href = await page.locator(list.link).first().getAttribute("href")
   return page.goto(href!, {waitUntil: "load"})
 }
 

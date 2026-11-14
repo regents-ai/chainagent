@@ -138,6 +138,15 @@ the first check it opens one signed-in page once, so no check meets a cold serve
 | The longest note the boxes take, in characters 9 bytes each once sent, reaches the site in one message with the page's connection still open, and is saved; a hidden character is refused under its box, at both widths | `platform/test/browser/notes.spec.ts` |
 | Searching room messages, rooms and a person's notes, from the search box or an agent: words match in any case, `%`, `_` and `\` match as written, under three letters finds nothing and sends no query, messages and notes come newest first and rooms oldest first, five at most | `platform/test/chainagent/text_search_test.exs` |
 
+## Chains
+
+| What | Check |
+| --- | --- |
+| A person starts a chain, adds two dated pieces of evidence and a point, and links them; a backward "led to" is refused beside the form and adds nothing; they refer to another person's public chain by pasting its address; publishing is refused beside Publish while the point is held up by nothing, and goes through once evidence supports it. A signed-out visitor then reads it: the claim as the headline, no Edit, the Spine, the dated planes in date order with Undated last, a node opened in the inspector (beside the Timeline at 1280, a sheet on the phone) and closed, and the chain it refers to opened in place on its pinned revision and closed, at both widths | `platform/test/browser/chains.spec.ts` |
+| Explore, a chain's page, a person's chains and the editor open, fit the screen at 320 too, and show every address with its copy icon; Explore and a chain's page signed out, the other two signed in | `platform/test/browser/pages.spec.ts` |
+| A private chain is the not-found page for everyone but its owner, on its page and in its editor; the editor is the owner's alone, even once the chain is public; a signed-out visitor on the editor is asked to sign in and shown nothing of the chain | `platform/test/chainagent_web/chains_pages_test.exs` |
+| A change the editor sends against a revision that has moved on, to the details or to the content, is refused as a conflict and writes nothing: the editor reads the chain again, keeps what was typed and only that, showing the rest as changed elsewhere, and the next press lands on the new revision | same |
+
 ## Agents
 
 | What | Check |
@@ -311,6 +320,10 @@ the agent's own row on the site: when the agent was last seen, added the first t
   the walk ends its poll with End poll and votes alone.
 - Someone with no name shows by their wallet, with its copy icon, in rooms, private messages,
   polls and the site team's messages; the walk's people all have names.
+- On the chain pages: editing the details, editing and removing a node, a further source
+  and its removal, removing a link, unpublishing, More on Explore and on a person's
+  chains, a reference to a chain the reader may not see showing as not available, and
+  an open page reloading when its chain changes elsewhere. The walk does not press them.
 - Connecting X on Connections, copying a wallet and searching: not walked. The search
   window opens, and nothing is typed in it. The theme switch is walked in the account
   menu only; the bottom bar's and the public footer's are the same component and are

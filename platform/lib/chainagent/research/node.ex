@@ -101,7 +101,11 @@ defmodule Chainagent.Research.Node do
 
     belongs_to :via_agent, Chainagent.Agents.Agent, public?: true
 
-    has_many :citations, Chainagent.Research.Citation, public?: true
+    # In the order they were added, as a revision's snapshot lists them.
+    has_many :citations, Chainagent.Research.Citation do
+      public? true
+      sort inserted_at: :asc, id: :asc
+    end
   end
 
   actions do

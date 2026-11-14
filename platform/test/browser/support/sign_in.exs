@@ -131,6 +131,62 @@ for width <- ["desktop", "phone"] do
   )
 end
 
+# A public chain the friend built, two dated pieces of evidence holding up a point,
+# for the chain pages and for the chain each width refers to (chains.spec.ts); and a
+# private chain of the person's own, for its editor. Each change names the revision
+# it was made against, as every change to a chain does.
+as_builder = [actor: Human.for_account(friend)]
+at = fn chain_id -> Chainagent.Research.get_chain!(chain_id, as_builder).revision end
+
+drought =
+  Chainagent.Research.create_chain!(
+    %{title: "Grain prices", claim: "The drought raised grain prices."},
+    as_builder
+  )
+
+[dry, harvest] =
+  for {title, on, path} <- [
+        {"Rain stopped", ~D[2026-05-02], "rain"},
+        {"Harvest failed", ~D[2026-07-14], "harvest"}
+      ] do
+    Chainagent.Research.add_node!(
+      drought.id,
+      %{
+        kind: :evidence,
+        title: title,
+        event_on: on,
+        sources: [%{url: "https://news.example.com/walk-#{path}", title: title}],
+        expected_revision: at.(drought.id)
+      },
+      as_builder
+    )
+  end
+
+risen =
+  Chainagent.Research.add_node!(
+    drought.id,
+    %{kind: :point, title: "Prices rose", event_on: ~D[2026-08-01], expected_revision: at.(drought.id)},
+    as_builder
+  )
+
+for {from, to, relation} <- [{dry, harvest, :led_to}, {harvest, risen, :supports}] do
+  Chainagent.Research.add_link!(
+    drought.id,
+    %{from_node_id: from.id, to_node_id: to.id, relation: relation, expected_revision: at.(drought.id)},
+    as_builder
+  )
+end
+
+Chainagent.Research.publish_chain!(
+  Chainagent.Research.get_chain!(drought.id, as_builder),
+  %{expected_revision: at.(drought.id)},
+  as_builder
+)
+
+Chainagent.Research.create_chain!(%{title: "Walk notes", claim: "The walk reads its own chain."},
+  actor: person
+)
+
 # A fourth agent, paired first, which the account menu's three leave out
 # (account_menu.spec.ts); the agent the walk opens on the Agents page, and one for
 # each width to rename (agents.spec.ts).

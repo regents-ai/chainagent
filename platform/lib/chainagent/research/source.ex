@@ -56,6 +56,12 @@ defmodule Chainagent.Research.Source do
   actions do
     defaults [:read]
 
+    # The sources with these ids, in no set order.
+    read :listed do
+      argument :ids, {:array, :uuid}, allow_nil?: false
+      filter expr(id in ^arg(:ids))
+    end
+
     # The source already here under the same link answers, as it is: the
     # database hands back its row instead of writing a second.
     create :find_or_create do

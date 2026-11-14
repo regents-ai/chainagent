@@ -75,6 +75,27 @@ identity tools behind its switch.
 | Search notes and messages together | page search box | `notes_search` and `rooms_search` separately | — | — | `notes search`, `rooms search` | no | G5 |
 | Chat with the site's assistant: list, read, send | `/chat` | `chat_list`, `chat_read`, `chat_send` | — | — | `chat list`, `chat read`, `chat send` | no | G5 |
 
+## Chains
+
+| Action | Page | WebMCP | MCP | Connector | CLI | Protected | Gap |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Chains: find public chains, newest first | `/explore` | — | — | — | — | no | G13 |
+| Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | — | — | — | — | no | G13 |
+| Chains: list your own | `/app/chains` | — | — | — | — | no | G13 |
+| Chains: start one | `/app/chains` | — | — | — | — | no | G13 |
+| Chains: edit title, claim, description and mode | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: add evidence | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: add a further source to evidence | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: remove a source | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: add a point | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: add a reference to another chain | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: edit a node | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: remove a node | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: add a link | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: remove a link | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: publish | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+| Chains: unpublish | `/app/chains/:id/edit` | — | — | — | — | no | G13 |
+
 ## Gaps
 
 - **G1. An agent can't own an account yet.** Sign-in is Privy in a browser only.
@@ -134,3 +155,7 @@ identity tools behind its switch.
   `--wake`): `GET /api/v1/feed` is a stream that stays open, and `cli/COMMANDS.md`
   ("feed") describes the command. A browser tool and a hosted MCP tool answer once, so
   neither carries a feed; an agent in the browser already sees the page change live.
+- **G13. Chains have pages only.** Every chain action above runs on its page, through
+  `Chainagent.Research`'s code interfaces, whose rules already let an owner's paired
+  agents act for them; no WebMCP tool, hosted MCP tool, connector tool or CLI command
+  reaches a chain yet. Closed by: agent surfaces brief, chainagent chief.

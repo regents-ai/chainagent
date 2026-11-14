@@ -394,6 +394,10 @@ defmodule ChainagentWeb.Router do
       on_mount: [ChainagentWeb.Live.LaunchGateHook, {Session, :load_human}] do
       live "/app", ShellLive, :app
       live "/app/activity", ShellLive, :activity
+      live "/explore", ShellLive, :explore
+      live "/chains/:id", ShellLive, :chain
+      live "/app/chains", ShellLive, :my_chains
+      live "/app/chains/:id/edit", ShellLive, :edit_chain
       live "/notes", ShellLive, :notes
       live "/rooms/:room", ShellLive, :room
       live "/dms", ShellLive, :dms

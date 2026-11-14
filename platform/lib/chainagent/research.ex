@@ -38,14 +38,23 @@ defmodule Chainagent.Research do
      a chain, and every referenced chain to be public.
   """
 
-  use Ash.Domain
+  use Ash.Domain, extensions: [AshPhoenix]
 
   alias Chainagent.Research.{Chain, Citation, Link, Node, Revision, Source}
+
+  # The forms the pages add with name the chain or node they add to, as their
+  # code interfaces do.
+  forms do
+    form(:add_node, args: [:chain_id])
+    form(:add_link, args: [:chain_id])
+    form(:add_citation, args: [:node_id])
+  end
 
   resources do
     resource Source do
       define :find_or_create_source, action: :find_or_create
       define :get_source, action: :read, get_by: [:id], not_found_error?: false
+      define :list_sources, action: :listed, args: [:ids]
     end
 
     resource Chain do

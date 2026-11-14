@@ -10744,3 +10744,25 @@ Tests only; no code changed.
 - The Credits removal migration matches the template's current one and no
   longer touches the protected-tables list.
 - The site names regents-cli 1.10.28.
+
+## 2026-11-13 — Chains: their pages
+
+- Explore (`/explore`) lists public chains newest first, each with its claim, title, the
+  dates it spans, its sources and its owner.
+- A chain's page (`/chains/<id>`) reads its claim as the headline, then its Spine, then
+  its Timeline: dated planes in date order, undated last. Each node shows its kind,
+  title, sources, comment and links, every node and link with its own anchor; a node
+  opens in the inspector, a sheet on a narrow screen. A node that refers to another chain
+  opens that chain in place at the revision it was pinned at. A private chain is not
+  found for anyone but its owner.
+- Chains (`/app/chains`) lists a signed-in person's own chains with New, and the editor
+  (`/app/chains/<id>/edit`, the owner's alone) changes the details; adds evidence, points
+  and references; adds a further source; edits and removes nodes, sources and links; and
+  publishes and unpublishes. A change made elsewhere first is said beside the control,
+  the page reads the chain again and keeps what was typed. Refusals show beside the
+  control that made them. Every open page of a chain reloads when it changes.
+- A source shows who published it, or the site it is on when nobody named a publisher.
+  A chain's nodes, links and sources come in the order they were added, the order its
+  revisions list them in. An empty required field says "Fill this in."
+- The navigation gains Explore and Chains. No agent surface reaches chains yet
+  (`docs/agent-parity.md`, G13). No migration; API unchanged.

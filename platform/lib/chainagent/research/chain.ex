@@ -16,14 +16,18 @@ defmodule Chainagent.Research.Chain do
   referenced chain public (`PublishRules`). Unpublishing returns it to private,
   always; a chain referring to it then finds it unavailable. `published_at` is
   when it was made public, and nil while it is private.
+
+  Each accepted change is told to the pages open on the chain once it commits
+  (`topic/1`); nothing durable depends on it.
   """
 
   use Ash.Resource,
     domain: Chainagent.Research,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    notifiers: [Ash.Notifier.PubSub]
 
-  alias Chainagent.Research.Chain.{CurrentRevision, Planes, PublishRules, Spine}
+  alias Chainagent.Research.Chain.{CurrentRevision, Owner, Planes, PublishRules, Spine}
   alias Chainagent.Research.Changes.RecordRevision
 
   @shown_text "Use letters, numbers and marks you can see."
@@ -76,8 +80,17 @@ defmodule Chainagent.Research.Chain do
       allow_nil? false
     end
 
-    has_many :nodes, Chainagent.Research.Node, public?: true
-    has_many :links, Chainagent.Research.Link, public?: true
+    # Nodes and links in the order they were added, as a revision's snapshot lists them.
+    has_many :nodes, Chainagent.Research.Node do
+      public? true
+      sort inserted_at: :asc, id: :asc
+    end
+
+    has_many :links, Chainagent.Research.Link do
+      public? true
+      sort inserted_at: :asc, id: :asc
+    end
+
     has_many :revisions, Chainagent.Research.Revision
   end
 
@@ -86,6 +99,16 @@ defmodule Chainagent.Research.Chain do
     calculate :planes, {:array, :map}, Planes, public?: true
     # The led_to paths to the final nodes (`Chainagent.Research.Graph.spine/2`).
     calculate :spine, {:array, {:array, :uuid}}, Spine, public?: true
+    # How others see its owner (`Owner`).
+    calculate :owner_person, :map, Owner, public?: true
+  end
+
+  # What a chain shows as a tile: the span of its dated nodes and how many
+  # sources stand behind it, each source counted once.
+  aggregates do
+    min :first_on, :nodes, :event_on, public?: true
+    max :last_on, :nodes, :event_on, public?: true
+    count :source_count, [:nodes, :citations], field: :source_id, uniq?: true, public?: true
   end
 
   actions do
@@ -237,4 +260,19 @@ defmodule Chainagent.Research.Chain do
       authorize_if expr(owner_id == ^actor(:human_account_id))
     end
   end
+
+  # Delivered after the transaction commits, to `topic/1` of the chain: every
+  # accepted change moves the chain's revision through one of its updates (a change
+  # to its content through `:advance`), and only the id and the new revision leave.
+  # A page reads the chain again as its own reader.
+  pub_sub do
+    module Phoenix.PubSub
+    name Chainagent.PubSub
+    prefix "research"
+    broadcast_type :broadcast
+    publish_all :update, ["chain", :id], transform: &%{id: &1.data.id, revision: &1.data.revision}
+  end
+
+  @doc "The topic every accepted change to the chain `id` is told on."
+  def topic(id), do: "research:chain:#{id}"
 end

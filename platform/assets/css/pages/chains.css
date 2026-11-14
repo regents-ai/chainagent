@@ -1,0 +1,584 @@
+@layer regents-product {
+/* Chains: Explore, the person's chains, a chain's page and its editor. They stand
+   on the Account page's type and panels and on the design system's primitives;
+   only their own arrangement is here. Lists are cards with a rule between rows;
+   the inspector on a narrow screen is a panel that rises from the bottom edge. */
+
+/* ---- Tiles: a chain at a glance ---- */
+
+.chain-tiles {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-tiles > li {
+  min-width: 0;
+  border-block-start: 1px solid var(--ash-raised);
+}
+
+.chain-tiles > li:last-child {
+  border-block-end: 1px solid var(--ash-raised);
+}
+
+.chain-tile {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.chain-tile__claim {
+  color: var(--ash-ink);
+  font-family: var(--font-family-title);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.chain-tile__claim:hover {
+  text-decoration: underline;
+}
+
+.chain-tile__title,
+.chain-tile__meta,
+.chain-meta {
+  margin: 0;
+  color: var(--ash-quiet);
+  overflow-wrap: anywhere;
+}
+
+/* The line under a title: its parts in a row, wrapping whole. */
+.chain-tile__meta,
+.chain-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+/* A name as long as the site takes stays on one line, cut short. */
+.chain-owner {
+  min-inline-size: 0;
+  max-inline-size: 16rem;
+}
+
+.chain-owner bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chain-meta__title {
+  color: var(--ash-ink);
+}
+
+.chain-tile__edit {
+  color: var(--ash-ink);
+}
+
+.chain-more {
+  display: flex;
+}
+
+/* ---- A chain's page ---- */
+
+.chain-page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 76rem;
+}
+
+.chain-page h2,
+.chain-edit h2 {
+  margin: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+}
+
+.chain-description {
+  max-width: 44rem;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chain-section {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The Spine: each run of causes as numbered steps, one after another. */
+.chain-spine {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-3);
+}
+
+.chain-spine li {
+  padding-inline-start: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.chain-spine li::marker {
+  color: var(--ash-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-spine + .chain-spine {
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--ash-raised);
+}
+
+.chain-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ---- The Timeline ---- */
+
+.chain-planes,
+.chain-nodes,
+.chain-links,
+.chain-sources__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-planes {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  container: chain-planes / inline-size;
+}
+
+/* A plane: its day, then its nodes. Where the Timeline is wide the day stands to
+   the left. */
+.chain-plane {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chain-plane__date {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-nodes {
+  display: grid;
+  min-width: 0;
+}
+
+/* A node is a card: a rule above it, and an edge on its start side that turns
+   to ink while the inspector shows it, in a width it always keeps. */
+.chain-node {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--space-2) - 2px);
+  border-block-start: 1px solid var(--ash-raised);
+  border-inline-start: 2px solid transparent;
+  scroll-margin-block-start: var(--space-8);
+}
+
+.chain-node[data-selected="true"],
+.chain-node:target {
+  border-inline-start-color: var(--ash-ink);
+}
+
+.chain-node__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chain-node__title {
+  min-width: 0;
+  color: var(--ash-ink);
+  overflow-wrap: anywhere;
+}
+
+a.chain-node__title {
+  text-decoration: none;
+}
+
+a.chain-node__title:hover {
+  text-decoration: underline;
+}
+
+.chain-node__comment {
+  margin: 0;
+  color: var(--ash-quiet);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chain-sources {
+  display: grid;
+  gap: var(--space-0);
+  min-width: 0;
+}
+
+.chain-sources__count {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-source,
+.chain-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chain-source__note,
+.chain-link__relation {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-links {
+  display: grid;
+  gap: var(--space-0);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.chain-link:target {
+  color: var(--ash-ink);
+  text-decoration: underline;
+}
+
+/* A chain node's tile: the claim of the chain it refers to, its revision, and
+   that chain's own Timeline when it is open, set in from the edge. */
+.chain-reference {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chain-reference__claim {
+  color: var(--ash-ink);
+  font-family: var(--font-family-title);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  overflow-wrap: anywhere;
+}
+
+.chain-reference__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.chain-reference__revision {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-reference__body {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 1px solid var(--ash-raised);
+}
+
+.chain-reference__gone {
+  margin: 0;
+  color: var(--ash-quiet);
+}
+
+/* ---- The inspector ---- */
+
+.chain-inspector {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-quiet);
+  background: var(--ash-ground);
+  overflow-wrap: anywhere;
+}
+
+.chain-inspector__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chain-inspector__close {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-1);
+  margin-inline-end: calc(-1 * var(--space-1));
+  color: var(--ash-ink);
+}
+
+.chain-inspector__title {
+  overflow-wrap: anywhere;
+}
+
+.chain-inspector__claim {
+  margin: 0;
+  font-family: var(--font-family-title);
+}
+
+.chain-facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.chain-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chain-facts dt {
+  color: var(--ash-quiet);
+}
+
+.chain-facts dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wide: the inspector stands beside the Timeline and stays in view. */
+@media (min-width: 64rem) {
+  .chain-page[data-inspecting="true"] .chain-body {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+  }
+
+  .chain-inspector {
+    position: sticky;
+    inset-block-start: var(--space-2);
+    max-block-size: calc(100dvh - var(--space-4));
+    overflow-y: auto;
+  }
+}
+
+@container chain-planes (min-width: 30rem) {
+  .chain-plane {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .chain-plane__date {
+    padding-block-start: var(--space-2);
+  }
+}
+
+/* Narrow: the inspector is a panel over the Timeline, risen from the bottom edge,
+   with its own scroll; the page keeps room under the Timeline to read past it. */
+@media (max-width: 63.99rem) {
+  .chain-inspector {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--rg-layer-panel);
+    max-block-size: 70dvh;
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    border: 0;
+    border-block-start: 1px solid var(--ash-quiet);
+    box-shadow: var(--rg-layer-panel-shadow);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateY(0);
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-inspector {
+      transform: translateY(100%);
+    }
+  }
+
+  .chain-page[data-inspecting="true"] {
+    padding-block-end: 70dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain-inspector {
+    transition: none;
+  }
+}
+
+/* ---- The editor ---- */
+
+.chain-edit {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 76rem;
+}
+
+.chain-edit__layout,
+.chain-edit__main,
+.chain-edit__side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .chain-edit__layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+}
+
+.chain-panel {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.chain-publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.chain-publish__revision {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+/* Each field ends in its own error line, so the fields sit a small step apart
+   and the button a step further. */
+.chain-form {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chain-form :is(input:not([type="checkbox"]):not([type="hidden"]), select, textarea) {
+  width: 100%;
+  font: inherit;
+}
+
+.chain-form textarea {
+  resize: vertical;
+}
+
+.chain-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.chain-publish .chain-form__actions {
+  margin: 0;
+}
+
+/* The first-hand tick: a box and its word, at least 44px tall to press. */
+.chain-form__tick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 2.75rem;
+  cursor: pointer;
+}
+
+.chain-form__tick input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--ash-ink);
+}
+
+.chain-node__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.chain-node__form {
+  padding-block-start: var(--space-1);
+}
+
+/* A node's, a source's and a link's own quiet presses: words in ink, 44px tall
+   to press, a small step down while held. */
+.chain-edit__quiet {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ash-ink);
+  font: inherit;
+  font-size: var(--type-label-size);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.chain-edit__quiet:active {
+  transform: scale(var(--active-scale));
+}
+
+.chain-edit__quiet:disabled {
+  color: var(--ash-quiet);
+  cursor: not-allowed;
+}
+
+/* Beside a source or a link, a press lines up with the words it follows, on their
+   line or wrapped under them. */
+.chain-source .chain-edit__quiet,
+.chain-link .chain-edit__quiet {
+  min-block-size: 0;
+  padding: 0;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chain-source .chain-edit__quiet,
+  .chain-link .chain-edit__quiet {
+    min-block-size: 2.75rem;
+  }
+}
+}
