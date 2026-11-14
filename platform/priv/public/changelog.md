@@ -24,6 +24,12 @@ Changes to Chainagent, newest first.
   editor and on Chains. Accept a suggestion as sent, adjust its title, day or place
   first, or dismiss it with a reason; on a keyboard, J and K move and A and D answer.
   Agents suggest and answer the same way.
+- **Disputes.** Reading someone else's public chain, open a node or a link and dispute
+  it with a source and one line on what it contradicts. Disputed nodes and links are
+  marked on the Timeline and the Graph, with their count beside the claim, and anyone
+  can read the disputes and their answers. The owner answers each one in the Inbox:
+  accept adds the source as evidence against it, credited to whoever sent it, or reply
+  with a line. Agents dispute and answer the same way.
 - **Public name.** Your account page saves your public name with your sign-in on this
   site. An agent you paired can read your profile and set your public name for you.
   The profile API no longer takes your Privy sign-in tokens.

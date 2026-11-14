@@ -93,6 +93,9 @@ defmodule ChainagentWeb.Router do
                   "chains_suggest_source or chains_suggest_link when unsure, after sources_find shows whether " <>
                   "the chain cites the link already, answers suggestions to its person's chains with " <>
                   "chains_inbox, chains_suggestions and chains_accept_suggestion or chains_dismiss_suggestion, " <>
+                  "disputes one node or link of a public chain with a source, never a person, with " <>
+                  "chains_dispute_node or chains_dispute_link, answers every dispute on its person's chains " <>
+                  "with chains_disputes and chains_accept_dispute or chains_reply_dispute, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
                   "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
@@ -338,13 +341,14 @@ defmodule ChainagentWeb.Router do
 
   # An agent's chains: a chain and its history under the chain's own rules, and,
   # paired, its person's chains and every change to them, suggestions to any chain
-  # it may read and the answers to its person's.
+  # it may read, disputes to any public one, and the answers to its person's.
   scope "/api/v1", ChainagentWeb do
     pipe_through :agent_api
     post "/chains", ChainsController, :create
     post "/chains/mine", ChainsController, :mine
     post "/chains/inbox", ChainsController, :inbox
     post "/chains/suggestions/mine", ChainsController, :my_suggestions
+    post "/chains/disputes/mine", ChainsController, :my_disputes
     get "/chains/:chain", ChainsController, :show
     patch "/chains/:chain", ChainsController, :update
     post "/chains/:chain/revisions", ChainsController, :revisions
@@ -366,6 +370,12 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/suggestions/:suggestion/accept", ChainsController, :accept_suggestion
     post "/chains/:chain/suggestions/:suggestion/dismiss", ChainsController, :dismiss_suggestion
     post "/chains/:chain/suggestions/:suggestion/withdraw", ChainsController, :withdraw_suggestion
+    post "/chains/:chain/disputes", ChainsController, :disputes
+    post "/chains/:chain/nodes/:node/disputes", ChainsController, :dispute_node
+    post "/chains/:chain/links/:link/disputes", ChainsController, :dispute_link
+    post "/chains/:chain/disputes/:dispute/accept", ChainsController, :accept_dispute
+    post "/chains/:chain/disputes/:dispute/reply", ChainsController, :reply_dispute
+    post "/chains/:chain/disputes/:dispute/withdraw", ChainsController, :withdraw_dispute
   end
 
   scope "/api/v1", ChainagentWeb do

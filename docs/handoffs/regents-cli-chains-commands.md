@@ -79,3 +79,41 @@ withdraw-suggestion", and listed in `cli/commands.json`. The OpenAPI documents m
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Disputes
+
+A third note, for the commit that adds this section. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: <the full commit that adds the Disputes section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
+Added: chains disputes <chain>, chains my-disputes, chains dispute-node <chain> <node>, chains dispute-link <chain> <link>, chains accept-dispute <chain> <dispute>, chains reply-dispute <chain> <dispute>, chains withdraw-dispute <chain> <dispute>
+Changed: chains inbox also lists chains with open disputes
+Removed: none
+For callers: every chain, node and link answers open_dispute_count
+Docs: cli/COMMANDS.md#chains-disputes-chain
+```
+
+The commands are described in `cli/COMMANDS.md`, from "chains disputes" to "chains
+withdraw-dispute", and listed in `cli/commands.json`. The OpenAPI documents move to
+18.1.0, additions only.
+
+- `chains disputes <chain>` and `chains my-disputes` are signed `POST` reads, with body
+  flags `--limit` and `--after` and `pagination`; `chains disputes` also takes `--node`
+  or `--link`. Any signed agent reads a public chain's disputes; a private chain's only
+  its owner's agents.
+- The five changes are signed writes for a paired agent, each reading one JSON object
+  from stdin with `operation_id` (a UUID, required, kept on retry). The two disputes take
+  a required `url`, `title` and `reason`, and an optional `publisher` and
+  `published_on`. `chains accept-dispute` needs `expected_revision` and may set the new
+  node's `title` and `event_on`; `chains reply-dispute` needs `answer` and may name an
+  `answer_node_id`; withdraw takes nothing more.
+- Every change answers `{"outcome", "chain_id", "revision", "id"}` as the other chain
+  changes do; a dispute's `id` is the dispute's, an accept's the evidence node it made.
+- Refusals to try: 409 `not_open` (answer or withdraw a settled dispute), 422
+  `target_removed` (answer one whose node or link was removed since), 403 `not_disputer`
+  (withdraw someone else's), 403 `chain_not_public` (dispute a private chain), and 429
+  `too_many_requests` with `Retry-After` past 10 disputes a day to one chain.
+
+`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

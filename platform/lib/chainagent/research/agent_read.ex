@@ -18,12 +18,19 @@ defmodule Chainagent.Research.AgentRead do
     open suggestions, oldest first: all of them for its owner's agents, its
     person's own for any other agent;
   - `:my_suggestions`: the same for the suggestions the agent's person sent,
-    newest first, in any state.
+    newest first, in any state;
+  - `:chain_disputes`: `%{disputes: [dispute], pagination}`, a chain's
+    disputes, oldest first, withdrawn ones left out, or only one node's or
+    link's, read with the chain;
+  - `:my_disputes`: the same for the disputes the agent's person sent, newest
+    first, in any state.
 
   `pagination` is `%{has_more, next_cursor}`. A chain the agent may not read is
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
   not read keeps the referenced chain's id and shows `referenced_chain: nil`.
-  A tile's `open_suggestion_count` counts the open suggestions the reader may see.
+  A tile's `open_suggestion_count` counts the open suggestions the reader may see,
+  and its `open_dispute_count` the open disputes; each node and link of a chain
+  read carries its own `open_dispute_count`.
   """
 
   use Ash.Resource.Actions.Implementation
@@ -32,11 +39,19 @@ defmodule Chainagent.Research.AgentRead do
   alias Chainagent.Research
   alias Chainagent.Research.{AgentRefused, Chain, SourceUrl}
 
-  @tile [:first_on, :last_on, :source_count, :owner_person, :open_suggestion_count]
+  @tile [
+    :first_on,
+    :last_on,
+    :source_count,
+    :owner_person,
+    :open_suggestion_count,
+    :open_dispute_count
+  ]
   @suggestion [:source, :suggester, :already_here, :target_removed]
+  @dispute [:source, :disputer, :target_removed]
 
   # The reads of a person's own: an agent reads them only for its person.
-  @own [:my_chains, :inbox_chains, :chain_suggestions, :my_suggestions]
+  @own [:my_chains, :inbox_chains, :chain_suggestions, :my_suggestions, :my_disputes]
 
   @impl true
   def run(input, opts, context), do: read(Keyword.fetch!(opts, :read), input.arguments, context)
@@ -87,6 +102,12 @@ defmodule Chainagent.Research.AgentRead do
          do: {:ok, suggestions_page(page)}
   end
 
+  defp read(:my_disputes, args, %{actor: %Agent{pairing: :active} = actor}) do
+    with {:ok, page} <-
+           page(args, &Research.list_my_disputes(page: &1, load: @dispute, actor: actor)),
+         do: {:ok, disputes_page(page)}
+  end
+
   defp read(own, _args, %{actor: %Agent{pairing: :none}}) when own in @own,
     do: refuse("agent_not_paired")
 
@@ -108,6 +129,26 @@ defmodule Chainagent.Research.AgentRead do
          revisions: Enum.map(page.results, &revision/1),
          pagination: pagination(page)
        }}
+    else
+      {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp read(:chain_disputes, %{chain: id} = args, %{actor: actor}) do
+    named = %{node_id: args[:node], link_id: args[:link]}
+
+    with {:ok, %Chain{} = chain} <- Research.get_chain(id, actor: actor),
+         {:ok, page} <-
+           page(
+             args,
+             &Research.list_chain_disputes(chain.id, named,
+               page: &1,
+               load: @dispute,
+               actor: actor
+             )
+           ) do
+      {:ok, disputes_page(page)}
     else
       {:ok, nil} -> refuse("chain_not_found")
       {:error, error} -> {:error, error}
@@ -158,6 +199,9 @@ defmodule Chainagent.Research.AgentRead do
   defp suggestions_page(page),
     do: %{suggestions: Enum.map(page.results, &suggestion/1), pagination: pagination(page)}
 
+  defp disputes_page(page),
+    do: %{disputes: Enum.map(page.results, &dispute/1), pagination: pagination(page)}
+
   defp pagination(page), do: %{has_more: page.more?, next_cursor: next_cursor(page)}
 
   defp next_cursor(%{more?: true, results: results}), do: List.last(results).__metadata__.keyset
@@ -177,6 +221,7 @@ defmodule Chainagent.Research.AgentRead do
       last_on: chain.last_on,
       source_count: chain.source_count,
       open_suggestion_count: chain.open_suggestion_count,
+      open_dispute_count: chain.open_dispute_count,
       owner: person(chain.owner_person)
     }
   end
@@ -210,6 +255,26 @@ defmodule Chainagent.Research.AgentRead do
     }
   end
 
+  defp dispute(dispute) do
+    %{
+      id: dispute.id,
+      chain_id: dispute.chain_id,
+      node_id: dispute.node_id,
+      link_id: dispute.link_id,
+      state: dispute.state,
+      source: source(dispute.source),
+      reason: dispute.reason,
+      answer: dispute.answer,
+      answer_node_id: dispute.answer_node_id,
+      chain_revision: dispute.chain_revision,
+      target_removed: dispute.target_removed,
+      disputer: person(dispute.disputer),
+      via_agent_id: dispute.via_agent_id,
+      inserted_at: dispute.inserted_at,
+      updated_at: dispute.updated_at
+    }
+  end
+
   defp chain(chain) do
     chain
     |> tile()
@@ -235,6 +300,7 @@ defmodule Chainagent.Research.AgentRead do
       referenced_revision: node.referenced_revision,
       referenced_chain: node.referenced_chain && referenced(node.referenced_chain),
       contributor: contributor(node),
+      open_dispute_count: node.open_dispute_count,
       citations: Enum.map(node.citations, &citation/1)
     }
   end
@@ -281,7 +347,8 @@ defmodule Chainagent.Research.AgentRead do
       to_node_id: link.to_node_id,
       relation: link.relation,
       inserted_at: link.inserted_at,
-      contributor: contributor(link)
+      contributor: contributor(link),
+      open_dispute_count: link.open_dispute_count
     }
   end
 

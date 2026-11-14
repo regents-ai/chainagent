@@ -2052,7 +2052,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/app/chains",
-      "may": "Read and answer suggestions to your chains",
+      "may": "Read and answer suggestions and disputes on your chains",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -2077,7 +2077,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/app/chains/{chain}/inbox",
-      "may": "Read and answer suggestions to your chains",
+      "may": "Read and answer suggestions and disputes on your chains",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -2177,7 +2177,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/app/chains/{chain}/inbox",
-      "may": "Read and answer suggestions to your chains",
+      "may": "Read and answer suggestions and disputes on your chains",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -2202,7 +2202,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/app/chains/{chain}/inbox",
-      "may": "Read and answer suggestions to your chains",
+      "may": "Read and answer suggestions and disputes on your chains",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -2269,6 +2269,181 @@
       "actor": "agent",
       "context": "none",
       "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "listChainDisputes",
+      "effect": "read",
+      "authority": "signed_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Read your chains, private ones included",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "listMyDisputes",
+      "effect": "read",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains",
+      "may": "Dispute chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "disputeChainNode",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Dispute chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "disputeChainLink",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Dispute chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "acceptChainDispute",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains/{chain}/inbox",
+      "may": "Read and answer suggestions and disputes on your chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "replyChainDispute",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains/{chain}/inbox",
+      "may": "Read and answer suggestions and disputes on your chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "withdrawChainDispute",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Dispute chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
       "lifecycle": "immediate"
     }
   ]

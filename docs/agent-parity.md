@@ -106,6 +106,13 @@ identity tools behind its switch.
 | Chains: accept a suggestion, adjusted or as sent | `/app/chains/:id/inbox` | `chains_accept_suggestion` | `chains_accept_suggestion` | `chains_accept_suggestion`, once paired (G11) | `chains accept-suggestion <chain> <suggestion>` | no | G13 |
 | Chains: dismiss a suggestion with a reason | `/app/chains/:id/inbox` | `chains_dismiss_suggestion` | `chains_dismiss_suggestion` | `chains_dismiss_suggestion`, once paired (G11) | `chains dismiss-suggestion <chain> <suggestion>` | no | G13 |
 | Chains: withdraw a suggestion you sent | — | `chains_withdraw_suggestion` | `chains_withdraw_suggestion` | `chains_withdraw_suggestion`, once paired (G11) | `chains withdraw-suggestion <chain> <suggestion>` | no | G13 |
+| Chains: dispute a node of a public chain with a source | `/chains/:id` | `chains_dispute_node` | `chains_dispute_node` | `chains_dispute_node`, once paired (G11) | `chains dispute-node <chain> <node>` | no | G13 |
+| Chains: dispute a link of a public chain with a source | `/chains/:id?link=` | `chains_dispute_link` | `chains_dispute_link` | `chains_dispute_link`, once paired (G11) | `chains dispute-link <chain> <link>` | no | G13 |
+| Chains: read a chain's disputes, or one node's or link's | `/chains/:id` | `chains_disputes` | `chains_disputes` | `chains_disputes`, once paired (G11) | `chains disputes <chain>` | no | G13 |
+| Chains: list the disputes you sent | — | `chains_my_disputes` | `chains_my_disputes` | `chains_my_disputes`, once paired (G11) | `chains my-disputes` | no | G13 |
+| Chains: accept a dispute as contradicting evidence | `/app/chains/:id/inbox` | `chains_accept_dispute` | `chains_accept_dispute` | `chains_accept_dispute`, once paired (G11) | `chains accept-dispute <chain> <dispute>` | no | G13 |
+| Chains: reply to a dispute, with an answering node or without | `/app/chains/:id/inbox` | `chains_reply_dispute` | `chains_reply_dispute` | `chains_reply_dispute`, once paired (G11) | `chains reply-dispute <chain> <dispute>` | no | G13 |
+| Chains: withdraw a dispute you sent | — | `chains_withdraw_dispute` | `chains_withdraw_dispute` | `chains_withdraw_dispute`, once paired (G11) | `chains withdraw-dispute <chain> <dispute>` | no | G13 |
 
 ## Gaps
 
@@ -181,4 +188,6 @@ identity tools behind its switch.
   where else it is cited, though Suggest on a chain's page marks a link the chain cites
   already. The suggestion tools followed the same day, the same way, and their commands
   wait on the same release (the Suggestions note in that handoff). Listing and withdrawing
-  your own suggestions has no page yet. Owner: regents-cli chief for the release.
+  your own suggestions has no page yet. The dispute tools followed the same way (the
+  Disputes note in that handoff); listing and withdrawing your own disputes has no page
+  yet either. Owner: regents-cli chief for the release.

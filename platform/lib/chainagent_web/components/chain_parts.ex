@@ -6,7 +6,10 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   The Timeline draws a chain as the site holds it now, or as one of its revisions
   recorded it (`from_revision/2`), the same way. Each node and each link sits at
-  its own anchor, `node-<id>` and `link-<id>`, after the timeline's `prefix`.
+  its own anchor, `node-<id>` and `link-<id>`, after the timeline's `prefix`. On a
+  chain's own page each node and link with open disputes carries a diamond and
+  their count (`dispute_mark/1`), and a link opens in the inspector from its
+  relation.
   """
 
   use Phoenix.Component
@@ -115,6 +118,17 @@ defmodule ChainagentWeb.Components.ChainParts do
     doc: "the address that opens a node in the inspector, given its id; nil for none"
 
   attr :selected, :string, default: nil, doc: "the id of the node open in the inspector"
+
+  attr :select_link, :any,
+    default: nil,
+    doc: "the address that opens a link in the inspector, given its id; nil for none"
+
+  attr :selected_link, :string, default: nil, doc: "the id of the link open in the inspector"
+
+  attr :disputed, :boolean,
+    default: false,
+    doc: "whether each node and link shows its open disputes, as the chain's own read counts them"
+
   attr :hidden, :list, default: [], doc: "the relations whose links the reader turned off"
   slot :reference, doc: "what a chain node shows of the chain it refers to, given the node"
   slot :node_actions, doc: "a node's own controls, given the node"
@@ -136,6 +150,9 @@ defmodule ChainagentWeb.Components.ChainParts do
             prefix={@prefix}
             select={@select}
             selected={@selected}
+            select_link={@select_link}
+            selected_link={@selected_link}
+            disputed={@disputed}
             hidden={@hidden}
             reference={@reference}
             node_actions={@node_actions}
@@ -154,6 +171,9 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :prefix, :string, required: true
   attr :select, :any, required: true
   attr :selected, :string, required: true
+  attr :select_link, :any, required: true
+  attr :selected_link, :string, required: true
+  attr :disputed, :boolean, required: true
   attr :hidden, :list, required: true
   attr :reference, :list, required: true
   attr :node_actions, :list, required: true
@@ -174,6 +194,11 @@ defmodule ChainagentWeb.Components.ChainParts do
           {label(@node)}
         </.link>
         <span :if={!@select} class="chain-node__title">{label(@node)}</span>
+        <.dispute_mark
+          :if={@disputed and @node.open_dispute_count > 0}
+          id={"#{@prefix}node-#{@node.id}-disputes"}
+          count={@node.open_dispute_count}
+        />
       </div>
       <div :if={@node.kind == :chain} class="chain-node__reference">
         {render_slot(@reference, @node)}
@@ -190,6 +215,9 @@ defmodule ChainagentWeb.Components.ChainParts do
         links={@links}
         prefix={@prefix}
         hidden={@hidden}
+        select_link={@select_link}
+        selected_link={@selected_link}
+        disputed={@disputed}
         anchored
         link_actions={@link_actions}
       />
@@ -204,11 +232,15 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :prefix, :string, default: ""
   attr :anchored, :boolean, default: false, doc: "whether each link leaving it sits at its anchor"
   attr :hidden, :list, default: [], doc: "the relations whose links the reader turned off"
+  attr :select_link, :any, default: nil, doc: "the address that opens a link, given its id"
+  attr :selected_link, :string, default: nil
+  attr :disputed, :boolean, default: false, doc: "whether each link shows its open disputes"
   attr :link_actions, :list, default: []
 
   @doc """
   A node's links, each to the node at its other end: those leaving it by their
-  relation, then those reaching it, leaving out the relations turned off.
+  relation, then those reaching it, leaving out the relations turned off. With
+  `select_link`, each relation opens its link in the inspector.
   """
   def links(assigns) do
     shown = Enum.reject(assigns.links, &(&1.relation in assigns.hidden))
@@ -221,18 +253,67 @@ defmodule ChainagentWeb.Components.ChainParts do
 
     ~H"""
     <ul :if={@leaving != [] or @reaching != []} class="chain-links">
-      <li :for={link <- @leaving} id={@anchored && "#{@prefix}link-#{link.id}"} class="chain-link">
-        <span class="chain-link__relation">{leaving(link.relation)}</span>
+      <li
+        :for={link <- @leaving}
+        id={@anchored && "#{@prefix}link-#{link.id}"}
+        class="chain-link"
+        data-selected={to_string(@selected_link == link.id)}
+      >
+        <.relation link={link} words={leaving(link.relation)} select_link={@select_link} />
         <a href={"##{@prefix}node-#{link.to_node_id}"}>{label(Map.fetch!(@nodes, link.to_node_id))}</a>
+        <.dispute_mark
+          :if={@disputed and link.open_dispute_count > 0}
+          id={@anchored && "#{@prefix}link-#{link.id}-disputes"}
+          count={link.open_dispute_count}
+        />
         {render_slot(@link_actions, link)}
       </li>
-      <li :for={link <- @reaching} class="chain-link">
-        <span class="chain-link__relation">{reaching(link.relation)}</span>
+      <li
+        :for={link <- @reaching}
+        class="chain-link"
+        data-selected={to_string(@selected_link == link.id)}
+      >
+        <.relation link={link} words={reaching(link.relation)} select_link={@select_link} />
         <a href={"##{@prefix}node-#{link.from_node_id}"}>
           {label(Map.fetch!(@nodes, link.from_node_id))}
         </a>
+        <.dispute_mark
+          :if={@disputed and link.open_dispute_count > 0}
+          count={link.open_dispute_count}
+        />
       </li>
     </ul>
+    """
+  end
+
+  attr :link, :map, required: true
+  attr :words, :string, required: true
+  attr :select_link, :any, required: true
+
+  # A link's relation, which opens the link in the inspector where links open.
+  defp relation(assigns) do
+    ~H"""
+    <.link :if={@select_link} patch={@select_link.(@link.id)} class="chain-link__relation">
+      {@words}
+    </.link>
+    <span :if={!@select_link} class="chain-link__relation">{@words}</span>
+    """
+  end
+
+  attr :id, :any, default: nil
+  attr :count, :integer, required: true
+
+  @doc """
+  What marks a node or a link with open disputes: a diamond and how many, said in
+  words to assistive tech, so it never rests on colour alone.
+  """
+  def dispute_mark(assigns) do
+    ~H"""
+    <span id={@id} class="chain-disputed">
+      <Regent.Icons.icon name="diamond" />
+      <Primitives.figure value={Integer.to_string(@count)} />
+      <span class="visually-hidden">{if @count == 1, do: "open dispute", else: "open disputes"}</span>
+    </span>
     """
   end
 
@@ -380,15 +461,17 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   @doc """
   A chain's structure as its Graph draws it (`assets/js/chain_graph/layout.ts`):
-  its nodes in the order its planes list them, its links and its spine, and each
-  chain open in place (`opened`, by chain node id) the same way. No words.
+  its nodes in the order its planes list them, its links and its spine, each
+  chain open in place (`opened`, by chain node id) the same way, and the nodes
+  and links of the chain itself with open disputes (`disputed`, by id). No words.
   """
   def graph_data(chain, nodes, opened) do
     Jason.encode!(%{
       nodes: Enum.map(in_order(chain.planes, nodes), &graph_node(&1, opened[&1.id])),
       links: Enum.map(chain.links, &graph_link/1),
       spine: chain.spine,
-      opened: Map.new(for {id, {:ok, shape}} <- opened, do: {id, graph_shape(shape)})
+      opened: Map.new(for {id, {:ok, shape}} <- opened, do: {id, graph_shape(shape)}),
+      disputed: for(item <- chain.nodes ++ chain.links, item.open_dispute_count > 0, do: item.id)
     })
   end
 
@@ -442,6 +525,9 @@ defmodule ChainagentWeb.Components.ChainParts do
   @doc "Who published a source, or the site it is on when nobody named a publisher."
   def publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
   def publisher(%{publisher: publisher}), do: publisher
+
+  @doc "What waits in a chain's Inbox: its open suggestions and open disputes."
+  def waiting(chain), do: chain.open_suggestion_count + chain.open_dispute_count
 
   @doc "What a page says when a change meets a newer revision of the chain."
   def conflict, do: "Changed elsewhere and reloaded. Try again."

@@ -5,11 +5,13 @@ defmodule Chainagent.Research.AgentRefused do
 
   - `agent_not_paired`, `person_not_here`: the agent is not acting for a person;
   - `chain_not_found`, `node_not_found`, `citation_not_found`, `link_not_found`,
-    `suggestion_not_found`, `referenced_chain_not_found`: nothing the agent may
-    read has that id, in that chain;
+    `suggestion_not_found`, `dispute_not_found`, `referenced_chain_not_found`:
+    nothing the agent may read has that id, in that chain;
   - `not_chain_owner`: the chain is someone else's;
-  - `not_suggester`: the suggestion is someone else's to withdraw;
-  - `not_open`: the suggestion was answered or withdrawn already;
+  - `chain_not_public`: only a public chain takes disputes;
+  - `not_suggester`, `not_disputer`: the suggestion or dispute is someone
+    else's to withdraw;
+  - `not_open`: the suggestion or dispute was answered or withdrawn already;
   - `revision_conflict`: the chain is no longer at the `expected_revision` sent,
     with the `revision` it is at;
   - `idempotency_conflict`: the `operation_id` was already spent on another change;

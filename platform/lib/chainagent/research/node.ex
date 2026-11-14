@@ -127,12 +127,20 @@ defmodule Chainagent.Research.Node do
 
     # The links that start at this node; a new node brings one through `:add`.
     has_many :links_from, Chainagent.Research.Link, destination_attribute: :from_node_id
+    has_many :disputes, Chainagent.Research.Dispute
   end
 
   calculations do
     # How others see the person it is credited to, nil when nobody (`Person`).
     calculate :contributor, :map, {Chainagent.Research.Person, field: :contributed_by_id},
       public?: true
+  end
+
+  aggregates do
+    count :open_dispute_count, :disputes do
+      filter expr(state == :open)
+      public? true
+    end
   end
 
   actions do

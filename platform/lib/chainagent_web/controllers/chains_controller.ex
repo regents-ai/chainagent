@@ -4,7 +4,8 @@ defmodule ChainagentWeb.ChainsController do
   a link up; an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
   them as its person can on the chain's page, suggests to any chain it may read,
-  and answers the suggestions to its person's chains.
+  disputes any public chain it may read, and answers the suggestions and
+  disputes on its person's chains.
 
   Each answer is the generic action's own (`Chainagent.Research.AgentRead`,
   `Chainagent.Research.AgentChange`), so HTTP, the hosted MCP tools and the
@@ -90,12 +91,21 @@ defmodule ChainagentWeb.ChainsController do
     "not_suggester" =>
       {403, "Only the person who sent a suggestion, or their agent, withdraws it.",
        "Withdraw one of your person's own: POST /api/v1/chains/suggestions/mine lists them."},
+    "dispute_not_found" =>
+      {404, "That chain has no dispute with that id you may read.",
+       "List the chain's disputes with POST /api/v1/chains/{chain}/disputes."},
+    "not_disputer" =>
+      {403, "Only the person who sent a dispute, or their agent, withdraws it.",
+       "Withdraw one of your person's own: POST /api/v1/chains/disputes/mine lists them."},
+    "chain_not_public" =>
+      {403, "Only a public chain takes disputes.",
+       "Dispute a public chain: GET /api/v1/chains lists them."},
     "not_open" =>
-      {409, "That suggestion was answered or withdrawn already; nothing changed.",
-       "Read it again with POST /api/v1/chains/suggestions/mine or the chain's suggestions."},
+      {409, "That suggestion or dispute was answered or withdrawn already; nothing changed.",
+       "Read it again: the chain's suggestions or disputes, or your person's own."},
     "target_removed" =>
-      {422, "A node the suggestion names has been removed since; it can only be dismissed.",
-       @rule_hint},
+      {422, "A node or link it names has been removed since; nothing changed.",
+       "Such a suggestion can only be dismissed; such a dispute is closed."},
     "already_in_chain" =>
       {422, "The chain already has that citation or link.",
        "Dismiss the suggestion: what it would add is already there."},
@@ -121,7 +131,8 @@ defmodule ChainagentWeb.ChainsController do
     node: "node_not_found",
     citation: "citation_not_found",
     link: "link_not_found",
-    suggestion: "suggestion_not_found"
+    suggestion: "suggestion_not_found",
+    dispute: "dispute_not_found"
   }
 
   @doc """
@@ -221,7 +232,19 @@ defmodule ChainagentWeb.ChainsController do
   def withdraw_suggestion(conn, _params),
     do: change(conn, &Research.agent_withdraw_suggestion/2, :ok)
 
-  # The path names the chain, node, citation or link; the query or body the rest.
+  def disputes(conn, _params), do: read(conn, &Research.chain_disputes/2, conn.body_params)
+  def my_disputes(conn, _params), do: read(conn, &Research.my_disputes/2, conn.body_params)
+  def dispute_node(conn, _params), do: change(conn, &Research.agent_dispute_node/2, :created)
+  def dispute_link(conn, _params), do: change(conn, &Research.agent_dispute_link/2, :created)
+
+  def accept_dispute(conn, _params),
+    do: change(conn, &Research.agent_accept_dispute/2, :created)
+
+  def reply_dispute(conn, _params), do: change(conn, &Research.agent_reply_dispute/2, :ok)
+  def withdraw_dispute(conn, _params), do: change(conn, &Research.agent_withdraw_dispute/2, :ok)
+
+  # The path names the chain, node, citation, link, suggestion or dispute; the
+  # query or body the rest.
   defp read(conn, action, input) do
     case action.(Map.merge(input, conn.path_params), actor: conn.assigns[:actor]) do
       {:ok, answer} -> json(conn, answer)

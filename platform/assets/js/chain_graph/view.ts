@@ -11,6 +11,9 @@
  * headline nodes; Near comes closer and shows every node and link. Moves take
  * BASE milliseconds and start from wherever the picture is, so a new one simply
  * takes over; a move asked for at once is simply there.
+ *
+ * A node or link of the reader's chain with open disputes carries a small diamond:
+ * a node at its shoulder, a link at its middle. Its shape marks it, not its colour.
  */
 import {layout, type GraphData, type Layout, type LinkSpot, type NodeSpot, type PlaneSpot, type Relation} from "./layout"
 
@@ -47,6 +50,9 @@ export type Word = {
   width?: number
 }
 
+/** The chain as the page states it, with the ids of its nodes and links that have open disputes. */
+export type Picture = GraphData & {disputed: string[]}
+
 export type Frame = {
   items: Float32Array<ArrayBuffer>
   count: number
@@ -74,6 +80,8 @@ const DECK = 0.07
 /** A node's radius in CSS pixels at scale 1, and a node inside an open chain's share of it. */
 const RADIUS = 7
 const NESTED_RADIUS = 0.7
+/** A dispute's diamond, in CSS pixels at scale 1. */
+const MARK = 4
 /**
  * Room kept round the picture at Middle, in CSS pixels: the left, the right for the names of the
  * last planes' nodes, the top, and the bottom for the plane names.
@@ -254,8 +262,9 @@ export type ViewOptions = {
   duration: number
 }
 
-export function createGraphView(data: GraphData, options: ViewOptions) {
+export function createGraphView(data: Picture, options: ViewOptions) {
   let target: Layout = layout(data)
+  let disputed = new Set(data.disputed)
   /** What the picture showed when the layout last changed, and what has since left it. */
   let from = new Map<string, Pose>()
   let leaving: Layout = {planes: [], nodes: [], links: []}
@@ -388,8 +397,9 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
 
   const view = {
     /** A new layout: everything moves from where it stands now to where it now belongs. */
-    setData(next: GraphData, animate: boolean) {
+    setData(next: Picture, animate: boolean) {
       tick()
+      disputed = new Set(next.disputed)
       const poses = posesNow()
       const previous = new Map<string, NodeSpot | PlaneSpot | LinkSpot>()
       for (const node of [...target.nodes, ...leaving.nodes]) previous.set(nodeKey(node.id), node)
@@ -614,6 +624,8 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
       const links = [...target.links, ...leaving.links].sort((a, b) => weight(a) - weight(b))
       // Every line drawn, end to end, and its weight, for the names to keep clear of.
       const drawn: [x0: number, y0: number, x1: number, y1: number, weight: number][] = []
+      // The diamonds of what is disputed, drawn over everything else.
+      const marks: [x: number, y: number, alpha: number][] = []
       for (const link of links) {
         const a = placed.get(link.from)
         const b = placed.get(link.to)
@@ -639,6 +651,7 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
         if (arrow > 0) {
           shapes.shape(x1 - ux * arrow, y1 - uy * arrow, ARROW, arrow, 0, Math.atan2(uy, ux), look[2], alpha, look[2], alpha)
         }
+        if (link.group === "" && disputed.has(link.id)) marks.push([(x0 + x1) / 2, (y0 + y1) / 2, alpha])
       }
 
       // The nodes: Evidence a filled disc, a Point an outlined diamond, a Chain a
@@ -661,6 +674,7 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
         if (top && node.id === selected) {
           shapes.shape(x, y, CIRCLE, r + 6, 2, 0, palette.signal, alpha, palette.signal, 0)
         }
+        if (top && disputed.has(node.id)) marks.push([x + r * 0.85, y - r * 0.85, alpha])
         if (top && alpha > 0.5) hits.push({id: node.id, x, y, r})
         const rank = top ? (node.id === selected ? 6 : node.spine ? 3 : node.headline ? 2 : 1) : 0
         // A node's name sits to its right and just above it, clear of the links that run on in
@@ -670,6 +684,10 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
           drawn.reduce((sum, line) => sum + (crosses(line, [left, top, left + NAME_REACH, top + NAME_LINE]) ? line[4] : 0), 0)
         const below = through(y - 4) < through(y + 4 - NAME_LINE)
         words.push({key: node.id, kind: "node", x: left, y: below ? y - 4 : y + 4, anchorX: 0, anchorY: below ? 0 : 1, alpha, rank})
+      }
+
+      for (const [x, y, alpha] of marks) {
+        shapes.shape(x, y, DIAMOND, MARK * radiusScale, 1.25, 0, palette.ground, alpha, palette.signal, alpha)
       }
 
       if (far > 0.002) {

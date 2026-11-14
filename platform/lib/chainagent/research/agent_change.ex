@@ -3,14 +3,14 @@ defmodule Chainagent.Research.AgentChange do
   A paired agent's change to a chain, the same on every surface:
   `%{outcome: "accepted" | "duplicate", chain_id, revision, id}`, where
   `revision` is the chain's revision after the change and `id` the chain, node,
-  citation or link it made, changed or removed. A suggestion put to a chain, or
-  one dismissed or withdrawn, answers the suggestion's `id` and leaves the
-  chain's revision as it is; an accepted one answers the node, citation or link
-  it made.
+  citation or link it made, changed or removed. A suggestion or dispute put to a
+  chain, or one dismissed, answered or withdrawn, answers its own `id` and
+  leaves the chain's revision as it is; an accepted one answers the node,
+  citation or link it made.
 
   Only the chain's owner, through the agent, changes the chain and answers its
-  suggestions; an agent suggests to any chain it may read, and withdraws its
-  person's own suggestion.
+  suggestions and disputes; an agent suggests to, or disputes, any chain it may
+  read, and withdraws its person's own suggestion or dispute.
 
   The agent's `operation_id` is spent once (`Chainagent.Agents.Operation`, for
   the capability `chains_<change>`), in the same transaction as the change and
@@ -29,8 +29,10 @@ defmodule Chainagent.Research.AgentChange do
   Every refusal is one `Chainagent.Research.AgentRefused`: a chain the agent may
   not read is `chain_not_found`, someone else's is `not_chain_owner`, a stale
   `expected_revision` is `revision_conflict`, a chain's rule its own code, a
-  suggestion answered or withdrawn already `not_open`, someone else's suggestion
-  to withdraw `not_suggester`, a writer past their allowance `too_many_requests`
+  suggestion or dispute answered or withdrawn already `not_open`, someone else's
+  suggestion to withdraw `not_suggester` and dispute `not_disputer`, a dispute
+  to a private chain `chain_not_public`, a writer
+  past their allowance `too_many_requests`
   with `retry_after`, and input the change cannot take `invalid_change`.
   """
 
@@ -45,7 +47,15 @@ defmodule Chainagent.Research.AgentChange do
 
   # The changes an agent sends to any chain it may read; every other is to its
   # person's own chain.
-  @to_any_chain [:suggest_evidence, :suggest_source, :suggest_link, :withdraw_suggestion]
+  @to_any_chain [
+    :suggest_evidence,
+    :suggest_source,
+    :suggest_link,
+    :withdraw_suggestion,
+    :dispute_node,
+    :dispute_link,
+    :withdraw_dispute
+  ]
 
   @impl true
   def run(input, opts, %{actor: %Agent{pairing: :active} = actor}) do
@@ -282,6 +292,37 @@ defmodule Chainagent.Research.AgentChange do
          do: Research.withdraw_suggestion(suggestion, %{}, actor: actor, return_destroyed?: true)
   end
 
+  defp change(:dispute_node, chain, args, actor),
+    do: open_dispute(chain, Map.put(disputed(args), :node_id, args.node), actor)
+
+  defp change(:dispute_link, chain, args, actor),
+    do: open_dispute(chain, Map.put(disputed(args), :link_id, args.link), actor)
+
+  defp change(:accept_dispute, chain, args, actor) do
+    with {:ok, dispute} <- dispute(args, chain, actor),
+         {:ok, accepted} <-
+           Research.accept_dispute(
+             dispute,
+             Map.take(args, [:title, :event_on, :expected_revision]),
+             actor: actor
+           ),
+         do: {:ok, accepted.__metadata__.made}
+  end
+
+  defp change(:reply_dispute, chain, args, actor) do
+    with {:ok, dispute} <- dispute(args, chain, actor),
+         do:
+           Research.reply_to_dispute(dispute, Map.take(args, [:answer, :answer_node_id]),
+             actor: actor
+           )
+  end
+
+  defp change(:withdraw_dispute, chain, args, actor) do
+    with {:ok, dispute} <- dispute(args, chain, actor),
+         :ok <- disputed_by(dispute, actor),
+         do: Research.withdraw_dispute(dispute, %{}, actor: actor)
+  end
+
   defp add_node(chain, kind, params, actor),
     do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
 
@@ -295,6 +336,20 @@ defmodule Chainagent.Research.AgentChange do
 
   defp sent_by(%{suggested_by_id: id}, %{human_account_id: id}), do: :ok
   defp sent_by(_suggestion, _actor), do: refuse("not_suggester")
+
+  defp disputed(args), do: Map.take(args, [:url, :title, :publisher, :published_on, :reason])
+
+  # Only a public chain takes disputes, its owner's own included.
+  defp open_dispute(%Chain{visibility: :public} = chain, params, actor),
+    do: Research.dispute(chain.id, params, actor: actor)
+
+  defp open_dispute(_private, _params, _actor), do: refuse("chain_not_public")
+
+  defp dispute(args, chain, actor),
+    do: in_chain(Research.get_dispute(args.dispute, actor: actor), chain, "dispute_not_found")
+
+  defp disputed_by(%{disputed_by_id: id}, %{human_account_id: id}), do: :ok
+  defp disputed_by(_dispute, _actor), do: refuse("not_disputer")
 
   # The inputs sent under the agent's names, under the action's own.
   defp renamed(params, args, names) do

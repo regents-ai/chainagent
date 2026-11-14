@@ -4,8 +4,9 @@ defmodule ChainagentWeb.ChainLive do
   headline, its Spine as a short numbered run of steps, then its Graph and its
   Timeline, two readings of the same planes: the dated planes in date order and
   the undated nodes last. Each node and each link has its own anchor in the
-  Timeline. The node named by `?node=` opens in the inspector beside them, or over
-  them as a sheet on a narrow screen, and is the one marked in the Graph.
+  Timeline. The node named by `?node=`, or else the link named by `?link=`, opens
+  in the inspector beside them, or over them as a sheet on a narrow screen; an
+  open node is the one marked in the Graph.
 
   The Graph is drawn on the GPU (`assets/js/hooks/chain_graph.ts`) from the
   chain's structure in `data-graph`, with every word on it placed from this page.
@@ -13,16 +14,21 @@ defmodule ChainagentWeb.ChainLive do
   drawn. On a narrow screen the two take turns under Timeline and Graph tabs.
   `?hide=` names the relations whose links the reader turned off, in both.
 
-  A signed-in reader who cannot edit the chain may suggest a change to it about
-  the node open in the inspector (`ChainagentWeb.ChainSuggestLive`); its owner
-  finds its Inbox from here, with what waits there.
+  The inspector lists the disputes of the node or link open in it, for anyone who
+  may read the chain, and the count of open ones stands under the claim; the
+  Timeline and the Graph mark what has any open. A signed-in reader who cannot
+  edit the chain may dispute the node or link open in the inspector
+  (`ChainagentWeb.ChainDisputeLive`) and suggest a change about the node open
+  there (`ChainagentWeb.ChainSuggestLive`); its owner finds its Inbox from here,
+  with what waits there.
 
   A chain node shows the chain it refers to as a tile, which opens in place on the
   revision it was pinned at, read only, in the Timeline and in the Graph at once; a
   chain the reader may not see shows as not available and nothing of it.
 
   The chain is read as the reader for the page, and again each time the shell
-  says it changed (`Chainagent.Research.Chain.topic/1`).
+  says it changed (`Chainagent.Research.Chain.topic/1`); the disputes open in the
+  inspector are read with it, and again when another node or link opens.
   """
 
   use ChainagentWeb, :live_component
@@ -32,13 +38,23 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Chain, Revision}
-  alias ChainagentWeb.ChainSuggestLive
-  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.{ChainDisputeLive, ChainSuggestLive}
+  alias ChainagentWeb.Components.{ChainParts, Shell}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.Read
   alias Regent.Primitives
 
-  @load [:owner_person, :first_on, :last_on, :source_count, :open_suggestion_count]
+  @load [
+    :owner_person,
+    :first_on,
+    :last_on,
+    :source_count,
+    :open_suggestion_count,
+    :open_dispute_count
+  ]
+  @dispute_load [:source, :disputer]
+  @states %{open: "Open", answered: "Answered", accepted: "Accepted"}
+  @tones %{open: "info", answered: "neutral", accepted: "success"}
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
   @zoom_levels [
     %{value: "far", label: "Far"},
@@ -57,6 +73,9 @@ defmodule ChainagentWeb.ChainLive do
        actor: nil,
        shown: :nobody,
        chain: %Read{},
+       disputes: %Read{},
+       # The node or link whose disputes were read last: `{node_id, link_id}`.
+       inspected: nil,
        editable?: false,
        opened: %{}
      )}
@@ -65,7 +84,7 @@ defmodule ChainagentWeb.ChainLive do
   # The chain changed: read again, keeping the references open as they are, since
   # each is pinned to its revision.
   @impl true
-  def update(%{changed: true}, socket), do: {:ok, read(socket)}
+  def update(%{changed: true}, socket), do: {:ok, socket |> read() |> read_disputes()}
 
   # The shell renders this with every update of its own, so the chain is read
   # again only for a different reader or chain.
@@ -76,6 +95,7 @@ defmodule ChainagentWeb.ChainLive do
           account: account,
           chain_id: chain_id,
           node_id: node_id,
+          link_id: link_id,
           hide: hide
         },
         socket
@@ -90,12 +110,18 @@ defmodule ChainagentWeb.ChainLive do
         actor: actor,
         chain_id: chain_id,
         node_id: node_id,
+        link_id: if(node_id, do: nil, else: link_id),
         hidden: hidden(hide)
       )
 
-    if socket.assigns.shown == {actor, chain_id},
+    socket =
+      if socket.assigns.shown == {actor, chain_id},
+        do: socket,
+        else: socket |> assign(shown: {actor, chain_id}, opened: %{}, inspected: nil) |> read()
+
+    if socket.assigns.inspected == {node_id, socket.assigns.link_id},
       do: {:ok, socket},
-      else: {:ok, socket |> assign(shown: {actor, chain_id}, opened: %{}) |> read()}
+      else: {:ok, read_disputes(socket)}
   end
 
   @impl true
@@ -108,7 +134,7 @@ defmodule ChainagentWeb.ChainLive do
 
   # A relation's links turned off or on again, in the address so they stay so.
   def handle_event("relation", %{"relation" => name}, socket) do
-    %{chain_id: chain_id, node_id: node_id, hidden: hidden} = socket.assigns
+    %{chain_id: chain_id, hidden: hidden} = socket.assigns
     relation = Map.fetch!(Map.new(relation_names()), name)
 
     hidden =
@@ -116,7 +142,7 @@ defmodule ChainagentWeb.ChainLive do
         do: List.delete(hidden, relation),
         else: [relation | hidden]
 
-    {:noreply, push_patch(socket, to: chain_path(chain_id, node_id, hidden))}
+    {:noreply, push_patch(socket, to: chain_path(chain_id, open(socket.assigns), hidden))}
   end
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
@@ -126,20 +152,24 @@ defmodule ChainagentWeb.ChainLive do
   @impl true
   def render(%{chain: %Read{value: %Chain{} = chain}} = assigns) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
+    selected = assigns.node_id && Map.get(nodes, assigns.node_id)
+    selected_link = assigns.link_id && Enum.find(chain.links, &(&1.id == assigns.link_id))
 
     assigns =
       assign(assigns,
         shown_chain: chain,
         nodes: nodes,
-        selected: assigns.node_id && Map.get(nodes, assigns.node_id)
+        selected: selected,
+        selected_link: selected_link,
+        inspecting?: selected != nil or selected_link != nil
       )
 
     ~H"""
-    <article id="chain-page" class="chain-page" data-inspecting={to_string(@selected != nil)}>
+    <article id="chain-page" class="chain-page" data-inspecting={to_string(@inspecting?)}>
       <.page_head title={@shown_chain.claim}>
         <:actions :if={@editable?}>
           <ChainParts.link_button id="chain-inbox" navigate={~p"/app/chains/#{@shown_chain.id}/inbox"}>
-            Inbox <Primitives.figure value={Integer.to_string(@shown_chain.open_suggestion_count)} />
+            Inbox <Primitives.figure value={Integer.to_string(ChainParts.waiting(@shown_chain))} />
           </ChainParts.link_button>
           <ChainParts.link_button id="chain-edit" navigate={~p"/app/chains/#{@shown_chain.id}/edit"}>
             Edit
@@ -159,6 +189,14 @@ defmodule ChainagentWeb.ChainLive do
         <span>
           <ChainParts.count value={@shown_chain.source_count} one="source" many="sources" />
         </span>
+        <span id="chain-dispute-count" class="chain-meta__disputes">
+          <Regent.Icons.icon name="diamond" />
+          <ChainParts.count
+            value={@shown_chain.open_dispute_count}
+            one="open dispute"
+            many="open disputes"
+          />
+        </span>
         <ChainParts.owner id="chain-owner" person={@shown_chain.owner_person} />
       </p>
       <p :if={@shown_chain.description} class="chain-description">{@shown_chain.description}</p>
@@ -173,7 +211,7 @@ defmodule ChainagentWeb.ChainLive do
         <ol :for={path <- @shown_chain.spine} class="chain-spine">
           <li :for={node_id <- path}>
             <.link
-              patch={chain_path(@shown_chain.id, node_id, @hidden)}
+              patch={chain_path(@shown_chain.id, [node: node_id], @hidden)}
               aria-current={to_string(node_id == @node_id)}
             >
               {ChainParts.label(Map.fetch!(@nodes, node_id))}
@@ -246,8 +284,11 @@ defmodule ChainagentWeb.ChainLive do
               planes={@shown_chain.planes}
               nodes={@nodes}
               links={@shown_chain.links}
-              select={&chain_path(@shown_chain.id, &1, @hidden)}
+              select={&chain_path(@shown_chain.id, [node: &1], @hidden)}
               selected={@node_id}
+              select_link={&chain_path(@shown_chain.id, [link: &1], @hidden)}
+              selected_link={@link_id}
+              disputed
               hidden={@hidden}
             >
               <:reference :let={node}>
@@ -258,20 +299,43 @@ defmodule ChainagentWeb.ChainLive do
         </div>
 
         <aside
-          :if={@selected}
+          :if={@inspecting?}
           id="chain-inspector"
           class="chain-inspector"
           aria-labelledby="chain-inspector-title"
         >
           <.inspector
+            :if={@selected}
             node={@selected}
             nodes={@nodes}
             links={@shown_chain.links}
             hidden={@hidden}
-            close={chain_path(@shown_chain.id, nil, @hidden)}
+            select_link={&chain_path(@shown_chain.id, [link: &1], @hidden)}
+            close={chain_path(@shown_chain.id, [], @hidden)}
+          />
+          <.link_inspector
+            :if={@selected_link}
+            link={@selected_link}
+            nodes={@nodes}
+            select={&chain_path(@shown_chain.id, [node: &1], @hidden)}
+            close={chain_path(@shown_chain.id, [], @hidden)}
+          />
+          <.disputes
+            disputes={@disputes}
+            nodes={@nodes}
+            select={&chain_path(@shown_chain.id, [node: &1], @hidden)}
           />
           <.live_component
             :if={@actor && not @editable?}
+            module={ChainDisputeLive}
+            id="chain-dispute"
+            lease={@lease}
+            account={@account}
+            chain={@shown_chain}
+            target={if @selected, do: {:node, @selected}, else: {:link, @selected_link}}
+          />
+          <.live_component
+            :if={@actor && @selected && not @editable?}
             module={ChainSuggestLive}
             id="chain-suggest"
             lease={@lease}
@@ -298,6 +362,8 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   defp modes, do: @modes
+  defp states, do: @states
+  defp tones, do: @tones
   defp views, do: @views
   defp zoom_levels, do: @zoom_levels
 
@@ -437,6 +503,7 @@ defmodule ChainagentWeb.ChainLive do
   attr :nodes, :map, required: true
   attr :links, :list, required: true
   attr :hidden, :list, required: true
+  attr :select_link, :any, required: true
   attr :close, :string, required: true
 
   # Everything about one node.
@@ -474,17 +541,125 @@ defmodule ChainagentWeb.ChainLive do
     </p>
     <ChainParts.sources :if={@node.kind == :evidence} citations={@node.citations} />
     <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
-    <ChainParts.links node={@node} nodes={@nodes} links={@links} hidden={@hidden} />
+    <ChainParts.links
+      node={@node}
+      nodes={@nodes}
+      links={@links}
+      hidden={@hidden}
+      select_link={@select_link}
+      disputed
+    />
     """
   end
 
-  # The chain's address with the node open in the inspector, if any, and the
-  # relations turned off, if any, in the order the page lists them.
-  defp chain_path(chain_id, node_id, hidden) do
+  attr :link, :map, required: true
+  attr :nodes, :map, required: true
+  attr :select, :any, required: true
+  attr :close, :string, required: true
+
+  # Everything about one link: the nodes at its ends, each opening in its place.
+  defp link_inspector(assigns) do
+    ~H"""
+    <div class="chain-inspector__head">
+      <Primitives.status>Link</Primitives.status>
+      <.link patch={@close} id="chain-inspector-close" class="chain-inspector__close">Close</.link>
+    </div>
+    <h2 id="chain-inspector-title" class="chain-inspector__title">
+      {ChainParts.leaving(@link.relation)}
+    </h2>
+    <dl class="chain-facts">
+      <div>
+        <dt>From</dt>
+        <dd>
+          <.link id="chain-inspector-from-node" patch={@select.(@link.from_node_id)}>
+            {ChainParts.label(Map.fetch!(@nodes, @link.from_node_id))}
+          </.link>
+        </dd>
+      </div>
+      <div>
+        <dt>To</dt>
+        <dd>
+          <.link id="chain-inspector-to-node" patch={@select.(@link.to_node_id)}>
+            {ChainParts.label(Map.fetch!(@nodes, @link.to_node_id))}
+          </.link>
+        </dd>
+      </div>
+      <div>
+        <dt>Added</dt>
+        <dd>{ChainParts.date(DateTime.to_date(@link.inserted_at))}</dd>
+      </div>
+    </dl>
+    """
+  end
+
+  attr :disputes, Read, required: true
+  attr :nodes, :map, required: true
+  attr :select, :any, required: true
+
+  # The disputes of what is open in the inspector, oldest first: each one's source,
+  # its line, who sent it, and the owner's answer.
+  defp disputes(assigns) do
+    assigns = assign(assigns, :listed, assigns.disputes.value || [])
+
+    ~H"""
+    <section id="chain-disputes" class="chain-disputes" aria-labelledby="chain-disputes-title">
+      <h3 id="chain-disputes-title">Disputes</h3>
+      <p :if={@disputes.state in [:error, :stale]} class="chain-disputes__none">
+        Couldn’t be loaded. Refresh the page to try again.
+      </p>
+      <p :if={@disputes.state == :empty} id="chain-disputes-none" class="chain-disputes__none">
+        None
+      </p>
+      <ol :if={@listed != []} id="chain-dispute-list" class="chain-disputes__list">
+        <li :for={dispute <- @listed} id={"dispute-#{dispute.id}"} class="chain-dispute">
+          <div class="chain-dispute__head">
+            <Primitives.status tone={Map.fetch!(tones(), dispute.state)}>
+              {Map.fetch!(states(), dispute.state)}
+            </Primitives.status>
+            <span class="chain-source__note">
+              {ChainParts.date(DateTime.to_date(dispute.inserted_at))}
+            </span>
+          </div>
+          <p class="chain-source">
+            <a href={dispute.source.url} target="_blank" rel="noopener noreferrer">
+              {dispute.source.title}
+            </a>
+            <span class="chain-source__note">{ChainParts.publisher(dispute.source)}</span>
+          </p>
+          <blockquote class="inbox-item__reason">{dispute.reason}</blockquote>
+          <p class="inbox-item__from">
+            <span class="chain-owner">
+              <Shell.person_name id={"dispute-#{dispute.id}-from"} person={dispute.disputer} />
+            </span>
+          </p>
+          <div :if={dispute.answer} id={"dispute-#{dispute.id}-answer"} class="chain-dispute__answer">
+            <span class="chain-dispute__label">Answer</span>
+            <p>{dispute.answer}</p>
+            <.link
+              :if={dispute.answer_node_id && Map.has_key?(@nodes, dispute.answer_node_id)}
+              patch={@select.(dispute.answer_node_id)}
+            >
+              {ChainParts.label(Map.fetch!(@nodes, dispute.answer_node_id))}
+            </.link>
+          </div>
+        </li>
+      </ol>
+    </section>
+    """
+  end
+
+  # The chain's address with what is open in the inspector, `[node: id]`,
+  # `[link: id]` or `[]`, and the relations turned off, if any, in the order the
+  # page lists them.
+  defp chain_path(chain_id, open, hidden) do
     hide = for {name, relation} <- relation_names(), relation in hidden, do: name
-    query = Enum.reject([node: node_id, hide: Enum.join(hide, ",")], &(elem(&1, 1) in [nil, ""]))
+    query = Enum.reject(open ++ [hide: Enum.join(hide, ",")], &(elem(&1, 1) in [nil, ""]))
     ~p"/chains/#{chain_id}?#{query}"
   end
+
+  # What the address has open in the inspector now.
+  defp open(%{node_id: node_id, link_id: link_id}),
+    do: Enum.reject([node: node_id, link: link_id], &is_nil(elem(&1, 1)))
 
   # Each relation as `?hide=` names it, in the order the page lists them.
   defp relation_names,
@@ -506,6 +681,25 @@ defmodule ChainagentWeb.ChainLive do
       end)
 
     assign(socket, :editable?, editable?(actor, socket.assigns.chain.value))
+  end
+
+  # The disputes of the node or link open in the inspector, as the reader may read
+  # them; none while nothing is open.
+  defp read_disputes(%{assigns: %{node_id: nil, link_id: nil}} = socket),
+    do: socket |> Read.clear(:disputes) |> assign(:inspected, {nil, nil})
+
+  defp read_disputes(
+         %{assigns: %{chain_id: chain_id, node_id: node_id, link_id: link_id, actor: actor}} =
+           socket
+       ) do
+    socket
+    |> assign(:inspected, {node_id, link_id})
+    |> Read.now(:disputes, {chain_id, node_id, link_id, actor && actor.human_account_id}, fn ->
+      Research.list_chain_disputes(chain_id, %{node_id: node_id, link_id: link_id},
+        actor: actor,
+        load: @dispute_load
+      )
+    end)
   end
 
   defp editable?(%Human{} = actor, %Chain{} = chain), do: Research.can_edit_chain?(actor, chain)

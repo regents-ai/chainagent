@@ -1,14 +1,14 @@
 /**
  * The chain's Graph on its page (`ChainagentWeb.ChainLive`): the chain's planes
  * drawn on the GPU beside its Timeline, with every word the page placed over it.
- * Put on the Graph's section, it reads the chain's structure from `data-graph`,
- * the open node from `data-selected` and the relations turned off from
+ * Put on the Graph's section, it reads the chain's structure, and what of it is
+ * disputed, from `data-graph`, the open node from `data-selected` and the relations turned off from
  * `data-hidden`, and follows each change the server makes to them.
  *
  * The page owns what is open and what is turned off, in its address; the picture
  * owns where it looks and how near, which outlive every patch and reconnect
  * because the hook does. Pressing a node opens it in the inspector by patching
- * the address; the arrow keys walk the open node along its links; plus and minus
+ * the address, in place of any link open there; the arrow keys walk the open node along its links; plus and minus
  * and the Far, Middle and Near control change the level, as do the wheel and a
  * pinch; a drag moves the picture; Escape closes the open node.
  *
@@ -22,9 +22,9 @@
  * and pressing a node opens the chain's page with that node open.
  */
 import {createCanvasIsland} from "../canvas_island"
-import type {GraphData, Relation} from "../chain_graph/layout"
+import type {Relation} from "../chain_graph/layout"
 import type {ChainGraphRenderer} from "../chain_graph/renderer"
-import {createGraphView, type Frame, type Level, type Palette, type Word} from "../chain_graph/view"
+import {createGraphView, type Frame, type Level, type Palette, type Picture, type Word} from "../chain_graph/view"
 import {watchTheme} from "../theme"
 import {colourReader} from "../token_colour"
 import {BASE, EASE_IN_OUT, EASE_OUT, lastInputByPointer, still} from "./motion/shared"
@@ -66,7 +66,7 @@ export function createChainGraph(root: HTMLElement, {patch, navigate}: Address) 
   const zoom = chainPage ? null : root.querySelector<HTMLFieldSetElement>("#chain-zoom")!
   const readColour = colourReader()
 
-  const parse = () => JSON.parse(root.dataset.graph!) as GraphData
+  const parse = () => JSON.parse(root.dataset.graph!) as Picture
   const hiddenNow = () => new Set((root.dataset.hidden ?? "").split(",").filter(Boolean) as Relation[])
   let graph = root.dataset.graph
   let selected = root.dataset.selected ?? null
@@ -193,6 +193,7 @@ export function createChainGraph(root: HTMLElement, {patch, navigate}: Address) 
     const url = new URL(window.location.href)
     if (node) url.searchParams.set("node", node)
     else url.searchParams.delete("node")
+    url.searchParams.delete("link")
     return `${url.pathname}${url.search}${url.hash}`
   }
 

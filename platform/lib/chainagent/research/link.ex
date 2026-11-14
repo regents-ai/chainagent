@@ -100,11 +100,20 @@ defmodule Chainagent.Research.Link do
     # Who sent it in, when the owner took it from someone else (`Credit`).
     belongs_to :contributed_by, Chainagent.Accounts.HumanAccount, attribute_type: :integer
     belongs_to :contributed_via_agent, Chainagent.Agents.Agent, public?: true
+
+    has_many :disputes, Chainagent.Research.Dispute
   end
 
   calculations do
     calculate :contributor, :map, {Chainagent.Research.Person, field: :contributed_by_id},
       public?: true
+  end
+
+  aggregates do
+    count :open_dispute_count, :disputes do
+      filter expr(state == :open)
+      public? true
+    end
   end
 
   identities do

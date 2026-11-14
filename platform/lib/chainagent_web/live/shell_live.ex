@@ -71,6 +71,7 @@ defmodule ChainagentWeb.ShellLive do
        heard_polls: [],
        chain: nil,
        node_id: nil,
+       link_id: nil,
        hide: nil,
        hearing_board?: false,
        pair_start: nil,
@@ -104,7 +105,7 @@ defmodule ChainagentWeb.ShellLive do
      |> assign(page_meta(room || chain, page_path(action, uri)))
      |> assign(:route_spec, route_spec)
      |> hear_chain(chain)
-     |> assign(node_id: params["node"], hide: params["hide"])
+     |> assign(node_id: params["node"], link_id: params["link"], hide: params["hide"])
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
      |> load_points(route_spec)
@@ -445,6 +446,7 @@ defmodule ChainagentWeb.ShellLive do
           account={current_account(@access_context)}
           chain_id={@chain.id}
           node_id={@node_id}
+          link_id={@link_id}
           hide={@hide}
         />
 

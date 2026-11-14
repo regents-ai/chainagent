@@ -39,7 +39,9 @@ defmodule ChainagentWeb.ToolErrors do
     :find_by_link,
     :inbox_chains,
     :chain_suggestions,
-    :my_suggestions
+    :my_suggestions,
+    :chain_disputes,
+    :my_disputes
   ]
   @chain_changes [
     :agent_suggest_evidence,
@@ -48,6 +50,11 @@ defmodule ChainagentWeb.ToolErrors do
     :agent_accept_suggestion,
     :agent_dismiss_suggestion,
     :agent_withdraw_suggestion,
+    :agent_dispute_node,
+    :agent_dispute_link,
+    :agent_accept_dispute,
+    :agent_reply_dispute,
+    :agent_withdraw_dispute,
     :agent_create,
     :agent_edit,
     :agent_publish,

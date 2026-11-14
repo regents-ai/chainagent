@@ -102,6 +102,7 @@ defmodule Chainagent.Research.Chain do
 
     has_many :revisions, Chainagent.Research.Revision
     has_many :suggestions, Chainagent.Research.Suggestion
+    has_many :disputes, Chainagent.Research.Dispute
   end
 
   calculations do
@@ -126,6 +127,12 @@ defmodule Chainagent.Research.Chain do
       filter expr(state == :open)
       public? true
     end
+
+    # The open disputes on what is still in the chain (`Chainagent.Research.Dispute`).
+    count :open_dispute_count, :disputes do
+      filter expr(state == :open and not target_removed)
+      public? true
+    end
   end
 
   actions do
@@ -144,8 +151,13 @@ defmodule Chainagent.Research.Chain do
                 load: [
                   :planes,
                   :spine,
-                  links: [:contributor],
-                  nodes: [:referenced_chain, :contributor, citations: [:source, :contributor]]
+                  links: [:contributor, :open_dispute_count],
+                  nodes: [
+                    :referenced_chain,
+                    :contributor,
+                    :open_dispute_count,
+                    citations: [:source, :contributor]
+                  ]
                 ]
               )
     end
@@ -161,7 +173,11 @@ defmodule Chainagent.Research.Chain do
     # The reader's own chains with something open for them to decide on, most
     # recently changed first.
     read :inbox do
-      filter expr(owner_id == ^actor(:human_account_id) and exists(suggestions, state == :open))
+      filter expr(
+               owner_id == ^actor(:human_account_id) and
+                 (exists(suggestions, state == :open) or
+                    exists(disputes, state == :open and not target_removed))
+             )
 
       prepare build(sort: [updated_at: :desc, id: :desc])
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50

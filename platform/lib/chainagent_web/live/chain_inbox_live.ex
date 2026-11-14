@@ -1,20 +1,24 @@
 defmodule ChainagentWeb.ChainInboxLive do
   @moduledoc """
   A chain's Inbox, for its owner alone (`Chainagent.Research`): the suggestions
-  waiting on the chain, oldest first, to work through top to bottom. Each says
-  what it would add and where, who sent it and why, and whether the chain
-  already cites its source or a node it names was removed. Each is accepted as
-  sent, accepted after adjusting an evidence suggestion's title, date and
-  placement, or dismissed with an optional reason.
+  waiting on the chain, then its open disputes, oldest first, to work through top
+  to bottom. Each suggestion says what it would add and where, who sent it and
+  why, and whether the chain already cites its source or a node it names was
+  removed. Each is accepted as sent, accepted after adjusting an evidence
+  suggestion's title, date and placement, or dismissed with an optional reason.
+  Each dispute says what it disputes, its source, who sent it and why; it is
+  accepted, its source landing as evidence against what it disputes with the
+  title and date given here, or replied to with a line and, if the owner likes,
+  an evidence node of the chain that answers it.
 
   An answer is sent at the revision the page shows. One the chain's rules refuse,
   or that meets a newer revision, is answered beside the item, which stays; one
   already answered elsewhere leaves. An answered item leaves the list and the
   keyboard's place moves to the one that took its place: J and K move between
-  items, A accepts and D opens the dismissing reason (`.InboxKeys`).
+  items, A accepts, D opens the dismissing reason and R the reply (`.InboxKeys`).
 
-  The chain and its suggestions are read for the page, after each answer, and
-  each time the shell says the chain changed anywhere
+  The chain, its suggestions and its disputes are read for the page, after each
+  answer, and each time the shell says the chain changed anywhere
   (`Chainagent.Research.Chain.topic/1`).
   """
 
@@ -32,7 +36,9 @@ defmodule ChainagentWeb.ChainInboxLive do
   alias Regent.Primitives
 
   @load [:source, :suggester, :already_here, :target_removed]
+  @dispute_load [:source, :disputer]
   @kinds %{evidence: "Evidence", source: "Source", link: "Link"}
+  @forms %{"adjust" => :adjust, "dismiss" => :dismiss, "accept" => :accept, "reply" => :reply}
   @settled "Already answered."
   @failed "That couldn’t be saved. Try again."
 
@@ -47,7 +53,9 @@ defmodule ChainagentWeb.ChainInboxLive do
        shown: :nobody,
        chain: %Read{},
        suggestions: %Read{},
-       # The item whose own form is open: `{suggestion_id, :adjust | :dismiss}`.
+       disputes: %Read{},
+       # The item whose own form is open: `{suggestion_id, :adjust | :dismiss}`
+       # or `{dispute_id, :accept | :reply}`.
        open: nil,
        form: nil,
        # What the page answered each item's last press with.
@@ -87,16 +95,16 @@ defmodule ChainagentWeb.ChainInboxLive do
   end
 
   def handle_event("open", %{"id" => id, "form" => form}, socket) do
-    what = Map.fetch!(%{"adjust" => :adjust, "dismiss" => :dismiss}, form)
+    what = Map.fetch!(@forms, form)
 
     case find(socket, id) do
       nil ->
         {:noreply, socket}
 
-      suggestion ->
+      item ->
         {:noreply,
          socket
-         |> assign(open: {id, what}, form: form(what, suggestion, socket.assigns.actor))
+         |> assign(open: {id, what}, form: form(what, item, socket.assigns.actor))
          |> said(id, nil)}
     end
   end
