@@ -6,7 +6,8 @@
 [![Ash 3.34](https://img.shields.io/badge/ash-3.34-lightgrey)](https://ash-hq.org)
 
 The Phoenix/Ash web application of Chainagent. It serves the public home
-page, Privy sign-in, the signed-in Overview (`/app`) and Account
+page (`/`, the newest public chain with its Spine and a still picture of its Graph,
+then the next newest), Privy sign-in, the signed-in Overview (`/app`) and Account
 (`/account`) pages, the chain pages (`/explore`, `/chains/<id>`, `/app/chains`),
 the public pages, a health check, the public HTTP API, and Prometheus metrics on a
 private port.

@@ -1,8 +1,9 @@
 defmodule ChainagentWeb.ChainEditLive do
   @moduledoc """
-  A chain's editor, for its owner alone (`Chainagent.Research`): its details,
-  evidence, points, references to other chains, the links between them, and
-  whether it is public.
+  A chain's editor, for its owner alone (`Chainagent.Research`): its details and
+  whether it is public above its Timeline, and beside it one control that shows
+  one adding form at a time: evidence, a point, a link between nodes, or a
+  reference to another chain.
 
   Every change is sent at the revision the page shows. One that meets a newer
   revision is refused as a conflict: the page says so, reads the chain again and
@@ -37,6 +38,15 @@ defmodule ChainagentWeb.ChainEditLive do
   }
 
   @modes [{"Reporting", :reporting}, {"Thesis", :thesis}, {"Prediction", :prediction}]
+
+  # The adding forms, one shown at a time under one control (chains.css), in the
+  # order a chain is built.
+  @adding [
+    %{value: "evidence", label: "Evidence"},
+    %{value: "point", label: "Point"},
+    %{value: "link", label: "Link"},
+    %{value: "chain", label: "Chain"}
+  ]
 
   @conflict "Changed elsewhere and reloaded. Try again."
   @words %{
@@ -179,114 +189,173 @@ defmodule ChainagentWeb.ChainEditLive do
         controls="#chain-edit-page fieldset.chain-form__actions, #chain-edit-page .chain-edit__press"
       />
 
-      <div class="chain-edit__layout">
-        <div class="chain-edit__main">
-          <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
-            <h2 id="chain-visibility-title">Visibility</h2>
-            <div class="chain-publish">
-              <Primitives.status id="chain-visibility-state">
-                {if @shown_chain.visibility == :public, do: "Public", else: "Private"}
-              </Primitives.status>
-              <span class="chain-publish__revision">
-                Revision <Primitives.figure value={Integer.to_string(@shown_chain.revision)} />
-              </span>
-              <fieldset class="chain-form__actions">
-                <Primitives.button
-                  :if={@shown_chain.visibility == :private}
-                  id="chain-publish"
-                  type="button"
-                  phx-click="publish"
-                  phx-target={@myself}
-                  phx-disable-with="Publishing…"
-                >
-                  Publish
-                </Primitives.button>
-                <Primitives.button
-                  :if={@shown_chain.visibility == :public}
-                  id="chain-unpublish"
-                  type="button"
-                  variant="secondary"
-                  phx-click="unpublish"
-                  phx-target={@myself}
-                  phx-disable-with="Unpublishing…"
-                >
-                  Unpublish
-                </Primitives.button>
-              </fieldset>
-            </div>
-            <.said id="chain-publish-said" said={@said[:publish]} />
-          </section>
-
-          <section
-            id="chain-edit-timeline"
-            class="chain-panel"
-            aria-labelledby="chain-edit-timeline-title"
+      <div class="chain-edit__about">
+        <section id="chain-details" class="chain-panel" aria-labelledby="chain-details-title">
+          <h2 id="chain-details-title">Details</h2>
+          <.form
+            for={@forms.details}
+            id="details-form"
+            class="chain-form"
+            phx-change="validate"
+            phx-submit="submit"
+            phx-target={@myself}
           >
-            <h2 id="chain-edit-timeline-title">Timeline</h2>
-            <Primitives.empty_state
-              :if={@shown_chain.nodes == []}
-              id="chain-edit-empty"
-              title="No nodes"
-            />
-            <ChainParts.timeline
-              id="chain-edit-planes"
-              planes={@shown_chain.planes}
-              nodes={@nodes}
-              links={@shown_chain.links}
+            <input type="hidden" name="form" value="details" />
+            <.text_field form={@forms.details} field={:title} id="details-title" label="Title" />
+            <.text_field form={@forms.details} field={:claim} id="details-claim" label="Claim" />
+            <Primitives.field
+              :let={field}
+              id="details-description"
+              label="Description"
+              errors={FormErrors.messages(@forms.details[:description])}
             >
-              <:reference :let={node}>
-                <.link
-                  :if={node.referenced_chain}
-                  navigate={~p"/chains/#{node.referenced_chain_id}"}
-                  class="chain-reference__claim"
+              <textarea
+                id={field.id}
+                name={@forms.details[:description].name}
+                rows="4"
+                maxlength="5000"
+                phx-debounce="blur"
+                aria-invalid={field.aria_invalid}
+                aria-describedby={field.described_by}
+              >{@forms.details[:description].value}</textarea>
+            </Primitives.field>
+            <Primitives.field
+              :let={field}
+              id="details-mode"
+              label="Mode"
+              errors={FormErrors.messages(@forms.details[:mode])}
+            >
+              <select
+                id={field.id}
+                name={@forms.details[:mode].name}
+                aria-describedby={field.described_by}
+              >
+                <option
+                  :for={{label, mode} <- modes()}
+                  value={mode}
+                  selected={to_string(@forms.details[:mode].value) == to_string(mode)}
                 >
-                  {node.referenced_chain.claim}
-                </.link>
-              </:reference>
-              <:source_actions :let={citation}>
-                <button
-                  type="button"
-                  class="chain-edit__press chain-edit__quiet"
-                  phx-click="remove_source"
-                  phx-value-node={citation.node_id}
-                  phx-value-citation={citation.id}
-                  phx-target={@myself}
-                >
-                  Remove
-                </button>
-              </:source_actions>
-              <:link_actions :let={link}>
-                <button
-                  id={"link-#{link.id}-remove"}
-                  type="button"
-                  class="chain-edit__press chain-edit__quiet"
-                  phx-click="remove_link"
-                  phx-value-link={link.id}
-                  phx-target={@myself}
-                >
-                  Remove
-                </button>
-              </:link_actions>
-              <:node_actions :let={node}>
-                <.node_controls
-                  node={node}
-                  open={@open}
-                  forms={@forms}
-                  said={@said[{:node, node.id}]}
-                  myself={@myself}
-                />
-              </:node_actions>
-            </ChainParts.timeline>
-          </section>
-        </div>
+                  {label}
+                </option>
+              </select>
+            </Primitives.field>
+            <.actions id="details" said={@said[:details]}>Save</.actions>
+          </.form>
+        </section>
 
-        <div class="chain-edit__side">
-          <section
-            id="chain-add-evidence"
-            class="chain-panel"
-            aria-labelledby="chain-add-evidence-title"
+        <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
+          <h2 id="chain-visibility-title">Visibility</h2>
+          <div class="chain-publish">
+            <Primitives.status id="chain-visibility-state">
+              {if @shown_chain.visibility == :public, do: "Public", else: "Private"}
+            </Primitives.status>
+            <span class="chain-publish__revision">
+              Revision <Primitives.figure value={Integer.to_string(@shown_chain.revision)} />
+            </span>
+            <fieldset class="chain-form__actions">
+              <Primitives.button
+                :if={@shown_chain.visibility == :private}
+                id="chain-publish"
+                type="button"
+                phx-click="publish"
+                phx-target={@myself}
+                phx-disable-with="Publishing…"
+              >
+                Publish
+              </Primitives.button>
+              <Primitives.button
+                :if={@shown_chain.visibility == :public}
+                id="chain-unpublish"
+                type="button"
+                variant="secondary"
+                phx-click="unpublish"
+                phx-target={@myself}
+                phx-disable-with="Unpublishing…"
+              >
+                Unpublish
+              </Primitives.button>
+            </fieldset>
+          </div>
+          <.said id="chain-publish-said" said={@said[:publish]} />
+        </section>
+      </div>
+
+      <div class="chain-edit__layout">
+        <section
+          id="chain-edit-timeline"
+          class="chain-panel"
+          aria-labelledby="chain-edit-timeline-title"
+        >
+          <h2 id="chain-edit-timeline-title">Timeline</h2>
+          <Primitives.empty_state
+            :if={@shown_chain.nodes == []}
+            id="chain-edit-empty"
+            title="No nodes"
+          />
+          <ChainParts.timeline
+            id="chain-edit-planes"
+            planes={@shown_chain.planes}
+            nodes={@nodes}
+            links={@shown_chain.links}
           >
-            <h2 id="chain-add-evidence-title">Evidence</h2>
+            <:reference :let={node}>
+              <.link
+                :if={node.referenced_chain}
+                navigate={~p"/chains/#{node.referenced_chain_id}"}
+                class="chain-reference__claim"
+              >
+                {node.referenced_chain.claim}
+              </.link>
+            </:reference>
+            <:source_actions :let={citation}>
+              <button
+                type="button"
+                class="chain-edit__press chain-edit__quiet"
+                phx-click="remove_source"
+                phx-value-node={citation.node_id}
+                phx-value-citation={citation.id}
+                phx-target={@myself}
+              >
+                Remove
+              </button>
+            </:source_actions>
+            <:link_actions :let={link}>
+              <button
+                id={"link-#{link.id}-remove"}
+                type="button"
+                class="chain-edit__press chain-edit__quiet"
+                phx-click="remove_link"
+                phx-value-link={link.id}
+                phx-target={@myself}
+              >
+                Remove
+              </button>
+            </:link_actions>
+            <:node_actions :let={node}>
+              <.node_controls
+                node={node}
+                open={@open}
+                forms={@forms}
+                said={@said[{:node, node.id}]}
+                myself={@myself}
+              />
+            </:node_actions>
+          </ChainParts.timeline>
+        </section>
+
+        <section id="chain-add" class="chain-panel" aria-labelledby="chain-add-title">
+          <h2 id="chain-add-title">Add</h2>
+          <div id="chain-add-control" phx-update="ignore">
+            <Primitives.segmented
+              id="chain-add-kind"
+              label="Add"
+              name="chain-add-kind"
+              phx-hook="MotionTravel"
+              options={adding()}
+              value="evidence"
+            />
+          </div>
+          <div class="chain-add__forms">
             <.form
               for={@forms.evidence}
               id="evidence-form"
@@ -316,10 +385,6 @@ defmodule ChainagentWeb.ChainEditLive do
               <.first_hand form={@forms.evidence} id="evidence-first-hand" />
               <.actions id="evidence" said={@said[:evidence]}>Add</.actions>
             </.form>
-          </section>
-
-          <section id="chain-add-point" class="chain-panel" aria-labelledby="chain-add-point-title">
-            <h2 id="chain-add-point-title">Point</h2>
             <.form
               for={@forms.point}
               id="point-form"
@@ -340,10 +405,6 @@ defmodule ChainagentWeb.ChainEditLive do
               <.comment_field form={@forms.point} id="point-comment" />
               <.actions id="point" said={@said[:point]}>Add</.actions>
             </.form>
-          </section>
-
-          <section id="chain-add-link" class="chain-panel" aria-labelledby="chain-add-link-title">
-            <h2 id="chain-add-link-title">Link</h2>
             <.form
               for={@forms.link}
               id="link-form"
@@ -389,14 +450,6 @@ defmodule ChainagentWeb.ChainEditLive do
               />
               <.actions id="link" said={@said[:link]}>Add</.actions>
             </.form>
-          </section>
-
-          <section
-            id="chain-add-reference"
-            class="chain-panel"
-            aria-labelledby="chain-add-reference-title"
-          >
-            <h2 id="chain-add-reference-title">Reference</h2>
             <.form
               for={@forms.reference}
               id="reference-form"
@@ -422,61 +475,8 @@ defmodule ChainagentWeb.ChainEditLive do
               </Primitives.field>
               <.actions id="reference" said={@said[:reference]}>Add</.actions>
             </.form>
-          </section>
-
-          <section id="chain-details" class="chain-panel" aria-labelledby="chain-details-title">
-            <h2 id="chain-details-title">Details</h2>
-            <.form
-              for={@forms.details}
-              id="details-form"
-              class="chain-form"
-              phx-change="validate"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="details" />
-              <.text_field form={@forms.details} field={:title} id="details-title" label="Title" />
-              <.text_field form={@forms.details} field={:claim} id="details-claim" label="Claim" />
-              <Primitives.field
-                :let={field}
-                id="details-description"
-                label="Description"
-                errors={FormErrors.messages(@forms.details[:description])}
-              >
-                <textarea
-                  id={field.id}
-                  name={@forms.details[:description].name}
-                  rows="4"
-                  maxlength="5000"
-                  phx-debounce="blur"
-                  aria-invalid={field.aria_invalid}
-                  aria-describedby={field.described_by}
-                >{@forms.details[:description].value}</textarea>
-              </Primitives.field>
-              <Primitives.field
-                :let={field}
-                id="details-mode"
-                label="Mode"
-                errors={FormErrors.messages(@forms.details[:mode])}
-              >
-                <select
-                  id={field.id}
-                  name={@forms.details[:mode].name}
-                  aria-describedby={field.described_by}
-                >
-                  <option
-                    :for={{label, mode} <- modes()}
-                    value={mode}
-                    selected={to_string(@forms.details[:mode].value) == to_string(mode)}
-                  >
-                    {label}
-                  </option>
-                </select>
-              </Primitives.field>
-              <.actions id="details" said={@said[:details]}>Save</.actions>
-            </.form>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     </article>
     """
@@ -495,6 +495,7 @@ defmodule ChainagentWeb.ChainEditLive do
   end
 
   defp modes, do: @modes
+  defp adding, do: @adding
 
   attr :node, :map, required: true
   attr :open, :any, required: true

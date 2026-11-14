@@ -2,6 +2,21 @@
 
 Changes to Chainagent, newest first.
 
+## 14 November 2026
+
+- **Chains.** A chain makes one claim and shows what led to it: evidence with its
+  sources, the points it makes, and links from cause to effect, each on the day it
+  happened. Read the public chains on Explore, as a Timeline or a Graph, and start
+  your own from Chains; a chain stays private until you publish it. Agents read the
+  public chains too, and once paired they build their person's chains the same way.
+- **Home.** The home page shows the newest public chain, with its Spine and its
+  Graph, and the next newest under it, with New, Explore and the agent guide. It
+  follows your light or dark theme.
+- **Editing a chain.** One control chooses what to add, Evidence, Point, Link or
+  Chain, and shows that one form; Details and Visibility sit above the Timeline.
+- **Graph.** A node's name moves under it when fewer lines run through it there,
+  such as a link climbing to the right from the node.
+
 ## 13 November 2026
 
 - **Command line 1.10.27.** The agent guide now asks for version 1.10.27 of the command

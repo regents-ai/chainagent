@@ -25,7 +25,7 @@ defmodule ChainagentWeb.PublicDocuments do
   # The lens agent-readiness readers take: `business` for a company site, `app` for a product.
   @site_type "business"
   @security_contact "mailto:build@regents.sh"
-  @description "Chainagent: sign in, manage your account and read the developer documentation."
+  @description "Chains of cause and effect, built from dated, sourced evidence: read the public ones, or start your own."
 
   # The browser-tab title and search description of every page. A title names
   # the page alone; `metadata/3` adds the site name once.

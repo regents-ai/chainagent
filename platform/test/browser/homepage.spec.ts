@@ -1,236 +1,150 @@
 import type {Page} from "@playwright/test"
 import {expect, test} from "./support/test"
+import {signedIn, watch} from "./support/person"
 
-// The homepage, as regents.sh's: the datascape fills the window, with one glass panel
-// over it that holds the header, the name and its line, the actions, the product tabs
-// and the document links, and the copyright at the window's bottom right.
-const waitForHomepage = async (page: Page) => {
-  await expect(page.locator("#public-home")).toBeVisible()
-  // The suite's browser draws no picture, so the panel stands open once the page knows that.
-  await expect(page.locator("#home-glass")).toHaveCSS("opacity", "1")
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    await Promise.all([...document.images].filter(image => !image.complete).map(image => image.decode()))
-  })
-}
+// The home page (HomeLive): the site's line and its ways on (New, Explore, the agent
+// guide), then the newest public chain whole, its claim, its Spine and a still picture
+// of its Graph, then the next newest as tiles, and the shared footer. The walk's
+// database holds the friend's public chains (sign_in.exs), so a chain always shows;
+// the page without one is checked in home_live_test.exs. These checks see it at
+// desktop and phone width, signed in and out, in either theme; press a node in the
+// picture and land on the chain's page with that node open; and, without WebGPU, see
+// the Spine alone.
+test.use({launchOptions: {args: ["--enable-unsafe-webgpu", "--enable-gpu"]}})
 
-const assertNoOverflow = async (page: Page) => {
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-  ).toBe(0)
-}
-
+const graph = (page: Page) => page.locator("#home-graph")
 const boxOf = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate(element => element.getBoundingClientRect().toJSON() as DOMRect)
 
-// The four product sites, in the order the panel's tabs list them before Protocol.
-const products = [
-  {name: "Autolaunch", site: "https://autolaunch.sh"},
-  {name: "Techtree", site: "https://techtree.sh"},
-  {name: "Patchbay", site: "https://patchbay.help"},
-  {name: "Keyfleet", site: "https://keyfleet.ai"},
-]
+// How light the page's ground is, from 0 to 1, whatever colour form the page names it in.
+const lightness = (page: Page) =>
+  page.evaluate(() => {
+    const colour = [document.body, document.documentElement]
+      .map(element => getComputedStyle(element).backgroundColor)
+      .find(colour => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(colour))!
+    const paint = document.createElement("canvas").getContext("2d")!
+    paint.fillStyle = colour
+    paint.fillRect(0, 0, 1, 1)
+    const [r, g, b] = paint.getImageData(0, 0, 1, 1).data
+    return (r! + g! + b!) / 765
+  })
 
-test("the homepage is server-readable: name, line, actions and products", async ({browser}) => {
+async function open(page: Page) {
+  await page.goto("/")
+  await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+}
+
+// The page reads from the top down, one part under the next, each inside the screen,
+// with the Spine beside the picture where there is room for both.
+async function inOrder(page: Page) {
+  const width = page.viewportSize()!.width
+  const parts = ["#home-title", ".home-hero__actions", "#home-chain-claim", "#home-spine", "#home-recent", ".regent-footer"]
+  const boxes = await Promise.all(parts.map(selector => boxOf(page, selector)))
+  for (const [index, box] of boxes.entries()) {
+    expect(box.left, `${parts[index]} inside the screen`).toBeGreaterThanOrEqual(0)
+    expect(box.right, `${parts[index]} inside the screen`).toBeLessThanOrEqual(width)
+    if (index > 0) expect(box.top, `${parts[index]} under ${parts[index - 1]}`).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom - 1)
+  }
+  const [spine, picture] = [boxes[3]!, await boxOf(page, "#home-graph")]
+  if (width >= 1024) expect(picture.left, "the picture beside the Spine").toBeGreaterThanOrEqual(spine.right)
+  else expect(picture.top, "the picture under the Spine").toBeGreaterThanOrEqual(spine.bottom)
+}
+
+test("without scripts the page is whole: the line, its ways on, a chain and the tiles", async ({browser}) => {
   const context = await browser.newContext({javaScriptEnabled: false})
   const page = await context.newPage()
   await page.goto("/")
 
-  const glass = page.locator("#home-glass")
-  await expect(page.getByRole("heading", {level: 1})).toHaveText("Chainagent")
-  await expect(glass.locator(".rl-statement__line")).toHaveText(
-    "We build tools for people and their agents. REGENT stakers share in the revenue.",
-  )
-  await expect(glass.getByRole("link", {name: "Enter App"})).toHaveAttribute("href", "/app")
-  await expect(glass.getByRole("button", {name: "WebMCP Tools"}).first()).toBeVisible()
-  await expect(glass.getByRole("link", {name: "Connect your agent from the command line"})).toHaveAttribute(
-    "href",
-    "/agents",
-  )
+  await expect(page.getByRole("heading", {level: 1})).toHaveText("Cause and effect, built from sources")
+  const hero = page.locator(".home-hero")
+  await expect(hero.getByRole("link", {name: "New"})).toHaveAttribute("href", "/app/chains")
+  await expect(hero.getByRole("link", {name: "Explore"})).toHaveAttribute("href", "/explore")
+  await expect(hero.getByRole("link", {name: "Agent guide"})).toHaveAttribute("href", "/agents")
 
-  const tabs = glass.getByRole("navigation", {name: "Products"}).getByRole("link")
-  await expect(tabs).toHaveCount(5)
-  for (const [index, {name, site}] of products.entries()) {
-    await expect(tabs.nth(index)).toHaveText(`${name}, opens in a new tab`)
-    await expect(tabs.nth(index)).toHaveAttribute("href", site)
-    await expect(tabs.nth(index)).toHaveAttribute("target", "_blank")
-  }
-  await expect(tabs.nth(4)).toHaveText("Protocol")
-  await expect(tabs.nth(4)).toHaveAttribute("href", "https://regents.sh/stake")
+  const claim = page.locator("#home-chain-claim a")
+  const chain = await claim.getAttribute("href")
+  expect(chain).toMatch(/^\/chains\/[0-9a-f-]{36}$/)
+  const spine = page.locator("#home-spine li a")
+  expect(await spine.count()).toBeGreaterThan(0)
+  for (const href of await spine.evaluateAll(links => links.map(link => link.getAttribute("href"))))
+    expect(href).toMatch(new RegExp(`^${chain}\\?node=[0-9a-f-]{36}$`))
+  await expect(page.locator("#home-recent a.chain-tile__claim").first()).toHaveAttribute("href", /^\/chains\/[0-9a-f-]{36}$/)
+  await expect(page.locator("#home-empty")).toHaveCount(0)
 
-  await expect(glass.getByRole("heading", {level: 2, name: "Products"})).toBeVisible()
-  // The copyright stands outside the panel, at the window's bottom right.
-  await expect(page.locator("#public-home > .home__copyright")).toHaveText("© 2026 Regents Labs")
-  // Without scripts the picture is the server's still one, behind the panel.
-  await expect(page.locator(".home__still")).toBeVisible()
-  await expect(page.locator("#home-canvas")).toBeHidden()
-
+  await expect(page.locator(".regent-footer")).toContainText("© 2026 Regents Labs")
   await context.close()
 })
 
-// With less motion asked for, the picture stays the server's still one and the panel
-// stands open at its full size from the start.
-test("with less motion the still picture stays and the panel is open", async ({browser}) => {
-  const context = await browser.newContext({reducedMotion: "reduce"})
-  const page = await context.newPage()
-  await page.goto("/")
-  await waitForHomepage(page)
-  await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
-  await expect(page.locator(".home__still")).toBeVisible()
-  await expect(page.locator("#public-home")).not.toHaveAttribute("data-datascape-ready", "true")
-  const glass = page.locator("#home-glass")
-  await expect(glass).toHaveCSS("opacity", "1")
-  await expect(glass).toHaveCSS("transform", "none")
-  await expect(glass).toHaveCSS("pointer-events", "auto")
-  await context.close()
-})
+for (const [who, use] of [["a visitor", {}], ["a signed-in person", signedIn]] as const) {
+  test.describe(who, () => {
+    test.use(use)
 
-// A page whose script never arrives keeps the panel out of sight for four seconds, like a
-// page still starting, then brings it in by itself, so its links are never lost.
-test("the panel comes in by itself when the page's script never arrives", async ({page}) => {
-  await page.route("**/assets/js/app.js*", route => route.abort())
-  await page.goto("/")
-  const glass = page.locator("#home-glass")
-  await expect(glass).toHaveCSS("opacity", "0")
-  await expect(glass).toHaveCSS("pointer-events", "none")
-  await expect(glass).toHaveCSS("opacity", "1", {timeout: 6000})
-  await expect(glass).toHaveCSS("transform", "none")
-  await expect(glass).toHaveCSS("pointer-events", "auto")
-  await expect(page.locator("#public-home")).not.toHaveAttribute("data-datascape-glass-state")
-})
-
-// The panel stands in the middle of the window and holds the whole page: its header, the
-// name and actions, the product tabs, then the document links, each inside its edges at
-// every width. A panel taller than the window scrolls the page while the picture stays
-// put, and its foot ends above the copyright at the window's bottom right.
-for (const viewport of [
-  {name: "320", width: 320, height: 568},
-  {name: "390", width: 390, height: 844},
-  {name: "768", width: 768, height: 1024},
-  {name: "1440", width: 1440, height: 900},
-]) {
-  test(`the panel holds the page at ${viewport.name} wide`, async ({page}) => {
-    await page.setViewportSize({width: viewport.width, height: viewport.height})
-    await page.goto("/")
-    await waitForHomepage(page)
-    await assertNoOverflow(page)
-
-    const glass = await boxOf(page, "#home-glass")
-    expect(Math.abs(glass.left - (viewport.width - glass.right)), "centred across").toBeLessThan(2)
-    expect(glass.width).toBeLessThanOrEqual(Math.min(704, viewport.width - 32) + 1)
-    // A page that fits the window holds the panel in its middle; a taller one scrolls.
-    const fits = await page.evaluate(() => document.scrollingElement!.scrollHeight <= innerHeight)
-    if (fits) {
-      expect(Math.abs(glass.top - (viewport.height - glass.bottom)), "centred down").toBeLessThan(2)
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`the page reads in order and draws its picture, ${colorScheme}`, async ({page}) => {
+        await page.emulateMedia({colorScheme})
+        const problems = watch(page)
+        await open(page)
+        // The page follows the device's theme, as every other page does.
+        const ground = await lightness(page)
+        expect(colorScheme === "light" ? ground > 0.5 : ground < 0.5, `the ground's lightness, ${ground}`).toBe(true)
+        await graph(page).scrollIntoViewIfNeeded()
+        await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "true")
+        await inOrder(page)
+        await problems.expect()
+      })
     }
-
-    const parts = await Promise.all(
-      [".rl-header", "#home-title", ".rl-hero-actions", "#home-products-title", ".rl-product-tabs"].map(selector =>
-        boxOf(page, selector),
-      ),
-    )
-    for (const [index, box] of parts.entries()) {
-      expect(box.left, `part ${index} inside the panel`).toBeGreaterThanOrEqual(glass.left)
-      expect(box.right, `part ${index} inside the panel`).toBeLessThanOrEqual(glass.right)
-      if (index > 0) expect(box.top, `part ${index} in order`).toBeGreaterThanOrEqual(parts[index - 1]!.top)
-    }
-    for (const selector of [".rl-product-tab", ".rl-header-links > *"]) {
-      const boxes = await page.locator(selector).evaluateAll(elements =>
-        elements.map(element => element.getBoundingClientRect().toJSON() as DOMRect),
-      )
-      expect(boxes.length, `${selector} shown`).toBeGreaterThan(0)
-      expect(
-        boxes.every(box => box.left >= glass.left - 0.5 && box.right <= glass.right + 0.5),
-        `${selector} inside the panel`,
-      ).toBe(true)
-    }
-
-    // The whole panel can be scrolled into view, and the picture stays put behind it.
-    await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight))
-    const scrolled = await boxOf(page, "#home-glass")
-    expect(scrolled.bottom, "the panel's foot is reachable").toBeLessThanOrEqual(viewport.height + 1)
-    const copyright = await boxOf(page, ".home__copyright")
-    expect(copyright.bottom, "the copyright inside the window").toBeLessThanOrEqual(viewport.height)
-    expect(copyright.right, "the copyright inside the window").toBeLessThanOrEqual(viewport.width)
-    if (!fits) {
-      const foot = await boxOf(page, ".home__foot")
-      expect(foot.bottom, "the panel's foot ends above the copyright").toBeLessThanOrEqual(copyright.top)
-    }
-    const still = await boxOf(page, ".home__still")
-    expect(still.top).toBe(0)
-    expect(still.height).toBe(viewport.height)
   })
 }
 
-// The picture behind the panel is drawn by the browser: hidden from assistive technology
-// and behind the panel, so the heading and every action stay on top and reachable whether
-// headless Chromium brings a GPU or not, and with less motion asked for.
-test("the picture behind the panel never blocks the action", async ({page}) => {
-  for (const viewport of [{width: 1280, height: 800}, {width: 390, height: 844}]) {
-    await page.setViewportSize(viewport)
-    await page.goto("/")
-    await expect(page.locator(".home__still")).toHaveAttribute("aria-hidden", "true")
-    await expect(page.locator("#home-canvas")).toHaveAttribute("aria-hidden", "true")
-    for (const reducedMotion of ["no-preference", "reduce"] as const) {
-      await page.emulateMedia({reducedMotion})
-      await expect(page.locator("#home-title")).toBeVisible()
-      // The panel is up once the page knows this browser draws no picture.
-      await expect(page.locator("#home-glass")).toHaveCSS("opacity", "1")
-      const action = page.locator(".rl-hero-actions a").first()
-      await action.scrollIntoViewIfNeeded()
-      // The panel, not the picture, is what a press at the action lands on.
-      expect(
-        await action.evaluate(element => {
-          const box = element.getBoundingClientRect()
-          return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
-        }),
-      ).toBe(true)
-      await page.locator("#home-content .rl-hero-secondary").click({trial: true})
-      await page.locator("#home-nav-techtree").click({trial: true})
-    }
-    await page.emulateMedia({reducedMotion: "no-preference"})
-  }
+test("a node pressed in the picture opens on the chain's page", async ({page, hasTouch}) => {
+  const problems = watch(page)
+  await open(page)
+  const chain = await page.locator("#home-chain-claim a").getAttribute("href")
+  await graph(page).scrollIntoViewIfNeeded()
+  await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "true")
+
+  // The Spine's first node: its link on in time falls to the right, so its name sits
+  // above it, and the node stands just left of the name, level with its foot.
+  const name = (await page.locator("#home-spine li a").first().textContent())!.trim()
+  const label = graph(page).locator("[data-graph-node]", {has: page.locator(".chain-graph__name", {hasText: name})}).first()
+  await expect(label).toBeVisible()
+  const box = (await label.boundingBox())!
+  const [x, y] = [box.x - 12, box.y + box.height - 4]
+  await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+
+  await expect(page).toHaveURL(new RegExp(`${chain}\\?node=[0-9a-f-]{36}$`))
+  await expect(page.locator("#chain-inspector-title")).toHaveText(name)
+  await problems.expect()
 })
 
-// The ring round Enter App never paints the button's own fill, at rest or on hover, so
-// no part of it melts into the button (the home is dark, where the button is Platinum).
-test("the ring round Enter App never takes the button's own colour", async ({page}) => {
-  await page.goto("/")
-  await waitForHomepage(page)
-  const cta = page.locator(".rl-hero-cta")
-  const colours = () =>
-    cta.evaluate(element => ({
-      fill: getComputedStyle(element, "::before").backgroundColor,
-      ring: getComputedStyle(element, "::after").backgroundImage,
-    }))
-  for (const state of ["rest", "hover"]) {
-    if (state === "hover") await cta.hover()
-    const {fill, ring} = await colours()
-    expect(ring, state).toContain("linear-gradient")
-    expect(ring, state).not.toContain(fill)
-  }
+test("the page scrolls past the picture", async ({page, hasTouch}) => {
+  test.skip(!hasTouch, "a finger on the picture")
+  await open(page)
+  await graph(page).scrollIntoViewIfNeeded()
+  await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "true")
+  await expect(graph(page).locator("canvas")).toHaveCSS("touch-action", "auto")
 })
 
-// Under the buttons, one line sends a person whose agent works from the command line
-// to the steps for connecting it.
-test("the panel points agents to the command line", async ({page}) => {
-  await page.goto("/")
-  await waitForHomepage(page)
-  await assertNoOverflow(page)
+test("without WebGPU the Spine stands alone", async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", {get: () => undefined}))
+  const problems = watch(page)
+  await open(page)
+  // Brought to the screen, where the picture would start, without waiting for it to show.
+  await graph(page).evaluate(element => element.scrollIntoView({block: "center"}))
+  await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "false")
+  await expect(graph(page)).toBeHidden()
+  await expect(page.locator("#home-spine")).toBeVisible()
+  await problems.expect()
+})
 
-  const link = page.locator("#home-content").getByRole("link", {name: "Connect your agent from the command line"})
-  await link.scrollIntoViewIfNeeded()
-  await expect(link).toBeInViewport()
-  const [line, actions, tabs] = await Promise.all(
-    [link, page.locator(".rl-hero-actions"), page.locator(".rl-product-tabs")].map(locator =>
-      locator.evaluate(element => element.getBoundingClientRect().toJSON()),
-    ),
-  )
-  expect(line.top, "the line sits under the buttons").toBeGreaterThanOrEqual(actions.bottom)
-  expect(line.bottom, "and above the product tabs").toBeLessThanOrEqual(tabs.top)
-  expect(line.height, "a full tap target").toBeGreaterThanOrEqual(44)
-
-  await link.click()
-  await expect(page).toHaveURL(/\/agents$/)
-  await expect(page.getByRole("heading", {name: "Agents", level: 1})).toBeVisible()
+// The count of tools agents see, in the bar, opens their list.
+test("the bar holds the name and the tools agents see", async ({page, hasTouch}) => {
+  await open(page)
+  const [brand, button] = await Promise.all([boxOf(page, "#home-brand"), boxOf(page, "#home-agent-tools-button")])
+  expect(Math.abs(brand.top + brand.height / 2 - (button.top + button.height / 2)), "level").toBeLessThan(2)
+  expect(button.right).toBeLessThanOrEqual(page.viewportSize()!.width)
+  expect(button.height, "a full tap target").toBeGreaterThanOrEqual(44)
+  const press = page.locator("#home-agent-tools-button")
+  await (hasTouch ? press.tap() : press.click())
+  await expect(page.getByRole("dialog", {name: /^Agents see \d+ WebMCP Tools$/})).toBeVisible()
 })

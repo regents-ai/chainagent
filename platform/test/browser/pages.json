@@ -1,6 +1,6 @@
 {
   "pages": [
-    {"route": "/", "purpose": "Say what the site is and send a visitor or their agent on.", "check": "#home-title"},
+    {"route": "/", "purpose": "Show what a chain is by showing the newest public one, and send a visitor to Explore or to start their own.", "check": "#home-title"},
     {"route": "/too-many-pages", "purpose": "Tell a person they have too many pages open from one connection.", "check": "main h1", "status": 429},
     {"route": "/privacy", "purpose": "Read the privacy policy.", "check": "main h1"},
     {"route": "/terms", "purpose": "Read the terms of use.", "check": "main h1"},

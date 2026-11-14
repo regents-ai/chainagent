@@ -2,7 +2,7 @@ import {expect, onThisMachine, test} from "./support/test"
 import {signedIn, watch} from "./support/person"
 
 // The walk's person starts a chain, adds two dated pieces of evidence and a point,
-// links them (a backward "led to" is refused beside the form), refers to the
+// each from the one adding form chosen above it, links them (a backward "led to" is refused beside the form), refers to the
 // friend's public chain (sign_in.exs), and publishes it once the point is held up.
 // A signed-out visitor then reads it as a dated timeline, opens a node in the
 // inspector, and opens the chain it refers to in place.
@@ -29,6 +29,13 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   const chain = new URL(page.url()).pathname.replace(/\/edit$/, "").replace("/app", "")
 
   const timeline = page.locator("#chain-edit-planes")
+  // One adding form shows at a time, chosen above it; Evidence first.
+  const adding = async (kind: "Evidence" | "Point" | "Link" | "Chain") => {
+    await press(page.locator("#chain-add-kind label", {hasText: kind}))
+    await expect(page.locator(`#chain-add-kind input[value="${kind.toLowerCase()}"]`)).toBeChecked()
+  }
+  await expect(page.locator("#evidence-form")).toBeVisible()
+  await expect(page.locator("#point-form")).toBeHidden()
   for (const [title, on] of [["Storm warning", "2026-03-01"], ["Harbour shut", "2026-03-04"]]) {
     await page.locator("#evidence-title").fill(title)
     await page.locator("#evidence-url").fill(`https://news.example.com/${info.project.name}-${on}`)
@@ -38,6 +45,11 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
     await expect(page.locator("#evidence-title")).toHaveValue("")
   }
 
+  // The forms share one place: the choice never moves what is under them.
+  const under = (await page.locator("#chain-add").boundingBox())!
+  await adding("Point")
+  await expect(page.locator("#evidence-form")).toBeHidden()
+  expect((await page.locator("#chain-add").boundingBox())!.height).toBe(under.height)
   await page.locator("#point-title").fill("Shelves emptied")
   await page.locator("#point-date").fill("2026-03-09")
   await press(page.locator("#point-actions button[type=submit]"))
@@ -51,6 +63,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   }
 
   // A cause can't come after its effect: refused beside the form, and nothing added.
+  await adding("Link")
   await link("4 Mar 2026 · Harbour shut", "Led to", "1 Mar 2026 · Storm warning")
   await expect(page.locator("#link-said p")).toBeVisible()
   await expect(timeline.locator("li.chain-link")).toHaveCount(0)
@@ -59,6 +72,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await expect(page.locator("#link-said p")).toHaveCount(0)
   await expect(timeline.locator("li.chain-link[id]")).toHaveCount(1)
 
+  await adding("Chain")
   await page.locator("#reference-address").fill(`${baseURL}${referenced}`)
   await press(page.locator("#reference-actions button[type=submit]"))
   await expect(timeline.locator(".chain-reference__claim", {hasText: "The drought raised grain prices."})).toBeVisible()
@@ -68,6 +82,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await expect(page.locator("#chain-publish-said p")).toBeVisible()
   await expect(page.locator("#chain-visibility-state")).toHaveText("Private")
 
+  await adding("Link")
   await link("4 Mar 2026 · Harbour shut", "Supports", "9 Mar 2026 · Shelves emptied")
   await expect(timeline.locator("li.chain-link[id]")).toHaveCount(2)
   await press(page.locator("#chain-publish"))

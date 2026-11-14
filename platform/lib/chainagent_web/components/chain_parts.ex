@@ -1,8 +1,8 @@
 defmodule ChainagentWeb.Components.ChainParts do
   @moduledoc """
   The pieces every chain page draws (`Chainagent.Research`): a chain as one tile,
-  the Far view of `docs/product.md`, and its Timeline, the dated planes in date
-  order with the undated nodes last.
+  the Far view of `docs/product.md`, its Timeline, the dated planes in date order
+  with the undated nodes last, and what its Graph draws and the words over it.
 
   The Timeline draws a chain as the site holds it now, or as one of its revisions
   recorded it (`from_revision/2`), the same way. Each node and each link sits at
@@ -13,6 +13,7 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   alias Chainagent.Research.Graph
   alias ChainagentWeb.Components.Shell
+  alias Phoenix.LiveView.JS
   alias Regent.Primitives
 
   @kinds %{evidence: "Evidence", point: "Point", chain: "Chain"}
@@ -309,6 +310,107 @@ defmodule ChainagentWeb.Components.ChainParts do
       spine: Graph.spine_in_order(Enum.flat_map(planes, & &1.node_ids), links)
     }
   end
+
+  attr :group, :string, default: nil, doc: "the chain node a chain open in place is drawn in"
+  attr :planes, :list, required: true
+  attr :nodes, :map, required: true
+  attr :selected, :string, default: nil
+  attr :opened, :map, default: %{}
+
+  attr :myself, :any,
+    default: nil,
+    doc: "the chain page that opens and closes chain nodes in place; nil for none"
+
+  @doc """
+  A chain's words in its Graph: each plane's day and each node's name, keyed as the
+  ChainGraph hook keys them. On a chain's page a chain node of the reader's own
+  chain carries its Open or Close beside its name, the same press as in the
+  Timeline; a mouse reaches it, and the keyboard has the Timeline's.
+  """
+  def graph_words(assigns) do
+    ~H"""
+    <span
+      :for={plane <- @planes}
+      id={"chain-graph-plane-#{graph_key(@group, plane_key(plane.on))}"}
+      class="chain-graph__plane"
+      data-graph-plane={graph_key(@group, plane_key(plane.on))}
+      phx-mounted={JS.ignore_attributes(["style"])}
+    >
+      {plane_name(plane.on)}
+    </span>
+    <span
+      :for={node <- in_order(@planes, @nodes)}
+      id={"chain-graph-node-#{graph_key(@group, node.id)}"}
+      class="chain-graph__label"
+      data-graph-node={graph_key(@group, node.id)}
+      data-selected={to_string(node.id == @selected)}
+      phx-mounted={JS.ignore_attributes(["style"])}
+    >
+      <span class="chain-graph__name">{label(node)}</span>
+      <span :if={@opened[node.id] == :unavailable} class="chain-graph__note">Not available</span>
+      <button
+        :if={
+          @myself && node.kind == :chain && node.referenced_chain && @opened[node.id] != :unavailable
+        }
+        type="button"
+        class="chain-graph__open"
+        tabindex="-1"
+        phx-click={if @opened[node.id], do: "close", else: "open"}
+        phx-value-node={node.id}
+        phx-target={@myself}
+      >
+        {if @opened[node.id], do: "Close", else: "Open"}
+      </button>
+    </span>
+    """
+  end
+
+  @doc """
+  A chain's structure as its Graph draws it (`assets/js/chain_graph/layout.ts`):
+  its nodes in the order its planes list them, its links and its spine, and each
+  chain open in place (`opened`, by chain node id) the same way. No words.
+  """
+  def graph_data(chain, nodes, opened) do
+    Jason.encode!(%{
+      nodes: Enum.map(in_order(chain.planes, nodes), &graph_node(&1, opened[&1.id])),
+      links: Enum.map(chain.links, &graph_link/1),
+      spine: chain.spine,
+      opened: Map.new(for {id, {:ok, shape}} <- opened, do: {id, graph_shape(shape)})
+    })
+  end
+
+  defp graph_shape(shape) do
+    %{
+      nodes: Enum.map(in_order(shape.planes, shape.nodes), &graph_node(&1, nil)),
+      links: Enum.map(shape.links, &graph_link/1),
+      spine: shape.spine
+    }
+  end
+
+  defp graph_node(node, opened) do
+    base = %{id: node.id, kind: node.kind, on: node.event_on && Date.to_iso8601(node.event_on)}
+
+    if node.kind == :chain,
+      do: Map.put(base, :reference, reference_state(node, opened)),
+      else: base
+  end
+
+  # Whether a chain node's tile is shut, open in place, or not available to the reader.
+  defp reference_state(%{referenced_chain: nil}, _opened), do: "gone"
+  defp reference_state(_node, :unavailable), do: "gone"
+  defp reference_state(_node, {:ok, _shape}), do: "open"
+  defp reference_state(_node, nil), do: "closed"
+
+  defp graph_link(link),
+    do: %{id: link.id, from: link.from_node_id, to: link.to_node_id, relation: link.relation}
+
+  defp in_order(planes, nodes), do: for(plane <- planes, id <- plane.node_ids, do: nodes[id])
+
+  defp plane_key(nil), do: "undated"
+  defp plane_key(day), do: Date.to_iso8601(day)
+
+  defp graph_key(nil, key), do: key
+  defp graph_key(group, key), do: "#{group}/#{key}"
 
   @doc "The sources a revision cites, by id, for `Chainagent.Research.list_sources/1`."
   def cited_sources(%{"citations" => citations}),

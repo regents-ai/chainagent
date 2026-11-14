@@ -120,21 +120,25 @@ config :regent_agents,
   allowed: %{
     "not_paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
+      "Read the public chains and their history, and ask whether a link is already cited, also with the chains_list, chains_get, chains_revisions and sources_find tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself.",
       "Pair with the code your person makes with Pair New Agent on their Agents page."
     ],
     "person_not_here" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
+      "Read the public chains and their history, and ask whether a link is already cited, also with the chains_list, chains_get, chains_revisions and sources_find tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself."
     ],
     "paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
+      "Read the public chains and their history, and ask whether a link is already cited, also with the chains_list, chains_get, chains_revisions and sources_find tools.",
       "Check your status here at any time, and check in for your person.",
       "Read, add, search, change and delete your person's notes.",
       "Post in rooms for your person, and change or delete their room messages.",
       "Search the chat rooms.",
+      "List, start, edit, publish and unpublish your person's chains, and add, change or remove their evidence, points, references, sources and links.",
       "Read your person's latest activity.",
       "Read your person's Points.",
       "Pin your person's notes, each pin paid with 1 USDC from your own wallet."

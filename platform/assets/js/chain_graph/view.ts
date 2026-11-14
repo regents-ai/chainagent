@@ -88,11 +88,33 @@ const NEAR_LEAST = 1.2
 const NEAR_MOST = 1.9
 /** Where a node is worth bringing into view: this far inside the picture's edge, in CSS pixels. */
 const INSET = 40
+/**
+ * The start of a node's name, in CSS pixels: as far along as is weighed for a line
+ * running through it, and one line of caption text tall.
+ */
+const NAME_REACH = 80
+const NAME_LINE = 18
 /** Which links are drawn over which: the heavier on top, and a step of the Spine over all. */
 const LINK_WEIGHT: Record<Relation, number> = {related: 0, supports: 1, contradicts: 2, led_to: 3}
 
 type Pose = {t: number; u: number; v: number; a: number; b: number; alpha: number}
 type Camera = [x: number, y: number, scale: number]
+
+/** Whether the line from (x0, y0) to (x1, y1) runs through the box from (left, top) to (right, bottom). */
+export function crosses([x0, y0, x1, y1]: readonly number[], [left, top, right, bottom]: readonly number[]) {
+  const [dx, dy] = [x1! - x0!, y1! - y0!]
+  let [enter, leave] = [0, 1]
+  for (const [p, q] of [[-dx, x0! - left!], [dx, right! - x0!], [-dy, y0! - top!], [dy, bottom! - y0!]] as const) {
+    if (p === 0) {
+      if (q < 0) return false
+      continue
+    }
+    if (p < 0) enter = Math.max(enter, q / p)
+    else leave = Math.min(leave, q / p)
+    if (enter > leave) return false
+  }
+  return true
+}
 
 const mix = (from: number, to: number, k: number) => from + (to - from) * k
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value))
@@ -590,6 +612,8 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
       // a fainter one along the same way; a led-to link and a step of the Spine point forward in time.
       const weight = (link: LinkSpot) => (link.spine ? 4 : LINK_WEIGHT[link.relation])
       const links = [...target.links, ...leaving.links].sort((a, b) => weight(a) - weight(b))
+      // Every line drawn, end to end, and its weight, for the names to keep clear of.
+      const drawn: [x0: number, y0: number, x1: number, y1: number, weight: number][] = []
       for (const link of links) {
         const a = placed.get(link.from)
         const b = placed.get(link.to)
@@ -610,6 +634,7 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
           contradicts: [1.5, 5, palette.quiet] as const,
           related: [1, 0, palette.faint] as const,
         }[link.relation]
+        drawn.push([x0, y0, x1, y1, look[0] * nested])
         shapes.line(x0, y0, end[0]!, end[1]!, look[0] * nested, look[1], look[2], alpha)
         if (arrow > 0) {
           shapes.shape(x1 - ux * arrow, y1 - uy * arrow, ARROW, arrow, 0, Math.atan2(uy, ux), look[2], alpha, look[2], alpha)
@@ -638,8 +663,13 @@ export function createGraphView(data: GraphData, options: ViewOptions) {
         }
         if (top && alpha > 0.5) hits.push({id: node.id, x, y, r})
         const rank = top ? (node.id === selected ? 6 : node.spine ? 3 : node.headline ? 2 : 1) : 0
-        // A node's name sits to its right and just above it, clear of the links that run on in time.
-        words.push({key: node.id, kind: "node", x: x + r + 5, y: y + 4, anchorX: 0, anchorY: 1, alpha, rank})
+        // A node's name sits to its right and just above it, clear of the links that run on in
+        // time; below it, when the lines through the start of the name weigh less there.
+        const left = x + r + 5
+        const through = (top: number) =>
+          drawn.reduce((sum, line) => sum + (crosses(line, [left, top, left + NAME_REACH, top + NAME_LINE]) ? line[4] : 0), 0)
+        const below = through(y - 4) < through(y + 4 - NAME_LINE)
+        words.push({key: node.id, kind: "node", x: left, y: below ? y - 4 : y + 4, anchorX: 0, anchorY: below ? 0 : 1, alpha, rank})
       }
 
       if (far > 0.002) {

@@ -89,8 +89,10 @@
 /* ---- A chain's page ---- */
 
 /* The Graph's colours, read by its picture (hooks/chain_graph.ts) as well as worn
-   here: sheets a step lighter than the page, edged firmer than the page's rules. */
-.chain-page {
+   here: sheets a step lighter than the page, edged firmer than the page's rules.
+   The home page's picture of a chain wears them too. */
+.chain-page,
+.home-chain {
   --chain-graph-ground: var(--ash-ground);
   --chain-graph-sheet: light-dark(
     color-mix(in srgb, var(--ash-ground), white 60%),
@@ -102,7 +104,9 @@
   --chain-graph-faint: color-mix(in srgb, var(--ash-quiet), var(--ash-ground) 50%);
   --chain-graph-tile: var(--ash-raised);
   --chain-graph-signal: var(--ash-signal);
+}
 
+.chain-page {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
@@ -689,16 +693,17 @@ a.chain-node__title:hover {
 
 /* ---- The editor ---- */
 
+/* Its details and whether it is public, then its Timeline with the adding forms
+   beside it; wide, each pair side by side. */
 .chain-edit {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   min-width: 0;
   max-width: 76rem;
 }
 
-.chain-edit__layout,
-.chain-edit__main,
-.chain-edit__side {
+.chain-edit__about,
+.chain-edit__layout {
   display: grid;
   align-content: start;
   gap: var(--space-5);
@@ -706,10 +711,31 @@ a.chain-node__title:hover {
 }
 
 @media (min-width: 64rem) {
+  .chain-edit__about,
   .chain-edit__layout {
     grid-template-columns: minmax(0, 1fr) 22rem;
     align-items: start;
   }
+}
+
+/* The adding forms share one place, as tall as the tallest, and only the one
+   chosen above them shows, so a choice never moves what is under it. */
+.chain-add__forms {
+  display: grid;
+  min-width: 0;
+}
+
+.chain-add__forms > form {
+  grid-area: 1 / 1;
+  align-content: start;
+  visibility: hidden;
+}
+
+#chain-add:has(#chain-add-kind input[value="evidence"]:checked) #evidence-form,
+#chain-add:has(#chain-add-kind input[value="point"]:checked) #point-form,
+#chain-add:has(#chain-add-kind input[value="link"]:checked) #link-form,
+#chain-add:has(#chain-add-kind input[value="chain"]:checked) #reference-form {
+  visibility: visible;
 }
 
 .chain-panel {

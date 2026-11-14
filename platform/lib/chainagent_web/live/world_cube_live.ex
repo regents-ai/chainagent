@@ -1,8 +1,8 @@
 defmodule ChainagentWeb.WorldCubeLive do
   @moduledoc """
   The world cube, shown by itself: the example a site copies when it wants the
-  cube on a page of its own, with the homepage's six worlds. Nothing here reads
-  or changes anything outside the page.
+  cube on a page of its own, with the six worlds of `ChainagentWeb.Worlds`.
+  Nothing here reads or changes anything outside the page.
   """
 
   use ChainagentWeb, :live_view
@@ -14,7 +14,7 @@ defmodule ChainagentWeb.WorldCubeLive do
     {:ok,
      socket
      |> assign(ChainagentWeb.PublicDocuments.page("/animations/cube"))
-     |> assign(worlds: ChainagentWeb.HomeLive.worlds())}
+     |> assign(worlds: ChainagentWeb.Worlds.all())}
   end
 
   @impl true

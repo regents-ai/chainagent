@@ -16,6 +16,10 @@
  * reader who asked for less motion, are simply there. Without WebGPU, or once the
  * device is gone for good, the root says `data-chain-graph-ready="false"` and the
  * page is the Timeline alone (chains.css).
+ *
+ * With `data-href`, the chain's page, it is a still picture of that chain at
+ * Middle (`ChainagentWeb.HomeLive`): nothing moves it, the page scrolls past it,
+ * and pressing a node opens the chain's page with that node open.
  */
 import {createCanvasIsland} from "../canvas_island"
 import type {GraphData, Relation} from "../chain_graph/layout"
@@ -51,11 +55,15 @@ const COLOURS: Record<keyof Palette, string> = {
   signal: "--chain-graph-signal",
 }
 
-type Patch = (href: string, replace: boolean) => void
+type Address = {
+  patch: (href: string, replace: boolean) => void
+  navigate: (href: string) => void
+}
 
-export function createChainGraph(root: HTMLElement, patch: Patch) {
+export function createChainGraph(root: HTMLElement, {patch, navigate}: Address) {
   const canvas = root.querySelector<HTMLCanvasElement>("[data-chain-graph-canvas]")!
-  const zoom = root.querySelector<HTMLFieldSetElement>("#chain-zoom")!
+  const chainPage = root.dataset.href
+  const zoom = chainPage ? null : root.querySelector<HTMLFieldSetElement>("#chain-zoom")!
   const readColour = colourReader()
 
   const parse = () => JSON.parse(root.dataset.graph!) as GraphData
@@ -168,7 +176,7 @@ export function createChainGraph(root: HTMLElement, patch: Patch) {
   // ---- Levels ----
 
   const showLevel = (level: Level) => {
-    const input = zoom.querySelector<HTMLInputElement>(`input[value="${LEVELS[level]}"]`)
+    const input = zoom?.querySelector<HTMLInputElement>(`input[value="${LEVELS[level]}"]`)
     if (input && !input.checked) input.checked = true
   }
 
@@ -320,6 +328,17 @@ export function createChainGraph(root: HTMLElement, patch: Patch) {
     }
   }
 
+  // ---- A still picture of a chain on another page ----
+
+  const onPreviewMove = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") canvas.style.cursor = view.hit(...pointOf(event)) ? "pointer" : ""
+  }
+
+  const onPreviewClick = (event: MouseEvent) => {
+    const node = view.hit(...pointOf(event))
+    if (node) navigate(`${chainPage}?node=${encodeURIComponent(node)}`)
+  }
+
   const onZoom = (event: Event) => {
     const level = LEVELS.indexOf((event.target as HTMLInputElement).value as (typeof LEVELS)[number])
     goTo(level, lastInputByPointer())
@@ -364,14 +383,19 @@ export function createChainGraph(root: HTMLElement, patch: Patch) {
       island.onReady(() => island.renderer()!.show(view, colours, place))
       const events = new AbortController()
       const on = {signal: events.signal}
-      canvas.addEventListener("pointerdown", onPointerDown, on)
-      canvas.addEventListener("pointermove", onPointerMove, on)
-      canvas.addEventListener("pointerup", onPointerUp, on)
-      canvas.addEventListener("pointercancel", onPointerUp, on)
-      canvas.addEventListener("wheel", onWheel, {signal: events.signal, passive: false})
-      canvas.addEventListener("keydown", onKeyDown, on)
-      zoom.addEventListener("change", onZoom, on)
-      window.addEventListener("scroll", onScroll, {signal: events.signal, passive: true})
+      if (zoom) {
+        canvas.addEventListener("pointerdown", onPointerDown, on)
+        canvas.addEventListener("pointermove", onPointerMove, on)
+        canvas.addEventListener("pointerup", onPointerUp, on)
+        canvas.addEventListener("pointercancel", onPointerUp, on)
+        canvas.addEventListener("wheel", onWheel, {signal: events.signal, passive: false})
+        canvas.addEventListener("keydown", onKeyDown, on)
+        zoom.addEventListener("change", onZoom, on)
+        window.addEventListener("scroll", onScroll, {signal: events.signal, passive: true})
+      } else {
+        canvas.addEventListener("pointermove", onPreviewMove, on)
+        canvas.addEventListener("click", onPreviewClick, on)
+      }
       const stopWatchingTheme = watchTheme(() => {
         palette = undefined
         nudge()
@@ -397,13 +421,16 @@ export function createChainGraph(root: HTMLElement, patch: Patch) {
 
 type ChainGraphHook = {
   el: HTMLElement
-  js(): {patch(href: string, opts?: {replace?: boolean}): void}
+  js(): {patch(href: string, opts?: {replace?: boolean}): void; navigate(href: string): void}
   graph?: ReturnType<typeof createChainGraph>
 }
 
 export const ChainGraph = {
   mounted(this: ChainGraphHook) {
-    this.graph = createChainGraph(this.el, (href, replace) => this.js().patch(href, {replace}))
+    this.graph = createChainGraph(this.el, {
+      patch: (href, replace) => this.js().patch(href, {replace}),
+      navigate: href => this.js().navigate(href),
+    })
     this.graph.mount()
   },
   updated(this: ChainGraphHook) {

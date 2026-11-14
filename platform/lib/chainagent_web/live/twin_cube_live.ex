@@ -11,7 +11,7 @@ defmodule ChainagentWeb.TwinCubeLive do
 
   alias Chainagent.SiteTools
   alias ChainagentWeb.Components.{CodeCube, WorldCube}
-  alias ChainagentWeb.{HomeLive, Read}
+  alias ChainagentWeb.{Read, Worlds}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -19,7 +19,7 @@ defmodule ChainagentWeb.TwinCubeLive do
      socket
      |> assign(ChainagentWeb.PublicDocuments.page("/animations/twin-cube"))
      |> assign(
-       worlds: HomeLive.worlds(),
+       worlds: Worlds.all(),
        help: SiteTools.connection_help(),
        open: nil,
        tools: %Read{}

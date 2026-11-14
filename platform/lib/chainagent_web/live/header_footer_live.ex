@@ -10,7 +10,7 @@ defmodule ChainagentWeb.HeaderFooterLive do
   use ChainagentWeb, :live_view
 
   alias ChainagentWeb.Components.Shell
-  alias ChainagentWeb.HomeLive
+  alias ChainagentWeb.Worlds
 
   @impl true
   def mount(_params, _session, socket) do
@@ -74,7 +74,7 @@ defmodule ChainagentWeb.HeaderFooterLive do
 
   defp worlds(:long),
     do:
-      Enum.filter(HomeLive.worlds(), fn world ->
+      Enum.filter(Worlds.all(), fn world ->
         Enum.all?(world.cards, &is_map_key(&1, :title))
       end)
 

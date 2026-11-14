@@ -14,7 +14,7 @@ let deviceLight: boolean
 let deviceListeners: Set<Listener>
 let pageObservers: Set<Listener>
 let metas: {name: string; media: string; content: string}[]
-let location: {pathname: string; protocol: string}
+let location: {protocol: string}
 
 beforeEach(() => {
   cookies = new Map()
@@ -22,7 +22,7 @@ beforeEach(() => {
   deviceLight = false
   deviceListeners = new Set()
   pageObservers = new Set()
-  location = {pathname: "/app", protocol: "http:"}
+  location = {protocol: "http:"}
   metas = [
     {name: "color-scheme", media: "", content: "dark light"},
     {name: "theme-color", media: "(prefers-color-scheme: dark)", content: ""},
@@ -100,14 +100,6 @@ describe("choosing a theme", () => {
     location.protocol = "https:"
     chooseTheme("dark")
     expect(written.at(-1)).toMatch(/; Secure$/)
-  })
-
-  it("leaves the homepage dark whatever was chosen", () => {
-    location.pathname = "/"
-    chooseTheme("light")
-    expect(chosenTheme()).toBe("light")
-    expect(dataset.theme).toBe("dark")
-    expect(dataset.homeThemeLocked).toBe("true")
   })
 })
 

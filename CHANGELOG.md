@@ -10885,3 +10885,38 @@ Tests only; no code changed.
 - Tests: `platform/assets/test/chain_graph_layout.test.ts` (property test over 200
   chains) and `platform/test/browser/chain_graph.spec.ts`. No migration, no pin change,
   no new dependency, no API change.
+
+## 2026-11-14 — The home page shows a chain
+
+- The home page (`/`) is Chainagent's own: the line "Cause and effect, built from
+  sources", then New, Explore and the agent guide, then the newest public chain whole:
+  its claim, its dates, sources and owner, its Spine and a still picture of its Graph at
+  Middle, beside the Spine on a wide screen and under it on a phone. A node pressed in
+  the picture opens the chain's page with that node open; the page scrolls past it;
+  without WebGPU only the Spine shows; on a phone the plane dates stay in the line under
+  the claim. The next three newest follow as tiles. With no public chain the page says
+  so in one line beside New. The shared footer follows, and the page now takes the
+  device's theme, light or dark, like every other page.
+- Gone from the home page: the datascape and its glass panel, the product tabs,
+  Protocol, Enter App and the staking line. The count of tools agents see and its list
+  stay, in the bar. The cube pages' six worlds moved, unchanged, to
+  `ChainagentWeb.Worlds`; the datascape lab page is unchanged.
+- The Graph is one shared part (`ChainagentWeb.Components.ChainParts.graph_data/3` and
+  `graph_words/1`), and its hook draws a still picture when given the chain's address.
+  A node's name moves below the node when the lines through the start of the name
+  weigh less there (`platform/assets/js/chain_graph/view.ts`).
+- The editor (`/app/chains/<id>/edit`): Details and Visibility stand together above;
+  the Timeline beside one adding panel, Add, with a choice of Evidence, Point, Link or
+  Chain above one form at a time. The forms share one place, so a choice never changes
+  the panel's height. What each form does is unchanged.
+- Template words gone from what a visitor sees: the page description, the share
+  picture (`platform/priv/static/images/og-image.png`, drawn again from the shared
+  share-card source with Chainagent's name, address and line), its alternative text,
+  `/llms.txt`'s summary and the About page's opening, audience and Patchbay line.
+- The agent status check's allowed list names the chain tools, and the public
+  changelog has a Chains entry.
+- Tests: `platform/test/chainagent_web/home_live_test.exs`,
+  `platform/test/browser/homepage.spec.ts` (both widths, signed in and out, light and
+  dark), `platform/test/browser/chains.spec.ts` (the adding choice) and
+  `platform/assets/test/chain_graph_names.test.ts`. No migration, no pin change, no new
+  dependency, no API change.

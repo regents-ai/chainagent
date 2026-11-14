@@ -1,68 +1,89 @@
 defmodule ChainagentWeb.HomeLiveTest do
-  # The homepage tracks regents.sh's: the datascape behind one glass panel. How the
-  # panel sits over the picture is checked in the browser
-  # (test/browser/homepage.spec.ts). Here: what the server renders, and that an
-  # agent reading the page's Markdown reads it in the order a visitor does.
-  use ExUnit.Case, async: true
+  # The home page (`ChainagentWeb.HomeLive`): the newest public chain stands whole,
+  # its claim, Spine and the words of its Graph, and the next newest follow as
+  # tiles; with no public chain, one line and New. A private chain never shows. How
+  # the page sits at each width and theme, and the picture itself, are checked in
+  # the browser (test/browser/homepage.spec.ts).
+  use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  import Plug.Conn, only: [put_req_header: 3]
 
+  alias Chainagent.ResearchFixtures
   alias ChainagentWeb.HomeLive
 
   @endpoint ChainagentWeb.Endpoint
 
-  @line "We build tools for people and their agents. REGENT stakers share in the revenue."
+  @line "Cause and effect, built from sources"
 
   setup do
-    %{html: build_conn() |> get("/") |> html_response(200)}
+    owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Chainagent.Repo, shared: true)
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
   end
 
-  test "the product tabs open their sites; Protocol opens staking; Enter App opens the app", %{
-    html: html
-  } do
-    assert attribute(html, "#home-glass nav.home__foot a", "href") ==
-             ~w(https://autolaunch.sh https://techtree.sh https://patchbay.help https://keyfleet.ai https://regents.sh/stake)
+  test "with no public chain the page says so in one line and offers New" do
+    {person, _account} = ResearchFixtures.person()
+    private = ResearchFixtures.chain!(person, %{claim: "Kept to myself."})
 
-    assert attribute(html, "#home-content a.rl-hero-cta", "href") == ["/app"]
+    {:ok, view, html} = live(visitor(), "/")
+
+    assert has_element?(view, "#home-empty", "Public chains show here once someone publishes one.")
+    assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New")
+    refute has_element?(view, "#home-chain")
+    refute has_element?(view, "#home-recent")
+    refute html =~ private.claim
   end
 
-  test "the page and its agent copy read in the same order", %{html: html} do
-    order =
-      ["Chainagent", @line, "Enter App", "WebMCP Tools"] ++
-        ["Connect your agent from the command line"] ++
-        ["Products"] ++ ~w(Autolaunch Techtree Patchbay Keyfleet Protocol)
+  test "the newest public chain stands whole, and the next newest follow as tiles" do
+    {person, _account} = ResearchFixtures.person()
 
-    assert in_order?(text(html, "#home-glass"), order)
-    assert in_order?(HomeLive.agent_markdown(), order ++ ["© 2026 Regents Labs"])
+    older = ResearchFixtures.chain!(person, %{claim: "The older claim."})
+    ResearchFixtures.evidence!(older.id, person)
+    {:ok, _published} = ResearchFixtures.publish(older.id, person)
 
-    assert Regex.scan(~r/^## (.+)$/m, HomeLive.agent_markdown(), capture: :all_but_first) ==
-             [[text(html, "#home-glass .home__foot h2")]]
+    newest = ResearchFixtures.chain!(person, %{claim: "The newest claim."})
+    cause = ResearchFixtures.evidence!(newest.id, person, %{title: "Storm", event_on: ~D[2026-03-01]})
+
+    effect =
+      ResearchFixtures.evidence!(newest.id, person, %{title: "Harbour shut", event_on: ~D[2026-03-04]})
+
+    ResearchFixtures.link!(newest.id, person, cause, effect, :led_to)
+    {:ok, _published} = ResearchFixtures.publish(newest.id, person)
+
+    {:ok, view, _html} = live(visitor(), "/")
+
+    assert has_element?(view, ~s(#home-chain-claim a[href="/chains/#{newest.id}"]), newest.claim)
+
+    assert has_element?(
+             view,
+             ~s(#home-spine li a[href="/chains/#{newest.id}?node=#{cause.id}"]),
+             "Storm"
+           )
+
+    assert has_element?(view, ~s(#home-graph[data-href="/chains/#{newest.id}"]))
+    assert has_element?(view, ~s(#home-graph [data-graph-node="#{effect.id}"]), "Harbour shut")
+
+    graph = view |> element("#home-graph") |> render() |> attribute("#home-graph", "data-graph")
+    assert graph |> Jason.decode!() |> Map.fetch!("nodes") |> Enum.map(& &1["id"]) == [cause.id, effect.id]
+
+    assert has_element?(view, ~s(#home-recent a.chain-tile__claim[href="/chains/#{older.id}"]))
+    refute has_element?(view, "#home-empty")
   end
 
-  test "the panel's foot is the products alone, and the copyright stands outside it", %{
-    html: html
-  } do
-    assert attribute(html, "#home-glass .home__foot", "aria-labelledby") == ["home-products-title"]
-    assert text(html, "#home-products-title") == "Products"
+  test "the page and its agent copy read in the same order" do
+    html = visitor() |> get("/") |> html_response(200)
+    order = [@line, "New", "Explore", "Agent guide"]
 
-    assert attribute(html, "#home-glass .home__foot a", "id") ==
-             Enum.map(~w(autolaunch techtree patchbay keyfleet protocol), &"home-nav-#{&1}")
-
-    assert text(html, "#public-home > .home__copyright") == "© 2026 Regents Labs"
+    assert in_order?(text(html, "#home-content"), order)
+    assert in_order?(HomeLive.agent_markdown(), ["# Chainagent" | order])
+    assert text(html, "h1") == @line
   end
 
-  test "the name stands once, then says one plain line", %{html: html} do
-    assert text(html, "h1") == "Chainagent"
-    assert text(html, "#home-content .rl-statement__line") == @line
-    assert HomeLive.agent_markdown() =~ ~r/\A# Chainagent\n\n#{Regex.escape(@line)}\n/
-  end
-
-  test "the picture behind the panel is decoration, hidden from assistive technology", %{
-    html: html
-  } do
-    assert attribute(html, "#public-home img.home__still", "alt") == [""]
-    assert attribute(html, "#public-home img.home__still", "aria-hidden") == ["true"]
-    assert attribute(html, "#public-home canvas", "aria-hidden") == ["true"]
+  defp visitor do
+    build_conn()
+    |> put_req_header("accept", "text/html")
+    |> Plug.Conn.put_private(:live_view_connect_info, %{})
   end
 
   defp text(html, selector),
@@ -73,6 +94,9 @@ defmodule ChainagentWeb.HomeLiveTest do
       |> LazyHTML.text()
       |> String.trim()
 
+  defp attribute(html, selector, name),
+    do: html |> LazyHTML.from_fragment() |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> hd()
+
   defp in_order?(text, words) do
     Enum.reduce_while(words, 0, fn word, from ->
       case :binary.match(text, word, scope: {from, byte_size(text) - from}) do
@@ -82,7 +106,4 @@ defmodule ChainagentWeb.HomeLiveTest do
     end)
     |> is_integer()
   end
-
-  defp attribute(html, selector, name),
-    do: html |> LazyHTML.from_document() |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 end

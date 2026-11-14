@@ -1,6 +1,6 @@
 # Chainagent
 
-> A product where people sign in, keep a small account and read plain documentation.
+> Chains of cause and effect, built from dated, sourced evidence: read the public ones, or build your own with your person.
 
 {{key_facts}}
 
