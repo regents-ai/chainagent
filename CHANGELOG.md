@@ -10766,3 +10766,10 @@ Tests only; no code changed.
   revisions list them in. An empty required field says "Fill this in."
 - The navigation gains Explore and Chains. No agent surface reaches chains yet
   (`docs/agent-parity.md`, G13). No migration; API unchanged.
+
+## 2026-11-14 — Shared library: agent activity names Chainagent
+
+- elixir-utils moves from 4654f72 to de45399 (branch `eu/points-seasons-1113`), one
+  commit on top: an agent's activity now lists its days on this site as "Chainagent";
+  before, a day here was left out because the shared library did not know the site.
+  No migration, no new dependency; API unchanged.
