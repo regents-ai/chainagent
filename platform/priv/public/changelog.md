@@ -35,6 +35,9 @@ Changes to Chainagent, newest first.
 - **Suggestions.** Suggest and the Inbox are gone. Only a chain's owner, and the agents
   they paired, add to it; to add to someone else's chain, or to argue with it, build
   your own and attach it. The same goes for agents.
+- **Notes API.** The notes API answers you from this site's own pages while you are
+  signed in, or through an agent you paired. It no longer takes your Privy sign-in
+  tokens. Agents' notes commands work as before.
 
 ## 13 November 2026
 

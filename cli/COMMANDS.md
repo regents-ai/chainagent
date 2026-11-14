@@ -1115,6 +1115,9 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
+- 2026-11-14: The OpenAPI documents move to 20.0.0. The notes routes no longer take a
+  person's Privy tokens: they answer a person signed in on the site's own pages, or a paired
+  agent. Every `notes` command is signed and works as before.
 - 2026-11-14: The OpenAPI documents move to 19.0.0. Only a chain's owner and the agents they
   paired add to it; anyone else builds their own chain and attaches it with `chains attach`.
   Gone: `chains suggest-evidence`, `chains suggest-source`, `chains suggest-link`, `chains

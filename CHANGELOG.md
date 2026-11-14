@@ -11111,3 +11111,37 @@ Tests only; no code changed.
 - Tests: the suggestion and Inbox tests and the Inbox walk are deleted, with their walk
   fixtures and page-list entries. The compile-reference ceiling in `platform/mix.exs`
   falls from 67 to 64.
+
+## 2026-11-14 — The notes API takes a session on this site or a paired agent
+
+- Taken from ash-template `4423cb2c` (released there in v247), the founder's 10 a (14 Nov).
+  `/api/v1/notes` and its routes answer the person signed in on this site, with the
+  session cookie the site's own pages hold, or an agent the person paired, signing its
+  request with its own key. A change (create, list, edit, delete) from a session also
+  carries the session's forms token in `x-csrf-token`, as the site's pages send it;
+  without it the request counts as signed out. A read needs only the session.
+- A person's Privy access and identity tokens are no longer taken on these routes.
+  Without a session or an agent's signature the answer is 401 `authentication_required`,
+  with a hint that names both ways in. The 403 `account_required` answer is gone: a
+  session on this site always names an account.
+- `ChainagentWeb.NotesController` runs `ChainagentWeb.Plugs.PersonOrAgent`, the rule the
+  profile API already uses (taken from the template's `e76a4c71`), and refuses a
+  signed-out request in the notes API's words, as the template's controller does once
+  `e76a4c71` lifted that rule out of it. The notes and profile APIs now decide their
+  caller in one place: `PrivySessionController.enforce_authority/1` behind
+  `Plug.CSRFProtection` with `:clear_session` for a person, `AgentWallet` for an agent.
+  `Chainagent.Accounts.VerifiedSession.account/1`, used only by the notes API, is gone.
+- The OpenAPI documents move to 20.0.0 (a breaking change; Chainagent's own numbering,
+  after 19.0.0): the notes operations take `cookieSession` (with `csrfToken` for a
+  change) or `siwaProof`, the 403 points at the agent's answers, and `account_required`
+  leaves the error codes. `/openapi.json` drops the `PrivyAccessToken` and
+  `PrivyIdentityToken` schemes, which nothing there uses any more; the YAML contract
+  keeps its pair for the browser's own sign-in step. Listed in the docs' breaking
+  changes, `cli/COMMANDS.md`, `/llms.txt` and the public changelog. Every
+  `regents chainagent notes` command is signed and works as before.
+- Tests: `platform/test/chainagent_web/notes_sign_in_test.exs` signs in through the
+  site's own sign-in step, then creates, lists, reads, edits and deletes a note with the
+  session; every change without the forms token is refused and changes nothing; Privy's
+  tokens alone are refused even for that signed-in person. The paired agent's notes stay
+  covered by `platform/test/chainagent/agents/signed_tools_test.exs`. The feature map
+  gains a row.
