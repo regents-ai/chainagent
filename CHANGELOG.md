@@ -11225,3 +11225,26 @@ Tests only; no code changed.
   in, at the day they are signed out; after it, tokens from a Privy sign-in that has
   since ended are refused, and fresh ones sign the person back in. The feature map
   gains a row.
+
+## 2026-11-14 — A sign-in lasts seven days
+
+- Taken from ash-template `a6dc21e0`, the founder's choice there (52 b). A sign-in on
+  this site lasts seven days from the sign-in that made it, in place of the one day the
+  entry above set. `config :chainagent, :session_options` sets
+  `max_age: 7 * 24 * 60 * 60`, which `Chainagent.Accounts.SessionAuthority` reads as the
+  sign-in's lifetime; a refresh still never extends it, and the daily prune
+  (`Chainagent.Accounts.SessionPruner`, the same as the template's) deletes rows
+  untouched for a day longer than that, eight days. Oban's own `pruner` (finished jobs
+  after seven days) is a different thing and is unchanged.
+- After the seven days the next page the person opens signs them back in with fresh
+  tokens while Privy's own session in that browser lasts; otherwise they sign in again.
+  The cookie stays `__Host-chainagent_key`, secure, for this host only.
+- `platform/test/chainagent_web/sign_in_lifetime_test.exs` reads the lifetime from
+  `session_options` instead of a fixed day, so it holds whatever length is set; with
+  sign-ins that never end, both tests fail. The `SessionAuthority` module notes, the
+  feature map and `skills/ash-stack/references/privy-reconciliation.md` (now the same
+  as the template's) say seven days.
+- Where Chainagent differs from the template: the template rewrote its earlier
+  changelog entries to say seven days; here the day-long entry above and its line in
+  the public changelog stay as written, and this entry and a new public changelog line
+  say seven days.
