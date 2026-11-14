@@ -3,7 +3,8 @@ defmodule ChainagentWeb.ChainEditLive do
   A chain's editor, for its owner alone (`Chainagent.Research`): its details and
   whether it is public above its Timeline, and beside it one control that shows
   one adding form at a time: evidence, a point, a link between nodes, or a
-  reference to another chain.
+  reference to another chain. Its head links to the chain's Inbox, with how many
+  suggestions wait there (`ChainagentWeb.ChainInboxLive`).
 
   Every change is sent at the revision the page shows. One that meets a newer
   revision is refused as a conflict: the page says so, reads the chain again and
@@ -48,17 +49,6 @@ defmodule ChainagentWeb.ChainEditLive do
     %{value: "chain", label: "Chain"}
   ]
 
-  @conflict "Changed elsewhere and reloaded. Try again."
-  @words %{
-    led_to_backward: "A cause can’t come after its effect.",
-    led_to_loop: "That would make a loop.",
-    reference_cycle: "That chain already leads back here.",
-    unsupported_point: "Each point needs supporting evidence.",
-    private_reference: "Publish the chains it refers to first.",
-    not_in_chain: "Both ends must be in this chain.",
-    not_evidence: "Only evidence has sources.",
-    last_citation: "Evidence keeps one source at least."
-  }
   @unknown_chain "No chain you can read has that address."
   @failed "That couldn’t be saved. Try again."
 
@@ -176,6 +166,9 @@ defmodule ChainagentWeb.ChainEditLive do
         <:actions>
           <ChainParts.link_button id="chain-view" navigate={~p"/chains/#{@shown_chain.id}"}>
             View
+          </ChainParts.link_button>
+          <ChainParts.link_button id="chain-inbox" navigate={~p"/app/chains/#{@shown_chain.id}/inbox"}>
+            Inbox <Primitives.figure value={Integer.to_string(@shown_chain.open_suggestion_count)} />
           </ChainParts.link_button>
         </:actions>
       </.page_head>
@@ -808,7 +801,7 @@ defmodule ChainagentWeb.ChainEditLive do
   defp answer(socket, key, refusal, form \\ nil)
 
   defp answer(socket, key, :conflict, _form),
-    do: socket |> said(control(socket, key), @conflict) |> reload()
+    do: socket |> said(control(socket, key), ChainParts.conflict()) |> reload()
 
   defp answer(socket, :reference, :not_found, _form),
     do: socket |> said(:reference, nil) |> said(:reference_address, @unknown_chain)
@@ -828,7 +821,7 @@ defmodule ChainagentWeb.ChainEditLive do
   end
 
   defp answer(socket, key, code, _form),
-    do: said(socket, control(socket, key), Map.get(@words, code, @failed))
+    do: said(socket, control(socket, key), ChainParts.refusal(code) || @failed)
 
   defp said(socket, control, words), do: update(socket, :said, &Map.put(&1, control, words))
 
@@ -868,7 +861,7 @@ defmodule ChainagentWeb.ChainEditLive do
   defp reload(%{assigns: %{actor: actor, chain_id: id}} = socket) do
     socket =
       Read.now(socket, :chain, {id, actor.human_account_id}, fn ->
-        Research.get_chain_for_display(id, actor: actor)
+        Research.get_chain_for_display(id, actor: actor, load: [:open_suggestion_count])
       end)
 
     case socket.assigns.chain.value do

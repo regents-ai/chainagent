@@ -270,6 +270,54 @@ Chainagent.Research.create_chain!(%{title: "Walk notes", claim: "The walk reads 
   actor: person
 )
 
+# A public chain of the person's for each width, two dated pieces of evidence, the
+# first leading to the second, for the friend to suggest to and the person to answer
+# in its Inbox (chain_inbox.spec.ts).
+as_person = [actor: person]
+
+for width <- ["desktop", "phone"] do
+  port =
+    Chainagent.Research.create_chain!(
+      %{title: "Port #{width}", claim: "The port closure delayed shipping, #{width}."},
+      as_person
+    )
+
+  [closed, waited] =
+    for {title, on, path} <- [
+          {"Port closed", ~D[2026-04-01], "port"},
+          {"Ships waited", ~D[2026-04-03], "ships"}
+        ] do
+      Chainagent.Research.add_node!(
+        port.id,
+        %{
+          kind: :evidence,
+          title: title,
+          event_on: on,
+          sources: [%{url: "https://news.example.com/walk-#{path}-#{width}", title: title}],
+          expected_revision: Chainagent.Research.get_chain!(port.id, as_person).revision
+        },
+        as_person
+      )
+    end
+
+  Chainagent.Research.add_link!(
+    port.id,
+    %{
+      from_node_id: closed.id,
+      to_node_id: waited.id,
+      relation: :led_to,
+      expected_revision: Chainagent.Research.get_chain!(port.id, as_person).revision
+    },
+    as_person
+  )
+
+  Chainagent.Research.publish_chain!(
+    Chainagent.Research.get_chain!(port.id, as_person),
+    %{expected_revision: Chainagent.Research.get_chain!(port.id, as_person).revision},
+    as_person
+  )
+end
+
 # A fourth agent, paired first, which the account menu's three leave out
 # (account_menu.spec.ts); the agent the walk opens on the Agents page, and one for
 # each width to rename (agents.spec.ts).

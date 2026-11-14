@@ -29,6 +29,19 @@ defmodule ChainagentWeb.Components.ChainParts do
     related: {"Related", "Related"}
   }
 
+  @refusals %{
+    led_to_backward: "A cause can’t come after its effect.",
+    led_to_loop: "That would make a loop.",
+    reference_cycle: "That chain already leads back here.",
+    unsupported_point: "Each point needs supporting evidence.",
+    private_reference: "Publish the chains it refers to first.",
+    not_in_chain: "Both ends must be in this chain.",
+    not_evidence: "Only evidence has sources.",
+    last_citation: "Evidence keeps one source at least.",
+    target_removed: "Its node was removed. Dismiss it.",
+    already_in_chain: "Already in this chain. Dismiss it."
+  }
+
   @doc "The relations a link takes, in the order a person chooses from them."
   def relations, do: Enum.map(@relations, &{elem(@relation_words[&1], 0), &1})
 
@@ -426,9 +439,18 @@ defmodule ChainagentWeb.Components.ChainParts do
   def label(%{kind: :chain}), do: "Chain"
   def label(%{title: title}), do: title
 
-  # Who published a source, or the site it is on when nobody named a publisher.
-  defp publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
-  defp publisher(%{publisher: publisher}), do: publisher
+  @doc "Who published a source, or the site it is on when nobody named a publisher."
+  def publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
+  def publisher(%{publisher: publisher}), do: publisher
+
+  @doc "What a page says when a change meets a newer revision of the chain."
+  def conflict, do: "Changed elsewhere and reloaded. Try again."
+
+  @doc """
+  What a page says when one of the chain's rules refuses a change
+  (`Chainagent.Research.Refused`), or nil for a code it has no words for.
+  """
+  def refusal(code), do: Map.get(@refusals, code)
 
   def kind(kind), do: Map.fetch!(@kinds, kind)
   def leaving(relation), do: elem(Map.fetch!(@relation_words, relation), 0)

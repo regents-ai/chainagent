@@ -3,8 +3,10 @@ defmodule Chainagent.Limits.LimitWrites do
   Holds each writer to the `:allowance` named in `Chainagent.Limits`, and, with
   `:address_allowance`, the client address the write came from as well, which
   the caller passes as `context: %{client_key: key}` (`ChainagentWeb.ClientAddress`).
-  A write counts when it is saved, not while it is typed, so checking a draft
-  never uses the allowance. The count runs before the transaction opens, from the
+  With `:chain_allowance`, the writer on the one chain the write names
+  (`chain_id`) is held to that allowance as well. A write counts when it is
+  saved, not while it is typed, so checking a draft never uses the allowance.
+  The count runs before the transaction opens, from the
   actor and the context the caller gave, so a refused write never holds a
   database connection; an update that uses it sets `require_atomic? false`.
   `:message` replaces the words a writer past the allowance sees, for an
@@ -50,8 +52,18 @@ defmodule Chainagent.Limits.LimitWrites do
 
   defp spend(changeset, opts, actor) do
     with :ok <- Limits.spend_until(opts[:allowance], writer(actor)),
+         :ok <- spend_chain(changeset, opts[:chain_allowance], actor),
          do: spend_address(changeset, opts[:address_allowance])
   end
+
+  defp spend_chain(_changeset, nil, _actor), do: :ok
+
+  defp spend_chain(changeset, allowance, actor),
+    do:
+      Limits.spend_until(
+        allowance,
+        {writer(actor), Ash.Changeset.get_attribute(changeset, :chain_id)}
+      )
 
   # Who an actor's writing counts against: the person, or the agent.
   defp writer(%Human{human_account_id: id}), do: {:human, id}

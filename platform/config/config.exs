@@ -170,8 +170,14 @@ config :chainagent, :note_labels,
 # guest post is one no person stands behind: an unpaired agent's one post. A like
 # and a like taken back share `like`: two a second for a whole minute is more than
 # anyone liking their way through a room, and every open page of the room hears
-# each one, so a script toggling a like many times a second is stopped.
+# each one, so a script toggling a like many times a second is stopped. A chain's
+# suggestions and disputes count a day for each person, and a day for each person
+# on one chain.
 config :chainagent, :limits,
+  suggestion: [limit: 50, window_seconds: 86_400],
+  suggestion_chain: [limit: 10, window_seconds: 86_400],
+  dispute: [limit: 20, window_seconds: 86_400],
+  dispute_chain: [limit: 5, window_seconds: 86_400],
   room: [limit: 3, window_seconds: 86_400],
   poll: [limit: 3, window_seconds: 86_400],
   room_post: [limit: 10, window_seconds: 60],

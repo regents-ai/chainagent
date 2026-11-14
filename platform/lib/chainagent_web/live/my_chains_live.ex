@@ -1,8 +1,9 @@
 defmodule ChainagentWeb.MyChainsLive do
   @moduledoc """
   Chains: the signed-in person's own chains (`Chainagent.Research`), private and
-  public, most recently changed first, and the form that starts a new one, which
-  then opens in its editor. The list is read once for the person, and "More" adds
+  public, most recently changed first, each with its editor and its Inbox and how
+  many suggestions wait there, and the form that starts a new one, which then
+  opens in its editor. The list is read once for the person, and "More" adds
   the next page under the ones on screen.
   """
 
@@ -19,7 +20,7 @@ defmodule ChainagentWeb.MyChainsLive do
   alias Regent.Primitives
 
   @page 24
-  @tile [:first_on, :last_on, :source_count]
+  @tile [:first_on, :last_on, :source_count, :open_suggestion_count]
 
   @impl true
   def mount(socket) do
@@ -140,6 +141,13 @@ defmodule ChainagentWeb.MyChainsLive do
                 <Primitives.status>{visibility(chain.visibility)}</Primitives.status>
                 <.link navigate={~p"/app/chains/#{chain.id}/edit"} class="chain-tile__edit">
                   Edit
+                </.link>
+                <.link
+                  id={"mine-#{chain.id}-inbox"}
+                  navigate={~p"/app/chains/#{chain.id}/inbox"}
+                  class="chain-tile__edit"
+                >
+                  Inbox <Primitives.figure value={Integer.to_string(chain.open_suggestion_count)} />
                 </.link>
               </:meta>
             </ChainParts.tile>

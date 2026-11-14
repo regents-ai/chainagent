@@ -2,7 +2,8 @@ defmodule Chainagent.Research.Citation do
   @moduledoc """
   An evidence node citing one source: `first_hand` when the source saw the event
   itself, `added_by` the owner it was added for and `via_agent` the paired agent
-  that added it, nil when the owner did. A node cites each source once, and adding
+  that added it, nil when the owner did; `contributed_by` the person it was taken
+  from, when the owner accepted it from them. A node cites each source once, and adding
   a source the node already cites answers that citation
   (`Chainagent.Research.Changes.ReturnExisting`).
 
@@ -18,7 +19,7 @@ defmodule Chainagent.Research.Citation do
     authorizers: [Ash.Policy.Authorizer]
 
   alias Chainagent.Research.AgentChange
-  alias Chainagent.Research.Changes.{RecordRevision, ReturnExisting, TakeTurn}
+  alias Chainagent.Research.Changes.{Credit, RecordRevision, ReturnExisting, TakeTurn}
   alias Chainagent.Research.Citation.{FindSource, KeepOne, OnEvidence}
 
   # The words every agent tool gives the inputs it shares.
@@ -61,6 +62,15 @@ defmodule Chainagent.Research.Citation do
     end
 
     belongs_to :via_agent, Chainagent.Agents.Agent, public?: true
+
+    # Who sent it in, when the owner took it from someone else (`Credit`).
+    belongs_to :contributed_by, Chainagent.Accounts.HumanAccount, attribute_type: :integer
+    belongs_to :contributed_via_agent, Chainagent.Agents.Agent, public?: true
+  end
+
+  calculations do
+    calculate :contributor, :map, {Chainagent.Research.Person, field: :contributed_by_id},
+      public?: true
   end
 
   identities do
@@ -85,6 +95,7 @@ defmodule Chainagent.Research.Citation do
 
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
+      change Credit
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change OnEvidence
       change FindSource
@@ -104,6 +115,7 @@ defmodule Chainagent.Research.Citation do
 
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
+      change Credit
       change FindSource
     end
 

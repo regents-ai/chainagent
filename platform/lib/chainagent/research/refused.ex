@@ -13,7 +13,10 @@ defmodule Chainagent.Research.Refused do
   - `last_citation`: an evidence node keeps at least one source;
   - `unsupported_point`: publishing needs every point held up by a `supports` link
     from an evidence or chain node;
-  - `private_reference`: publishing needs every referenced chain to be public.
+  - `private_reference`: publishing needs every referenced chain to be public;
+  - `target_removed`: a suggestion or dispute names a node or link removed since;
+  - `already_in_chain`: an accepted suggestion would add a citation or link the
+    chain already has.
   """
   use Splode.Error, fields: [:code, :ids], class: :invalid
 

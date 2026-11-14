@@ -101,6 +101,7 @@ defmodule Chainagent.Research.Chain do
     end
 
     has_many :revisions, Chainagent.Research.Revision
+    has_many :suggestions, Chainagent.Research.Suggestion
   end
 
   calculations do
@@ -118,6 +119,13 @@ defmodule Chainagent.Research.Chain do
     min :first_on, :nodes, :event_on, public?: true
     max :last_on, :nodes, :event_on, public?: true
     count :source_count, [:nodes, :citations], field: :source_id, uniq?: true, public?: true
+
+    # The open suggestions the reader may see: all of them for the owner and their
+    # paired agents, their own for anyone else (`Chainagent.Research.Suggestion`).
+    count :open_suggestion_count, :suggestions do
+      filter expr(state == :open)
+      public? true
+    end
   end
 
   actions do
@@ -133,7 +141,12 @@ defmodule Chainagent.Research.Chain do
       filter expr(id == ^arg(:id))
 
       prepare build(
-                load: [:planes, :spine, :links, nodes: [:referenced_chain, citations: :source]]
+                load: [
+                  :planes,
+                  :spine,
+                  links: [:contributor],
+                  nodes: [:referenced_chain, :contributor, citations: [:source, :contributor]]
+                ]
               )
     end
 
@@ -141,6 +154,15 @@ defmodule Chainagent.Research.Chain do
     read :by_owner do
       argument :owner_id, :integer, allow_nil?: false
       filter expr(owner_id == ^arg(:owner_id))
+      prepare build(sort: [updated_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
+    end
+
+    # The reader's own chains with something open for them to decide on, most
+    # recently changed first.
+    read :inbox do
+      filter expr(owner_id == ^actor(:human_account_id) and exists(suggestions, state == :open))
+
       prepare build(sort: [updated_at: :desc, id: :desc])
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
@@ -265,6 +287,12 @@ defmodule Chainagent.Research.Chain do
       run {AgentRead, read: :read_chain}
     end
 
+    action :inbox_chains, :map do
+      argument :limit, :integer, constraints: [min: 1, max: 50], description: @limit_input
+      argument :after, :string, constraints: [max_length: 2048], description: @after_input
+      run {AgentRead, read: :inbox_chains}
+    end
+
     action :agent_create, :map do
       argument :title, :string,
         allow_nil?: false,
@@ -359,6 +387,7 @@ defmodule Chainagent.Research.Chain do
     policy action([
              :my_chains,
              :read_chain,
+             :inbox_chains,
              :agent_create,
              :agent_edit,
              :agent_publish,

@@ -3,7 +3,14 @@ defmodule Chainagent.Research.AgentChange do
   A paired agent's change to a chain, the same on every surface:
   `%{outcome: "accepted" | "duplicate", chain_id, revision, id}`, where
   `revision` is the chain's revision after the change and `id` the chain, node,
-  citation or link it made, changed or removed.
+  citation or link it made, changed or removed. A suggestion put to a chain, or
+  one dismissed or withdrawn, answers the suggestion's `id` and leaves the
+  chain's revision as it is; an accepted one answers the node, citation or link
+  it made.
+
+  Only the chain's owner, through the agent, changes the chain and answers its
+  suggestions; an agent suggests to any chain it may read, and withdraws its
+  person's own suggestion.
 
   The agent's `operation_id` is spent once (`Chainagent.Agents.Operation`, for
   the capability `chains_<change>`), in the same transaction as the change and
@@ -21,17 +28,24 @@ defmodule Chainagent.Research.AgentChange do
 
   Every refusal is one `Chainagent.Research.AgentRefused`: a chain the agent may
   not read is `chain_not_found`, someone else's is `not_chain_owner`, a stale
-  `expected_revision` is `revision_conflict`, a chain's rule its own code, and
-  input the change cannot take `invalid_change`.
+  `expected_revision` is `revision_conflict`, a chain's rule its own code, a
+  suggestion answered or withdrawn already `not_open`, someone else's suggestion
+  to withdraw `not_suggester`, a writer past their allowance `too_many_requests`
+  with `retry_after`, and input the change cannot take `invalid_change`.
   """
 
   use Ash.Resource.Actions.Implementation
 
+  alias Ash.Error.Changes.InvalidAttribute
   alias Chainagent.Actors.{Agent, System}
   alias Chainagent.Agents
   alias Chainagent.Agents.Operation
   alias Chainagent.Research
-  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Refused}
+  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Refused, Settled}
+
+  # The changes an agent sends to any chain it may read; every other is to its
+  # person's own chain.
+  @to_any_chain [:suggest_evidence, :suggest_source, :suggest_link, :withdraw_suggestion]
 
   @impl true
   def run(input, opts, %{actor: %Agent{pairing: :active} = actor}) do
@@ -72,14 +86,14 @@ defmodule Chainagent.Research.AgentChange do
         answer("duplicate", chain.id, chain.revision, record.id)
 
       chain ->
-        spend(capability, fingerprint, args, actor, chain.id, record.id)
+        spend(capability, fingerprint, args, actor, chain.id, record.id, revision(args, chain))
 
       true ->
-        spend(capability, fingerprint, args, actor, record.id, record.id)
+        spend(capability, fingerprint, args, actor, record.id, record.id, 0)
     end
   end
 
-  defp spend(capability, fingerprint, args, actor, chain_id, id) do
+  defp spend(capability, fingerprint, args, actor, chain_id, id, revision) do
     operation = %{
       principal: actor.agent_id,
       capability: capability,
@@ -89,7 +103,7 @@ defmodule Chainagent.Research.AgentChange do
     }
 
     with {:ok, _operation} <- Agents.record_operation(operation, actor: %System{}),
-         do: answer("accepted", chain_id, revision(args), id)
+         do: answer("accepted", chain_id, revision, id)
   end
 
   # The key was spent by a call that committed while this one waited.
@@ -104,14 +118,25 @@ defmodule Chainagent.Research.AgentChange do
   defp reuse(%Operation{fingerprint: fingerprint} = operation, change, fingerprint, args, actor) do
     chain_id = if change == :create, do: operation.result_id, else: args.chain
 
-    with {:ok, chain} <- chain(:replay, chain_id, actor),
-         do: {:ok, answer("duplicate", chain.id, revision(args), operation.result_id)}
+    with {:ok, chain} <- chain(change, chain_id, actor) do
+      revision = if change == :create, do: 0, else: revision(args, chain)
+      {:ok, answer("duplicate", chain.id, revision, operation.result_id)}
+    end
   end
 
   defp reuse(_operation, _change, _fingerprint, _args, _actor), do: refuse("idempotency_conflict")
 
-  # The chain the change is to, as the agent reads it, and its person's.
+  # The chain the change is to, as the agent reads it, and its person's unless
+  # the change is one sent to any chain.
   defp chain(:create, nil, _actor), do: {:ok, nil}
+
+  defp chain(change, id, actor) when change in @to_any_chain do
+    case Research.get_chain(id, actor: actor) do
+      {:ok, %Chain{} = chain} -> {:ok, chain}
+      {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
 
   defp chain(_change, id, actor) do
     case Research.get_chain(id, actor: actor) do
@@ -195,8 +220,88 @@ defmodule Chainagent.Research.AgentChange do
          do: Research.remove_link(link, take(args, []), actor: actor, return_destroyed?: true)
   end
 
+  defp change(:suggest_evidence, chain, args, actor) do
+    params =
+      args
+      |> Map.take([
+        :title,
+        :url,
+        :publisher,
+        :published_on,
+        :first_hand,
+        :event_on,
+        :comment,
+        :reason
+      ])
+      |> Map.merge(%{
+        kind: :evidence,
+        to_node_id: args[:place_node_id],
+        relation: args[:place_relation]
+      })
+
+    Research.suggest(chain.id, params, actor: actor)
+  end
+
+  defp change(:suggest_source, chain, args, actor) do
+    params =
+      args
+      |> Map.take([:url, :title, :publisher, :published_on, :first_hand, :reason])
+      |> Map.merge(%{kind: :source, node_id: args.node})
+
+    Research.suggest(chain.id, params, actor: actor)
+  end
+
+  defp change(:suggest_link, chain, args, actor) do
+    params =
+      args
+      |> Map.take([:from_node_id, :to_node_id, :relation, :reason])
+      |> Map.put(:kind, :link)
+
+    Research.suggest(chain.id, params, actor: actor)
+  end
+
+  defp change(:accept_suggestion, chain, args, actor) do
+    params =
+      args
+      |> Map.take([:title, :event_on, :expected_revision])
+      |> renamed(args, place_node_id: :to_node_id, place_relation: :relation)
+
+    with {:ok, suggestion} <- suggestion(args, chain, actor),
+         {:ok, accepted} <- Research.accept_suggestion(suggestion, params, actor: actor),
+         do: {:ok, accepted.__metadata__.made}
+  end
+
+  defp change(:dismiss_suggestion, chain, args, actor) do
+    with {:ok, suggestion} <- suggestion(args, chain, actor),
+         do: Research.dismiss_suggestion(suggestion, Map.take(args, [:answer]), actor: actor)
+  end
+
+  defp change(:withdraw_suggestion, chain, args, actor) do
+    with {:ok, suggestion} <- suggestion(args, chain, actor),
+         :ok <- sent_by(suggestion, actor),
+         do: Research.withdraw_suggestion(suggestion, %{}, actor: actor, return_destroyed?: true)
+  end
+
   defp add_node(chain, kind, params, actor),
     do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
+
+  defp suggestion(args, chain, actor),
+    do:
+      in_chain(
+        Research.get_suggestion(args.suggestion, actor: actor),
+        chain,
+        "suggestion_not_found"
+      )
+
+  defp sent_by(%{suggested_by_id: id}, %{human_account_id: id}), do: :ok
+  defp sent_by(_suggestion, _actor), do: refuse("not_suggester")
+
+  # The inputs sent under the agent's names, under the action's own.
+  defp renamed(params, args, names) do
+    Enum.reduce(names, params, fn {sent, name}, params ->
+      if Map.has_key?(args, sent), do: Map.put(params, name, args[sent]), else: params
+    end)
+  end
 
   # The inputs sent of `fields`, with the revision the change was made against
   # and its reason.
@@ -213,10 +318,10 @@ defmodule Chainagent.Research.AgentChange do
     end
   end
 
-  # The chain's revision after the change: a new chain is 0, and every other
-  # change moves its chain on from `expected_revision` by one.
-  defp revision(%{expected_revision: expected}), do: expected + 1
-  defp revision(_create), do: 0
+  # The chain's revision after the change: a new chain is 0, a change to the chain
+  # moves it on from `expected_revision` by one, and any other leaves it as read.
+  defp revision(%{expected_revision: expected}, _chain), do: expected + 1
+  defp revision(_args, %Chain{revision: revision}), do: revision
 
   defp answer(outcome, chain_id, revision, id),
     do: %{outcome: outcome, chain_id: chain_id, revision: revision, id: id}
@@ -246,17 +351,25 @@ defmodule Chainagent.Research.AgentChange do
       rule = Enum.find(errors, &is_struct(&1, Refused)) ->
         AgentRefused.exception(code: Atom.to_string(rule.code), ids: rule.ids)
 
-      # The pairing ended while the change ran.
-      is_struct(error, Ash.Error.Forbidden) ->
-        AgentRefused.exception(code: "agent_not_paired")
+      Enum.find(errors, &is_struct(&1, Settled)) ->
+        AgentRefused.exception(code: "not_open")
 
-      is_struct(error, Ash.Error.Invalid) ->
-        AgentRefused.exception(code: "invalid_change", cause: error)
+      seconds =
+          Enum.find_value(errors, &(is_struct(&1, InvalidAttribute) && &1.vars[:retry_after])) ->
+        AgentRefused.exception(code: "too_many_requests", retry_after: seconds)
 
       true ->
-        error
+        class_refusal(error)
     end
   end
+
+  # The pairing ended while the change ran.
+  defp class_refusal(%Ash.Error.Forbidden{}), do: AgentRefused.exception(code: "agent_not_paired")
+
+  defp class_refusal(%Ash.Error.Invalid{} = error),
+    do: AgentRefused.exception(code: "invalid_change", cause: error)
+
+  defp class_refusal(error), do: error
 
   defp refuse(code), do: {:error, AgentRefused.exception(code: code)}
 end

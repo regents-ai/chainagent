@@ -89,6 +89,10 @@ defmodule ChainagentWeb.Router do
                   "to their account here. An agent reads a room with rooms_messages and posts with rooms_post, " <>
                   "reads chains with chains_list, chains_get and sources_find and, paired, builds its person's " <>
                   "with the other chains_ tools, each change naming the revision it read and an operation_id, " <>
+                  "suggests a change to someone else's public chain with chains_suggest_evidence, " <>
+                  "chains_suggest_source or chains_suggest_link when unsure, after sources_find shows whether " <>
+                  "the chain cites the link already, answers suggestions to its person's chains with " <>
+                  "chains_inbox, chains_suggestions and chains_accept_suggestion or chains_dismiss_suggestion, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
                   "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
@@ -327,11 +331,14 @@ defmodule ChainagentWeb.Router do
   end
 
   # An agent's chains: a chain and its history under the chain's own rules, and,
-  # paired, its person's chains and every change to them.
+  # paired, its person's chains and every change to them, suggestions to any chain
+  # it may read and the answers to its person's.
   scope "/api/v1", ChainagentWeb do
     pipe_through :agent_api
     post "/chains", ChainsController, :create
     post "/chains/mine", ChainsController, :mine
+    post "/chains/inbox", ChainsController, :inbox
+    post "/chains/suggestions/mine", ChainsController, :my_suggestions
     get "/chains/:chain", ChainsController, :show
     patch "/chains/:chain", ChainsController, :update
     post "/chains/:chain/revisions", ChainsController, :revisions
@@ -346,6 +353,13 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/citations/:citation/remove", ChainsController, :remove_source
     post "/chains/:chain/links", ChainsController, :add_link
     post "/chains/:chain/links/:link/remove", ChainsController, :remove_link
+    post "/chains/:chain/suggestions", ChainsController, :suggestions
+    post "/chains/:chain/suggestions/evidence", ChainsController, :suggest_evidence
+    post "/chains/:chain/suggestions/links", ChainsController, :suggest_link
+    post "/chains/:chain/nodes/:node/suggestions", ChainsController, :suggest_source
+    post "/chains/:chain/suggestions/:suggestion/accept", ChainsController, :accept_suggestion
+    post "/chains/:chain/suggestions/:suggestion/dismiss", ChainsController, :dismiss_suggestion
+    post "/chains/:chain/suggestions/:suggestion/withdraw", ChainsController, :withdraw_suggestion
   end
 
   scope "/api/v1", ChainagentWeb do
@@ -425,6 +439,7 @@ defmodule ChainagentWeb.Router do
       live "/chains/:id", ShellLive, :chain
       live "/app/chains", ShellLive, :my_chains
       live "/app/chains/:id/edit", ShellLive, :edit_chain
+      live "/app/chains/:id/inbox", ShellLive, :chain_inbox
       live "/notes", ShellLive, :notes
       live "/rooms/:room", ShellLive, :room
       live "/dms", ShellLive, :dms

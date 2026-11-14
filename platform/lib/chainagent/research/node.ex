@@ -14,12 +14,16 @@ defmodule Chainagent.Research.Node do
   `event_on` is the date the node is drawn on, only when someone gave one; it is
   never taken from when the node was added. `inserted_at` is when the site learned
   of the node, `added_by` the owner it was added for and `via_agent` the paired
-  agent that added it, nil when the owner did. A change of `event_on` that would
-  make a `led_to` link point backward is refused (`KeepLedToForward`).
+  agent that added it, nil when the owner did. A node the owner took from someone
+  else's suggestion or dispute is credited to them: `contributed_by` and
+  `contributed_via_agent` (`Chainagent.Research.Changes.Credit`). A change of
+  `event_on` that would make a `led_to` link point backward is refused
+  (`KeepLedToForward`).
 
   Each add, edit and removal is one change to the chain (`Chainagent.Research`):
-  it names the chain's `expected_revision` and records one revision. Removing a
-  node removes its citations and its links with it.
+  it names the chain's `expected_revision` and records one revision. A new node
+  may bring one link from itself to a node already in the chain (`link`), in the
+  same revision. Removing a node removes its citations and its links with it.
   """
 
   use Ash.Resource,
@@ -28,7 +32,7 @@ defmodule Chainagent.Research.Node do
     authorizers: [Ash.Policy.Authorizer]
 
   alias Chainagent.Research.AgentChange
-  alias Chainagent.Research.Changes.{RecordRevision, TakeTurn}
+  alias Chainagent.Research.Changes.{Credit, RecordRevision, TakeTurn}
   alias Chainagent.Research.Node.{KeepLedToForward, PinReference}
 
   @shown_text "Use letters, numbers and marks you can see."
@@ -112,11 +116,23 @@ defmodule Chainagent.Research.Node do
 
     belongs_to :via_agent, Chainagent.Agents.Agent, public?: true
 
+    belongs_to :contributed_by, Chainagent.Accounts.HumanAccount, attribute_type: :integer
+    belongs_to :contributed_via_agent, Chainagent.Agents.Agent, public?: true
+
     # In the order they were added, as a revision's snapshot lists them.
     has_many :citations, Chainagent.Research.Citation do
       public? true
       sort inserted_at: :asc, id: :asc
     end
+
+    # The links that start at this node; a new node brings one through `:add`.
+    has_many :links_from, Chainagent.Research.Link, destination_attribute: :from_node_id
+  end
+
+  calculations do
+    # How others see the person it is credited to, nil when nobody (`Person`).
+    calculate :contributor, :map, {Chainagent.Research.Person, field: :contributed_by_id},
+      public?: true
   end
 
   actions do
@@ -144,6 +160,21 @@ defmodule Chainagent.Research.Node do
           ]
         ]
 
+      # One link from the new node to a node already in the chain, kept by the
+      # chain's rules (`Chainagent.Research.Link` `:for_new_node`).
+      argument :link, :map,
+        constraints: [
+          fields: [
+            chain_id: [type: :uuid, allow_nil?: false],
+            to_node_id: [type: :uuid, allow_nil?: false],
+            relation: [
+              type: :atom,
+              allow_nil?: false,
+              constraints: [one_of: [:led_to, :supports, :contradicts, :related]]
+            ]
+          ]
+        ]
+
       validate present(:title), where: [attribute_does_not_equal(:kind, :chain)]
       validate present(:sources), where: [attribute_equals(:kind, :evidence)]
       validate absent(:sources), where: [attribute_does_not_equal(:kind, :evidence)]
@@ -155,11 +186,17 @@ defmodule Chainagent.Research.Node do
 
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
+      change Credit
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change TakeTurn
       change PinReference, where: [attribute_equals(:kind, :chain)]
 
       change manage_relationship(:sources, :citations,
+               type: :create,
+               on_no_match: {:create, :for_new_node}
+             )
+
+      change manage_relationship(:link, :links_from,
                type: :create,
                on_no_match: {:create, :for_new_node}
              )

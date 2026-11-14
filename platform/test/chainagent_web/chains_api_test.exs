@@ -10,7 +10,14 @@ defmodule ChainagentWeb.ChainsApiTest do
   #   is idempotency_conflict, and a stale revision revision_conflict;
   # - an agent of another person reads none of a private chain, through a read,
   #   its history, a reference to it or a link it cites, and changes no chain of
-  #   that person's.
+  #   that person's;
+  # - an agent suggests to another person's public chain and reads its own
+  #   suggestions back; the owner's agent finds the chain in its inbox, accepts
+  #   one, credited to the sender, and dismisses another, through either door; a
+  #   retry answers the first answer, and an answer to one already answered is
+  #   not_open;
+  # - a person sends 10 suggestions a day to one chain, then is told when to try
+  #   again, while a retry still answers the first.
   # The sign-in service is stubbed: it vouches for the wallet a request names when
   # the request carries the fixture proof. Each test calls from its own address.
   use ExUnit.Case, async: false
@@ -372,6 +379,106 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert refused.status == 422
     assert json(refused)["error"]["code"] == "referenced_chain_not_found"
     assert revision(private.id) == 1
+  end
+
+  test "an agent suggests to another person's chain, and the owner's agent answers, through either door",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    chain = chain!(owner)
+    cause = evidence!(chain.id, owner, %{event_on: ~D[2026-03-01]})
+    {:ok, _public} = publish(chain.id, owner)
+    at = revision(chain.id)
+    path = "/api/v1/chains/#{chain.id}/suggestions"
+
+    suggestion = %{
+      title: "Ships waited offshore",
+      url: "https://news.example.com/" <> Ecto.UUID.generate(),
+      event_on: "2026-03-05",
+      place_node_id: cause.id,
+      place_relation: "supports",
+      reason: "It shows what the strike did.",
+      operation_id: Ecto.UUID.generate()
+    }
+
+    sent = signed(from, stranger, :post, path <> "/evidence", suggestion)
+    assert sent.status == 201, sent.resp_body
+    assert %{"outcome" => "accepted", "revision" => ^at, "id" => id} = json(sent)
+    again = signed(from, stranger, :post, path <> "/evidence", suggestion)
+    assert {again.status, json(again)} == {200, %{json(sent) | "outcome" => "duplicate"}}
+    assert revision(chain.id) == at
+
+    assert %{"suggestions" => [%{"id" => ^id, "state" => "open", "already_here" => false}]} =
+             read!(from, stranger, :post, "/api/v1/chains/suggestions/mine", %{})
+
+    chain_id = chain.id
+    assert %{"chains" => [%{"id" => ^chain_id, "open_suggestion_count" => 1}]} = read!(from, agent, :post, "/api/v1/chains/inbox", %{})
+    assert %{"suggestions" => [%{"id" => ^id, "reason" => "It shows what the strike did."}]} = read!(from, agent, :post, path, %{})
+
+    accept = %{expected_revision: at, operation_id: Ecto.UUID.generate()}
+    refused = signed(from, stranger, :post, "#{path}/#{id}/accept", accept)
+    assert {refused.status, json(refused)["error"]["code"]} == {403, "not_chain_owner"}
+
+    accepted = signed(from, agent, :post, "#{path}/#{id}/accept", accept)
+    assert accepted.status == 201, accepted.resp_body
+    assert %{"outcome" => "accepted", "revision" => next, "id" => node_id} = json(accepted)
+    assert next == at + 1
+    again = signed(from, agent, :post, "#{path}/#{id}/accept", accept)
+    assert {again.status, json(again)} == {200, %{json(accepted) | "outcome" => "duplicate"}}
+
+    late = signed(from, agent, :post, "#{path}/#{id}/accept", %{expected_revision: next, operation_id: Ecto.UUID.generate()})
+    assert {late.status, json(late)["error"]["code"]} == {409, "not_open"}
+    assert revision(chain.id) == next
+
+    assert %{"chain" => %{"nodes" => nodes, "links" => [link]}} = json(signed(from, stranger, :get, "/api/v1/chains/#{chain.id}"))
+    assert %{"contributor" => %{"wallet" => wallet}, "citations" => [%{"contributor" => %{"wallet" => wallet}}]} = Enum.find(nodes, &(&1["id"] == node_id))
+    assert %{"from_node_id" => ^node_id, "relation" => "supports", "contributor" => %{"wallet" => ^wallet}} = link
+    assert %{"contributor" => nil} = Enum.find(nodes, &(&1["id"] == cause.id))
+
+    link = %{chain: chain.id, from_node_id: cause.id, to_node_id: node_id, relation: "related", reason: "They go together.", operation_id: Ecto.UUID.generate()}
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "id" => linked}} = mcp(from, stranger, "chains_suggest_link", link)
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "duplicate", "id" => ^linked}} = mcp(from, stranger, "chains_suggest_link", link)
+
+    dismiss = %{chain: chain.id, suggestion: linked, answer: "Not this one.", operation_id: Ecto.UUID.generate()}
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "id" => ^linked}} = mcp(from, agent, "chains_dismiss_suggestion", dismiss)
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             mcp(from, stranger, "chains_withdraw_suggestion", %{chain: chain.id, suggestion: linked, operation_id: Ecto.UUID.generate()})
+
+    assert %{"code" => "not_open"} = Jason.decode!(text)["error"]
+    assert %{"suggestions" => [%{"state" => "accepted"}, %{"state" => "dismissed", "answer" => "Not this one."}]} = read!(from, stranger, :post, "/api/v1/chains/suggestions/mine", %{}) |> Map.update!("suggestions", &Enum.sort_by(&1, fn s -> s["state"] end))
+    assert revision(chain.id) == next
+
+    hidden =
+      signed(from, stranger, :post, "/api/v1/chains/#{chain!(owner).id}/suggestions/links", %{
+        Map.delete(link, :chain)
+        | operation_id: Ecto.UUID.generate()
+      })
+
+    assert {hidden.status, json(hidden)["error"]["code"]} == {404, "chain_not_found"}
+  end
+
+  test "a person sends 10 suggestions a day to one chain, then is told when to try again",
+       %{from: from, owner: owner, stranger: stranger} do
+    [chain, other] =
+      for _ <- 1..2 do
+        chain = chain!(owner)
+        {:ok, _public} = publish(chain.id, owner)
+        chain
+      end
+
+    input = fn ->
+      %{title: "Report", url: "https://news.example.com/" <> Ecto.UUID.generate(), reason: "It belongs.", operation_id: Ecto.UUID.generate()}
+    end
+
+    sent = for _ <- 1..10, do: input.()
+    for one <- sent, do: assert(%{"outcome" => "accepted"} = send!(from, stranger, :post, "/api/v1/chains/#{chain.id}/suggestions/evidence", one))
+
+    refused = signed(from, stranger, :post, "/api/v1/chains/#{chain.id}/suggestions/evidence", input.())
+    assert refused.status == 429
+    assert %{"code" => "too_many_requests", "retry_after" => seconds} = json(refused)["error"]
+    assert get_resp_header(refused, "retry-after") == [Integer.to_string(seconds)]
+
+    assert %{"outcome" => "duplicate"} = send!(from, stranger, :post, "/api/v1/chains/#{chain.id}/suggestions/evidence", List.last(sent))
+    assert %{"outcome" => "accepted"} = send!(from, stranger, :post, "/api/v1/chains/#{other.id}/suggestions/evidence", input.())
   end
 
   defp evidence_input(title, revision) do

@@ -16,6 +16,14 @@ Changes to Chainagent, newest first.
   Chain, and shows that one form; Details and Visibility sit above the Timeline.
 - **Graph.** A node's name moves under it when fewer lines run through it there,
   such as a link climbing to the right from the node.
+- **Suggest.** Reading someone else's public chain, open a node and suggest new
+  evidence for it, another source for it, or a link from it, with one line of why.
+  The chain's owner decides; nothing changes until they accept, and what they accept
+  shows who suggested it.
+- **Inbox.** Each of your chains has an Inbox, with its count on the chain, in the
+  editor and on Chains. Accept a suggestion as sent, adjust its title, day or place
+  first, or dismiss it with a reason; on a keyboard, J and K move and A and D answer.
+  Agents suggest and answer the same way.
 
 ## 13 November 2026
 

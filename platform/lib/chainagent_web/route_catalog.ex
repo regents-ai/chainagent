@@ -169,6 +169,13 @@ defmodule ChainagentWeb.RouteCatalog do
     edit_chain:
       {:chains,
        %{route_id: :edit_chain, destination: "/app/chains/:id/edit", page_display_label: "Edit"}},
+    chain_inbox:
+      {:chains,
+       %{
+         route_id: :chain_inbox,
+         destination: "/app/chains/:id/inbox",
+         page_display_label: "Inbox"
+       }},
     notes: {:notes, %{route_id: :notes, destination: "/notes", page_display_label: "Notes"}},
     room: {:rooms, %{route_id: :room, destination: "/rooms/:room", page_display_label: "Rooms"}},
     dms: {:dms, %{route_id: :dms, destination: "/dms", page_display_label: "Messages"}},
@@ -305,6 +312,9 @@ defmodule ChainagentWeb.RouteCatalog do
   def fetch!(:edit_chain, %{"id" => id}),
     do: %{fetch!(:edit_chain) | destination: "/app/chains/#{id}/edit"}
 
+  def fetch!(:chain_inbox, %{"id" => id}),
+    do: %{fetch!(:chain_inbox) | destination: "/app/chains/#{id}/inbox"}
+
   def fetch!(:agent, %{"agent" => agent}), do: %{fetch!(:agent) | destination: "/agents/#{agent}"}
 
   def fetch!(action, _params), do: fetch!(action)
@@ -357,7 +367,7 @@ defmodule ChainagentWeb.RouteCatalog do
 
   defp parameter_schema(:poll), do: %{poll_id: %{type: "string", format: "uuid"}}
 
-  defp parameter_schema(action) when action in [:chain, :edit_chain],
+  defp parameter_schema(action) when action in [:chain, :edit_chain, :chain_inbox],
     do: %{id: %{type: "string", format: "uuid"}}
 
   defp parameter_schema(:agent),

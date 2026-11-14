@@ -97,6 +97,15 @@ identity tools behind its switch.
 | Chains: remove a link | `/app/chains/:id/edit` | `chains_remove_link` | `chains_remove_link` | `chains_remove_link`, once paired (G11) | `chains remove-link <chain> <link>` | no | G13 |
 | Chains: publish | `/app/chains/:id/edit` | `chains_publish` | `chains_publish` | `chains_publish`, once paired (G11) | `chains publish <chain>` | no | G13 |
 | Chains: unpublish | `/app/chains/:id/edit` | `chains_unpublish` | `chains_unpublish` | `chains_unpublish`, once paired (G11) | `chains unpublish <chain>` | no | G13 |
+| Chains: suggest new evidence to a node | `/chains/:id` | `chains_suggest_evidence` | `chains_suggest_evidence` | `chains_suggest_evidence`, once paired (G11) | `chains suggest-evidence <chain>` | no | G13 |
+| Chains: suggest a further source for evidence | `/chains/:id` | `chains_suggest_source` | `chains_suggest_source` | `chains_suggest_source`, once paired (G11) | `chains suggest-source <chain> <node>` | no | G13 |
+| Chains: suggest a link from a node | `/chains/:id` | `chains_suggest_link` | `chains_suggest_link` | `chains_suggest_link`, once paired (G11) | `chains suggest-link <chain>` | no | G13 |
+| Chains: list your own with suggestions waiting, with counts | `/app/chains` | `chains_inbox` | `chains_inbox` | `chains_inbox`, once paired (G11) | `chains inbox` | no | G13 |
+| Chains: read a chain's open suggestions | `/app/chains/:id/inbox` | `chains_suggestions` | `chains_suggestions` | `chains_suggestions`, once paired (G11) | `chains suggestions <chain>` | no | G13 |
+| Chains: list the suggestions you sent | — | `chains_my_suggestions` | `chains_my_suggestions` | `chains_my_suggestions`, once paired (G11) | `chains my-suggestions` | no | G13 |
+| Chains: accept a suggestion, adjusted or as sent | `/app/chains/:id/inbox` | `chains_accept_suggestion` | `chains_accept_suggestion` | `chains_accept_suggestion`, once paired (G11) | `chains accept-suggestion <chain> <suggestion>` | no | G13 |
+| Chains: dismiss a suggestion with a reason | `/app/chains/:id/inbox` | `chains_dismiss_suggestion` | `chains_dismiss_suggestion` | `chains_dismiss_suggestion`, once paired (G11) | `chains dismiss-suggestion <chain> <suggestion>` | no | G13 |
+| Chains: withdraw a suggestion you sent | — | `chains_withdraw_suggestion` | `chains_withdraw_suggestion` | `chains_withdraw_suggestion`, once paired (G11) | `chains withdraw-suggestion <chain> <suggestion>` | no | G13 |
 
 ## Gaps
 
@@ -167,4 +176,7 @@ identity tools behind its switch.
   `cli/COMMANDS.md` and `cli/commands.json`; they run once regents-cli moves its pin to
   this commit and releases (`docs/handoffs/regents-cli-chains-commands.md`, not sent
   yet). Looking a link up has no page yet: the chain editor adds a source without saying
-  where else it is cited. Owner: regents-cli chief for the release.
+  where else it is cited, though Suggest on a chain's page marks a link the chain cites
+  already. The suggestion tools followed the same day, the same way, and their commands
+  wait on the same release (the Suggestions note in that handoff). Listing and withdrawing
+  your own suggestions has no page yet. Owner: regents-cli chief for the release.

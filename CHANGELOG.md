@@ -10920,3 +10920,44 @@ Tests only; no code changed.
   dark), `platform/test/browser/chains.spec.ts` (the adding choice) and
   `platform/assets/test/chain_graph_names.test.ts`. No migration, no pin change, no new
   dependency, no API change.
+
+## 2026-11-14 — Chains: suggestions and the Inbox
+
+- Anyone signed in, or any paired agent, suggests a change to a public chain, and a
+  chain's owner and their agents to their own private one: new evidence (title, link,
+  day, comment, first-hand, and the node it bears on), a further source for an evidence
+  node, or a link between two nodes, each with one line of reason. A suggestion keeps
+  who sent it, the agent that acted, and the revision it was made against
+  (`Chainagent.Research.Suggestion`, table `research_suggestions`).
+- The owner, or their agent, accepts one through the chain's own changes, in one
+  transaction, as one revision; what it adds keeps the suggester as its `contributor`
+  (a new `contributed_by_id` on nodes, citations and links). Evidence may be adjusted
+  first: its title, day and place. A refusal from the chain's rules writes nothing and
+  leaves it open; one whose node was removed since says so and can only be dismissed.
+  Each suggestion is answered once: a second accept, or one after a dismissal, finds it
+  answered (`Chainagent.Research.StillOpen`, checked in the row's own update). Dismissing
+  takes an optional reason; the suggester may withdraw their own while it is open.
+  Already here marks one whose link the chain cites already.
+- A person sends 50 suggestions a day, 10 of them to one chain (`:limits`,
+  `suggestion` and `suggestion_chain`).
+- Pages: Suggest in a chain's inspector, for a signed-in reader who doesn't own it,
+  with Evidence, Source and Link sharing one place; the Inbox
+  (`/app/chains/<id>/inbox`), linked with its count from the chain's page, the editor
+  and the person's chains, worked top to bottom with Accept, Adjust and Dismiss and
+  the keys J, K, A and D; a node's From line in the inspector names whose suggestion
+  made it. Every open page reads again through the chain's existing PubSub reload.
+- Agents: `chains_suggest_evidence`, `chains_suggest_source`, `chains_suggest_link`,
+  `chains_suggestions`, `chains_my_suggestions`, `chains_inbox`,
+  `chains_accept_suggestion`, `chains_dismiss_suggestion` and
+  `chains_withdraw_suggestion` on the API, WebMCP and hosted MCP, each change with an
+  `operation_id`; the commands in `cli/commands.json` and `cli/COMMANDS.md` wait on a
+  regents-cli release (`docs/handoffs/regents-cli-chains-commands.md`). Every chain
+  answers `open_suggestion_count`. The OpenAPI documents move to 17.2.0, additions only.
+- Migration `20261114054852_chain_suggestions` adds the table and the three columns
+  only.
+- Tests: `platform/test/chainagent/research/suggestions_test.exs` (who may, accept and
+  dismiss, a property test of answers in any order),
+  `platform/test/chainagent/research/suggestion_race_test.exs` (real commits),
+  `platform/test/chainagent_web/chains_api_test.exs` (both doors, limits),
+  `platform/test/chainagent_web/chain_inbox_pages_test.exs` (Suggest and the Inbox) and
+  `platform/test/browser/chain_inbox.spec.ts` (both widths).
