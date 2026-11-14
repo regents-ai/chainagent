@@ -6,9 +6,10 @@ defmodule ChainagentWeb.ShellLive do
   account menu's agents, the bell's unread count, the background jobs running,
   and search.
 
-  It hears the changes its page shows: the chain on screen, and whether the site
+  It hears the changes its page shows: the chain on screen, whether the site
   could read each source the page shows, a chain's sources as its page names them
-  (`cites/2`) or the one on a source's page.
+  (`cites/2`) or the one on a source's page, and Jev's labels while the Lake or
+  the Feed is open.
   """
 
   use ChainagentWeb, :live_view
@@ -35,6 +36,8 @@ defmodule ChainagentWeb.ShellLive do
     DesignLive,
     DmsLive,
     ExploreLive,
+    FeedLive,
+    LakeLive,
     MenuAgents,
     MyChainsLive,
     NotesLive,
@@ -76,6 +79,7 @@ defmodule ChainagentWeb.ShellLive do
        chain: nil,
        source: nil,
        heard_sources: [],
+       hearing_lake?: false,
        node_id: nil,
        hide: nil,
        hearing_board?: false,
@@ -116,6 +120,7 @@ defmodule ChainagentWeb.ShellLive do
      |> assign(node_id: params["node"], hide: params["hide"])
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
+     |> hear_lake(route_spec)
      |> load_points(route_spec)
      |> load_verified_connections(route_spec)
      |> load_notifications(route_spec)
@@ -352,6 +357,17 @@ defmodule ChainagentWeb.ShellLive do
 
   def handle_info({:cites, _source_ids}, socket), do: {:noreply, socket}
 
+  # Jev labelled a Lake item: the Lake or the Feed open shows it in place.
+  def handle_info(%{topic: "research:lake", payload: labelled}, socket) do
+    case socket.assigns.route_spec.route_id do
+      :lake -> send_update(LakeLive, id: "lake", labelled: labelled)
+      :feed -> send_update(FeedLive, id: "feed", labelled: labelled)
+      _left -> :ok
+    end
+
+    {:noreply, socket}
+  end
+
   # A source on screen was read, or asked to be read again: the page showing it
   # reads it again as its own reader. One still in the mailbox from a page just
   # left is dropped.
@@ -486,6 +502,10 @@ defmodule ChainagentWeb.ShellLive do
           account={current_account(@access_context)}
           poll_id={@poll_id}
         />
+
+        <.live_component :if={@route_spec.route_id == :feed} module={FeedLive} id="feed" />
+
+        <.live_component :if={@route_spec.route_id == :lake} module={LakeLive} id="lake" />
 
         <.live_component
           :if={@route_spec.route_id == :explore}
@@ -729,6 +749,22 @@ defmodule ChainagentWeb.ShellLive do
         else: SharedReading.unsubscribe(Board.key())
 
       assign(socket, :hearing_board?, wanted?)
+    else
+      socket
+    end
+  end
+
+  # The page hears Jev's labels while the Lake or the Feed is open, and not elsewhere.
+  defp hear_lake(socket, %{route_id: route}) do
+    hearing? = socket.assigns.hearing_lake?
+    wanted? = route in [:lake, :feed]
+
+    if connected?(socket) and hearing? != wanted? do
+      if wanted?,
+        do: Phoenix.PubSub.subscribe(Chainagent.PubSub, Source.lake_topic()),
+        else: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, Source.lake_topic())
+
+      assign(socket, :hearing_lake?, wanted?)
     else
       socket
     end

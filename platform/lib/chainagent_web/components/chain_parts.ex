@@ -8,8 +8,8 @@ defmodule ChainagentWeb.Components.ChainParts do
   The Timeline draws a chain as the site holds it now, or as one of its revisions
   recorded it (`from_revision/2`), the same way. Each node and each link sits at
   its own anchor, `node-<id>` and `link-<id>`, after the timeline's `prefix`.
-  Each source in it opens its own page and says whether the site could read it
-  (`source_state/1`).
+  Each source in it opens its own page, says whether the site could read it
+  (`source_state/1`) and shows Jev's label for it (`lake_label/1`).
   """
 
   use Phoenix.Component
@@ -57,6 +57,15 @@ defmodule ChainagentWeb.Components.ChainParts do
     retrieved: {"Retrieved", "success"},
     unavailable: {"Unavailable", "warning"}
   }
+
+  # Jev's label for a Lake item (`Chainagent.Research.LakeLabels`): its word, its
+  # mark and its tone, so the three are told apart by shape and word as well as
+  # by colour.
+  @lake_labels [
+    hype: {"Hype", "megaphone", "neutral"},
+    fact: {"Fact", "ruler", "info"},
+    signal: {"Signal", "radio-tower", "warning"}
+  ]
 
   @unread_reasons %{
     not_secure: "Only secure links are read.",
@@ -354,6 +363,7 @@ defmodule ChainagentWeb.Components.ChainParts do
             {date(citation.source.published_on)}
           </span>
           <.source_state source={citation.source} />
+          <.lake_label source={citation.source} />
           <Primitives.status :if={citation.first_hand} tone="info">First-hand</Primitives.status>
           {render_slot(@source_actions, citation)}
         </li>
@@ -381,6 +391,33 @@ defmodule ChainagentWeb.Components.ChainParts do
     </Primitives.status>
     """
   end
+
+  attr :id, :string, default: nil
+  attr :source, :map, required: true, doc: "with its `label`"
+
+  @doc "Jev's label for a Lake item, Hype, Fact or Signal, each with its own mark; none while it has none."
+  def lake_label(%{source: %{label: nil}} = assigns), do: ~H""
+
+  def lake_label(assigns) do
+    {name, icon, tone} = Keyword.fetch!(@lake_labels, assigns.source.label)
+    assigns = assign(assigns, name: name, icon: icon, tone: tone)
+
+    ~H"""
+    <Primitives.status id={@id} class="lake-label" tone={@tone} data-label={@source.label}>
+      <Icons.icon name={@icon} />{@name}
+    </Primitives.status>
+    """
+  end
+
+  @doc "The labels a reader narrows the Lake to, as `Regent.Primitives.segmented/1` options."
+  def lake_label_options,
+    do: [
+      %{value: "all", label: "All"}
+      | for(
+          {value, {name, _, _}} <- @lake_labels,
+          do: %{value: Atom.to_string(value), label: name}
+        )
+    ]
 
   @doc "Why the site couldn't read a source's page, in plain words."
   def unread_reason(reason), do: Map.fetch!(@unread_reasons, reason)

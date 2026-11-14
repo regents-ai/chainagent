@@ -35,7 +35,7 @@ defmodule Chainagent.MixProject do
   def application do
     [
       mod: {Chainagent.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      extra_applications: [:logger, :runtime_tools, :xmerl]
     ]
   end
 
@@ -231,7 +231,7 @@ defmodule Chainagent.MixProject do
         # The agents' chain actions add ten: nine generic actions on the Research resources
         # (Chain and Attachment each run both AgentRead and AgentChange) and the chains API, a
         # signed-agent controller.
-        "xref graph --label compile-connected --fail-above 64",
+        "xref graph --label compile-connected --fail-above 65",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

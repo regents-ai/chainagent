@@ -4,7 +4,8 @@ import {defineConfig, devices} from "@playwright/test"
 // by test/browser/walk.sh, which takes the run's port, makes the run's database and
 // drops it at the end. Here it builds the pages' scripts and styles, starts its own
 // local server on that database, and signs its person in and pairs their agents
-// first (test/browser/support/sign_in.exs). It walks a desktop at 1280 wide and a
+// first (test/browser/support/sign_in.exs); that person is the only admin of the
+// walk's server, for the Streams page (streams.spec.ts). It walks a desktop at 1280 wide and a
 // touch phone at 390 wide, and opens every page on a touch phone at 320 wide.
 // Chromium only: WebKit is not run on the Mac.
 // Neither the browser nor the server leaves this machine: the browser's outside
@@ -37,7 +38,7 @@ export default defineConfig({
       "unset CHAINAGENT_CHAIN_NODE_URL CHAINAGENT_BASE_NODE_URL " +
       "CHAINAGENT_SIWA_BROKER_URL ETHEREUM_READ_RPC_URL OPENROUTER_API_KEY OPENROUTER_DECISIONS_URL " +
       "CHAINAGENT_NOTES_WEBHOOK_URL CHAINAGENT_INDEXNOW_KEY SIWA_ACTIVITY_READ_TOKEN && " +
-      `export PORT=${port} && ` +
+      `export PORT=${port} REGENT_CREDITS_ADMINS=did:privy:browser-walk && ` +
       "mix run test/browser/support/sign_in.exs && " +
       "mix assets.build && mix phx.server",
     url: `${baseURL}/healthz`,

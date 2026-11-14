@@ -73,7 +73,7 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   test "the page and its agent copy read in the same order" do
     html = visitor() |> get("/") |> html_response(200)
-    order = [@line, "New", "Explore", "Agent guide"]
+    order = [@line, "Feed", "New", "Explore", "Agent guide"]
 
     assert in_order?(text(html, "#home-content"), order)
     assert in_order?(HomeLive.agent_markdown(), ["# Chainagent" | order])

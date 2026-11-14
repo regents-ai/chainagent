@@ -5,9 +5,16 @@ defmodule Chainagent.Research.Source do
   the database holds one row per spelling, so any spelling of a link already here
   finds that row (`:find_or_create`).
 
-  The site reads each new link's page once (`Chainagent.Research.SourcePage`), in a
-  job queued in the same transaction that saves the link, and `fetch_state` says
-  how that went:
+  Every source is an item of the Lake, the one place everything arriving is kept:
+  a link a person or agent cites or saves (`:find_or_create`), or an entry of a
+  feed the site collects (`:collect`, from `Chainagent.Research.Stream`), with the
+  feed's title, `summary` (the entry's text, up to 1,000 characters),
+  `published_at`, publisher and the Stream that first brought it (`stream_id`).
+
+  The site reads a link's page once (`Chainagent.Research.SourcePage`), in a job
+  queued in the transaction that saves it when a person or agent first cites or
+  saves it (`Chainagent.Research.Source.ReadOnce`); an item a Stream brings waits
+  unread until then. `fetch_state` says how that went:
 
   - `:link_supplied`: not read yet. Its title, publisher and date are what the
     first person to supply it said, and it is cited all the same.
@@ -28,8 +35,20 @@ defmodule Chainagent.Research.Source do
   `source_host`, the reads of any one site a minute, past which the job waits.
   The job's arguments name the source alone, and nothing is logged.
 
+  Jev labels each new item once, in a job queued with it, while the server has a
+  Jev key (`:label`, `Chainagent.Research.LakeLabels`): `label` is `:hype`,
+  `:fact` or `:signal`, with `label_model` and `labelled_at`; with no key, or past
+  the day's questions until the next day, an item has none. `label_asked_at` is
+  when its question was taken, the day's count.
+
+  `:lake` reads the items that arrived in a slice of time, newest first,
+  optionally of one label or Stream; `:feed` the items placed on public chains in
+  a slice, the most placed first (`placements`). `public_chain_count` counts the
+  public chains citing an item; a private chain is never counted.
+
   Everyone reads every source; a signed-in person, or an agent they paired, adds
-  one. A change of state is told on `topic/1`.
+  one, and the system saves a Stream's. A change of state is told on `topic/1`,
+  and each new label also on `lake_topic/0`.
   """
 
   use Ash.Resource,
@@ -38,8 +57,6 @@ defmodule Chainagent.Research.Source do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshOban]
-
-  alias Chainagent.Research.SourceUrl
 
   @shown_text "Use letters, numbers and marks you can see."
   @reasons [
@@ -60,6 +77,11 @@ defmodule Chainagent.Research.Source do
     table "research_sources"
     repo(Chainagent.Repo)
 
+    references do
+      # Removing a Stream keeps its items, with no origin.
+      reference(:stream, on_delete: :nilify)
+    end
+
     check_constraints do
       check_constraint(:fetch_state, "research_sources_fetch_state",
         check: """
@@ -68,6 +90,24 @@ defmodule Chainagent.Research.Source do
         OR (fetch_state = 'unavailable' AND read_at IS NOT NULL AND unavailable_reason IS NOT NULL)
         """
       )
+
+      # A label comes with its model and its time, and only for an item asked.
+      check_constraint(:label, "research_sources_label",
+        check: """
+        (label IS NULL AND label_model IS NULL AND labelled_at IS NULL)
+        OR (label IS NOT NULL AND label_model IS NOT NULL AND labelled_at IS NOT NULL
+            AND label_asked_at IS NOT NULL)
+        """
+      )
+    end
+
+    custom_indexes do
+      # The Lake's slices, all items or one label's or one Stream's, newest
+      # first; the day's questions to Jev.
+      index([:inserted_at])
+      index([:label, :inserted_at])
+      index([:stream_id, :inserted_at])
+      index([:label_asked_at])
     end
   end
 
@@ -87,12 +127,94 @@ defmodule Chainagent.Research.Source do
     attribute :unavailable_reason, :atom, public?: true, constraints: [one_of: @reasons]
     attribute :read_at, :utc_datetime_usec, public?: true
     attribute :excerpt, :string, public?: true, constraints: [max_length: 300]
+    attribute :summary, :string, public?: true, constraints: [max_length: 1_000]
+    attribute :published_at, :utc_datetime_usec, public?: true
+
+    attribute :label, :atom, public?: true, constraints: [one_of: [:hype, :fact, :signal]]
+    attribute :label_model, :string, public?: true, constraints: [max_length: 200]
+    attribute :labelled_at, :utc_datetime_usec, public?: true
+    attribute :label_asked_at, :utc_datetime_usec
 
     create_timestamp :inserted_at, public?: true
   end
 
   identities do
     identity :unique_url, [:url]
+  end
+
+  relationships do
+    belongs_to :stream, Chainagent.Research.Stream, public?: true, attribute_public?: true
+    has_many :citations, Chainagent.Research.Citation
+  end
+
+  aggregates do
+    count :public_chain_count, [:citations, :node, :chain] do
+      public? true
+      uniq? true
+      field :id
+      filter expr(visibility == :public)
+    end
+  end
+
+  calculations do
+    # The public chains that placed the item in the slice from `since` to `until`
+    # (`Chainagent.Research.Citation` `inserted_at`), each counted once, and when
+    # the last of them did; a private chain is never counted.
+    calculate :placements,
+              :integer,
+              expr(
+                count(citations,
+                  field: :chain_id,
+                  uniq?: true,
+                  query: [
+                    filter:
+                      expr(
+                        inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
+                          node.chain.visibility == :public
+                      )
+                  ]
+                )
+              ) do
+      argument :since, :utc_datetime_usec, allow_nil?: false
+      argument :until, :utc_datetime_usec, allow_nil?: false
+    end
+
+    calculate :last_placed_at,
+              :utc_datetime_usec,
+              expr(
+                max(citations,
+                  field: :inserted_at,
+                  query: [
+                    filter:
+                      expr(
+                        inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
+                          node.chain.visibility == :public
+                      )
+                  ]
+                )
+              ) do
+      argument :since, :utc_datetime_usec, allow_nil?: false
+      argument :until, :utc_datetime_usec, allow_nil?: false
+    end
+
+    calculate :placing_chain_ids,
+              {:array, :uuid},
+              expr(
+                list(citations,
+                  field: :chain_id,
+                  uniq?: true,
+                  query: [
+                    filter:
+                      expr(
+                        inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
+                          node.chain.visibility == :public
+                      )
+                  ]
+                )
+              ) do
+      argument :since, :utc_datetime_usec, allow_nil?: false
+      argument :until, :utc_datetime_usec, allow_nil?: false
+    end
   end
 
   actions do
@@ -102,6 +224,40 @@ defmodule Chainagent.Research.Source do
     read :listed do
       argument :ids, {:array, :uuid}, allow_nil?: false
       filter expr(id in ^arg(:ids))
+    end
+
+    # The items that arrived from `since` to `until`, newest first, of one label
+    # or one Stream when given.
+    read :lake do
+      argument :since, :utc_datetime_usec, allow_nil?: false
+      argument :until, :utc_datetime_usec, allow_nil?: false
+      argument :label, :atom, constraints: [one_of: [:hype, :fact, :signal]]
+      argument :stream_id, :uuid
+
+      filter expr(inserted_at >= ^arg(:since) and inserted_at < ^arg(:until))
+      filter expr(is_nil(^arg(:label)) or label == ^arg(:label))
+      filter expr(is_nil(^arg(:stream_id)) or stream_id == ^arg(:stream_id))
+
+      prepare build(sort: [inserted_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
+    end
+
+    # The items placed on public chains from `since` to `until`, the most placed
+    # first, then the most recently placed.
+    read :feed do
+      argument :since, :utc_datetime_usec, allow_nil?: false
+      argument :until, :utc_datetime_usec, allow_nil?: false
+
+      filter expr(
+               exists(
+                 citations,
+                 inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
+                   node.chain.visibility == :public
+               )
+             )
+
+      prepare Chainagent.Research.Source.MostPlaced
+      pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
     # The source already here under the same link answers, as it is: the
@@ -119,26 +275,55 @@ defmodule Chainagent.Research.Source do
       validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
       validate match(:publisher, RegentFormat.Name.pattern()), message: @shown_text
 
+      change Chainagent.Research.Source.NormalizeUrl
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change Chainagent.Research.Source.ReadOnce
+      change Chainagent.Research.Source.QueueLabel
+    end
+
+    # A Stream's entry, saved as the system (`Chainagent.Research.Stream.Collect`).
+    # A link already here is left as it is, so the first Stream or person to
+    # bring it stays its origin. The page is not read until someone cites it.
+    create :collect do
+      accept [:url, :title, :publisher, :summary, :published_at, :stream_id]
+
+      upsert? true
+      upsert_identity :unique_url
+      upsert_fields []
+      upsert_condition expr(false)
+      return_skipped_upsert? true
+
+      validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
+      validate match(:publisher, RegentFormat.Name.pattern()), message: @shown_text
+
+      change Chainagent.Research.Source.NormalizeUrl
+
       change fn changeset, _context ->
-        url = Ash.Changeset.get_attribute(changeset, :url)
+        case Ash.Changeset.get_attribute(changeset, :published_at) do
+          %DateTime{} = at ->
+            Ash.Changeset.force_change_attribute(changeset, :published_on, DateTime.to_date(at))
 
-        case is_binary(url) && SourceUrl.normalize(url) do
-          {:ok, url} ->
-            Ash.Changeset.force_change_attribute(changeset, :url, url)
-
-          :error ->
-            Ash.Changeset.add_error(changeset,
-              field: :url,
-              message: "Use a full http or https link."
-            )
-
-          false ->
+          nil ->
             changeset
         end
       end
 
-      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
-      change Chainagent.Research.Source.ReadOnce
+      change Chainagent.Research.Source.QueueLabel
+    end
+
+    # The job's one question to Jev, outside any transaction.
+    update :label do
+      accept []
+      transaction? false
+      require_atomic? false
+      change Chainagent.Research.Source.AskJev
+    end
+
+    # The day's question taken for the item, in a short transaction of its own.
+    update :take_question do
+      accept []
+      require_atomic? false
+      change Chainagent.Research.Source.TakeQuestion
     end
 
     # The job's one read of the page, outside any transaction.
@@ -203,6 +388,57 @@ defmodule Chainagent.Research.Source do
       run {Chainagent.Research.AgentRead, read: :read_source}
     end
 
+    # The Lake's slice, as every agent surface answers it
+    # (`Chainagent.Research.AgentRead`).
+    action :read_lake, :map do
+      argument :slice, :atom,
+        constraints: [one_of: [:hour, :day]],
+        description: "hour or day, in UTC; hour when left out."
+
+      argument :at, :utc_datetime,
+        description:
+          "A moment in the slice, as an ISO 8601 date-time; now when left out. Send the previous slice's starts_at less a second to step back."
+
+      argument :label, :atom,
+        constraints: [one_of: [:hype, :fact, :signal]],
+        description: "Only the items Jev labelled so: hype, fact or signal."
+
+      argument :stream, :uuid,
+        description: "Only the items this Stream brought, by the id an item's stream gives."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 50],
+        description: "Items a page, 1 to 50; 50 when left out."
+
+      argument :after, :string,
+        constraints: [max_length: 2048],
+        description: "The previous page's pagination.next_cursor, for more."
+
+      run {Chainagent.Research.AgentRead, read: :lake}
+    end
+
+    # The Feed's slice, as every agent surface answers it
+    # (`Chainagent.Research.AgentRead`).
+    action :read_feed, :map do
+      argument :slice, :atom,
+        constraints: [one_of: [:hour, :day, :week]],
+        description: "hour, day or week (from Monday), in UTC; day when left out."
+
+      argument :at, :utc_datetime,
+        description:
+          "A moment in the slice, as an ISO 8601 date-time; now when left out. Send the previous slice's starts_at less a second to step back."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 50],
+        description: "Items a page, 1 to 50; 50 when left out."
+
+      argument :after, :string,
+        constraints: [max_length: 2048],
+        description: "The previous page's pagination.next_cursor, for more."
+
+      run {Chainagent.Research.AgentRead, read: :feed}
+    end
+
     # A paired agent asks for an unavailable source to be read again, as its
     # person can on the source's page.
     action :agent_retry, :map do
@@ -230,6 +466,24 @@ defmodule Chainagent.Research.Source do
         scheduler_cron false
         worker_module_name Chainagent.Research.Source.Workers.Retrieve
       end
+
+      # Each new item queues its own job, so there is no sweep, and an item is
+      # asked once: a job that has run is never queued again. Past the day's
+      # questions the job waits until the next day.
+      trigger :label do
+        action :label
+        where expr(is_nil(label))
+        # A model call, so it waits in the Lake's own model queue, never with notes.
+        queue :lake_labels
+        max_attempts 3
+        trigger_once? true
+        # A job that gives up logs one safe line (RegentHttp.UnexpectedFailure), not raw text.
+        log_errors? false
+        log_final_error? false
+        lock_for_update? false
+        scheduler_cron false
+        worker_module_name Chainagent.Research.Source.Workers.Label
+      end
     end
   end
 
@@ -244,7 +498,7 @@ defmodule Chainagent.Research.Source do
 
     # Anyone looks a link or a source up, except an app connected to a person's
     # account calling as itself: its token is for its identity tools alone.
-    policy action([:find_by_link, :read_source]) do
+    policy action([:find_by_link, :read_source, :read_lake, :read_feed]) do
       forbid_if actor_attribute_equals(:role, :connected_app)
       authorize_if always()
     end
@@ -253,9 +507,13 @@ defmodule Chainagent.Research.Source do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    policy action_type(:create) do
+    policy action(:find_or_create) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
+    end
+
+    policy action([:collect, :take_question]) do
+      authorize_if actor_attribute_equals(:role, :system)
     end
 
     policy action(:retry) do
@@ -264,19 +522,29 @@ defmodule Chainagent.Research.Source do
     end
   end
 
-  # Delivered after the change commits, to `topic/1` of the source: only its id
-  # and state leave, never which chain cites it. A page reads it again as its own
-  # reader.
+  # Delivered after the change commits, to `topic/1` of the source: only its id,
+  # state and label leave, never which chain cites it. A page reads it again as
+  # its own reader. A new label is also told to every open Lake and Feed page.
   pub_sub do
     module Phoenix.PubSub
     name Chainagent.PubSub
     prefix "research"
     broadcast_type :broadcast
 
-    publish_all :update, ["source", :id],
-      transform: &%{id: &1.data.id, fetch_state: &1.data.fetch_state}
+    publish :retrieve, ["source", :id], transform: &state/1
+    publish :retry, ["source", :id], transform: &state/1
+    publish :label, ["source", :id], transform: &state/1
+
+    publish :label, ["lake"], transform: &%{id: &1.data.id, label: &1.data.label}
   end
 
   @doc "The topic each change of the source `id`'s state is told on."
   def topic(id), do: "research:source:#{id}"
+
+  @doc "The topic every item's new label is told on."
+  def lake_topic, do: "research:lake"
+
+  @doc false
+  def state(%{data: source}),
+    do: %{id: source.id, fetch_state: source.fetch_state, label: source.label}
 end

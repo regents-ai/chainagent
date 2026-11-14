@@ -1,7 +1,7 @@
 defmodule ChainagentWeb.ChainsController do
   @moduledoc """
   The chains API (`Chainagent.Research`): anyone reads the public chains, looks
-  a link up and reads a source; a paired agent asks for a source that couldn't be
+  a link up, reads a source, and reads the Lake and the Feed by slice of time; a paired agent asks for a source that couldn't be
   read to be read again (`{"source"}`, 200); an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
   them as its person can on the chain's page, and attaches its person's public
@@ -83,6 +83,17 @@ defmodule ChainagentWeb.ChainsController do
     "invalid_cursor" =>
       {422, "That cursor is invalid.",
        "Send the previous page's pagination.next_cursor as after, unchanged, or none for the first page."},
+    "invalid_slice" =>
+      {422, "slice must be hour or day for the Lake, and hour, day or week for the Feed.",
+       "Send one of those, or none."},
+    "invalid_at" =>
+      {422, "at must be an ISO 8601 date-time, such as 2026-11-14T15:00:00Z.",
+       "Send a moment in the slice you want, or none for now."},
+    "invalid_label" =>
+      {422, "label must be hype, fact or signal.", "Send one of those, or none for every label."},
+    "invalid_stream" =>
+      {422, "stream must be a Stream's id.",
+       "Send the id an item's stream gives, or none for every Stream."},
     "invalid_input" =>
       {422, "The request holds input this read does not take.",
        "Send only the fields the operation lists in /openapi.json."},
@@ -120,7 +131,11 @@ defmodule ChainagentWeb.ChainsController do
     source: "source_not_found",
     url: "invalid_url",
     limit: "invalid_limit",
-    after: "invalid_cursor"
+    after: "invalid_cursor",
+    slice: "invalid_slice",
+    at: "invalid_at",
+    label: "invalid_label",
+    stream: "invalid_stream"
   }
 
   # A change's path fields: an id that is not one is not found.
@@ -191,6 +206,8 @@ defmodule ChainagentWeb.ChainsController do
     do: read(conn, &Research.find_source_by_link/2, conn.query_params)
 
   def get_source(conn, _params), do: read(conn, &Research.read_source/2, conn.query_params)
+  def lake(conn, _params), do: read(conn, &Research.read_lake/2, conn.query_params)
+  def lake_feed(conn, _params), do: read(conn, &Research.read_feed/2, conn.query_params)
   def retry_source(conn, _params), do: change(conn, &Research.agent_retry_source/2, :ok)
 
   def mine(conn, _params), do: read(conn, &Research.my_chains/2, conn.body_params)

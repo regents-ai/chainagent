@@ -206,6 +206,13 @@ defmodule Chainagent.Research.Chain do
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
+    # The public chains with these ids, most recently published first.
+    read :public_listed do
+      argument :ids, {:array, :uuid}, allow_nil?: false
+      filter expr(visibility == :public and id in ^arg(:ids))
+      prepare build(sort: [published_at: :desc, id: :desc])
+    end
+
     # Private chains with a node citing the source, most recently changed first:
     # the read's policy keeps them to their owner and the agents they paired.
     read :private_citing_source do

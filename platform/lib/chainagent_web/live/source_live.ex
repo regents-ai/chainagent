@@ -1,9 +1,11 @@
 defmodule ChainagentWeb.SourceLive do
   @moduledoc """
   A source's page (`Chainagent.Research.Source`): its title, who published it, a
-  link out to it, the excerpt the site read from its page and whether the site
-  could read it: Link supplied until it is read, Retrieved and when, or
-  Unavailable, when and why, which a signed-in reader asks to be read again.
+  link out to it, the excerpt the site read from its page (or, until then, what
+  its feed said of it) and whether the site could read it: Link supplied until it
+  is read, Retrieved and when, or Unavailable, when and why, which a signed-in
+  reader asks to be read again. Jev's label shows beside it once given, with the
+  Stream that brought it, if one did.
 
   Under it, every public chain citing it, as Explore's tile with the nodes that
   cite it, read as a signed-out reader reads them. The reader's own private chains
@@ -130,10 +132,15 @@ defmodule ChainagentWeb.SourceLive do
           {ChainParts.date(@shown_source.published_on)}
         </span>
         <ChainParts.source_state id="source-state" source={@shown_source} />
+        <ChainParts.lake_label id="source-label" source={@shown_source} />
       </p>
 
-      <blockquote :if={@shown_source.excerpt} id="source-excerpt" class="source-excerpt">
-        <p>{@shown_source.excerpt}</p>
+      <blockquote
+        :if={@shown_source.excerpt || @shown_source.summary}
+        id="source-excerpt"
+        class="source-excerpt"
+      >
+        <p>{@shown_source.excerpt || @shown_source.summary}</p>
       </blockquote>
 
       <section id="source-about" class="chain-panel source-about" aria-labelledby="source-about-title">
@@ -150,6 +157,16 @@ defmodule ChainagentWeb.SourceLive do
           <div>
             <dt>Added</dt>
             <dd>{ChainParts.date(DateTime.to_date(@shown_source.inserted_at))}</dd>
+          </div>
+          <div :if={@shown_source.stream}>
+            <dt>Stream</dt>
+            <dd id="source-stream">{@shown_source.stream.name}</dd>
+          </div>
+          <div :if={@shown_source.labelled_at}>
+            <dt>Labelled</dt>
+            <dd id="source-labelled-at">
+              {ChainParts.date(DateTime.to_date(@shown_source.labelled_at))}
+            </dd>
           </div>
           <div :if={@shown_source.fetch_state == :retrieved}>
             <dt>Retrieved</dt>
@@ -259,7 +276,7 @@ defmodule ChainagentWeb.SourceLive do
   end
 
   defp read_source(%{assigns: %{source_id: id}} = socket),
-    do: Read.now(socket, :source, id, fn -> Research.get_source(id) end)
+    do: Read.now(socket, :source, id, fn -> Research.get_source(id, load: [:stream]) end)
 
   # The public chains citing the source (`:public`), read as nobody in particular,
   # or the reader's own private ones (`:own`), none for a visitor, on screen and

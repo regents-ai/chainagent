@@ -1669,6 +1669,50 @@
       "lifecycle": "immediate"
     },
     {
+      "operation": "readLake",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/lake",
+      "may": null,
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "readFeed",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/feed",
+      "may": null,
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
       "operation": "retrySource",
       "effect": "write",
       "authority": "paired_agent",

@@ -10,7 +10,9 @@ defmodule Chainagent.WalkOffline do
   Every request through the safe client for addresses someone supplied
   (`RegentHttp.Public`) comes here too (`request/3`): the walk's sources on
   news.example.com are answered as the site reads a source's page, a link ending
-  in `-gone` as a page that site no longer has; any other is refused the same way.
+  in `-gone` as a page that site no longer has, and one ending in `.xml` as a news
+  feed listing the Lake's four walk items (`lake_items/0`); any other is refused
+  the same way.
   """
 
   @this_machine ["127.0.0.1", "localhost", "::1"]
@@ -49,13 +51,45 @@ defmodule Chainagent.WalkOffline do
   </html>
   """
 
+  @lake_items [
+    {"strike", "Dock workers strike at the north harbour",
+     "Crews walked off at dawn; the port authority says loading has stopped at four berths.",
+     :fact},
+    {"ships", "Ships queue outside the harbour",
+     "Twelve vessels are waiting at anchor, the most since spring.", :signal},
+    {"rumour", "Harbour to close for a month, posts claim",
+     "Posts shared widely say the harbour will close; the port authority has not said so.",
+     :hype},
+    {"tide", "Tide tables for the week", "The harbour master's tide tables for the week.", nil}
+  ]
+
+  @doc "The Lake's walk items, `{slug, title, summary, label}`, as sign_in.exs seeds them."
+  def lake_items, do: @lake_items
+
   def request(:get, "https://news.example.com/" <> path, _opts) do
-    if String.ends_with?(path, "-gone"),
-      do: {:ok, %{status: 404, headers: [], body: ""}},
-      else: {:ok, %{status: 200, headers: [{"content-type", "text/html"}], body: @page}}
+    cond do
+      String.ends_with?(path, "-gone") ->
+        {:ok, %{status: 404, headers: [], body: ""}}
+
+      String.ends_with?(path, ".xml") ->
+        {:ok, %{status: 200, headers: [{"content-type", "application/rss+xml"}], body: feed()}}
+
+      true ->
+        {:ok, %{status: 200, headers: [{"content-type", "text/html"}], body: @page}}
+    end
   end
 
   def request(method, url, _opts), do: refuse(method, URI.parse(url))
+
+  defp feed do
+    items =
+      Enum.map_join(@lake_items, fn {slug, title, summary, _label} ->
+        "<item><title>#{title}</title><link>https://news.example.com/walk-lake-#{slug}</link>" <>
+          "<description>#{summary}</description></item>"
+      end)
+
+    ~s(<?xml version="1.0"?><rss version="2.0"><channel><title>Walk News</title>#{items}</channel></rss>)
+  end
 
   # Three tools for each site: one for every page, one for its home page and one
   # for another page.

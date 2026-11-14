@@ -17,6 +17,8 @@
     },
     {"route": "/app", "purpose": "See your overview and shortcuts once signed in.", "check": "#overview-heading", "signed_in": true},
     {"route": "/app/activity", "purpose": "See what happened on your account.", "check": "#activity-title", "signed_in": true},
+    {"route": "/feed", "purpose": "See the links people placed on public chains, the most placed first.", "check": "#feed-items"},
+    {"route": "/lake", "purpose": "See every link that arrived, labelled Hype, Fact or Signal, by slice of time.", "check": "#lake-counts"},
     {"route": "/explore", "purpose": "Find public chains, newest first.", "check": "#explore-chains"},
     {"route": "/chains/:id", "paths": ["/chains/{chain}"], "purpose": "Read a chain: its claim, its Spine and its Timeline.", "check": "#chain-timeline"},
     {"route": "/sources/:id", "paths": ["/sources/{source}"], "purpose": "Read a source: whether the site could read it and every public chain citing it.", "check": "#source-state"},

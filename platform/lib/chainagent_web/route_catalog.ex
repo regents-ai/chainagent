@@ -8,6 +8,7 @@ defmodule ChainagentWeb.RouteCatalog do
   # the section's own list and its tabs the section's views.
   @sections [
     %{id: :home, label: "Home", path: "/app", icon: "house"},
+    %{id: :feed, label: "Feed", path: "/feed", icon: "rss"},
     %{id: :explore, label: "Explore", path: "/explore", icon: "compass"},
     %{id: :chains, label: "Chains", path: "/app/chains", icon: "waypoints"},
     %{id: :notes, label: "Notes", path: "/notes", icon: "file-text"},
@@ -45,6 +46,15 @@ defmodule ChainagentWeb.RouteCatalog do
           label: "Connect an account",
           path: "/account/connections"
         }
+      ]
+    },
+    feed: %{
+      id: :feed,
+      title: "Feed",
+      targets: [
+        %{route_id: :feed, label: "Feed", path: "/feed"},
+        %{route_id: :lake, label: "Lake", path: "/lake"},
+        %{route_id: :explore, label: "Explore", path: "/explore"}
       ]
     },
     explore: %{
@@ -116,6 +126,10 @@ defmodule ChainagentWeb.RouteCatalog do
   }
 
   @tabs %{
+    feed: [
+      %{route_id: :feed, label: "Feed", path: "/feed"},
+      %{route_id: :lake, label: "Lake", path: "/lake"}
+    ],
     home: [
       %{route_id: :app, label: "Overview", path: "/app"},
       %{route_id: :activity, label: "Activity", path: "/app/activity"}
@@ -160,6 +174,8 @@ defmodule ChainagentWeb.RouteCatalog do
     activity:
       {:home,
        %{route_id: :activity, destination: "/app/activity", page_display_label: "Activity"}},
+    feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
+    lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Lake"}},
     explore:
       {:explore, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
     chain:
@@ -237,6 +253,8 @@ defmodule ChainagentWeb.RouteCatalog do
   @pages [
     %{label: "Overview", path: "/app"},
     %{label: "Activity", path: "/app/activity"},
+    %{label: "Feed", path: "/feed"},
+    %{label: "Lake", path: "/lake"},
     %{label: "Explore", path: "/explore"},
     %{label: "Chains", path: "/app/chains"},
     %{label: "Notes", path: "/notes"},

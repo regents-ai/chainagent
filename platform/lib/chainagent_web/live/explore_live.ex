@@ -135,6 +135,7 @@ defmodule ChainagentWeb.ExploreLive do
           <.link navigate={~p"/sources/#{@source.id}"} class="chain-meta__title">{@source.title}</.link>
           <span>{ChainParts.publisher(@source)}</span>
           <ChainParts.source_state source={@source} />
+          <ChainParts.lake_label source={@source} />
         </p>
         <Primitives.empty_state
           :if={@found.state == :ready and @found_shown == []}

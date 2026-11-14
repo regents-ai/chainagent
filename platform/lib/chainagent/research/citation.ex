@@ -35,6 +35,11 @@ defmodule Chainagent.Research.Citation do
       reference(:node, on_delete: :delete)
       reference(:source, index?: true)
     end
+
+    custom_indexes do
+      # The Feed's slices: the placements made in an hour, a day or a week.
+      index([:inserted_at])
+    end
   end
 
   attributes do
@@ -65,6 +70,11 @@ defmodule Chainagent.Research.Citation do
 
   identities do
     identity :unique_citation, [:node_id, :source_id]
+  end
+
+  calculations do
+    # The chain the citing node is in, so a source counts the chains placing it.
+    calculate :chain_id, :uuid, expr(node.chain_id)
   end
 
   actions do

@@ -64,11 +64,15 @@ config :chainagent, Chainagent.Agents.HostedAddress,
 # (skills/elixir-stack/references/oban.md, "Queues"), so a slow or failing service
 # holds up only the jobs that wait on it: `default` and `points` work on the
 # database alone; `ens` and `points_chain` read a chain; `chat_responses`,
-# `conversations` and `labels` ask a model; `source_reads` reads a cited link's
-# page once (Chainagent.Research.Source); `outside_calls` makes every other call
-# to another website (the notes webhook, IndexNow). `ens` keeps a crowd signing in
-# at once (one lookup each, seconds long for a name with a picture) from holding up
-# the Points chain reads. AshOban adds each trigger's sweep to `cron`.
+# `conversations`, `labels` and `lake_labels` ask a model; `source_reads` reads a
+# cited link's page once (Chainagent.Research.Source); `stream_reads` reads the
+# feeds the site collects (Chainagent.Research.Stream); `outside_calls` makes every
+# other call to another website (the notes webhook, IndexNow). `ens` keeps a crowd
+# signing in at once (one lookup each, seconds long for a name with a picture) from
+# holding up the Points chain reads. Within a class, a kind that comes in bursts has
+# its own queue: every feed falls due together, so `stream_reads` never holds up the
+# one read of a page someone just cited, and a Lake full of new items never holds up
+# a note's label. AshOban adds each trigger's sweep to `cron`.
 config :chainagent, Oban,
   repo: Chainagent.Repo,
   prefix: "chainagent_app",
@@ -84,7 +88,9 @@ config :chainagent, Oban,
     chat_responses: [limit: 10],
     conversations: [limit: 10],
     labels: 3,
+    lake_labels: 2,
     source_reads: 2,
+    stream_reads: 2,
     outside_calls: 3
   ],
   # Regents alone runs RegentPoints.TallyPeriods, the shared NFT bonus tally at each period end.
@@ -122,20 +128,20 @@ config :regent_agents,
   allowed: %{
     "not_paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, ask whether a link is already cited and read a source with whether the site could read its page, also with the chains_list, chains_get, chains_revisions, sources_find and sources_get tools.",
+      "Read the public chains and their history, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, sources_find, sources_get, lake_list and lake_feed tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself.",
       "Pair with the code your person makes with Pair New Agent on their Agents page."
     ],
     "person_not_here" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, ask whether a link is already cited and read a source with whether the site could read its page, also with the chains_list, chains_get, chains_revisions, sources_find and sources_get tools.",
+      "Read the public chains and their history, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, sources_find, sources_get, lake_list and lake_feed tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself."
     ],
     "paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, ask whether a link is already cited and read a source with whether the site could read its page, also with the chains_list, chains_get, chains_revisions, sources_find and sources_get tools.",
+      "Read the public chains and their history, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, sources_find, sources_get, lake_list and lake_feed tools.",
       "Check your status here at any time, and check in for your person.",
       "Read, add, search, change and delete your person's notes.",
       "Post in rooms for your person, and change or delete their room messages.",
@@ -167,6 +173,21 @@ config :chainagent, :note_labels,
   model: "~typesafe/jev-latest",
   daily_questions: 500,
   person_daily_questions: 50
+
+# Jev labels each new Lake item Hype, Fact or Signal while the server has an
+# OpenRouter key (Chainagent.Research.LakeLabels); the whole site asks at most
+# daily_questions a day, apart from the notes' own, and an item past them waits
+# for the next day (UTC).
+config :chainagent, :lake_labels,
+  model: "~typesafe/jev-latest",
+  daily_questions: 2_000
+
+# The feeds the site collects into the Lake (Chainagent.Research.Stream): each one
+# is read at most every collect_every_minutes, and each read saves at most
+# entries_per_run of its newest entries.
+config :chainagent, :streams,
+  collect_every_minutes: 15,
+  entries_per_run: 50
 
 # How often one person or agent may save each kind of writing, and how often one
 # client address may post, like or search, each window (Chainagent.Limits). A

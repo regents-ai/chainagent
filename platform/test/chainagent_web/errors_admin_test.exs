@@ -1,8 +1,8 @@
 defmodule ChainagentWeb.ErrorsAdminTest do
-  # The team's pages, /admin/errors and /admin/messages, are for the site's admins
-  # only, through the shared owners check (RegentPrivy.Owners) reading the session
-  # rows (ChainagentWeb.ErrorsAdmin): signed out, or signed in as anyone else, the
-  # page is not found; an admin opens both, the errors page under its own nonce;
+  # The team's pages, /admin/errors, /admin/messages and /admin/streams, are for the
+  # site's admins only, through the shared owners check (RegentPrivy.Owners) reading
+  # the session rows (ChainagentWeb.ErrorsAdmin): signed out, or signed in as anyone
+  # else, the page is not found; an admin opens each, the errors page under its own nonce;
   # and a sign-in that ends while a page is open is sent away on its next press.
   use ExUnit.Case, async: false
 
@@ -15,7 +15,7 @@ defmodule ChainagentWeb.ErrorsAdminTest do
   alias Phoenix.LiveView.{Lifecycle, Socket}
 
   @endpoint ChainagentWeb.Endpoint
-  @pages ["/admin/errors", "/admin/messages"]
+  @pages ["/admin/errors", "/admin/messages", "/admin/streams"]
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Chainagent.Repo, shared: true)
@@ -47,7 +47,7 @@ defmodule ChainagentWeb.ErrorsAdminTest do
     end
   end
 
-  test "an admin opens both pages, the errors page under its own nonce" do
+  test "an admin opens each page, the errors page under its own nonce" do
     {conn, _claim, account} = signed_in()
     put_admins([account.privy_user_id])
 
@@ -58,6 +58,7 @@ defmodule ChainagentWeb.ErrorsAdminTest do
              [ContentSecurityPolicy.errors(errors.assigns.csp_nonce)]
 
     assert conn |> get("/admin/messages") |> html_response(200)
+    assert conn |> get("/admin/streams") |> html_response(200)
   end
 
   # The page's hooks as the router names them for /admin/messages, on the session

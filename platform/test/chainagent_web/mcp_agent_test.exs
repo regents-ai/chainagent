@@ -163,6 +163,7 @@ defmodule ChainagentWeb.McpAgentTest do
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
              Enum.map(chains, &("chains_" <> &1)) ++
+               ["lake_feed", "lake_list"] ++
                ["messages_leave", "rooms_messages", "rooms_post"] ++
                ["sources_find", "sources_get", "sources_retry"]
 

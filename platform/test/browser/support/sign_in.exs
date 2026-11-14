@@ -377,7 +377,94 @@ Chainagent.Research.add_node!(
   as_person
 )
 
+# The Lake and the Feed (lake.spec.ts) and the Streams page (streams.spec.ts): two
+# Streams, the wire collected a moment ago and the desk paused after a read that took
+# too long, and four items the wire brought, three labelled as Jev labels one and the
+# tide tables not yet. Every feed on news.example.com lists these four alone
+# (Chainagent.WalkOffline), so a Stream collected during the walk brings nothing new.
+# The friend's public "Harbour strike" places the strike and the ships, their public
+# "Harbour queue" the ships again, and the person's private "Harbour diary" the ships
+# too, which never counts.
+lake_now = DateTime.utc_now()
+
+wire =
+  Ash.Seed.seed!(Chainagent.Research.Stream, %{
+    name: "Harbour Wire",
+    url: "https://news.example.com/walk-wire.xml",
+    checked_at: lake_now,
+    collected_at: lake_now
+  })
+
+Ash.Seed.seed!(Chainagent.Research.Stream, %{
+  name: "Grain Desk",
+  url: "https://news.example.com/walk-desk.xml",
+  state: :paused,
+  checked_at: lake_now,
+  failure: :timed_out
+})
+
+lake_items =
+  for {slug, title, summary, label} <- Chainagent.WalkOffline.lake_items() do
+    Ash.Seed.seed!(Chainagent.Research.Source, %{
+      url: "https://news.example.com/walk-lake-#{slug}",
+      title: title,
+      publisher: "Harbour Wire",
+      summary: summary,
+      published_at: lake_now,
+      stream_id: wire.id,
+      label: label,
+      label_model: label && "jev-walk",
+      labelled_at: label && lake_now,
+      label_asked_at: label && lake_now
+    })
+  end
+
+[strike_item, ships_item | _] = lake_items
+cite = fn item -> %{url: item.url, title: item.title} end
+
+for {as, title, claim, items, public?} <- [
+      {as_builder, "Harbour strike", "The strike stopped the harbour.", [strike_item, ships_item],
+       true},
+      {as_builder, "Harbour queue", "Ships waited for the harbour to open.", [ships_item], true},
+      {as_person, "Harbour diary", "The harbour slowed this week.", [ships_item], false}
+    ] do
+  chain = Chainagent.Research.create_chain!(%{title: title, claim: claim}, as)
+
+  Chainagent.Research.add_node!(
+    chain.id,
+    %{
+      kind: :evidence,
+      title: title,
+      event_on: Date.utc_today(),
+      sources: Enum.map(items, cite),
+      expected_revision: Chainagent.Research.get_chain!(chain.id, as).revision
+    },
+    as
+  )
+
+  if public?,
+    do:
+      Chainagent.Research.publish_chain!(
+        Chainagent.Research.get_chain!(chain.id, as),
+        %{expected_revision: Chainagent.Research.get_chain!(chain.id, as).revision},
+        as
+      )
+end
+
 Oban.drain_queue(queue: :source_reads)
+
+# The friend's chain citing the ledger had it read, as citing any unread link does;
+# it goes back to unread, as a link saved before the site read pages still is.
+Ash.Seed.update!(
+  Chainagent.Research.get_source_by_url!("https://news.example.com/walk-ledger"),
+  %{
+    fetch_state: :link_supplied,
+    read_at: nil,
+    excerpt: nil,
+    publisher: nil,
+    published_at: nil
+  }
+)
 
 # A fourth agent, paired first, which the account menu's three leave out
 # (account_menu.spec.ts); the agent the walk opens on the Agents page, and one for

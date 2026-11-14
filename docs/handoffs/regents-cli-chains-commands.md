@@ -112,3 +112,30 @@ listed in `cli/commands.json`. The OpenAPI documents move to 20.1.0, additions o
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Lake
+
+A fourth note, for the commit that adds this section. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: <the full commit that adds the Lake section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
+Added: lake list, lake feed
+Changed: sources find, sources get <source>, chains get <chain> - every source also answers summary, published_at, label, label_model and labelled_at
+Removed: none
+For callers: nothing; every source answers five more fields
+Docs: cli/COMMANDS.md#lake-list
+```
+
+The commands are described in `cli/COMMANDS.md`, "lake list" and "lake feed", and listed
+in `cli/commands.json`. The OpenAPI documents move to 20.2.0, additions only.
+
+- `lake list` and `lake feed` are public `GET` reads with query flags only, every one
+  optional, and `pagination` as `chains list` has. `--slice` and `--label` are string
+  flags with `enum`; `--at` is a string (an ISO 8601 date-time); `--stream` is a `uuid`
+  flag, the first query flag of that type on this site.
+- Refusals to try: 422 `invalid_at` (`--at yesterday`) and `invalid_cursor` (`--after
+  nonsense`).
+
+`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

@@ -1,12 +1,18 @@
 defmodule Chainagent.Research.Source.ReadOnce do
   @moduledoc """
-  Queues a new source to be read once (`Chainagent.Research.Source` `:retrieve`),
-  in the transaction that saves it, so the job exists exactly when the source
-  does. A source already here is answered as it is and queues nothing.
+  Queues a source's one read (`Chainagent.Research.Source` `:retrieve`) when a
+  person or agent first cites or saves it, in the transaction that saves it, so
+  the job exists exactly when it is needed.
+
+  A new link is queued at once. A link already here is answered as it is, and
+  queued then only while it is still `link_supplied`: an item a Stream brought,
+  which waits unread until someone uses it. Its read job is one a source, so a
+  link waiting for its read is never queued twice.
 
   Each new source counts against its writer's `source` allowance
   (`Chainagent.Limits`); past it, the save is refused with the seconds left of
-  the day as `retry_after`, and nothing is written.
+  the day as `retry_after`, and nothing is written. Citing a link already here
+  spends none of it.
   """
 
   use Ash.Resource.Change
@@ -19,6 +25,11 @@ defmodule Chainagent.Research.Source.ReadOnce do
   @impl true
   def change(changeset, _opts, %{actor: actor}) do
     Ash.Changeset.after_action(changeset, fn
+      _changeset,
+      %{__metadata__: %{upsert_skipped: true}, fetch_state: :link_supplied} = source ->
+        AshOban.run_trigger(source, :retrieve)
+        {:ok, source}
+
       _changeset, %{__metadata__: %{upsert_skipped: true}} = source ->
         {:ok, source}
 

@@ -1,0 +1,96 @@
+import type {Locator, Page} from "@playwright/test"
+import {expect, test} from "./support/test"
+import {watch} from "./support/person"
+
+// The Lake and the Feed (LakeLive, FeedLive), read by a visitor. sign_in.exs seeds
+// the Harbour Wire Stream and four items it brought: the strike (Fact), the ships
+// (Signal), the rumour (Hype) and the tide tables, not labelled yet; the friend's
+// public "Harbour strike" places the strike and the ships, their public "Harbour
+// queue" the ships again, and the person's private "Harbour diary" the ships too.
+// The server seeds them as it starts, so they arrived today (UTC).
+//
+// A visitor reads today's Lake, narrows it to the wire and then to Signal, and opens
+// an item's page, which shows its label and Stream. On the Feed, the ships are placed
+// on two chains, never the private one, ahead of the strike, and its chains open.
+
+const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+
+const item = (list: Locator, title: string) =>
+  list.locator("li").filter({has: list.page().getByRole("link", {name: title, exact: true})})
+
+test("A visitor reads the Lake by day, Stream and label, and opens an item", async ({page, hasTouch}) => {
+  const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
+  const problems = watch(page)
+
+  await page.goto("/lake")
+  await opened(page)
+  await press(page.locator("#lake-size label", {hasText: "Day"}))
+  await expect(page.locator("#lake-slice-name")).toHaveText(/^\d{1,2} \w+ \d{4} UTC$/)
+  await expect(page.locator("#lake-slice-later")).toBeDisabled()
+
+  // One Stream: its four items, newest first, and its counts, whatever the label.
+  await page.locator("#lake-stream").selectOption({label: "Harbour Wire"})
+  const items = page.locator("#lake-items")
+  await expect(items.locator("li.lake-item")).toHaveCount(4)
+  for (const [name, count] of [["arrived", "4"], ["hype", "1"], ["fact", "1"], ["signal", "1"]])
+    await expect(page.locator(`#lake-count-${name}`)).toHaveText(count)
+
+  // Each label is a word and an icon of its own; the tide tables have none yet.
+  const ships = item(items, "Ships queue outside the harbour")
+  await expect(ships.locator('.lake-label[data-label="signal"]')).toHaveText("Signal")
+  await expect(ships.locator(".lake-label svg.rg-icon")).toBeAttached()
+  await expect(ships.locator(".lake-item__summary")).toHaveText("Twelve vessels are waiting at anchor, the most since spring.")
+  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 chains")
+  await expect(item(items, "Dock workers strike at the north harbour").locator(".lake-label")).toHaveAttribute("data-label", "fact")
+  await expect(item(items, "Harbour to close for a month, posts claim").locator(".lake-label")).toHaveAttribute("data-label", "hype")
+  await expect(item(items, "Tide tables for the week").locator(".lake-label")).toHaveCount(0)
+  const shapes = await page.locator("#lake-items .lake-label svg").evaluateAll(icons => icons.map(icon => icon.innerHTML))
+  expect(new Set(shapes).size).toBe(3)
+
+  // One label: only its items; the counts stay the Stream's.
+  await press(page.locator("#lake-label label", {hasText: "Signal"}))
+  await expect(items.locator("li.lake-item")).toHaveCount(1)
+  await expect(ships).toBeVisible()
+  await expect(page.locator("#lake-count-arrived")).toHaveText("4")
+
+  // The item's own page shows its label and the Stream that brought it.
+  await press(ships.getByRole("link", {name: "Ships queue outside the harbour"}))
+  await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/)
+  await expect(page.locator("#source-label")).toHaveAttribute("data-label", "signal")
+  await expect(page.locator("#source-label")).toHaveText("Signal")
+  await expect(page.locator("#source-stream")).toHaveText("Harbour Wire")
+  await problems.expect()
+})
+
+test("A visitor reads the Feed: the most placed first, public chains only", async ({page, hasTouch}) => {
+  const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
+  const problems = watch(page)
+
+  await page.goto("/feed")
+  await opened(page)
+  await expect(page.locator('#feed-size input[value="day"]')).toBeChecked()
+  const items = page.locator("#feed-items")
+  const ships = item(items, "Ships queue outside the harbour")
+  const strike = item(items, "Dock workers strike at the north harbour")
+
+  await expect(ships.locator('[id$="-placements"]')).toHaveText("Placed on 2 chains")
+  await expect(strike.locator('[id$="-placements"]')).toHaveText("Placed on 1 chain")
+  await expect(ships.locator('[id$="-origin"]')).toHaveText("Harbour Wire")
+  await expect(ships.locator('.lake-label[data-label="signal"]')).toHaveText("Signal")
+  await expect(ships.locator(".chain-cited a")).toHaveCount(2)
+  expect((await ships.locator(".chain-cited a").allInnerTexts()).sort()).toEqual(["Harbour queue", "Harbour strike"])
+  await expect(items).not.toContainText("Harbour diary")
+  const titles = await items.locator(".lake-item__title").allInnerTexts()
+  expect(titles.indexOf("Ships queue outside the harbour")).toBeLessThan(titles.indexOf("Dock workers strike at the north harbour"))
+
+  // A week holds the day.
+  await press(page.locator("#feed-size label", {hasText: "Week"}))
+  await expect(page.locator("#feed-slice-name")).toContainText("–")
+  await expect(ships.locator('[id$="-placements"]')).toHaveText("Placed on 2 chains")
+
+  // A chain that placed it opens.
+  await press(ships.getByRole("link", {name: "Harbour queue"}))
+  await expect(page).toHaveURL(/\/chains\/[0-9a-f-]{36}/)
+  await expect(page.getByText("Ships waited for the harbour to open.").first()).toBeVisible()
+  await problems.expect()
+})

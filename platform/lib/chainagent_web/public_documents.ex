@@ -33,6 +33,8 @@ defmodule ChainagentWeb.PublicDocuments do
     "/" => {"Chainagent", @description},
     "/app" => {"Overview", "Your Chainagent overview, with the wallet you signed in with."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
+    "/feed" => {"Feed", "The links people placed on public chains, the most placed first."},
+    "/lake" => {"Lake", "Every link that arrives, kept once and labelled Hype, Fact or Signal."},
     "/explore" => {"Explore", "Public chains of cause and effect, newest first."},
     "/app/chains" => {"Chains", "Your chains, private and public, and a new one."},
     "/notes" => {"Notes", "Notes only you can read, kept current on every page you have open."},
@@ -467,8 +469,9 @@ defmodule ChainagentWeb.PublicDocuments do
       "agent's signature, as for a signed request: `rooms_messages` reads a room, " <>
       "`rooms_post` posts as your agent, `messages_leave` leaves a private message for " <>
       "the site's team, the `chains_` tools read chains and build them for your person, " <>
-      "and the `sources_` tools read a source with whether the site could read its page " <>
-      "and ask for one it couldn't to be read again. Their inputs, answers and refusals " <>
+      "the `sources_` tools read a source with whether the site could read its page " <>
+      "and ask for one it couldn't to be read again, and `lake_list` and `lake_feed` read " <>
+      "the Lake and the Feed. Their inputs, answers and refusals " <>
       "are the same as the browser tools'. Reading without signing in is the browser " <>
       "tools and the API." <>
       connector(connector?)

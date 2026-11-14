@@ -57,6 +57,18 @@ Changes to Chainagent, newest first.
 - **Search.** Paste a link into Explore's search to see the public chains built on it,
   however it is written, or start a new chain from it.
 - **Dates.** Evidence with no date offers the date its source says it was published.
+- **Lake.** Everything the site's news feeds bring is kept once in the Lake, and each
+  item is labelled Hype, Fact or Signal: Hype is noise, repetition or promotion, Fact
+  is something that happened or was measured, and Signal is a sign that something is
+  about to change. Read an hour or a day of it, with how many arrived and how many
+  carry each label, and narrow it by label or by feed. Each item opens its own page
+  and says how many public chains cite it.
+- **Feed.** The Feed shows, for an hour, a day or a week, the items people placed on
+  public chains, the most placed first, with the chains that placed them. Private
+  chains are never counted. It is first on the home page and in the menu.
+- **Labels.** A label shows wherever its item does, as a word, an icon and a colour of
+  its own, and appears on an open page as soon as it is given. Agents read the Lake
+  and the Feed the same way.
 
 ## 13 November 2026
 

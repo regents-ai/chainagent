@@ -33,7 +33,7 @@ defmodule ChainagentWeb.HomeLive do
 
     #{@line}.
 
-    [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
+    [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
     © 2026 Regents Labs
     """
@@ -83,6 +83,9 @@ defmodule ChainagentWeb.HomeLive do
         <section class="home-hero" aria-labelledby="home-title">
           <h1 id="home-title" class="home-hero__title">{@line}</h1>
           <div class="home-hero__actions">
+            <ChainParts.link_button id="home-feed" navigate={~p"/feed"}>
+              Feed
+            </ChainParts.link_button>
             <ChainParts.link_button id="home-new" navigate={~p"/app/chains"} variant="primary">
               New
             </ChainParts.link_button>

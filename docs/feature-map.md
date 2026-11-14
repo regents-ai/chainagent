@@ -206,6 +206,47 @@ Chainagent.Research.Source
 A source already queued is not queued twice, and the jobs read at most 10 pages of one
 site a minute.
 
+## Lake
+
+Everything a Stream brings is saved once, as a source, in the Lake. A Stream is a
+feed a site admin adds, pauses or removes on `/admin/streams`. Each active Stream is
+read in its own Oban job (`stream_reads` queue, two at a time, one try) from an AshOban
+schedule every `collect_every_minutes` (15) in `config/config.exs`. The read goes
+through the same safe outbound path as a cited link
+(`platform/lib/chainagent/research/outside_read.ex`): secure links only, public
+addresses only, at most 4 redirects, 10 seconds and 2 MB in all. The feed is RSS 2.0,
+RSS 1.0, Atom or JSON Feed, parsed by OTP's own XML parser with no DTD, no entity and
+no outside entity, or by Jason; at most `entries_per_run` (50) entries a read, titles
+of 300 characters, publishers of 200 and summaries of 1,000, every word kept as text
+(`platform/lib/chainagent/research/stream_feed.ex`). An item a Stream brought stays
+Link supplied until someone cites or saves it, and is then read once like any other.
+
+Jev labels each new item Hype, Fact or Signal, once, in an Oban job (`lake_labels`
+queue, two at a time, three tries, one job an item), sent only its title, publisher and
+summary. The whole site asks at most `daily_questions` (2,000) a day, apart from the
+notes' own; past that an item waits for the next day (UTC). With no Jev key nothing is
+asked. The Lake (`/lake`) shows an hour or a day of items, newest first, with how many
+arrived and how many carry each label, narrowed by label and by Stream, 24 at a time.
+The Feed (`/feed`) shows an hour, a day or a week of the items public chains placed,
+the most placed first, with the chains that placed them; a private chain is never
+counted. A new label shows on an open Lake, Feed or source page without a reload.
+
+| What | Check |
+| --- | --- |
+| RSS 2.0, RSS 1.0, Atom and JSON Feed are read; a broken feed, a page, JSON that is no feed and a feed declaring entities are refused | `platform/test/chainagent/research/streams_test.exs` |
+| Collecting saves each entry once, as Link supplied, kept with the Stream that first brought it; collecting again saves nothing twice | same |
+| A failing Stream records why, in plain words on the Streams page, and the others are still collected | same |
+| Every read is held to 2 MB, 10 seconds and 50 entries | same |
+| An item a Stream brought is read once someone cites or saves it, spending none of their allowance | same |
+| Only a site admin adds, pauses, resumes or removes a Stream; a paused Stream is not collected | same |
+| Jev is asked once an item, with only its title, publisher and summary, and its label, model and time are kept; a link a person saves is asked about too | `platform/test/chainagent/research/lake_labels_test.exs` |
+| With no Jev key nothing is asked and the item shows no label; past the day's number an item stays unlabelled until the next day, and the day's number is never passed | same |
+| The Lake lists a slice newest first with its counts, by label and by Stream, a page at a time; the Feed ranks what public chains placed and never counts or shows a private chain | `platform/test/chainagent/research/lake_feed_test.exs` |
+| The Lake and the Feed pages filter, page, step between slices and show a new label without a reload; an admin adds, pauses, resumes and removes a Stream and sees a bad address refused | `platform/test/chainagent_web/lake_pages_test.exs` |
+| Anyone reads the Lake and the Feed over the API and hosted MCP, with the label on every source; a bad slice, time, label, Stream, page size or cursor is refused by name | `platform/test/chainagent_web/chains_api_test.exs` |
+| A visitor reads the Lake by day, Stream and label, sees each label's word and icon, and opens an item's page with its label and Stream; on the Feed the most placed item comes first, a private chain never shows, and a chain that placed it opens, at both widths | `platform/test/browser/lake.spec.ts`; the Lake, the Feed, the Streams page and a labelled source page, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
+| The site's admin sees each Stream's state, last collect, items and last failure, and adds, pauses, resumes and removes one; a visitor gets the not-found page | `platform/test/browser/streams.spec.ts` |
+
 ## Agents
 
 | What | Check |

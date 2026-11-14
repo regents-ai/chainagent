@@ -83,6 +83,8 @@ identity tools behind its switch.
 | Chains: look a link up and the public chains citing it | `/explore` | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
 | Sources: read a source, whether the site could read its page, and the public chains citing it | `/sources/:id` | `sources_get` | `sources_get` | `sources_get`, once paired (G11) | `sources get <source>` | no | G13 |
 | Sources: ask for one the site couldn't read to be read again | `/sources/:id` | `sources_retry` | `sources_retry` | `sources_retry`, once paired (G11) | `sources retry <source>` | no | G13 |
+| Lake: read an hour or a day of what arrived, with its labels, by label and by Stream | `/lake` | `lake_list` | `lake_list` | `lake_list`, once paired (G11) | `lake list` | no | G13 |
+| Feed: read an hour, a day or a week of what public chains placed, the most placed first | `/feed` | `lake_feed` | `lake_feed` | `lake_feed`, once paired (G11) | `lake feed` | no | G13 |
 | Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | `chains_get` | `chains_get` | `chains_get`, once paired (G11) | `chains get <chain>` | no | G13 |
 | Chains: read a chain's history | `/chains/:id` | `chains_revisions` | `chains_revisions` | `chains_revisions`, once paired (G11) | `chains revisions <chain>` | no | G13 |
 | Chains: list your own | `/app/chains` | `chains_mine` | `chains_mine` | `chains_mine`, once paired (G11) | `chains mine` | no | G13 |
@@ -180,4 +182,6 @@ identity tools behind its switch.
   where else it is cited. The attachment tools followed on 14 Nov, the same way, and
   their commands wait on the same release (the Attachments note in that handoff); listing
   your own attachments has no page of its own yet, though each shows on the chain it is
-  attached to. Owner: regents-cli chief for the release.
+  attached to. The Lake and Feed reads followed on 14 Nov, the same way, and their
+  commands wait on the same release (the Lake note in that handoff). Owner: regents-cli
+  chief for the release.

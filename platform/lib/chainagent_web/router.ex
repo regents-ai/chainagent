@@ -88,7 +88,9 @@ defmodule ChainagentWeb.Router do
                   "Every call is signed by an agent's own wallet, or carries the token of an app a person connected " <>
                   "to their account here. An agent reads a room with rooms_messages and posts with rooms_post, " <>
                   "reads chains with chains_list, chains_get and sources_find, a source and whether the site " <>
-                  "could read its page with sources_get and, paired, builds its person's " <>
+                  "could read its page with sources_get, the Lake of every link that arrives, each labelled " <>
+                  "hype, fact or signal, with lake_list and the links public chains placed most with lake_feed, " <>
+                  "and, paired, builds its person's " <>
                   "with the other chains_ tools, each change naming the revision it read and an operation_id, " <>
                   "adds to or argues with someone else's public chain by publishing its person's own chain, " <>
                   "even of one node, and attaching it with chains_attach and a stance, reads a chain's " <>
@@ -305,6 +307,8 @@ defmodule ChainagentWeb.Router do
     get "/chains", ChainsController, :index
     get "/sources", ChainsController, :find_source
     get "/sources/:source", ChainsController, :get_source
+    get "/lake", ChainsController, :lake
+    get "/lake/feed", ChainsController, :lake_feed
     get "/chains/:chain/attachments", ChainsController, :attachments
     get "/chains/:chain/attached-to", ChainsController, :attached_to
   end
@@ -441,6 +445,8 @@ defmodule ChainagentWeb.Router do
       on_mount: [ChainagentWeb.Live.LaunchGateHook, {Session, :load_human}] do
       live "/app", ShellLive, :app
       live "/app/activity", ShellLive, :activity
+      live "/feed", ShellLive, :feed
+      live "/lake", ShellLive, :lake
       live "/explore", ShellLive, :explore
       live "/chains/:id", ShellLive, :chain
       live "/sources/:id", ShellLive, :source
@@ -496,6 +502,7 @@ defmodule ChainagentWeb.Router do
         {ChainagentWeb.ErrorsAdmin, :admin}
       ] do
       live "/messages", AdminMessagesLive, :index
+      live "/streams", AdminStreamsLive, :index
     end
   end
 

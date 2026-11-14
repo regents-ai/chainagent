@@ -2,7 +2,7 @@ import type {Page} from "@playwright/test"
 import {expect, test} from "./support/test"
 import {signedIn, watch} from "./support/person"
 
-// The home page (HomeLive): the site's line and its ways on (New, Explore, the agent
+// The home page (HomeLive): the site's line and its ways on (Feed, New, Explore, the agent
 // guide), then the newest public chain whole, its claim, its Spine and a still picture
 // of its Graph, then the next newest as tiles, and the shared footer. The walk's
 // database holds the friend's public chains (sign_in.exs), so a chain always shows;
@@ -57,6 +57,8 @@ test("without scripts the page is whole: the line, its ways on, a chain and the 
 
   await expect(page.getByRole("heading", {level: 1})).toHaveText("Cause and effect, built from sources")
   const hero = page.locator(".home-hero")
+  await expect(hero.getByRole("link").first()).toHaveText("Feed")
+  await expect(hero.getByRole("link", {name: "Feed"})).toHaveAttribute("href", "/feed")
   await expect(hero.getByRole("link", {name: "New"})).toHaveAttribute("href", "/app/chains")
   await expect(hero.getByRole("link", {name: "Explore"})).toHaveAttribute("href", "/explore")
   await expect(hero.getByRole("link", {name: "Agent guide"})).toHaveAttribute("href", "/agents")

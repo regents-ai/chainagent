@@ -21,7 +21,9 @@ defmodule ChainagentWeb.ChainsApiTest do
   #   reads the attachments and the counts with no sign-in;
   # - an attachment shows on every read only while both chains are public;
   # - anyone reads a source with whether the site could read its page, and a
-  #   paired agent asks for one it couldn't to be read again, through either door.
+  #   paired agent asks for one it couldn't to be read again, through either door;
+  # - anyone reads the Lake and the Feed by slice, through either door, every source
+  #   answering Jev's label, and input they cannot take is refused with its code.
   # The sign-in service is stubbed: it vouches for the wallet a request names when
   # the request carries the fixture proof. Each test calls from its own address.
   use ExUnit.Case, async: false
@@ -825,6 +827,98 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert json(signed(from, agent, :post, "/api/v1/sources/#{missing}/retry", %{}))["error"][
              "code"
            ] == "source_not_found"
+  end
+
+  test "anyone reads the Lake and the Feed through either door, with the label on every source",
+       %{from: from, owner: owner, agent: agent} do
+    n = System.unique_integer([:positive])
+
+    stream =
+      Ash.Seed.seed!(Chainagent.Research.Stream, %{
+        name: "Harbour",
+        url: "https://harbour-#{n}.example.com/feed"
+      })
+
+    item =
+      Research.collect_source!(
+        %{
+          url: "https://harbour-#{n}.example.com/ships",
+          title: "Ships queue",
+          publisher: "Harbour",
+          summary: "Twelve ships wait.",
+          stream_id: stream.id
+        },
+        actor: %Chainagent.Actors.System{}
+      )
+
+    Repo.query!(
+      """
+      UPDATE chainagent_app.research_sources
+      SET label = 'signal', label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+      WHERE id = $1
+      """,
+      [Ecto.UUID.dump!(item.id)]
+    )
+
+    chain = chain!(owner)
+    evidence!(chain.id, owner, %{sources: [%{url: item.url, title: item.title}]})
+    {:ok, _} = publish(chain.id, owner)
+    {id, chain_id, stream_id} = {item.id, chain.id, stream.id}
+
+    assert %{
+             "slice" => %{"size" => "hour", "starts_at" => _, "ends_at" => _},
+             "counts" => %{"arrived" => 1, "hype" => 0, "fact" => 0, "signal" => 1},
+             "items" => [
+               %{
+                 "id" => ^id,
+                 "label" => "signal",
+                 "label_model" => "jev-test",
+                 "labelled_at" => labelled_at,
+                 "summary" => "Twelve ships wait.",
+                 "stream" => %{"id" => ^stream_id, "name" => "Harbour"},
+                 "public_chain_count" => 1
+               }
+             ],
+             "pagination" => %{"has_more" => false, "next_cursor" => nil}
+           } = json(public(from, "/api/v1/lake?stream=#{stream_id}"))
+
+    assert labelled_at
+
+    assert %{
+             "slice" => %{"size" => "week"},
+             "items" => [%{"item" => %{"id" => ^id}, "placements" => 1, "chains" => [%{"id" => ^chain_id}]}]
+           } = json(public(from, "/api/v1/lake/feed?slice=week"))
+
+    # The hosted tools answer the same.
+    assert %{"content" => [%{"text" => text}]} =
+             mcp(from, agent, "lake_list", %{stream: stream_id, label: "signal"})
+
+    assert %{"items" => [%{"id" => ^id}]} = Jason.decode!(text)
+    assert %{"content" => [%{"text" => text}]} = mcp(from, agent, "lake_feed", %{slice: "day"})
+    assert %{"items" => [%{"item" => %{"label" => "signal"}}]} = Jason.decode!(text)
+
+    # Every source answers its label, wherever it is read.
+    assert %{"source" => %{"label" => "signal", "summary" => "Twelve ships wait."}} =
+             json(public(from, "/api/v1/sources/#{id}"))
+
+    for {path, code} <- [
+          {"/api/v1/lake?slice=week", "invalid_slice"},
+          {"/api/v1/lake?at=yesterday", "invalid_at"},
+          {"/api/v1/lake?label=rumour", "invalid_label"},
+          {"/api/v1/lake?stream=harbour", "invalid_stream"},
+          {"/api/v1/lake?limit=0", "invalid_limit"},
+          {"/api/v1/lake?after=nonsense", "invalid_cursor"},
+          {"/api/v1/lake/feed?slice=month", "invalid_slice"},
+          {"/api/v1/lake/feed?label=signal", "invalid_input"}
+        ] do
+      refused = public(from, path)
+      assert {path, refused.status, json(refused)["error"]["code"]} == {path, 422, code}
+    end
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             mcp(from, agent, "lake_list", %{slice: "week"})
+
+    assert %{"code" => "invalid_slice"} = Jason.decode!(text)["error"]
   end
 
   defp evidence_input(title, revision) do

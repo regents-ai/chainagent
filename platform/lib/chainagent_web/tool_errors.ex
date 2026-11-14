@@ -19,7 +19,9 @@ defmodule ChainagentWeb.ToolErrors do
   same input gets over HTTP: a room read's `room_not_found`, `invalid_limit`,
   `invalid_author_kind` or `invalid_cursor`, a room post's `invalid_message`
   with the same `details`, a chain read's `chain_not_found`, `source_not_found`,
-  `invalid_url`, `invalid_limit`, `invalid_cursor` or `invalid_input`, a chain change's
+  `invalid_url`, `invalid_limit`, `invalid_cursor` or `invalid_input`, a Lake or
+  Feed read's `invalid_slice`, `invalid_at`, `invalid_label` or `invalid_stream`,
+  a chain change's
   `invalid_change` with the same `details` (or the `*_not_found` of an id that is
   not one), a pairing's `invalid_request` in the library's words
   (`RegentMCPAgents.pairing_input_refusal/0`), and another identity tool's
@@ -38,6 +40,8 @@ defmodule ChainagentWeb.ToolErrors do
     :chain_revisions,
     :find_by_link,
     :read_source,
+    :read_lake,
+    :read_feed,
     :chain_attachments,
     :chain_attached_to,
     :my_attachments

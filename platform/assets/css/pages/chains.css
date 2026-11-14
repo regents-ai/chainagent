@@ -1082,4 +1082,220 @@ a.chain-node__title:hover {
 .explore-search {
   max-width: 36rem;
 }
+
+/* ---- The Lake and the Feed ---- */
+
+.lake-page {
+  gap: var(--space-4);
+}
+
+/* The slice size, the label and the Stream in one row that wraps whole. */
+.lake-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+
+.lake-filters > .rg-field {
+  flex: 1 1 12rem;
+  max-width: 20rem;
+}
+
+/* The slice on screen between its steps; its name never wraps under them. */
+.lake-slice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 36rem;
+}
+
+.lake-slice__name {
+  flex: 1;
+  min-inline-size: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The slice's counts: four figures across, two by two on a phone. */
+.lake-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 44rem;
+  margin: 0;
+}
+
+.lake-count {
+  display: grid;
+  gap: var(--space-0);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-raised);
+  border-radius: var(--radius);
+}
+
+.lake-count dt {
+  color: var(--ash-quiet);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.lake-count dd {
+  margin: 0;
+  color: var(--ash-ink);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 30rem) {
+  .lake-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The items: rows under a rule, as the chain tiles are. */
+.lake-items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lake-item {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--ash-raised);
+}
+
+.lake-item:last-child {
+  border-block-end: 1px solid var(--ash-raised);
+}
+
+.lake-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.lake-item__title {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  color: var(--ash-ink);
+  font-family: var(--font-family-title);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.lake-item__title:hover {
+  text-decoration: underline;
+}
+
+/* A feed's summary, three lines at most. */
+.lake-item__summary {
+  display: -webkit-box;
+  max-width: 44rem;
+  overflow: hidden;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.lake-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0) var(--space-2);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  overflow-wrap: anywhere;
+}
+
+/* Where an item came from: its Stream's feed, or a link someone saved. */
+.lake-item__origin {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-1) / 2);
+}
+
+.feed-item__placements {
+  color: var(--ash-ink);
+}
+
+/* Jev's label: an icon and a word of its own, so the three tell apart without
+   their colours. */
+.lake-label {
+  flex: none;
+  align-items: center;
+  gap: calc(var(--space-1) / 2);
+  white-space: nowrap;
+}
+
+/* ---- The Streams (admins only) ---- */
+
+.admin-streams__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  max-width: 48rem;
+}
+
+.admin-streams__submit {
+  padding-block-start: calc(var(--type-label-line) + var(--space-1));
+}
+
+@media (max-width: 40rem) {
+  .admin-streams__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-streams__submit {
+    padding-block-start: 0;
+  }
+}
+
+.admin-stream__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.admin-stream__head h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-stream__url {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  overflow-wrap: anywhere;
+}
+
+.admin-stream__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 }

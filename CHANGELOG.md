@@ -11291,3 +11291,55 @@ Tests only; no code changed.
   `platform/test/chainagent_web/source_pages_test.exs`, a new test in
   `chains_api_test.exs` and `platform/test/browser/sources.spec.ts`. The walk's server
   answers the walk's own news links itself (`Chainagent.WalkOffline`).
+
+## 2026-11-14 — The Lake, Streams, Jev labels and the Feed
+
+- Already there: one `Chainagent.Research.Source` per link, read once through
+  `Chainagent.Research.SourcePage`; AshOban, `RegentJev` for the notes' labels,
+  `RegentHttp.Public`, the admin gate of `/admin/messages` and the route catalog.
+- Streams: the new Ash resource `Chainagent.Research.Stream` (name, feed `url`, `state`
+  active or paused, `checked_at`, `collected_at`, `failure`), added, paused, resumed and
+  removed by a site admin on `/admin/streams` (`ChainagentWeb.AdminStreamsLive`). Its
+  AshOban trigger `:collect` (queue `stream_reads`, two at a time, one try) runs every
+  `collect_every_minutes` (15) for each active Stream and reads the feed once outside
+  any transaction with `Chainagent.Research.StreamFeed`: RSS 2.0, RSS 1.0, Atom and
+  JSON Feed, XML through OTP's `:xmerl_sax_parser` with no DTD and no entity, JSON
+  through Jason, at most `entries_per_run` (50) entries, titles of 300 characters,
+  publishers of 200 and summaries of 1,000, markup and scripts taken out. Reads go
+  through `Chainagent.Research.OutsideRead`, the redirect, deadline and size bounds
+  `SourcePage` used, now shared by both. Each entry is saved by `Source` `:collect`, an
+  upsert on the link that changes nothing already kept, in a short transaction of its
+  own, with the Stream that first brought it; it stays `link_supplied` until someone
+  cites or saves it, which reads it once and spends none of their allowance.
+- Labels: `Source` gains the AshOban trigger `:label` (queue `lake_labels`, two at a
+  time, three tries, one job an item, queued with the item), whose `:ask_jev` action
+  sends Jev the title, publisher and summary only, and keeps `label` (hype, fact or
+  signal), `label_model` and `labelled_at`. `Source.TakeQuestion` counts the day's
+  questions under an advisory lock in the action's transaction; past `daily_questions`
+  (2,000, apart from the notes' 500) the job snoozes until the next UTC day. With no
+  Jev key the job is cancelled and nothing is asked. A new label is told on
+  `research:lake`.
+- Migration `20261114213417_lake_streams_labels` (from `mix ash.codegen
+  lake_streams_labels`) creates `chainagent_app.research_streams` with a unique `url`,
+  adds `summary`, `published_at`, `stream_id` (emptied when its Stream is removed),
+  `label`, `label_model`, `labelled_at` and `label_asked_at` to
+  `chainagent_app.research_sources`, with one check holding the label's columns
+  together, and indexes sources by arrival, label, Stream and question time and
+  citations by arrival. Every existing row keeps none of them; down drops the indexes,
+  the columns and the table, and every source and citation stays.
+- Pages: `/lake` (`ChainagentWeb.LakeLive`) and `/feed` (`ChainagentWeb.FeedLive`), in
+  the route catalog and the product shell; Feed is in the main navigation and the first
+  link on the signed-out home page. A label shows on the Lake, the Feed, Explore's lookup and
+  the source page as a word and an icon of its own (megaphone, ruler, radio tower) in its
+  own colour, and on an open page without a reload.
+- Agents: `lake_list` (`GET /api/v1/lake`) and `lake_feed` (`GET /api/v1/lake/feed`)
+  as browser tools, hosted MCP tools and CLI commands (`lake list`, `lake feed`, waiting
+  on the regents-cli release); every source answers `summary`, `published_at`, `label`,
+  `label_model` and `labelled_at`. OpenAPI 20.2.0; 84 browser tools, up from 82. The
+  guides teach the loop: read the Lake, judge items against the person's subjects on
+  the agent's own side, never send them, and place what matters on a chain.
+- Tests: `platform/test/chainagent/research/streams_test.exs`, `lake_labels_test.exs`
+  and `lake_feed_test.exs`, `platform/test/chainagent_web/lake_pages_test.exs`, a new
+  test in `chains_api_test.exs`, and `platform/test/browser/lake.spec.ts` and
+  `streams.spec.ts`. The walk's server answers the walk's own feed itself
+  (`Chainagent.WalkOffline`) and makes the walk's person its one admin.

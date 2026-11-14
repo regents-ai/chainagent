@@ -15,6 +15,16 @@ defmodule Chainagent.Research.AgentRead do
   - `:read_source`: `%{source, chains: [tile], pagination}`, one source by its id
     and the public chains citing it, read as a signed-out reader reads them; no
     source with that id is `source_not_found`;
+  - `:lake`: `%{slice, counts, items: [item], pagination}`, the items that
+    arrived in an hour or a day (`slice`: `size`, `starts_at`, `ends_at`), newest
+    first, optionally of one label or Stream, with how many arrived and how many
+    of each label (`counts`: `arrived`, `hype`, `fact`, `signal`) for the slice
+    and Stream; each item is a source with when it arrived, its Stream and how
+    many public chains cite it;
+  - `:feed`: `%{slice, items: [%{item, placements, last_placed_at, chains}],
+    pagination}`, the items placed on public chains in an hour, a day or a week,
+    the most placed first, each with how many public chains placed it then and at
+    most three of them as tiles; a private chain is never counted or shown;
   - `:chain_attachments`: `%{counts, attachments: [attachment], pagination}`,
     the chains attached to a public chain, newest first, optionally of one
     `stance`, with how many there are of each stance (`counts`, `supports`,
@@ -25,7 +35,10 @@ defmodule Chainagent.Research.AgentRead do
 
   A source carries whether the site has read its page (`fetch_state`:
   `link_supplied`, `retrieved` or `unavailable`), when (`read_at`), why not
-  (`unavailable_reason`) and the page's `excerpt` (`Chainagent.Research.Source`).
+  (`unavailable_reason`), the page's `excerpt`, the feed's `summary` and
+  `published_at` for an item a Stream brought, and Jev's `label` (`hype`, `fact`
+  or `signal`, with `label_model` and `labelled_at`; none until Jev answers)
+  (`Chainagent.Research.Source`).
 
   `pagination` is `%{has_more, next_cursor}`. A chain the agent may not read is
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
@@ -39,7 +52,7 @@ defmodule Chainagent.Research.AgentRead do
 
   alias Chainagent.Actors.Agent
   alias Chainagent.Research
-  alias Chainagent.Research.{AgentRefused, Chain, Source, SourceUrl}
+  alias Chainagent.Research.{AgentRefused, Chain, Lake, Slice, Source, SourceUrl}
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @attachment [attached_chain: @tile, target_chain: @tile]
@@ -152,6 +165,50 @@ defmodule Chainagent.Research.AgentRead do
 
       {:error, error} ->
         {:error, error}
+    end
+  end
+
+  defp read(:lake, args, _context) do
+    slice = Slice.at(args[:slice] || :hour, args[:at] || DateTime.utc_now())
+    only = %{label: args[:label], stream_id: args[:stream]}
+
+    with {:ok, counts} <- Lake.counts(slice, args[:stream]),
+         {:ok, page} <-
+           page(
+             args,
+             &Research.list_lake(slice.starts_at, slice.ends_at, only,
+               page: &1,
+               load: [:public_chain_count, :stream]
+             )
+           ) do
+      {:ok,
+       %{
+         slice: slice(slice),
+         counts: counts,
+         items: Enum.map(page.results, &item/1),
+         pagination: pagination(page)
+       }}
+    end
+  end
+
+  defp read(:feed, args, _context) do
+    slice = Slice.at(args[:slice] || :day, args[:at] || DateTime.utc_now())
+
+    with {:ok, page} <-
+           page(
+             args,
+             &Research.list_feed(slice.starts_at, slice.ends_at,
+               page: &1,
+               load: [:public_chain_count, :stream]
+             )
+           ),
+         {:ok, chains} <- Lake.placing_chains(page.results) do
+      {:ok,
+       %{
+         slice: slice(slice),
+         items: Enum.map(page.results, &placed(&1, chains[&1.id])),
+         pagination: pagination(page)
+       }}
     end
   end
 
@@ -299,9 +356,37 @@ defmodule Chainagent.Research.AgentRead do
       fetch_state: source.fetch_state,
       read_at: source.read_at,
       unavailable_reason: source.unavailable_reason,
-      excerpt: source.excerpt
+      excerpt: source.excerpt,
+      summary: source.summary,
+      published_at: source.published_at,
+      label: source.label,
+      label_model: source.label_model,
+      labelled_at: source.labelled_at
     }
   end
+
+  # A Lake item: the source, when it arrived, the Stream that brought it, if
+  # one did, and how many public chains cite it.
+  defp item(source) do
+    source
+    |> source()
+    |> Map.merge(%{
+      inserted_at: source.inserted_at,
+      stream: source.stream && %{id: source.stream.id, name: source.stream.name},
+      public_chain_count: source.public_chain_count
+    })
+  end
+
+  defp placed(source, chains) do
+    %{
+      item: item(source),
+      placements: source.placements,
+      last_placed_at: source.last_placed_at,
+      chains: Enum.map(chains, &tile/1)
+    }
+  end
+
+  defp slice(slice), do: Map.take(slice, [:size, :starts_at, :ends_at])
 
   defp link_row(link) do
     %{
