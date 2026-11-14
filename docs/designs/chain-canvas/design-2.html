@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light dark">
+<title>Braided Spine</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ground:#f6f6f7; --surface:#ffffff; --ink:#15161a; --ink2:#666a73; --ink3:#a2a6ae; --hair:#e3e4e9; --plane:#dfe0e5;
+  --shadow:0 1px 2px rgba(18,20,28,.05), 0 6px 20px rgba(18,20,28,.07);
+  --tintL:.945; --tintC:.034; --textL:.42; --textC:.135; --lineL:.68; --lineC:.125; --solidL:.62; --solidC:.165;
+  --cm:1;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#17181b; --surface:#1f2125; --ink:#f1f2f4; --ink2:#9da1aa; --ink3:#62666e; --hair:#2d2f35; --plane:#2a2c32;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.4);
+    --tintL:.3; --tintC:.06; --textL:.87; --textC:.085; --lineL:.6; --lineC:.125; --solidL:.72; --solidC:.145;
+  }
+}
+/* One hue per chain: a soft fill, darker words of the same hue, a hairline and a strong mark. */
+.hue{
+  --tint:oklch(var(--tintL) calc(var(--tintC)*var(--cm)) var(--h));
+  --text:oklch(var(--textL) calc(var(--textC)*var(--cm)) var(--h));
+  --line:oklch(var(--lineL) calc(var(--lineC)*var(--cm)) var(--h));
+  --solid:oklch(var(--solidL) calc(var(--solidC)*var(--cm)) var(--h));
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font:13px/1.4 var(--font);overflow:hidden;overscroll-behavior:none;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid oklch(.62 .16 258);outline-offset:2px;border-radius:6px}
+
+/* ---- canvas ---- */
+.stage{position:fixed;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;overflow:hidden}
+.stage.dragging{cursor:grabbing}
+.tilt,.deck{position:absolute;inset:0}
+.sheet{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
+.sheet .node{pointer-events:auto;cursor:pointer;outline:none}
+
+.plane line{stroke:var(--plane);stroke-width:1;stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+.when{font:500 11.5px var(--font);fill:var(--ink3);font-variant-numeric:tabular-nums}
+.when.of-base{fill:var(--ink2)}
+.when.hid{display:none}
+.band{pointer-events:none;opacity:calc(1 - var(--s, 0))}
+
+.pill{fill:var(--tint)}
+.k-point .pill{fill:var(--surface);stroke:var(--line);stroke-width:1.25}
+.k-chain .pill{fill:var(--surface);stroke:var(--hair);stroke-width:1}
+.k-chain .dots circle{fill:var(--solid)}
+.pill-t{font:500 13px var(--font);fill:var(--text);letter-spacing:-.003em}
+.k-chain .pill-t{fill:var(--ink)}
+.node .ring{fill:none;stroke:var(--solid);stroke-width:1.5;opacity:0;transition:opacity .15s ease}
+.node.sel .ring,.node:focus-visible .ring{opacity:1}
+
+.spine-bar{fill:var(--line);fill-opacity:.5;transform-box:fill-box;transform-origin:50% 0}
+.link{fill:none;stroke:var(--line);stroke-width:1.25;stroke-linecap:round}
+.link.r-contradicts{stroke-dasharray:4 3.5}
+.link.r-related{stroke-dasharray:.5 4.5;stroke-width:1.6}
+.link-end{fill:var(--line);stroke:none}
+.link-end.x{fill:none;stroke:var(--line);stroke-width:1.5;stroke-linecap:round}
+
+/* things draw in one after another */
+.node-in{transition:opacity .32s ease, transform .5s var(--ease-out);transition-delay:calc(var(--i,0)*55ms)}
+.chain:not(.in) .node-in{opacity:0;transform:translateY(6px)}
+.lk{transition:opacity .4s ease;transition-delay:calc(var(--i,0)*55ms + 140ms)}
+.chain:not(.in) .lk{opacity:0}
+.spine-bar{transition:transform calc(var(--n,8)*55ms + 260ms) cubic-bezier(.3,0,.5,1), opacity .16s ease}
+.chain:not(.in) .spine-bar{transform:scaleY(0)}
+.chain.settled .node-in,.chain.settled .lk{transition-delay:0s;transition-duration:.16s}
+
+/* looking at one thing quiets the rest */
+.node,.mark,[data-layer]{transition:opacity .18s ease}
+.focusing .node:not(.lit),.focusing .lk:not(.lit),.focusing .mark:not(.lit),.focusing .spine-bar:not(.lit){opacity:.24}
+.mark{pointer-events:none}
+[data-tap]{pointer-events:auto;cursor:pointer;outline:none}
+.off{opacity:0 !important;pointer-events:none !important}
+.off .node{pointer-events:none !important}
+
+/* ---- header ---- */
+.bar{position:fixed;z-index:6;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:14px;padding:18px 20px 26px;pointer-events:none;background:linear-gradient(var(--ground) 58%, transparent)}
+.bar>*{pointer-events:auto}
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 9px;border-radius:9px;background:var(--surface);box-shadow:0 0 0 1px var(--hair), 0 1px 2px rgba(18,20,28,.05);color:var(--ink);font-weight:550;text-decoration:none;white-space:nowrap;transition:transform .16s var(--ease-out)}
+.chip:active{transform:scale(.97)}
+.chip svg{width:12px;height:12px;flex:none}
+.heading{min-width:0;flex:1 1 auto}
+.heading h1{margin:0;font-size:15.5px;line-height:1.3;font-weight:620;letter-spacing:-.012em;text-wrap:balance}
+.heading p{margin:3px 0 0;color:var(--ink2);display:flex;flex-wrap:wrap;gap:0 14px;font-size:12.5px}
+.heading .tag{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink3);align-self:center}
+.counts{display:flex;gap:16px;align-items:center;padding-top:6px;color:var(--ink2);white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+.counts span{display:inline-flex;align-items:center;gap:5px}
+.counts svg{width:14px;height:14px}
+.counts .lead{color:oklch(var(--textL) .12 258)}
+
+/* ---- cards: layers, inspector, tools ---- */
+.card{background:var(--surface);border-radius:14px;box-shadow:0 0 0 1px var(--hair), var(--shadow)}
+.panel{position:fixed;z-index:5;top:78px;right:16px;width:268px;max-height:calc(100% - 94px);overflow:auto;overscroll-behavior:contain;padding:6px;scrollbar-width:thin;cursor:default}
+.panel-h{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 10px}
+.panel-h h2{margin:0;font-size:13px;font-weight:620;display:flex;align-items:baseline;gap:8px}
+.panel-h h2 small{font-weight:450;color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums}
+.panel-h .chev{display:none}
+.seg{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--ground)}
+.seg button{padding:3px 9px;border-radius:6px;color:var(--ink2);font-size:12px;font-weight:520;transition:transform .14s var(--ease-out), background .14s ease}
+.seg button:active{transform:scale(.96)}
+@media (hover:hover) and (pointer:fine){ .seg button:hover{background:var(--surface);color:var(--ink)} .row:hover{background:var(--ground)} }
+.grp-t{display:flex;justify-content:space-between;margin:8px 10px 2px;font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink3)}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:5px 10px;border-radius:9px;transition:background .12s ease}
+.row.sub{padding-left:30px;position:relative}
+.row.sub::before{content:"";position:absolute;left:18px;top:4px;height:18px;width:8px;border-left:1px solid var(--hair);border-bottom:1px solid var(--hair);border-bottom-left-radius:6px}
+.row .g{flex:none;width:18px;height:18px}
+.row .g svg{display:block;width:18px;height:18px}
+.row .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.row .tx b{font-weight:560;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tx i{font-style:normal;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tx em{font-style:normal;color:var(--ink2);font-size:12px;line-height:1.35;margin-top:2px}
+.row .st{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--text)}
+.row .sw{flex:none;width:28px;height:16px;border-radius:8px;background:var(--hair);position:relative;transition:background .16s ease}
+.row .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s var(--ease-out)}
+.row[aria-checked="true"] .sw{background:var(--solid)}
+.row[aria-checked="true"] .sw::after{transform:translateX(12px)}
+.row[aria-checked="false"] .tx b{color:var(--ink2)}
+.row[aria-checked="false"] .g{opacity:.45}
+.row.base{cursor:default}
+.row.base .st{color:var(--ink3)}
+.extra{margin:6px 4px 2px;padding:10px 8px 6px;border-top:1px solid var(--hair)}
+.extra label{display:flex;align-items:center;gap:12px;font-weight:560}
+.extra input[type=range]{flex:1;min-width:0;accent-color:oklch(.62 .16 258);height:20px}
+.extra p{margin:6px 0 2px;color:var(--ink2);font-size:12px;line-height:1.4}
+
+.tools{position:fixed;z-index:5;left:16px;bottom:16px;display:flex;padding:3px;gap:1px;cursor:default}
+.tools button{min-width:32px;height:32px;padding:0 9px;border-radius:9px;display:grid;place-items:center;color:var(--ink2);font-weight:560;transition:transform .14s var(--ease-out), background .12s ease}
+.tools button:active{transform:scale(.95)}
+@media (hover:hover) and (pointer:fine){ .tools button:hover{background:var(--ground);color:var(--ink)} }
+.tools svg{width:14px;height:14px}
+
+.pop{position:fixed;z-index:7;width:304px;padding:12px 6px 6px;cursor:default;opacity:0;transform:scale(.97);pointer-events:none;transition:opacity .13s ease, transform .16s var(--ease-out);left:0;top:0;max-height:calc(100% - 100px);overflow:auto;scrollbar-width:thin}
+.pop.show{opacity:1;transform:none}
+.pop.pinned{pointer-events:auto}
+.pop-h{display:flex;align-items:center;gap:8px;padding:0 8px;color:var(--ink2);font-size:12px}
+.pop-h .kind{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--text);background:var(--tint);padding:2px 6px;border-radius:5px}
+.pop-h .sp{flex:1}
+.pop-h .x{width:24px;height:24px;margin:-4px -2px -4px 0;border-radius:7px;display:none;place-items:center;color:var(--ink3)}
+.pop.pinned .x{display:grid}
+.pop-t{padding:7px 8px 0;font-size:15px;font-weight:620;letter-spacing:-.01em;color:var(--text)}
+.pop-s{padding:2px 8px 0;color:var(--ink2);font-size:12.5px}
+.pop-s b{font-weight:560;color:var(--ink3);font-size:10px;letter-spacing:.07em;text-transform:uppercase;margin-right:6px}
+.pop-b{margin-top:10px;border-top:1px solid var(--hair);padding-top:4px}
+.pop-bh{display:flex;justify-content:space-between;align-items:baseline;padding:6px 8px 2px;font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink3)}
+.pop-bh span+span{letter-spacing:0;text-transform:none;font-weight:450;font-size:12px;color:var(--ink2)}
+.pop .row{align-items:flex-start;padding-top:7px;padding-bottom:7px}
+.pop .row .g,.pop .row .sw{margin-top:2px}
+.pop .none{padding:6px 8px 8px;color:var(--ink2)}
+
+/* ---- phone ---- */
+@media (max-width:699px){
+  .bar{padding:12px 14px 20px;gap:10px;flex-wrap:wrap;background:linear-gradient(var(--ground) 84%, transparent)}
+  .chip{padding:0 8px;width:30px;justify-content:center}
+  .chip span{display:none}
+  .heading h1{font-size:14.5px}
+  .heading .tag{display:none}
+  .counts{order:3;flex:1 0 100%;padding:0;gap:12px;font-size:12px;margin-top:-4px}
+  .panel{top:auto;right:8px;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;max-height:64%;transform:translateY(calc(100% - 50px));transition:transform .42s cubic-bezier(.32,.72,0,1)}
+  .panel.open{transform:none}
+  .panel-h{min-height:38px;cursor:pointer}
+  .panel-h .chev{display:block;width:14px;height:14px;color:var(--ink3);transition:transform .25s var(--ease-out)}
+  .panel.open .chev{transform:rotate(180deg)}
+  .panel:not(.open){overflow:hidden}
+  .tools{left:auto;right:8px;top:104px;bottom:auto;flex-direction:column}
+  .tools button{min-width:40px;height:40px}
+  .pop{left:8px !important;right:8px;top:auto !important;bottom:calc(66px + env(safe-area-inset-bottom));width:auto;max-height:46%;transform:translateY(8px)}
+}
+@media (prefers-reduced-motion: reduce){
+  .node-in,.lk,.spine-bar{transition-duration:.01s !important;transition-delay:0s !important}
+  .chain:not(.in) .node-in{transform:none}
+  .pop,.panel,.row .sw::after{transition-duration:.01s !important}
+  .pop{transform:none}
+}
+
+/* ---- Braided Spine ---- */
+/* One plane. Every attached chain is a strand laid along the Spine: solid and to the right for a chain
+   that supports, broken and to the left for one that disputes. A chain unfolds beside the Spine when asked. */
+.station{fill:var(--surface);stroke:var(--line);stroke-width:1.6}
+.stub{stroke:var(--line);stroke-width:1.25;fill:none}
+.hub{fill:var(--surface);stroke:var(--hair);stroke-width:1}
+.strand{fill:none;stroke:var(--solid);stroke-width:2.6;stroke-linecap:round}
+.strand.s-disputes{stroke-dasharray:5 4.5;stroke-linecap:butt}
+.bead{fill:var(--solid);stroke:var(--surface);stroke-width:1.5}
+.bead.s-disputes{fill:var(--surface);stroke:var(--solid);stroke-width:2.2}
+.diamond{fill:var(--surface);stroke:var(--solid);stroke-width:1.8}
+.twig{stroke:var(--solid);stroke-width:1.5;fill:none}
+.tag rect{fill:var(--tint)}
+.tag text{font:560 11.5px var(--font);fill:var(--text)}
+.tag .hit{fill:transparent}
+.strand-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
+[data-tap]:focus-visible .tag rect:first-child{stroke:var(--solid);stroke-width:1.5}
+.reach{fill:none;stroke:var(--line);stroke-width:1.25;stroke-linecap:round}
+.reach.s-disputes{stroke-dasharray:4 3.5}
+.reach.s-neither{stroke-dasharray:.5 4.5;stroke-width:1.6}
+.row.fold{margin:0 -4px;width:calc(100% + 8px)}
+.row.fold .tx b{font-weight:560}
+</style>
+</head>
+<body>
+<script>
+/* One sample, shared by all three designs. Dates are 2025. x is where a node stands across the page; time runs down it. */
+const BASE = {
+  id: 'base', title: 'Port strike', author: 'Mara Ellison', hue: 258,
+  claim: 'The port strike caused the December price rise.',
+  nodes: [
+    {id:'n1', kind:'evidence', on:'2025-10-14', x:0,    spine:true, label:'Contract talks collapse',  source:'Harbor Workers Union statement'},
+    {id:'n2', kind:'evidence', on:'2025-10-21', x:0,    spine:true, label:'Dockworkers walk out',     source:'Port Authority notice'},
+    {id:'n3', kind:'evidence', on:'2025-10-21', x:-215,             label:'Port gates closed',        source:'Terminal operator bulletin'},
+    {id:'n4', kind:'evidence', on:'2025-10-28', x:0,    spine:true, label:'Ships queue offshore',     source:'Coast Guard anchorage log'},
+    {id:'n5', kind:'chain',    on:'2025-11-04', x:0,    spine:true, label:'Freight rates double',     source:'Freight rates · Sofia Marchetti · 6 nodes'},
+    {id:'n6', kind:'evidence', on:'2025-11-04', x:-215,             label:'Rail diversions fall short', source:'Rail freight weekly'},
+    {id:'n7', kind:'evidence', on:'2025-11-11', x:0,    spine:true, label:'Importers pay surcharges', source:'Importers Association survey'},
+    {id:'n8', kind:'point',    on:'2025-11-18', x:0,    spine:true, label:'Retailers pass costs on',  source:'Held up by two pieces of evidence'},
+    {id:'n9', kind:'evidence', on:'2025-11-18', x:-215,             label:'Grocers warn of rises',    source:'Grocers Federation letter'},
+    {id:'n10',kind:'evidence', on:'2025-11-25', x:-215,             label:'Fuel costs eased',         source:'Energy price bulletin'},
+    {id:'n11',kind:'evidence', on:'2025-12-09', x:0,    spine:true, label:'Shelf prices up 0.9%',     source:'National price tracker'}
+  ],
+  links: [
+    {from:'n1', to:'n2', rel:'led_to'}, {from:'n2', to:'n4', rel:'led_to'}, {from:'n4', to:'n5', rel:'led_to'},
+    {from:'n5', to:'n7', rel:'led_to'}, {from:'n7', to:'n8', rel:'led_to'}, {from:'n8', to:'n11', rel:'led_to'},
+    {from:'n3', to:'n2', rel:'supports', via:'h'},
+    {from:'n6', to:'n5', rel:'supports', via:'h'},
+    {from:'n9', to:'n8', rel:'supports', via:'h'},
+    {from:'n3', to:'n4', rel:'related', via:'vh'},
+    {from:'n10', to:'n8', rel:'contradicts', via:'hv', at:-30}
+  ]
+};
+
+/* Public chains attached by other people. target is the chain each is attached to; touches says which of its own nodes bears on which node there.
+   A supporting node is dated three days before the node it bears on and a disputing one a few days after, so every connector runs on a free row. */
+const LAYERS = [
+  { id:'L1', title:'Queue data', author:'Idris Okafor', stance:'supports', target:'base', hue:215,
+    claim:'Ship queues tripled within a week of the walkout.',
+    nodes:[
+      {id:'a1', kind:'evidence', on:'2025-10-18', x:350, label:'Four ships at anchor', source:'Harbor radio log'},
+      {id:'a2', kind:'evidence', on:'2025-10-25', x:350, label:'Queue reaches 31',     source:'Vessel tracking count'},
+      {id:'a3', kind:'evidence', on:'2025-11-01', x:350, label:'Median wait 11 days',  source:'Shipping line notices'}],
+    touches:[{from:'a2', node:'n4'}, {from:'a3', node:'n5'}] },
+  { id:'L8', title:'Satellite counts', author:'Omar Haddad', stance:'supports', target:'L1', hue:170,
+    claim:'Satellite imagery confirms the size of the queue.',
+    nodes:[
+      {id:'h1', kind:'evidence', on:'2025-10-16', x:570, label:'First pass, 5 hulls',   source:'Open satellite archive'},
+      {id:'h2', kind:'evidence', on:'2025-10-22', x:570, label:'Second pass, 29 hulls', source:'Open satellite archive'}],
+    touches:[{from:'h2', node:'a2'}] },
+  { id:'L2', title:'Retail margins', author:'Lena Vogt', stance:'supports', target:'base', hue:300,
+    claim:'Shops raised prices by the size of the surcharge, no more.',
+    nodes:[
+      {id:'m1', kind:'evidence', on:'2025-11-08', x:350, label:'Surcharges on invoices', source:'Wholesale invoices'},
+      {id:'m2', kind:'evidence', on:'2025-11-15', x:350, label:'Margins held flat',      source:'Retailer quarterly filings'},
+      {id:'m3', kind:'evidence', on:'2025-12-06', x:350, label:'Shelf tags repriced',    source:'Store price survey'}],
+    touches:[{from:'m1', node:'n7'}, {from:'m2', node:'n8'}, {from:'m3', node:'n11'}] },
+  { id:'L3', title:'Holiday demand', author:'Tomás Reyes', stance:'disputes', target:'base', hue:62,
+    claim:'Holiday demand, not the strike, set December prices.',
+    nodes:[
+      {id:'d1', kind:'evidence', on:'2025-11-23', x:-470, label:'Card spending up 6%', source:'Payments network report'},
+      {id:'d2', kind:'evidence', on:'2025-11-30', x:-470, label:'Parcel volumes peak', source:'Postal service figures'},
+      {id:'d3', kind:'point',    on:'2025-12-12', x:-470, label:'Demand set prices',   source:'Held up by two pieces of evidence'}],
+    touches:[{from:'d1', node:'n8'}, {from:'d3', node:'n11'}] },
+  { id:'L7', title:'Card spending', author:'Hana Sato', stance:'disputes', target:'L3', hue:118,
+    claim:'After inflation, card spending did not rise.',
+    nodes:[
+      {id:'c1', kind:'evidence', on:'2025-11-26', x:-690, label:'Real spending flat', source:'Statistics office release'},
+      {id:'c2', kind:'evidence', on:'2025-12-02', x:-690, label:'Baskets shrank',     source:'Supermarket panel data'}],
+    touches:[{from:'c1', node:'d1'}] },
+  { id:'L4', title:'Early rates', author:'Priya Nair', stance:'disputes', target:'base', hue:28,
+    claim:'Freight rates were climbing before the walkout.',
+    nodes:[
+      {id:'r1', kind:'evidence', on:'2025-10-03', x:-470, label:'Spot rates up 18%',        source:'Container rate index'},
+      {id:'r2', kind:'evidence', on:'2025-10-10', x:-470, label:'Carriers add surcharge',   source:'Carrier customer advisory'},
+      {id:'r3', kind:'point',    on:'2025-11-07', x:-470, label:'Rates rose before strike', source:'Held up by two pieces of evidence'}],
+    touches:[{from:'r3', node:'n5'}] },
+  { id:'L6', title:'Tariff timing', author:'Aiko Tanaka', stance:'disputes', target:'base', hue:350,
+    claim:'New tariffs, not the strike, raised import costs in November.',
+    nodes:[
+      {id:'t1', kind:'evidence', on:'2025-10-31', x:-690, label:'Tariff takes effect',  source:'Customs gazette'},
+      {id:'t2', kind:'evidence', on:'2025-11-14', x:-690, label:'Customs bills rise',   source:'Broker fee schedules'},
+      {id:'t3', kind:'point',    on:'2025-11-20', x:-690, label:'Tariffs lifted costs', source:'Held up by two pieces of evidence'}],
+    touches:[{from:'t2', node:'n7'}, {from:'t3', node:'n8'}] },
+  { id:'L5', title:'Wage rise', author:'Jonas Berg', stance:'neither', target:'base', hue:260, grey:true,
+    claim:'A minimum wage rise was announced in the second week of December.',
+    nodes:[
+      {id:'s1', kind:'evidence', on:'2025-11-27', x:570, label:'Pay review published', source:'Pay commission report'},
+      {id:'s2', kind:'evidence', on:'2025-12-09', x:570, label:'Wage rise announced',  source:'Labour ministry notice'}],
+    touches:[{from:'s2', node:'n11'}] }
+];
+LAYERS.forEach(l => { l.links = l.nodes.slice(1).map((n, i) => ({from: l.nodes[i].id, to: n.id, rel: 'led_to'})); l.nodes.forEach(n => n.spine = true); });
+</script>
+<script>
+/* The canvas every design stands on: where nodes sit, pan and zoom, the layer switches and the inspector.
+   A design says how layers combine by drawing its own marks over this. */
+const CC = (() => {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  };
+  const dom = (tag, attrs = {}, html) => {
+    const e = document.createElement(tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (html != null) e.innerHTML = html;
+    return e;
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const PXD = 12, DAY0 = Date.UTC(2025, 9, 1);
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const yOf = on => (Date.parse(on + 'T00:00:00Z') - DAY0) / 864e5 * PXD;
+  const day = on => { const d = new Date(on + 'T00:00:00Z'); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()]; };
+  const KIND = {evidence: 'Evidence', point: 'Point', chain: 'Chain'};
+  const BASIS = {evidence: 'Source', point: 'Basis', chain: 'Chain'};
+  const STANCE = {supports: 'Supports', disputes: 'Disputes', neither: 'Neither'};
+  const GROUPS = [['supports', 'Supporting'], ['disputes', 'Disputing'], ['neither', 'Other']];
+  const chains = [BASE, ...LAYERS], byId = {};
+  chains.forEach(c => byId[c.id] = c);
+  const hueStyle = c => `--h:${c.hue}` + (c.grey ? ';--cm:.1' : '');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = matchMedia('(max-width:699px)');
+
+  /* Stance is never colour alone: a filled disc with a plus, a broken ring with a minus, an open diamond. */
+  const GLYPH = {
+    supports: '<circle cx="9" cy="9" r="7" fill="var(--solid)"/><path d="M9 5.7v6.6M5.7 9h6.6" stroke="var(--surface)" stroke-width="1.7" stroke-linecap="round"/>',
+    disputes: '<circle cx="9" cy="9" r="6.2" fill="none" stroke="var(--solid)" stroke-width="1.6" stroke-dasharray="2.7 2.1"/><path d="M5.9 9h6.2" stroke="var(--solid)" stroke-width="1.7" stroke-linecap="round"/>',
+    neither: '<rect x="4.7" y="4.7" width="8.6" height="8.6" rx="1.4" transform="rotate(45 9 9)" fill="none" stroke="var(--solid)" stroke-width="1.6"/>'
+  };
+  const glyph = stance => `<svg viewBox="0 0 18 18" aria-hidden="true">${GLYPH[stance]}</svg>`;
+  const DOTS = '<svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor">' +
+    [1.5, 6, 10.5].map(y => [1.5, 6, 10.5].map(x => `<rect x="${x - 1.2}" y="${y - 1.2}" width="2.4" height="2.4" rx=".6"/>`).join('')).join('') + '</svg>';
+
+  /* A path through right-angled corners, each one rounded. */
+  function elbow(p, r = 8) {
+    let d = `M${p[0][0]} ${p[0][1]}`;
+    for (let i = 1; i < p.length; i++) {
+      const [x, y] = p[i], [px, py] = p[i - 1];
+      const l1 = Math.hypot(x - px, y - py);
+      if (i === p.length - 1 || !l1) { d += ` L${x} ${y}`; continue; }
+      const [nx, ny] = p[i + 1], l2 = Math.hypot(nx - x, ny - y);
+      if (!l2) { d += ` L${x} ${y}`; continue; }
+      const q = Math.min(r, l1 / 2, l2 / 2);
+      d += ` L${x - (x - px) / l1 * q} ${y - (y - py) / l1 * q} Q${x} ${y} ${x + (nx - x) / l2 * q} ${y + (ny - y) / l2 * q}`;
+    }
+    return d;
+  }
+
+  function start(D) {
+    const hash = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+    const on = {};
+    LAYERS.forEach(l => on[l.id] = hash.layers == null || hash.layers === 'all' || hash.layers.split(',').includes(l.id));
+    const revealed = new Set();
+    let booting = true;
+    const visible = id => id === 'base' || (on[id] && (!booting || revealed.has(id)) && visible(byId[id].target));
+    const drawn = id => visible(id) && (!D.drawn || D.drawn(id));
+    const children = id => LAYERS.filter(l => l.target === id);
+    const bearing = nodeId => LAYERS.flatMap(l => l.touches.filter(t => t.node === nodeId).map(t => ({layer: l, from: t.from})));
+
+    /* ---- where each node stands ---- */
+    const measure = document.createElement('canvas').getContext('2d'), family = getComputedStyle(document.documentElement).getPropertyValue('--font');
+    const textWidth = (text, font) => { measure.font = font + ' ' + family; return Math.ceil(measure.measureText(text).width); };
+    const spots = {};
+    chains.forEach(c => c.nodes.forEach(n => {
+      const w = textWidth(n.label, '500 13px') + 22 + (n.kind === 'chain' ? 17 : 0);
+      const x = D.leftAnchor && c === BASE && n.spine ? D.leftAnchor + w / 2 : n.x, y = yOf(n.on);
+      spots[n.id] = {id: n.id, node: n, chain: c, x, y, w, l: x - w / 2, r: x + w / 2, t: y - 13, b: y + 13};
+    }));
+
+    /* ---- page furniture ---- */
+    const stage = dom('div', {class: 'stage'});
+    const tilt = dom('div', {class: 'tilt'}), deck = dom('div', {class: 'deck'});
+    tilt.append(deck); stage.append(tilt);
+    const first = BASE.nodes[0], last = BASE.nodes[BASE.nodes.length - 1];
+    const direct = stance => LAYERS.filter(l => l.target === 'base' && l.stance === stance).length;
+    const bar = dom('header', {class: 'bar'},
+      `<a class="chip" href="index.html">${DOTS}<span>Designs</span></a>
+       <div class="heading"><h1>${BASE.claim}</h1><p><span>${BASE.title}</span><span>${BASE.author}</span><span>${day(first.on)} – ${day(last.on)} 2025</span><span class="tag">${D.name}</span></p></div>
+       <div class="counts hue" style="--h:260;--cm:0">${GROUPS.map(([s, word]) => `<span>${glyph(s)}${direct(s)} ${word.toLowerCase()}</span>`).join('')}</div>`);
+    const row = (l, o = {}) =>
+      `<button class="row hue${o.sub ? ' sub' : ''}" style="${hueStyle(l)}" role="switch" aria-checked="${on[l.id]}" data-row="${l.id}">
+         <span class="g">${glyph(l.stance)}</span>
+         <span class="tx"><b>${l.title}</b><i>${o.line || l.author}</i>${o.note ? `<em>${o.note}</em>` : ''}</span><span class="sw"></span></button>`;
+    const panel = dom('aside', {class: 'panel card', 'aria-label': 'Layers'},
+      `<div class="panel-h"><h2>Layers <small></small></h2><div class="seg"><button data-set="1">All</button><button data-set="0">None</button></div>
+         <svg class="chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4-4 4 4"/></svg></div>
+       <div class="row base hue" style="${hueStyle(BASE)}"><span class="g">${DOTS.replace('<svg', '<svg style="color:var(--solid);padding:3px"')}</span><span class="tx"><b>${BASE.title}</b><i>${BASE.author}</i></span><span class="st">Base</span></div>
+       ${GROUPS.map(([s, word]) => `<div class="grp-t"><span>${word}</span></div>` +
+          LAYERS.filter(l => l.target === 'base' && l.stance === s).map(l => row(l) +
+            children(l.id).map(k => row(k, {sub: 1, line: `${STANCE[k.stance]} ${l.title}`})).join('')).join('')).join('')}
+       <div class="extra">${D.extra || ''}</div>`);
+    const tools = dom('div', {class: 'tools card'},
+      `<button data-zoom="0.8" aria-label="Zoom out"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7h8"/></svg></button>
+       <button data-zoom="1.25" aria-label="Zoom in"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7h8M7 3v8"/></svg></button>
+       <button data-fit>Fit</button>`);
+    const pop = dom('div', {class: 'pop card hue', role: 'dialog', 'aria-label': 'Details'});
+    document.body.append(stage, bar, panel, tools, pop);
+
+    /* ---- sheets: one for everything, or one for each chain ---- */
+    const sheets = {}, worlds = [];
+    const makeSheet = id => {
+      const s = svg('svg', {class: 'sheet', 'data-sheet': id}, deck), world = svg('g', {}, s);
+      sheets[id] = {svg: s, world, planes: svg('g', {}, world), under: svg('g', {}, world), chains: svg('g', {}, world), over: svg('g', {}, world)};
+      worlds.push(world);
+      return sheets[id];
+    };
+    (D.order || ['base']).forEach(makeSheet);
+    const sheetOf = id => sheets[D.order ? id : 'base'];
+    if (D.order) LAYERS.forEach(l => { sheets[l.id].svg.dataset.layer = l.id; });
+
+    /* ---- dated planes and the time column ---- */
+    const dates = new Map();
+    chains.forEach(c => c.nodes.forEach(n => {
+      if (!dates.has(n.on)) dates.set(n.on, {on: n.on, y: yOf(n.on), base: false, layers: new Set()});
+      if (c === BASE) dates.get(n.on).base = true; else dates.get(n.on).layers.add(c.id);
+    }));
+    const planes = [...dates.values()].sort((a, b) => a.y - b.y);
+    /* the dates stay at the left edge, over a soft band of ground that anything panned beneath them fades into */
+    const base = sheets.base.svg;
+    svg('defs', {}, base).innerHTML = '<linearGradient id="band"><stop offset="0" style="stop-color:var(--ground)"/><stop offset=".72" style="stop-color:var(--ground)"/><stop offset="1" style="stop-color:var(--ground);stop-opacity:0"/></linearGradient>';
+    const band = svg('rect', {class: 'band', fill: 'url(#band)', height: '100%'}, base), times = svg('g', {}, base);
+    planes.forEach(p => {
+      p.g = svg('g', {class: 'plane'}, sheets.base.planes);
+      if (p.base) svg('line', {x1: -99999, x2: 99999, y1: p.y, y2: p.y}, p.g);
+      p.text = svg('text', {class: 'when' + (p.base ? ' of-base' : ''), dy: '.35em'}, times);
+      p.text.textContent = day(p.on);
+    });
+
+    /* ---- chains ---- */
+    const groups = {};
+    function drawChain(c) {
+      const g = svg('g', {class: 'chain hue', 'data-chain': c.id, style: hueStyle(c)}, sheetOf(c.id).chains);
+      if (c !== BASE) g.dataset.layer = c.id;
+      groups[c.id] = g;
+      const links = svg('g', {}, g), spine = c.nodes.filter(n => n.spine).map(n => spots[n.id]);
+      const sx = D.leftAnchor && c === BASE ? 0 : spine[0].x;
+      svg('rect', {class: 'spine-bar', 'data-chain': c.id, x: sx - 3, y: spine[0].y, width: 6, height: spine[spine.length - 1].y - spine[0].y, rx: 3, style: `--n:${c.nodes.length}`}, links);
+      c.links.filter(k => k.rel !== 'led_to').forEach((k, i) => {
+        const a = spots[k.from], b = spots[k.to], port = D.leftAnchor ? -9 : b.l;
+        const pts = k.via === 'h' ? [[a.r, a.y], [port, b.y]]
+          : k.via === 'vh' ? [[a.x, a.b], [a.x, b.y], [port, b.y]]
+          : [[a.r, a.y], [D.leftAnchor ? b.l + 26 : b.x + k.at, a.y], [D.leftAnchor ? b.l + 26 : b.x + k.at, b.b]];
+        const lk = svg('g', {class: 'lk', 'data-chain': c.id, style: `--i:${c.nodes.indexOf(a.node)}`}, links);
+        svg('path', {class: 'link r-' + k.rel, d: elbow(pts)}, lk);
+        const [ex, ey] = pts[pts.length - 1];
+        if (k.rel === 'supports') svg('circle', {class: 'link-end', cx: ex, cy: ey, r: 2.4}, lk);
+        if (k.rel === 'contradicts') svg('path', {class: 'link-end x', d: `M${ex - 3} ${ey + 2}l6 6m0 -6l-6 6`}, lk);
+      });
+      c.nodes.forEach((n, i) => {
+        const s = spots[n.id];
+        const node = svg('g', {class: `node k-${n.kind}`, 'data-node': n.id, 'data-chain': c.id, tabindex: 0, role: 'button',
+          'aria-label': `${n.label}. ${KIND[n.kind]}, ${day(n.on)}`, transform: `translate(${s.x} ${s.y})`}, g);
+        const inner = svg('g', {class: 'node-in', style: `--i:${i}`}, node);
+        svg('rect', {class: 'ring', x: -s.w / 2 - 3.5, y: -16.5, width: s.w + 7, height: 33, rx: 10.5}, inner);
+        svg('rect', {class: 'pill', x: -s.w / 2, y: -13, width: s.w, height: 26, rx: 7.5}, inner);
+        if (n.kind === 'chain') {
+          const dots = svg('g', {class: 'dots', transform: `translate(${-s.w / 2 + 9} -5)`}, inner);
+          [0, 4, 8].forEach(dy => [0, 4, 8].forEach(dx => svg('circle', {cx: dx + 1, cy: dy + 1, r: 1.15}, dots)));
+        }
+        svg('text', {class: 'pill-t', x: n.kind === 'chain' ? 8.5 : 0, dy: '.35em', 'text-anchor': 'middle'}, inner).textContent = n.label;
+      });
+    }
+    if (D.layerChains !== false) LAYERS.forEach(drawChain);
+    drawChain(BASE);
+
+    /* ---- view ---- */
+    const view = {x: 0, y: 0, k: 1};
+    let W = innerWidth, H = innerHeight, autoFit = true, anim = 0, queued = 0;
+    function placeTimes() {
+      const pad = phone.matches ? 12 : 22, kept = [];
+      band.setAttribute('width', phone.matches ? 72 : 92);
+      const place = (p, show) => {
+        const sy = p.y * view.k;
+        const ok = show && !kept.some(q => Math.abs(q - sy) < 15);
+        if (ok) { kept.push(sy); p.text.setAttribute('transform', `translate(${pad} ${view.y + sy})`); }
+        p.text.classList.toggle('hid', !ok);
+      };
+      planes.filter(p => p.base).forEach(p => place(p, true));
+      planes.filter(p => !p.base).forEach(p => place(p, [...p.layers].some(id => drawn(id) && D.layerChains !== false)));
+    }
+    function applyView() {
+      queued = 0;
+      const t = `translate(${view.x} ${view.y}) scale(${view.k})`;
+      worlds.forEach(w => w.setAttribute('transform', t));
+      placeTimes();
+      if (D.onView) D.onView(ctx);
+      if (shown) placePop();
+    }
+    const draw = () => { if (!queued) queued = requestAnimationFrame(applyView); };
+    function zoomAt(px, py, f) {
+      const k = clamp(view.k * f, .15, 4); f = k / view.k;
+      view.x = px - (px - view.x) * f; view.y = py - (py - view.y) * f; view.k = k;
+      draw();
+    }
+    function extent() {
+      const b = {l: 1e9, t: 1e9, r: -1e9, b: -1e9};
+      const grow = s => { b.l = Math.min(b.l, s.l); b.t = Math.min(b.t, s.t); b.r = Math.max(b.r, s.r); b.b = Math.max(b.b, s.b); };
+      BASE.nodes.forEach(n => grow(spots[n.id]));
+      if (!phone.matches) {
+        if (D.layerChains !== false) LAYERS.filter(l => drawn(l.id)).forEach(l => l.nodes.forEach(n => grow(spots[n.id])));
+        if (D.extent) D.extent(ctx).forEach(grow);
+      }
+      b.l -= 26; b.r += 26; b.t -= 30; b.b += 26;
+      return b;
+    }
+    function fit(animate) {
+      const i = phone.matches ? {t: 118, l: 58, r: 60, b: 78} : {t: 104, l: 92, r: 308, b: 44};
+      const b = extent(), w = b.r - b.l, h = b.b - b.t;
+      const k = clamp(Math.min((W - i.l - i.r) / w, (H - i.t - i.b) / h), .2, 1.15);
+      glide({k, x: i.l + (W - i.l - i.r - w * k) / 2 - b.l * k, y: i.t + (H - i.t - i.b - h * k) / 2 - b.t * k}, animate);
+    }
+    function glide(to, animate) {
+      cancelAnimationFrame(anim);
+      if (!animate || reduce.matches) { Object.assign(view, to); applyView(); return; }
+      const from = {...view}, t0 = performance.now();
+      const step = now => {
+        const p = Math.min(1, (now - t0) / 460), e = 1 - Math.pow(1 - p, 4);
+        view.k = from.k * Math.pow(to.k / from.k, e);
+        view.x = from.x + (to.x - from.x) * e; view.y = from.y + (to.y - from.y) * e;
+        applyView();
+        if (p < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    }
+
+    /* ---- layers ---- */
+    function sync() {   // shows and hides what belongs to each layer
+      document.querySelectorAll('[data-layer]').forEach(e => {
+        const id = e.dataset.layer, isChain = e.classList.contains('chain');
+        const show = isChain ? drawn(id) : visible(id);
+        e.classList.toggle('off', !show);
+        if (!isChain) return;
+        if (show && !e.classList.contains('in')) {
+          requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('in')));
+          e.settle = setTimeout(() => e.classList.add('settled'), 55 * byId[id].nodes.length + 760);
+        }
+        if (!show) { clearTimeout(e.settle); e.classList.remove('in', 'settled'); }
+      });
+      if (D.update) D.update(ctx);
+      placeTimes();
+    }
+    function refresh() {
+      sync();
+      document.querySelectorAll('[data-row]').forEach(r => r.setAttribute('aria-checked', on[r.dataset.row]));
+      panel.querySelector('h2 small').textContent = `${LAYERS.filter(l => on[l.id]).length} of ${LAYERS.length}`;
+      if (shown) { fillPop(); applyFocus(); }
+      if (autoFit && !booting) fit(true);
+    }
+    function setLayer(id, v) {
+      on[id] = v;
+      if (v && byId[id].target !== 'base') on[byId[id].target] = true;
+      refresh();
+    }
+    document.addEventListener('click', e => {
+      const r = e.target.closest('[data-row]');
+      if (r) return setLayer(r.dataset.row, !on[r.dataset.row]);
+      const set = e.target.closest('[data-set]');
+      if (set) { e.stopPropagation(); LAYERS.forEach(l => on[l.id] = set.dataset.set === '1'); return refresh(); }
+      const z = e.target.closest('[data-zoom]');
+      if (z) { autoFit = false; cancelAnimationFrame(anim); return zoomAt(W / 2, H / 2, +z.dataset.zoom); }
+      if (e.target.closest('[data-fit]')) { autoFit = true; return fit(true); }
+      if (e.target.closest('.pop .x')) return pin(null);
+      if (e.target.closest('.panel-h') && phone.matches) panel.classList.toggle('open');
+    });
+
+    /* ---- inspector ---- */
+    let pinned = null, hovered = null, shown = null;   // each is {type:'node'|'layer', id}
+    const same = (a, b) => (a && a.type + a.id) === (b && b.type + b.id);
+    const X = '<button class="x" aria-label="Close"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 2.5l7 7m0-7l-7 7"/></svg></button>';
+    const tally = list => GROUPS.map(([s, word]) => [list.filter(b => b.layer.stance === s).length, word.toLowerCase()]).filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ');
+    const attached = list => list.map(b => row(b.layer, {line: `${STANCE[b.layer.stance]} · ${b.layer.author}`, note: b.from ? spots[b.from].node.label : b.layer.claim}) +
+      (b.from ? bearing(b.from) : children(b.layer.id).map(layer => ({layer}))).map(k => row(k.layer, {sub: 1, line: `${STANCE[k.layer.stance]} ${b.layer.title} · ${k.layer.author}`})).join('')).join('');
+    function fillPop() {
+      let html;
+      if (shown.type === 'node') {
+        const s = spots[shown.id], n = s.node, c = s.chain, list = bearing(n.id);
+        pop.setAttribute('style', hueStyle(c));
+        html = `<div class="pop-h"><span class="kind">${KIND[n.kind]}</span><span>${day(n.on)} 2025</span><span class="sp"></span>${X}</div>
+          <div class="pop-t">${n.label}</div><div class="pop-s"><b>${BASIS[n.kind]}</b>${n.source}</div>`;
+        if (c !== BASE) {
+          html += c.touches.filter(t => t.from === n.id).map(t => `<div class="pop-s"><b>${STANCE[c.stance]}</b>${spots[t.node].node.label}</div>`).join('');
+          html += `<div class="pop-b"><div class="pop-bh"><span>Chain</span></div>${row(c, {line: `${STANCE[c.stance]} ${byId[c.target].title} · ${c.author}`, note: c.claim})}</div>`;
+        }
+        if (c === BASE || list.length)
+          html += `<div class="pop-b"><div class="pop-bh"><span>Attached</span><span>${tally(list)}</span></div>${list.length ? attached(list) : '<div class="none">No chains bear on this node yet.</div>'}</div>`;
+      } else {
+        const c = byId[shown.id], kids = children(c.id).map(layer => ({layer}));
+        pop.setAttribute('style', hueStyle(c));
+        html = `<div class="pop-h"><span class="kind">${STANCE[c.stance]}</span><span>${c.author}</span><span class="sp"></span>${X}</div>
+          <div class="pop-t">${c.title}</div><div class="pop-s">${c.claim}</div>
+          <div class="pop-b"><div class="pop-bh"><span>Nodes</span><span>${c.nodes.length}</span></div>${c.nodes.map(n => `<div class="pop-s" style="padding-bottom:4px"><b>${day(n.on)}</b>${n.label}</div>`).join('')}</div>
+          <div class="pop-b"><div class="pop-bh"><span>Target</span><span>${byId[c.target].title}</span></div>${c.touches.map(t => `<div class="pop-s" style="padding-bottom:4px"><b>${STANCE[c.stance]}</b>${spots[t.node].node.label}</div>`).join('')}</div>` +
+          (kids.length ? `<div class="pop-b"><div class="pop-bh"><span>Attached</span><span>${tally(kids)}</span></div>${attached(kids)}</div>` : '');
+      }
+      pop.innerHTML = html;
+      placePop();
+    }
+    const anchorEl = t => document.querySelector(t.type === 'node' ? `.node[data-node="${t.id}"]` : `[data-tap="${t.id}"]`);
+    function placePop() {
+      if (phone.matches) return;
+      const el = anchorEl(shown);
+      if (!el) return;
+      const r = el.getBoundingClientRect(), pw = 304, ph = pop.offsetHeight, limit = W - 300;
+      let x = r.right + 14;
+      if (x + pw > limit) x = r.left - pw - 14;
+      if (x < 12) x = clamp(r.left, 12, limit - pw);
+      pop.style.left = x + 'px';
+      pop.style.top = clamp(r.top - 12, 78, Math.max(78, H - ph - 14)) + 'px';
+      pop.style.transformOrigin = (x > r.left ? 'left ' : 'right ') + clamp(r.top + r.height / 2 - (parseFloat(pop.style.top) || 0), 0, ph) + 'px';
+    }
+    /* Looking at one thing quiets the rest: the node, the chains that bear on it and where they land stay lit. */
+    const lit = new Set();
+    function applyFocus() {
+      const t = shown || peeked, nodes = new Set();
+      lit.clear();
+      if (t && t.type === 'node') {
+        const c = spots[t.id].chain;
+        nodes.add(t.id);
+        bearing(t.id).forEach(b => { lit.add(b.layer.id); bearing(b.from).forEach(k => lit.add(k.layer.id)); });
+        if (c !== BASE) { lit.add(c.id); c.touches.forEach(k => nodes.add(k.node)); }
+      } else if (t) {
+        const c = byId[t.id];
+        lit.add(c.id);
+        c.touches.forEach(k => nodes.add(k.node));
+        children(c.id).forEach(k => lit.add(k.id));
+      }
+      stage.classList.toggle('focusing', !!t);
+      stage.querySelectorAll('.node').forEach(e => {
+        e.classList.toggle('lit', nodes.has(e.dataset.node) || lit.has(e.dataset.chain));
+        e.classList.toggle('sel', !!t && t.type === 'node' && e.dataset.node === t.id);
+      });
+      stage.querySelectorAll('.lk, .mark, .spine-bar').forEach(e => e.classList.toggle('lit', lit.has(e.dataset.chain)));
+      if (D.drawn) sync();
+    }
+    let peeked = null;   // a layer the pointer rests on in the Layers list
+    function show() {
+      const next = pinned || hovered;
+      if (same(next, shown) && pop.classList.contains('pinned') === !!pinned) return;
+      shown = next;
+      pop.classList.toggle('show', !!shown);
+      pop.classList.toggle('pinned', !!pinned);
+      if (shown) fillPop();
+      applyFocus();
+    }
+    function pin(t) {
+      pinned = same(t, pinned) ? null : t;
+      if (!pinned) hovered = null;
+      show();
+      if (D.drawn && autoFit) fit(true);
+      /* on a phone the details rise from the bottom, so the thing they describe is brought up clear of them */
+      const el = pinned && phone.matches && anchorEl(pinned);
+      if (!el) return;
+      const r = el.getBoundingClientRect(), mid = (r.top + r.bottom) / 2, room = H - pop.offsetHeight - 96;
+      if (mid > room || mid < 150) { autoFit = false; glide({...view, y: view.y + (150 + room) / 2 - mid}, true); }
+    }
+    const targetOf = e => {
+      const n = e.target.closest && e.target.closest('.node');
+      if (n) return {type: 'node', id: n.dataset.node};
+      const m = e.target.closest && e.target.closest('[data-tap]');
+      return m ? {type: 'layer', id: m.dataset.tap} : null;
+    };
+    const fine = matchMedia('(hover:hover) and (pointer:fine)');
+    stage.addEventListener('pointerover', e => { if (fine.matches && !pts.size) { hovered = targetOf(e); show(); } });
+    stage.addEventListener('pointerleave', () => { hovered = null; show(); });
+    panel.addEventListener('pointerover', e => {
+      const r = fine.matches && e.target.closest('[data-row]');
+      peeked = r ? {type: 'layer', id: r.dataset.row} : null;
+      if (!shown) applyFocus();
+    });
+    panel.addEventListener('pointerleave', () => { peeked = null; if (!shown) applyFocus(); });
+
+    /* ---- pan, zoom, pinch ---- */
+    const pts = new Map();
+    let travelled = 0, downAt = null, vel = [0, 0], lastT = 0, gap = 0, fling = 0;
+    const mapDelta = (dx, dy) => D.mapDelta ? D.mapDelta(dx, dy, W, H) : [dx, dy];
+    const mapPoint = (x, y) => D.mapPoint ? D.mapPoint(x, y, W, H) : [x, y];
+    const two = () => { const [a, b] = [...pts.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y)}; };
+    stage.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      cancelAnimationFrame(anim); cancelAnimationFrame(fling);
+      stage.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (pts.size === 1) { travelled = 0; downAt = targetOf(e); vel = [0, 0]; lastT = e.timeStamp; }
+      if (pts.size === 2) gap = two().d;
+    });
+    stage.addEventListener('pointermove', e => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      const before = pts.size === 2 ? two() : null, dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 1) {
+        travelled += Math.abs(dx) + Math.abs(dy);
+        if (travelled < 5) return;
+        stage.classList.add('dragging'); autoFit = false;
+        const [mx, my] = mapDelta(dx, dy), dt = Math.max(1, e.timeStamp - lastT);
+        view.x += mx; view.y += my;
+        vel = [vel[0] * .6 + mx / dt * .4, vel[1] * .6 + my / dt * .4]; lastT = e.timeStamp;
+        draw();
+      } else if (before) {
+        const now = two(), [mx, my] = mapDelta(now.x - before.x, now.y - before.y), [cx, cy] = mapPoint(now.x, now.y);
+        travelled = 99; autoFit = false;
+        view.x += mx; view.y += my;
+        zoomAt(cx, cy, now.d / (gap || now.d)); gap = now.d;
+      }
+    });
+    const lift = e => {
+      if (!pts.delete(e.pointerId)) return;
+      if (pts.size) return;
+      stage.classList.remove('dragging');
+      if (travelled < 5) return pin(downAt || null);
+      if (reduce.matches || e.timeStamp - lastT > 60 || Math.hypot(vel[0], vel[1]) < .2) return;
+      let t0 = performance.now();
+      const glide = now => {   // the canvas keeps the speed it left the finger with, then eases to rest
+        const dt = Math.min(32, now - t0); t0 = now;
+        view.x += vel[0] * dt; view.y += vel[1] * dt;
+        vel = [vel[0] * Math.pow(.994, dt), vel[1] * Math.pow(.994, dt)];
+        applyView();
+        if (Math.hypot(vel[0], vel[1]) > .02) fling = requestAnimationFrame(glide);
+      };
+      fling = requestAnimationFrame(glide);
+    };
+    stage.addEventListener('pointerup', lift);
+    stage.addEventListener('pointercancel', lift);
+    stage.addEventListener('wheel', e => {
+      e.preventDefault();
+      cancelAnimationFrame(anim); cancelAnimationFrame(fling); autoFit = false;
+      const [cx, cy] = mapPoint(e.clientX, e.clientY);
+      zoomAt(cx, cy, Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0018)));
+    }, {passive: false});
+    document.addEventListener('keydown', e => {
+      if (e.target.closest('input')) return;
+      const step = {ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70]}[e.key];
+      if (step) { autoFit = false; view.x += step[0]; view.y += step[1]; draw(); e.preventDefault(); }
+      else if (e.key === '+' || e.key === '=') { autoFit = false; zoomAt(W / 2, H / 2, 1.25); }
+      else if (e.key === '-') { autoFit = false; zoomAt(W / 2, H / 2, .8); }
+      else if (e.key === '0') { autoFit = true; fit(true); }
+      else if (e.key === 'Escape') pin(null);
+      else if ((e.key === 'Enter' || e.key === ' ') && stage.contains(e.target)) { const t = targetOf(e); if (t) { pin(t); e.preventDefault(); } }
+    });
+    addEventListener('resize', () => { W = innerWidth; H = innerHeight; if (D.onResize) D.onResize(ctx); if (autoFit) fit(false); else applyView(); });
+
+    const ctx = {svg, dom, elbow, textWidth, GLYPH, STANCE, hueStyle, lit, spots, byId, sheets, sheetOf, groups, stage, tilt, deck, panel, view, hash,
+      visible, drawn, children, bearing, refresh, draw, fit: () => { if (autoFit) fit(true); }, size: () => [W, H], phone, reduce};
+    if (D.init) D.init(ctx);
+    refresh();
+    fit(false);
+
+    /* Things draw in one after another: the base first, then each chain laid over it. */
+    requestAnimationFrame(() => requestAnimationFrame(() => groups.base.classList.add('in')));
+    setTimeout(() => groups.base.classList.add('settled'), 55 * BASE.nodes.length + 760);
+    const queue = LAYERS.filter(l => on[l.id]);
+    const gapMs = reduce.matches ? 0 : 150;
+    queue.forEach((l, i) => setTimeout(() => { revealed.add(l.id); refresh(); }, (reduce.matches ? 0 : 620) + i * gapMs));
+    setTimeout(() => {
+      booting = false; refresh();
+      if (hash.node && spots[hash.node]) pin({type: 'node', id: hash.node});
+      if (hash.layer && byId[hash.layer]) pin({type: 'layer', id: hash.layer});
+    }, (reduce.matches ? 0 : 620) + queue.length * gapMs + 30);
+    return ctx;
+  }
+
+  return {start};
+})();
+</script>
+<script>
+/* Braided Spine: the base chain stays the only picture. Each attached chain is one strand beside the Spine,
+   with a bead at every node it bears on; the more strands at a node, the more chains bear on it. */
+(() => {
+  let unfoldAll = false, lit = new Set();
+  const LANE = 10, FIRST = 13;
+  const side = l => l.stance === 'supports' ? 1 : l.stance === 'disputes' ? -1 : 0;
+  const hubs = [];
+
+  CC.start({
+    name: 'Braided Spine',
+    leftAnchor: 46,
+    extra: `<button class="row fold hue" style="--h:258" role="switch" aria-checked="false" data-unfold><span class="tx"><b>Unfold</b><i>Show each chain in full</i></span><span class="sw"></span></button>
+            <p>Each attached chain is a strand along the Spine: solid on the right if it supports, broken on the left if it disputes. Rest on a strand or a node to unfold the chains behind it.</p>`,
+
+    /* a chain is drawn in full while the reader looks at it, at a node it bears on, or at a chain attached to it */
+    drawn: id => unfoldAll || lit.has(id) || LAYERS.some(k => k.target === id && lit.has(k.id)),
+
+    init(c) {
+      const {svg, spots, sheets, byId} = c, sh = sheets.base;
+      lit = c.lit;
+      const spine = BASE.nodes.filter(n => n.spine).map(n => spots[n.id]);
+
+      /* stations: where a node sits on the Spine, joined to its label */
+      const base = svg('g', {class: 'hue', style: c.hueStyle(BASE)}, sh.under);
+      spine.forEach(s => {
+        svg('path', {class: 'stub lk', 'data-chain': 'base', d: `M5 ${s.y}H${s.l}`}, base);
+        hubs.push({s, el: svg('rect', {class: 'hub', y: s.y - 8, height: 16, rx: 8}, sh.under), stops: []});
+      });
+      const marks = svg('g', {}, sh.under), dots = svg('g', {class: 'hue', style: c.hueStyle(BASE)}, sh.under);
+      spine.forEach(s => svg('circle', {class: 'station', cx: 0, cy: s.y, r: 4.6}, dots));
+      const hubOf = id => hubs.find(h => h.s.id === id);
+
+      /* lanes: strands on one side that run past each other take the next lane out */
+      const taken = {'1': [], '-1': []}, lane = {};
+      const span = l => { const ys = l.touches.map(t => spots[t.node].y); return [Math.min(...ys) - 66, Math.max(...ys) + 14]; };
+      LAYERS.filter(l => l.target === 'base' && side(l)).sort((a, b) => span(a)[0] - span(b)[0]).forEach(l => {
+        const [top, bottom] = span(l), sd = side(l);
+        let i = 0;
+        while (taken[sd].some(o => o.i === i && top <= o.bottom && bottom >= o.top)) i++;
+        taken[sd].push({i, top, bottom});
+        lane[l.id] = sd * (FIRST + i * LANE);
+      });
+
+      const tag = (g, l, x, y, anchor) => {
+        const w = c.textWidth(l.title, '560 11.5px') + 30, left = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+        const t = svg('g', {class: 'tag'}, g);
+        svg('rect', {x: left, y: y - 10, width: w, height: 20, rx: 6}, t);
+        svg('svg', {x: left + 5, y: y - 6.5, width: 13, height: 13, viewBox: '0 0 18 18'}, t).innerHTML = c.GLYPH[l.stance];
+        svg('text', {x: left + 22, y, dy: '.35em'}, t).textContent = l.title;
+        svg('rect', {class: 'hit', x: left - 6, y: y - 22, width: w + 12, height: 44}, t);
+      };
+
+      LAYERS.forEach(l => {
+        const g = svg('g', {class: 'mark hue', 'data-chain': l.id, 'data-layer': l.id, 'data-tap': l.id, style: c.hueStyle(l), tabindex: 0, role: 'button',
+          'aria-label': `${l.title}. ${c.STANCE[l.stance]} ${byId[l.target].title}, by ${l.author}`}, marks);
+        if (l.target === 'base') {
+          const stops = l.touches.map(t => spots[t.node]).sort((a, b) => a.y - b.y), y0 = stops[0].y, y1 = stops[stops.length - 1].y, x = lane[l.id];
+          if (side(l)) {
+            const d = `M${x} ${y0 - 46}V${stops.length > 1 ? y1 : y0 + 13}`;
+            svg('path', {class: 'strand s-' + l.stance, d}, g);
+            svg('path', {class: 'strand-hit', d}, g);
+            stops.forEach(s => { svg('circle', {class: 'bead s-' + l.stance, cx: x, cy: s.y, r: 4.4}, g); hubOf(s.id).stops.push({id: l.id, x}); });
+            tag(g, l, x + (x > 0 ? -5 : 5), y0 - 56, x > 0 ? 'start' : 'end');
+          } else {
+            /* neither side: an open diamond at the end of the node's label, and the chain's name after it */
+            stops.forEach(s => {
+              svg('path', {class: 'reach s-neither', d: `M${s.r + 4} ${s.y}h26`}, g);
+              svg('rect', {class: 'diamond', x: s.r + 11, y: s.y - 5, width: 10, height: 10, rx: 1.6, transform: `rotate(45 ${s.r + 16} ${s.y})`}, g);
+            });
+            tag(g, l, stops[0].r + 34, y0, 'start');
+          }
+        } else {
+          /* a chain attached to an attached chain rides on its parent's bead */
+          l.touches.forEach(t => byId[l.target].touches.filter(p => p.from === t.node).forEach(p => {
+            const s = spots[p.node], px = lane[l.target] || 0, x = px + (px < 0 ? -1 : 1) * 10;
+            svg('path', {class: 'twig', d: `M${px} ${s.y}H${x}`}, g);
+            svg('circle', {class: 'bead s-' + l.stance, cx: x, cy: s.y, r: 3.2}, g);
+            hubOf(s.id).stops.push({id: l.id, x});
+          }));
+        }
+
+        /* reaches: drawn with the unfolded chain, from each of its nodes to the bead it stands for */
+        const reach = svg('g', {}, c.groups[l.id]);
+        c.groups[l.id].insertBefore(reach, c.groups[l.id].firstChild);
+        l.touches.forEach(t => {
+          const a = spots[t.from], b = spots[t.node], right = a.x > b.x, from = [right ? a.l : a.r, a.y];
+          let pts;
+          if (b.chain !== BASE) { const x = b.x + (right ? 40 : -50); pts = [from, [x, a.y], [x, l.stance === 'supports' ? b.t : b.b]]; }
+          else if (!side(l)) pts = [from, [b.r + 40 + c.textWidth(l.title, '560 11.5px') + 30, b.y]];
+          else pts = [from, [lane[l.id], a.y], [lane[l.id], b.y + (a.y < b.y ? -5 : 5)]];
+          svg('path', {class: 'reach lk s-' + l.stance, 'data-chain': l.id, d: c.elbow(pts), style: `--i:${l.nodes.indexOf(a.node)}`}, reach);
+        });
+      });
+
+      c.panel.addEventListener('click', e => {
+        const b = e.target.closest('[data-unfold]');
+        if (!b) return;
+        unfoldAll = !unfoldAll; b.setAttribute('aria-checked', unfoldAll); c.refresh(); c.fit();
+      });
+      if (c.hash.unfold) { unfoldAll = true; c.panel.querySelector('[data-unfold]').setAttribute('aria-checked', true); }
+    },
+
+    /* room for a name that follows a label */
+    extent: c => LAYERS.filter(l => !side(l) && c.visible(l.id)).flatMap(l => l.touches.map(t => {
+      const s = c.spots[t.node];
+      return {...s, r: s.r + 40 + c.textWidth(l.title, '560 11.5px') + 30};
+    })),
+
+    /* the white capsule under a node's beads grows to hold exactly the strands that stop there */
+    update(c) {
+      hubs.forEach(h => {
+        const xs = h.stops.filter(p => c.visible(p.id)).map(p => p.x), l = Math.min(-2, ...xs) - 8, r = Math.max(2, ...xs) + 8;
+        h.el.setAttribute('x', l); h.el.setAttribute('width', r - l);
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>

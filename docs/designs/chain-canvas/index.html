@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Chain canvas</title>
+<style>
+:root{color-scheme:light dark;--ground:#f6f6f7;--surface:#fff;--ink:#15161a;--ink2:#666a73;--ink3:#a2a6ae;--hair:#e3e4e9}
+@media (prefers-color-scheme: dark){:root{--ground:#17181b;--surface:#1f2125;--ink:#f1f2f4;--ink2:#9da1aa;--ink3:#62666e;--hair:#2d2f35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:720px;margin:0 auto;padding:64px 20px 80px}
+h1{font-size:22px;letter-spacing:-.015em;margin:0 0 6px;font-weight:640}
+.lede{color:var(--ink2);margin:0 0 32px;max-width:58ch}
+a.card{display:block;background:var(--surface);border-radius:14px;box-shadow:0 0 0 1px var(--hair),0 1px 2px rgba(18,20,28,.05);padding:18px 20px;margin:0 0 12px;color:inherit;text-decoration:none;transition:transform .16s cubic-bezier(.23,1,.32,1),box-shadow .16s ease}
+a.card:active{transform:scale(.99)}
+@media (hover:hover) and (pointer:fine){a.card:hover{box-shadow:0 0 0 1px var(--ink3),0 6px 20px rgba(18,20,28,.07)}}
+a.card:focus-visible{outline:2px solid oklch(.62 .16 258);outline-offset:2px}
+.n{font-size:11px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--ink3)}
+h2{font-size:17px;margin:2px 0 6px;font-weight:620;letter-spacing:-.01em}
+a.card p{margin:0;color:var(--ink2)}
+.note{color:var(--ink2);font-size:13.5px;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Chain canvas</h1>
+  <p class="lede">Three ways to draw one chain on an endless canvas and lay other people's public chains over it. All three use the same sample: a chain about a port strike, with eight chains attached to it.</p>
+
+  <a class="card" href="design-1.html">
+    <div class="n">One</div>
+    <h2>Stacked Sheets</h2>
+    <p>Every chain keeps a sheet of its own; supporting sheets lie above the base and disputing sheets beneath it, and Spread pulls the stack apart. A tab on a node is the edge of another sheet, above it for support and below it for dispute. It shows every attached chain in full, which is also its cost: with many chains the canvas gets wide and busy.</p>
+  </a>
+  <a class="card" href="design-2.html">
+    <div class="n">Two</div>
+    <h2>Braided Spine</h2>
+    <p>One plane only. Each attached chain becomes a strand running beside the Spine, solid on the right if it supports and broken on the left if it disputes, with a bead at every node it bears on. It is the calmest and the best on a phone, but an attached chain stays folded until a reader rests on it.</p>
+  </a>
+  <a class="card" href="design-3.html">
+    <div class="n">Three</div>
+    <h2>Light Cut</h2>
+    <p>Add and subtract as light. A supporting chain shines a beam on a node and puts one more ring round it; a disputing chain cuts one more notch from its edge, and each attached chain stands at the side as a single tile. Weight is the easiest to count here, but the tiles hide what is inside each chain.</p>
+  </a>
+
+  <p class="note">Drag to move, scroll or pinch to zoom, switch layers in the Layers list, and rest on or press a node to see the chains that bear on it.</p>
+</main>
+</body>
+</html>
