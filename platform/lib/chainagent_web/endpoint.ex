@@ -21,9 +21,9 @@ defmodule ChainagentWeb.Endpoint do
   # The largest signed body is a note: 10,000 characters of text, as JSON.
   @signed_body_limit 65_536
 
-  # Chrome's WebMCP origin trial, issued to https://template.regents.sh and valid
+  # Chrome's WebMCP origin trial, issued to https://chainagent.ai and valid
   # until 30 Mar 2027. The token is public; Chrome ignores it on any other host.
-  @webmcp_origin_trial "Anjl5/zD6iF9O/lRuJbhbnuaTCH/1+x83KMsVLt4KEl5eI5kKV0yqXI+xOxti+nzSe7uQ0UUj1Ot3fi/WVyczwEAAABTeyJvcmlnaW4iOiJodHRwczovL3RlbXBsYXRlLnJlZ2VudHMuc2g6NDQzIiwiZmVhdHVyZSI6IldlYk1DUCIsImV4cGlyeSI6MTgwNjM2NDgwMH0="
+  @webmcp_origin_trial "Au7mUI2++bY6yGUFMNryV1Q6RnbL/ZjBcJzjN+5zjwKW4uLuOkOwxtWV+Fy5EoPGBzF1eMSQTCkkZAh+1jW7gQMAAABNeyJvcmlnaW4iOiJodHRwczovL2NoYWluYWdlbnQuYWk6NDQzIiwiZmVhdHVyZSI6IldlYk1DUCIsImV4cGlyeSI6MTgwNjM2NDgwMH0="
 
   @rate_limit RegentAgentAccess.RateLimit.init(
                 policy: "default",

@@ -11017,3 +11017,9 @@ Tests only; no code changed.
   drives the form's save path against a stand-in site, including a switch of account;
   `platform/test/browser/public_name.spec.ts` saves a name in a real browser at both
   widths.
+
+## 2026-11-14 — Chrome agent-tools token for chainagent.ai
+
+- The WebMCP origin-trial token is now the one Chrome issued to
+  https://chainagent.ai (valid until 30 Mar 2027), so Chrome turns the
+  in-browser agent tools on at that address.
