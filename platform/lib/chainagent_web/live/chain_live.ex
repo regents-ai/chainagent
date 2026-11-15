@@ -240,6 +240,7 @@ defmodule ChainagentWeb.ChainLive do
         </span>
         <ChainParts.owner id="chain-owner" person={@shown_chain.owner_person} />
       </p>
+      <ChainParts.private_notice :if={@shown_chain.visibility == :private} id="chain-private" />
       <p :if={@shown_chain.description} class="chain-description">{@shown_chain.description}</p>
 
       <section
@@ -788,7 +789,8 @@ defmodule ChainagentWeb.ChainLive do
            Enum.find(chain.nodes, &(&1.id == node_id)),
          {:ok, %Revision{snapshot: snapshot}} <-
            Research.get_revision(node.referenced_chain_id, node.referenced_revision, actor: actor),
-         {:ok, sources} <- Research.list_sources(ChainParts.cited_sources(snapshot)) do
+         {:ok, sources} <-
+           Research.list_sources(ChainParts.cited_sources(snapshot), actor: actor) do
       {:ok, ChainParts.from_revision(snapshot, sources)}
     else
       _unavailable -> :unavailable

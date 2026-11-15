@@ -96,6 +96,10 @@ defmodule ChainagentWeb.Router do
                   "even of one node, and attaching it with chains_attach and a stance, reads a chain's " <>
                   "attachments with chains_attachments and chains_attached_to, asks for a source that " <>
                   "couldn't be read to be read again with sources_retry, " <>
+                  "sweeps what changed with lake_changes, keeps Lake items for its person's chains with a " <>
+                  "private reason using keeps_keep, keeps_keep_and_place and keeps_place, lists them with " <>
+                  "keeps_mine, never keeping again what its person removed, brings a link into the public " <>
+                  "Lake with lake_bring, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
                   "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
@@ -345,8 +349,8 @@ defmodule ChainagentWeb.Router do
   end
 
   # An agent's chains: a chain and its history under the chain's own rules, and,
-  # paired, its person's chains and every change to them, and its person's
-  # attachments.
+  # paired, its person's chains and every change to them, its person's
+  # attachments and keeps, the change stream and bringing a link to the Lake.
   scope "/api/v1", ChainagentWeb do
     pipe_through :agent_api
     post "/chains", ChainsController, :create
@@ -370,6 +374,12 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/attached-to/:attachment/stance", ChainsController, :set_stance
     post "/chains/:chain/attached-to/:attachment/detach", ChainsController, :detach
     post "/sources/:source/retry", ChainsController, :retry_source
+    post "/lake/bring", ChainsController, :bring
+    post "/lake/changes", ChainsController, :changes
+    post "/keeps", ChainsController, :keep
+    post "/keeps/mine", ChainsController, :my_keeps
+    post "/keeps/:keep/place", ChainsController, :place_keep
+    post "/chains/:chain/keeps", ChainsController, :keep_and_place
   end
 
   scope "/api/v1", ChainagentWeb do
@@ -445,6 +455,7 @@ defmodule ChainagentWeb.Router do
       on_mount: [ChainagentWeb.Live.LaunchGateHook, {Session, :load_human}] do
       live "/app", ShellLive, :app
       live "/app/activity", ShellLive, :activity
+      live "/yours", ShellLive, :feed_yours
       live "/feed", ShellLive, :feed
       live "/lake", ShellLive, :lake
       live "/explore", ShellLive, :explore

@@ -15,6 +15,9 @@ defmodule Chainagent.Agents.Agent do
   Its profile is the name and status line it gives itself, paired or not. Anyone
   may read a profile, wallet and all, by the agent's id: every wallet is public
   (Sean, 6 Nov 2026).
+
+  `synced_at` is its latest read of its person's change stream, which only it
+  marks (`:sync`); its person's Yours page shows it as Last synced.
   """
 
   use Ash.Resource,
@@ -73,6 +76,10 @@ defmodule Chainagent.Agents.Agent do
 
     attribute :status_set_at, :utc_datetime_usec, public?: true
 
+    # Its latest read of its person's change stream (`Chainagent.Research.LakeChange`),
+    # shown to them as Last synced; nil until its first.
+    attribute :synced_at, :utc_datetime_usec
+
     create_timestamp :inserted_at, public?: true
   end
 
@@ -82,6 +89,12 @@ defmodule Chainagent.Agents.Agent do
 
   actions do
     defaults [:read]
+
+    # The agents signing with these wallets, in no set order.
+    read :with_wallets do
+      argument :wallets, {:array, :string}, allow_nil?: false
+      filter expr(wallet_address in ^arg(:wallets))
+    end
 
     # The wallet's agent, added on its first signed request and seen on every one.
     create :sign_in do
@@ -132,10 +145,15 @@ defmodule Chainagent.Agents.Agent do
       accept [:name, :status]
       change set_attribute(:status_set_at, &DateTime.utc_now/0), where: [changing(:status)]
     end
+
+    update :sync do
+      accept []
+      change set_attribute(:synced_at, &DateTime.utc_now/0)
+    end
   end
 
   policies do
-    policy action(:edit_profile) do
+    policy action([:edit_profile, :sync]) do
       authorize_if expr(id == ^actor(:agent_id))
     end
 

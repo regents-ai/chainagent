@@ -1,0 +1,560 @@
+defmodule ChainagentWeb.YoursLive do
+  @moduledoc """
+  Yours: what the signed-in person's agents kept from the Lake
+  (`Chainagent.Research.Keep`), for a slice of time, an hour, a day or a week in
+  UTC, as the Feed slices it. Above them, how many items arrived in the Lake in
+  the slice and how many of those kept are kept, placed and loose
+  (`Chainagent.Research.Lake.kept/2`); then when each paired agent last read its
+  changes. The keeps come grouped by Jev's label, Hype, Fact and Signal, then
+  the ones not labelled yet, each with its title, where it came from, its private
+  reason, the agent that kept it and the chain it is on, waiting for, or Loose.
+
+  Each keep is steered with one press: Approve, Move to another chain or Loose,
+  and Remove (`Chainagent.Research` `review_keep`, `move_keep`, `remove_keep`).
+  Each offers Undo while the page is open, which does the opposite: back to the
+  state before, and back on the chain it was placed on, placed again at the
+  chain's revision now. A removed keep stays listed as Removed, and Approve
+  takes it back.
+
+  A keep changed anywhere, and an item Jev labels, read the slice again as the
+  shell hears it (`Chainagent.Research.Keep.topic/1`,
+  `Chainagent.Research.Source.lake_topic/0`). The feeds' words and the reasons
+  are shown as text, never as markup.
+  """
+
+  use ChainagentWeb, :live_component
+
+  import ChainagentWeb.Components.PageHead
+
+  alias Chainagent.Actors.Human
+  alias Chainagent.{Agents, Research}
+  alias Chainagent.Research.{Lake, Slice}
+  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.{LakeLive, Read}
+  alias ChainagentWeb.Live.Session
+  alias Regent.{Icons, Primitives}
+  alias RegentAgents.Person
+
+  @page 50
+  @sizes [
+    %{value: "hour", label: "Hour"},
+    %{value: "day", label: "Day"},
+    %{value: "week", label: "Week"}
+  ]
+  @size_names %{"hour" => :hour, "day" => :day, "week" => :week}
+  @groups [hype: "Hype", fact: "Fact", signal: "Signal", none: "Unlabelled"]
+  @failed "That didn’t go through. Refresh the page and try again."
+
+  @impl true
+  def mount(socket) do
+    {:ok,
+     socket
+     |> Session.check_component_lease(&take_account/2)
+     |> assign(
+       actor: nil,
+       account: nil,
+       shown: :nobody,
+       slice: Slice.at(:day, DateTime.utc_now()),
+       counts: %Read{},
+       keeps: %Read{},
+       agents: %Read{},
+       chains: %Read{},
+       undo: %{},
+       notice: nil
+     )}
+  end
+
+  # A keep changed, or an item was labelled: the slice is read again.
+  @impl true
+  def update(%{changed: true}, socket), do: {:ok, read_slice(socket)}
+
+  # The shell renders this with every update of its own, so the page is read
+  # again only for a different person.
+  def update(%{id: id, lease: lease, account: account}, socket) do
+    actor = account && Human.for_account(account)
+    socket = assign(socket, id: id, lease: lease, account: account, actor: actor)
+
+    if socket.assigns.shown == actor,
+      do: {:ok, socket},
+      else:
+        {:ok,
+         socket
+         |> assign(shown: actor, undo: %{}, notice: nil)
+         |> read_people()
+         |> read_slice()}
+  end
+
+  # The account as it reads now, before each event (`Session.check_component_lease/2`).
+  defp take_account(socket, account),
+    do: assign(socket, account: account, actor: Human.for_account(account))
+
+  @impl true
+  def handle_event("filter", %{"size" => size}, socket) do
+    size = Map.get(@size_names, size, socket.assigns.slice.size)
+
+    if size == socket.assigns.slice.size,
+      do: {:noreply, socket},
+      else:
+        {:noreply,
+         socket
+         |> assign(:slice, Slice.at(size, LakeLive.latest(socket.assigns.slice)))
+         |> read_slice()}
+  end
+
+  def handle_event("earlier", _params, socket),
+    do: {:noreply, socket |> assign(:slice, Slice.previous(socket.assigns.slice)) |> read_slice()}
+
+  def handle_event("later", _params, socket) do
+    if Slice.current?(socket.assigns.slice),
+      do: {:noreply, socket},
+      else: {:noreply, socket |> assign(:slice, Slice.next(socket.assigns.slice)) |> read_slice()}
+  end
+
+  def handle_event("more", _params, socket) do
+    {_shown, more} = socket.assigns.keeps.value
+    {:noreply, read_keeps(socket, more)}
+  end
+
+  def handle_event("approve", %{"id" => id}, socket) do
+    steer(socket, id, fn keep, actor ->
+      with {:ok, _approved} <- Research.review_keep(keep, :approved, actor: actor),
+           do: {:ok, back_to(keep.state)}
+    end)
+  end
+
+  def handle_event("move", %{"keep" => id, "chain" => chain}, socket) do
+    steer(socket, id, fn keep, actor ->
+      with {:ok, _moved} <- Research.move_keep(keep, blank_to_nil(chain), actor: actor),
+           do: {:ok, {:move, keep.chain_id, placed?(keep)}}
+    end)
+  end
+
+  def handle_event("remove", %{"id" => id}, socket) do
+    steer(socket, id, fn keep, actor ->
+      with {:ok, _removed} <- Research.remove_keep(keep, actor: actor),
+           do: {:ok, {:restore, keep.state, placed?(keep)}}
+    end)
+  end
+
+  def handle_event("undo", %{"id" => id}, socket) do
+    with {inverse, undo} when inverse != nil <- Map.pop(socket.assigns.undo, id),
+         {:ok, keep} <- keep(socket, id),
+         :ok <- undo(inverse, keep, socket.assigns.actor) do
+      {:noreply, socket |> assign(undo: undo, notice: nil) |> read_slice()}
+    else
+      _failed -> {:noreply, socket |> assign(:notice, @failed) |> read_slice()}
+    end
+  end
+
+  # One press on a keep: the change, and its opposite kept for Undo.
+  defp steer(socket, id, change) do
+    with {:ok, keep} <- keep(socket, id),
+         {:ok, inverse} <- change.(keep, socket.assigns.actor) do
+      {:noreply,
+       socket
+       |> assign(undo: Map.put(socket.assigns.undo, id, inverse), notice: nil)
+       |> read_slice()}
+    else
+      _failed -> {:noreply, socket |> assign(:notice, @failed) |> read_slice()}
+    end
+  end
+
+  # Approving takes a removed keep back, so its Undo removes it again.
+  defp back_to(:removed), do: :remove_again
+  defp back_to(state), do: {:review, state}
+
+  defp undo({:review, state}, keep, actor),
+    do: done(Research.review_keep(keep, state, actor: actor))
+
+  defp undo(:remove_again, keep, actor), do: done(Research.remove_keep(keep, actor: actor))
+
+  defp undo({:restore, state, placed?}, keep, actor) do
+    with {:ok, keep} <- Research.review_keep(keep, state, actor: actor),
+         do: place_again(keep, placed?, actor)
+  end
+
+  defp undo({:move, chain_id, placed?}, keep, actor) do
+    with {:ok, keep} <- Research.move_keep(keep, chain_id, actor: actor),
+         do: place_again(keep, placed?, actor)
+  end
+
+  # A keep that was placed goes back on its chain at the chain's revision now.
+  defp place_again(_keep, false, _actor), do: :ok
+
+  defp place_again(keep, true, actor) do
+    with {:ok, chain} <- Research.get_chain(keep.chain_id, actor: actor),
+         do: done(Research.place_keep(keep, %{expected_revision: chain.revision}, actor: actor))
+  end
+
+  defp done({:ok, _keep}), do: :ok
+  defp done(error), do: error
+
+  defp placed?(keep), do: keep.node_id != nil
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(id), do: id
+
+  # The keep on screen with this id, read again as the person.
+  defp keep(socket, id) do
+    case Research.get_keep(id, actor: socket.assigns.actor) do
+      {:ok, nil} -> {:error, :gone}
+      found -> found
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    {shown, more} = assigns.keeps.value || {[], nil}
+    agents = assigns.agents.value || []
+
+    assigns =
+      assign(assigns,
+        shown: shown,
+        more: more,
+        groups: groups(shown),
+        paired: agents,
+        names: Map.new(agents, &{&1.wallet, &1.name}),
+        chain_list: assigns.chains.value || []
+      )
+
+    ~H"""
+    <article id="yours-page" class="account-page lake-page yours-page">
+      <.page_head title="Yours">
+        <:tip>
+          What your agents kept from the Lake for your chains, and where they put it. Each reason is private to you.
+        </:tip>
+      </.page_head>
+
+      <.signed_out :if={is_nil(@actor)} id="yours-signed-out">
+        Sign in to see what your agents kept.
+      </.signed_out>
+
+      <form
+        :if={@actor}
+        id="yours-filters"
+        class="lake-filters"
+        phx-change="filter"
+        phx-target={@myself}
+      >
+        <Primitives.segmented
+          id="yours-size"
+          label="Slice"
+          name="size"
+          phx-hook="MotionTravel"
+          options={sizes()}
+          value={Atom.to_string(@slice.size)}
+        />
+      </form>
+
+      <LakeLive.slice_nav :if={@actor} id="yours-slice" slice={@slice} myself={@myself} />
+
+      <Primitives.notice :if={@actor && @counts.state in [:error, :stale]} tone="error">
+        The counts couldn’t be loaded. Refresh the page to try again.
+      </Primitives.notice>
+      <dl :if={@actor && @counts.value} id="yours-counts" class="lake-counts">
+        <div
+          :for={{name, label} <- [arrived: "Arrived", kept: "Kept", placed: "Placed", loose: "Loose"]}
+          class="lake-count"
+        >
+          <dt>{label}</dt>
+          <dd>
+            <Primitives.figure
+              id={"yours-count-#{name}"}
+              value={Integer.to_string(Map.fetch!(@counts.value, name))}
+            />
+          </dd>
+        </div>
+      </dl>
+
+      <section
+        :if={@actor && @paired != []}
+        id="yours-agents"
+        class="yours-agents"
+        aria-labelledby="yours-agents-title"
+      >
+        <h2 id="yours-agents-title" class="yours-agents__title">Agents</h2>
+        <ul class="yours-agents__list">
+          <li :for={agent <- @paired} id={"yours-agent-#{agent.id}"} class="yours-agent">
+            <Icons.icon name="bot" />
+            <span class="yours-agent__name">{agent.name}</span>
+            <span id={"yours-agent-#{agent.id}-synced"} class="yours-agent__synced">
+              <time :if={agent.synced_at} datetime={DateTime.to_iso8601(agent.synced_at)}>
+                {synced(agent.synced_at)}
+              </time>
+              <span :if={is_nil(agent.synced_at)}>Not synced yet</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <Primitives.notice :if={@notice} id="yours-notice" tone="error">{@notice}</Primitives.notice>
+      <Primitives.notice :if={@actor && @keeps.state in [:error, :stale]} tone="error">
+        Your keeps couldn’t be loaded. Refresh the page to try again.
+      </Primitives.notice>
+
+      <Primitives.empty_state
+        :if={@actor != nil and @keeps.state in [:ready, :empty] and @shown == [] and @paired == []}
+        id="yours-empty"
+        title="Nothing kept"
+      >
+        Pair an agent and it keeps Lake items for your chains here.
+        <:action>
+          <ChainParts.link_button id="yours-pair" navigate={~p"/account/agents"}>
+            Agents
+          </ChainParts.link_button>
+        </:action>
+      </Primitives.empty_state>
+
+      <Primitives.empty_state
+        :if={@actor != nil and @keeps.state in [:ready, :empty] and @shown == [] and @paired != []}
+        id="yours-empty"
+        title="Nothing kept"
+      >
+        Your agents kept nothing in this {LakeLive.slice_word(@slice.size)}.
+      </Primitives.empty_state>
+
+      <section
+        :for={{label, name, keeps} <- @groups}
+        id={"yours-group-#{label}"}
+        class="yours-group"
+        aria-labelledby={"yours-group-#{label}-title"}
+      >
+        <h2 id={"yours-group-#{label}-title"} class="yours-group__title">
+          {name} <Primitives.figure value={Integer.to_string(length(keeps))} />
+        </h2>
+        <ol class="lake-items">
+          <li
+            :for={keep <- keeps}
+            id={"keep-#{keep.id}"}
+            class="lake-item yours-item"
+            data-state={keep.state}
+          >
+            <div class="lake-item__head">
+              <.link navigate={~p"/sources/#{keep.source.id}"} class="lake-item__title">
+                {keep.source.title}
+              </.link>
+              <ChainParts.lake_label id={"keep-#{keep.id}-label"} source={keep.source} />
+            </div>
+            <p id={"keep-#{keep.id}-reason"} class="yours-item__reason">
+              <Icons.icon name="lock" />
+              <span>{keep.reason}</span>
+            </p>
+            <p class="lake-item__meta">
+              <span>{ChainParts.publisher(keep.source)}</span>
+              <span id={"keep-#{keep.id}-origin"} class="lake-item__origin">
+                <Icons.icon name={ChainParts.origin_icon(keep.source)} />{ChainParts.origin(
+                  keep.source
+                )}
+              </span>
+              <span id={"keep-#{keep.id}-by"} class="lake-item__origin">
+                <Icons.icon name="bot" />{kept_by(keep, @names)}
+              </span>
+              <span id={"keep-#{keep.id}-place"} class="yours-item__place">
+                <.placement keep={keep} />
+              </span>
+              <Primitives.status
+                :if={keep.state == :approved}
+                id={"keep-#{keep.id}-state"}
+                tone="success"
+              >
+                Approved
+              </Primitives.status>
+              <Primitives.status :if={keep.state == :removed} id={"keep-#{keep.id}-state"}>
+                Removed
+              </Primitives.status>
+            </p>
+            <div class="yours-item__actions">
+              <Primitives.button
+                :if={keep.state != :approved}
+                id={"keep-#{keep.id}-approve"}
+                type="button"
+                variant="secondary"
+                arrow={false}
+                phx-click="approve"
+                phx-value-id={keep.id}
+                phx-target={@myself}
+              >
+                <Icons.icon name="check" />Approve
+              </Primitives.button>
+              <form
+                :if={keep.state != :removed}
+                id={"keep-#{keep.id}-move"}
+                class="yours-item__move"
+                phx-change="move"
+                phx-target={@myself}
+              >
+                <input type="hidden" name="keep" value={keep.id} />
+                <span class="rg-pill-select yours-item__chain">
+                  <select id={"keep-#{keep.id}-chain"} name="chain" aria-label="Chain">
+                    <option value="" selected={is_nil(keep.chain_id)}>Loose</option>
+                    <option
+                      :for={chain <- choices(keep, @chain_list)}
+                      value={chain.id}
+                      selected={keep.chain_id == chain.id}
+                    >
+                      {chain.title}
+                    </option>
+                  </select>
+                </span>
+              </form>
+              <Primitives.button
+                :if={keep.state != :removed}
+                id={"keep-#{keep.id}-remove"}
+                type="button"
+                variant="quiet"
+                arrow={false}
+                phx-click="remove"
+                phx-value-id={keep.id}
+                phx-target={@myself}
+              >
+                <Icons.icon name="trash-2" />Remove
+              </Primitives.button>
+              <Primitives.button
+                :if={Map.has_key?(@undo, keep.id)}
+                id={"keep-#{keep.id}-undo"}
+                type="button"
+                variant="quiet"
+                arrow={false}
+                phx-click="undo"
+                phx-value-id={keep.id}
+                phx-target={@myself}
+              >
+                <Icons.icon name="undo-2" />Undo
+              </Primitives.button>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <div :if={@more} class="chain-more">
+        <Primitives.button
+          id="yours-more"
+          type="button"
+          variant="secondary"
+          phx-click="more"
+          phx-target={@myself}
+          phx-disable-with="Loading…"
+        >
+          More
+        </Primitives.button>
+      </div>
+    </article>
+    """
+  end
+
+  attr :keep, :map, required: true
+
+  # Where a keep is: on its chain once placed, waiting for it until then, or Loose;
+  # a removed one names the chain it was for.
+  defp placement(%{keep: %{chain: nil}} = assigns), do: ~H"Loose"
+
+  defp placement(%{keep: %{state: :removed}} = assigns) do
+    ~H"""
+    For <.link navigate={~p"/chains/#{@keep.chain.id}"}>{@keep.chain.title}</.link>
+    """
+  end
+
+  defp placement(%{keep: %{node_id: nil}} = assigns) do
+    ~H"""
+    Waiting for <.link navigate={~p"/chains/#{@keep.chain.id}"}>{@keep.chain.title}</.link>
+    """
+  end
+
+  defp placement(assigns) do
+    ~H"""
+    On
+    <.link navigate={~p"/chains/#{@keep.chain.id}?#{[node: @keep.node_id]}"}>
+      {@keep.chain.title}
+    </.link>
+    """
+  end
+
+  defp sizes, do: @sizes
+
+  # The keeps on screen by Jev's label, in the labels' order, then the unlabelled.
+  defp groups(keeps) do
+    by_label = Enum.group_by(keeps, &(&1.source.label || :none))
+
+    for {label, name} <- @groups,
+        Map.has_key?(by_label, label),
+        do: {label, name, Map.fetch!(by_label, label)}
+  end
+
+  # The person's chains a keep may move to, its own chain among them.
+  defp choices(%{chain: nil}, chains), do: chains
+  defp choices(%{chain: chain}, chains), do: Enum.uniq_by([chain | chains], & &1.id)
+
+  # Who kept it: the person, or their agent by the name they gave it.
+  defp kept_by(%{kept_by_agent: nil}, _names), do: "You"
+
+  defp kept_by(%{kept_by_agent: agent}, names),
+    do: Map.get(names, agent.wallet_address, "Unpaired agent")
+
+  defp synced(at),
+    do:
+      "Last synced #{ChainParts.date(DateTime.to_date(at))}, #{Calendar.strftime(at, "%H:%M")} UTC"
+
+  # The person's paired agents with when each last read its changes, and their
+  # chains for Move; read once for the person.
+  defp read_people(%{assigns: %{actor: nil}} = socket),
+    do: socket |> Read.clear(:agents) |> Read.clear(:chains)
+
+  defp read_people(%{assigns: %{actor: actor, account: account}} = socket) do
+    socket
+    |> Read.now(:agents, actor, fn -> paired(account) end)
+    |> Read.now(:chains, actor, fn ->
+      with {:ok, page} <-
+             Research.list_chains_by_owner(actor.human_account_id,
+               page: [limit: @page],
+               actor: actor
+             ),
+           do: {:ok, page.results}
+    end)
+  end
+
+  defp paired(account) do
+    with {:ok, paired} <-
+           RegentAgents.list_my_agents(actor: %Person{privy_user_id: account.privy_user_id}),
+         {:ok, here} <- Agents.list_agents_with_wallets(Enum.map(paired, & &1.wallet)) do
+      synced = Map.new(here, &{&1.wallet_address, &1.synced_at})
+
+      {:ok,
+       Enum.map(
+         paired,
+         &%{id: &1.id, name: &1.name, wallet: &1.wallet, synced_at: synced[&1.wallet]}
+       )}
+    end
+  end
+
+  defp read_slice(%{assigns: %{actor: nil}} = socket),
+    do: socket |> Read.clear(:counts) |> Read.clear(:keeps)
+
+  defp read_slice(%{assigns: %{slice: slice, actor: actor}} = socket) do
+    socket
+    |> Read.clear(:keeps)
+    |> Read.now(:counts, {actor, slice}, fn ->
+      with {:ok, %{arrived: arrived}} <- Lake.counts(slice, nil),
+           {:ok, kept} <- Lake.kept(slice, actor),
+           do: {:ok, Map.put(kept, :arrived, arrived)}
+    end)
+    |> read_keeps(nil)
+  end
+
+  # The keeps on screen and where the next page starts, nil after the last.
+  defp read_keeps(%{assigns: %{slice: slice, actor: actor}} = socket, after_keyset) do
+    {shown, _more} = socket.assigns.keeps.value || {[], nil}
+    page = if after_keyset, do: [limit: @page, after: after_keyset], else: [limit: @page]
+
+    Read.now(socket, :keeps, {actor, slice}, fn ->
+      with {:ok, page} <-
+             Research.list_keeps_in_slice(slice.starts_at, slice.ends_at,
+               page: page,
+               load: [:chain, :kept_by_agent, source: [:stream]],
+               actor: actor
+             ) do
+        more = if page.more?, do: List.last(page.results).__metadata__.keyset
+        {:ok, {shown ++ page.results, more}}
+      end
+    end)
+  end
+end

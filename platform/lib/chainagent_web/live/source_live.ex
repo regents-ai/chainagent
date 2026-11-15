@@ -276,7 +276,10 @@ defmodule ChainagentWeb.SourceLive do
   end
 
   defp read_source(%{assigns: %{source_id: id}} = socket),
-    do: Read.now(socket, :source, id, fn -> Research.get_source(id, load: [:stream]) end)
+    do:
+      Read.now(socket, :source, id, fn ->
+        Research.get_source(id, load: [:stream], actor: socket.assigns.actor)
+      end)
 
   # The public chains citing the source (`:public`), read as nobody in particular,
   # or the reader's own private ones (`:own`), none for a visitor, on screen and

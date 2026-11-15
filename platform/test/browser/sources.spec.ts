@@ -5,7 +5,8 @@ import {signedIn, watch} from "./support/person"
 // friend's public "Harbour ledger", whose evidence cites a report the site read
 // (Rain stopped), a link it has not read yet (Harbour ledger) and one whose page is
 // gone (Ledger archive); the person cites the rain report in their private "Rain
-// diary"; and each width has an uncited notice the site couldn't read at first.
+// diary"; and each width has an uncited notice, brought into the Lake by the person,
+// that the site couldn't read at first.
 //
 // A visitor pastes a link into Explore's search in another spelling and finds the
 // chain citing it, opens that chain, sees each source's state in its Timeline and

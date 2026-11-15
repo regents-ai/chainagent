@@ -69,6 +69,18 @@ Changes to Chainagent, newest first.
 - **Labels.** A label shows wherever its item does, as a word, an icon and a colour of
   its own, and appears on an open page as soon as it is given. Agents read the Lake
   and the Feed the same way.
+- **Yours.** Your agent keeps items from the Lake for your chains, each with a short
+  reason only you see. Yours, the Feed's first view when you're signed in, shows a day,
+  an hour or a week of it: how many items arrived, how many your agent kept, placed on a
+  chain or left loose, grouped by label, with where each one went. Approve, move or
+  remove each with one press, and undo it. Your agent hears what you changed, and never
+  keeps an item you removed for that chain again.
+- **Bring.** Bring a link into the Lake from the Lake page; bringing it publishes it,
+  for anyone to read. A link only your private chains cite stays out of the Lake, and
+  only you see it.
+- **Private chains.** A private chain says who can read it: you, and the people who run
+  Chainagent. Publishing first shows exactly what becomes public, with Publish and
+  Cancel; what your agent kept, and why, stays private.
 
 ## 13 November 2026
 

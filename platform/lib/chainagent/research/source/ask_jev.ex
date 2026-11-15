@@ -2,7 +2,9 @@ defmodule Chainagent.Research.Source.AskJev do
   @moduledoc """
   The job's one question to Jev about a Lake item (`Chainagent.Research.Source`
   `:label`): Hype, Fact or Signal (`Chainagent.Research.LakeLabels`), before the
-  item is written and outside any transaction.
+  label's transaction starts, so none is held open while Jev answers. The label
+  is then written in that transaction with its entry in the agents' change
+  stream (`Chainagent.Research.LakeChange`).
 
   Jev is sent the item's title, publisher and summary and nothing else: never who
   brought it, which chains cite it or anything about a person. The words are
@@ -27,7 +29,7 @@ defmodule Chainagent.Research.Source.AskJev do
 
   @impl true
   def change(changeset, _opts, _context) do
-    Ash.Changeset.before_action(changeset, fn changeset ->
+    Ash.Changeset.before_transaction(changeset, fn changeset ->
       with true <- LakeLabels.asking?(),
            {:ok, source} <- Research.take_label_question(changeset.data, actor: %System{}) do
         decide(changeset, source)

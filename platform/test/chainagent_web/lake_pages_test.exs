@@ -7,6 +7,8 @@ defmodule ChainagentWeb.LakePagesTest do
   #   chains that placed them, and never a private chain;
   # - an item Jev labels while either page is open shows its label there, and the
   #   Lake's counts with it, without a reload;
+  # - a signed-in person brings a link into the Lake, which publishes it, a link
+  #   only their private chain cited among them; a visitor is not offered Bring;
   # - an admin adds a Stream, sees what is wrong with an address before it is added,
   #   pauses, resumes and removes one, and reads why its last collect failed.
   # Jev is `Jev` below, a local server. test/browser/lake.spec.ts and streams.spec.ts
@@ -143,6 +145,39 @@ defmodule ChainagentWeb.LakePagesTest do
     assert has_element?(view, ~s(#feed-#{strike.id}-label[data-label="fact"]))
   end
 
+  test "a signed-in person brings a link into the Lake; a visitor is not offered it" do
+    {:ok, view, _html} = live(visitor(), "/lake")
+    refute has_element?(view, "#lake-bring")
+
+    # A link only the person's private chain cites is outside the Lake until brought.
+    {person, account} = person()
+    chain = chain!(person)
+    cited = source()
+    evidence!(chain.id, person, %{sources: [cited]})
+    source = Research.get_source_by_url!(cited.url, actor: person)
+
+    {:ok, view, _html} = live(signed_in(account), "/lake")
+    assert shown(view) == []
+
+    view |> form("#lake-bring", %{bring: %{url: "not a link"}}) |> render_submit()
+    assert has_element?(view, "#lake-bring-url-errors p")
+    refute has_element?(view, "#lake-brought")
+
+    spelling = String.replace(cited.url, "https://news.", "HTTPS://NEWS.") <> "?utm_source=feed"
+    view |> form("#lake-bring", %{bring: %{url: spelling}}) |> render_submit()
+    assert has_element?(view, ~s(#lake-brought a[href="/sources/#{source.id}"]))
+    assert shown(view) == [source.id]
+    assert counts(view).arrived == "1"
+
+    # Brought again: the same item, still once.
+    view |> form("#lake-bring", %{bring: %{url: cited.url}}) |> render_submit()
+    assert has_element?(view, ~s(#lake-brought a[href="/sources/#{source.id}"]))
+    assert shown(view) == [source.id]
+
+    {:ok, view, _html} = live(visitor(), "/lake")
+    assert shown(view) == [source.id]
+  end
+
   test "an admin adds a Stream, sees a bad address refused, and pauses, resumes and removes one" do
     {conn, account} = admin()
 
@@ -257,6 +292,12 @@ defmodule ChainagentWeb.LakePagesTest do
   end
 
   defp admin_actor(account), do: %RegentAgents.Person{privy_user_id: account.privy_user_id, role: :admin}
+
+  defp signed_in(account) do
+    {:bootstrap, claim} = SessionAuthority.renew(nil)
+    {:ok, :bind, claim} = SessionAuthority.sign_in(claim, account.id)
+    Plug.Test.init_test_session(visitor(), SessionAuthority.session(claim))
+  end
 
   defp visitor do
     build_conn()

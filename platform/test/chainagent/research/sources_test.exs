@@ -7,6 +7,7 @@ defmodule Chainagent.Research.SourcesTest do
 
   import Chainagent.ResearchFixtures
 
+  alias Chainagent.Actors.System
   alias Chainagent.Research
 
   setup do
@@ -33,7 +34,7 @@ defmodule Chainagent.Research.SourcesTest do
                {first.id, "https://news.example.com/strike?id=7", "Strike", "Example"}
     end
 
-    assert %{fetch_state: :link_supplied} = Research.get_source!(first.id, actor: nil)
+    assert %{fetch_state: :link_supplied} = Research.get_source!(first.id, actor: %System{})
   end
 
   test "a link that is not http(s) is refused on its url" do

@@ -23,7 +23,7 @@ defmodule ChainagentWeb.ShellLive do
   alias Chainagent.Notes.Note
   alias Chainagent.Points.Board
   alias Chainagent.PublicIdentity
-  alias Chainagent.Research.{Chain, Source}
+  alias Chainagent.Research.{Chain, Keep, Source}
   alias Chainagent.Rooms.{Message, Mute, Room}
 
   alias ChainagentWeb.{
@@ -52,7 +52,8 @@ defmodule ChainagentWeb.ShellLive do
     RoomsLive,
     RouteCatalog,
     Showcase,
-    SourceLive
+    SourceLive,
+    YoursLive
   }
 
   @actions %{"link" => :link, "unlink" => :unlink}
@@ -107,7 +108,7 @@ defmodule ChainagentWeb.ShellLive do
     dm = dm_in(action, params, human_actor(socket))
     poll_id = poll_in(action, params)
     chain = chain_in(action, params, human_actor(socket))
-    source = source_in(action, params)
+    source = source_in(action, params, human_actor(socket))
     route_spec = RouteCatalog.fetch!(action, params)
 
     {:noreply,
@@ -357,13 +358,24 @@ defmodule ChainagentWeb.ShellLive do
 
   def handle_info({:cites, _source_ids}, socket), do: {:noreply, socket}
 
-  # Jev labelled a Lake item: the Lake or the Feed open shows it in place.
+  # Jev labelled a Lake item: the Lake or the Feed open shows it in place, and
+  # Yours reads its slice again.
   def handle_info(%{topic: "research:lake", payload: labelled}, socket) do
     case socket.assigns.route_spec.route_id do
       :lake -> send_update(LakeLive, id: "lake", labelled: labelled)
       :feed -> send_update(FeedLive, id: "feed", labelled: labelled)
+      :feed_yours -> send_update(YoursLive, id: "yours", changed: true)
       _left -> :ok
     end
+
+    {:noreply, socket}
+  end
+
+  # One of the person's keeps changed, here or by their agent: Yours reads its
+  # slice again.
+  def handle_info(%{topic: "research:keeps:" <> _}, socket) do
+    if socket.assigns.route_spec.route_id == :feed_yours,
+      do: send_update(YoursLive, id: "yours", changed: true)
 
     {:noreply, socket}
   end
@@ -376,7 +388,7 @@ defmodule ChainagentWeb.ShellLive do
       {true, :source} ->
         send_update(SourceLive, id: "source", changed: true)
 
-        case Research.get_source(id) do
+        case Research.get_source(id, actor: human_actor(socket)) do
           {:ok, %Source{} = source} ->
             {:noreply, socket |> assign(:source, source) |> assign(page_meta(source, nil))}
 
@@ -503,9 +515,23 @@ defmodule ChainagentWeb.ShellLive do
           poll_id={@poll_id}
         />
 
+        <.live_component
+          :if={@route_spec.route_id == :feed_yours}
+          module={YoursLive}
+          id="yours"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+        />
+
         <.live_component :if={@route_spec.route_id == :feed} module={FeedLive} id="feed" />
 
-        <.live_component :if={@route_spec.route_id == :lake} module={LakeLive} id="lake" />
+        <.live_component
+          :if={@route_spec.route_id == :lake}
+          module={LakeLive}
+          id="lake"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+        />
 
         <.live_component
           :if={@route_spec.route_id == :explore}
@@ -619,6 +645,7 @@ defmodule ChainagentWeb.ShellLive do
     Phoenix.PubSub.subscribe(Chainagent.PubSub, "chat:conversations:#{account.id}")
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Dms.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, RegentAgents.topic(account.privy_user_id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, Keep.topic(account.id))
   end
 
   defp subscribe_to_own_topics(_access_context), do: :ok
@@ -702,15 +729,16 @@ defmodule ChainagentWeb.ShellLive do
     assign(socket, :chain, chain)
   end
 
-  # Anyone reads every source; an id that names none is not found.
-  defp source_in(:source, %{"id" => id}) do
-    case Research.get_source(id) do
+  # Anyone reads a source in the Lake, and the reader one of their own outside it
+  # (`Chainagent.Research.Source` `in_lake`); any other id is not found.
+  defp source_in(:source, %{"id" => id}, actor) do
+    case Research.get_source(id, actor: actor) do
       {:ok, %Source{} = source} -> source
       _none -> raise NotFoundError
     end
   end
 
-  defp source_in(_action, _params), do: nil
+  defp source_in(_action, _params, _actor), do: nil
 
   # The sources a page shows: a source's page its own; a chain's page and its
   # editor name theirs once they read the chain (`cites/2`), so until then the
@@ -754,10 +782,10 @@ defmodule ChainagentWeb.ShellLive do
     end
   end
 
-  # The page hears Jev's labels while the Lake or the Feed is open, and not elsewhere.
+  # The page hears Jev's labels while the Lake, the Feed or Yours is open, and not elsewhere.
   defp hear_lake(socket, %{route_id: route}) do
     hearing? = socket.assigns.hearing_lake?
-    wanted? = route in [:lake, :feed]
+    wanted? = route in [:lake, :feed, :feed_yours]
 
     if connected?(socket) and hearing? != wanted? do
       if wanted?,

@@ -7,6 +7,12 @@ defmodule Chainagent.Research.AgentChange do
   removed answers the attachment's `id` and the attached chain's, whose revision
   it leaves as it is.
 
+  A keep (`Chainagent.Research.Keep`: keep, keep and place, place) answers
+  `%{outcome, id, chain_id, revision, node_id}`: the keep's `id`, its chain
+  (nil when loose), the chain's revision after the change (as it stands when
+  nothing was placed, nil when loose) and the node it was placed as, if it was.
+  Keeping and placing in one call is one change, spent once.
+
   Only the chain's owner, through the agent, changes the chain and attaches it
   to another chain.
 
@@ -30,7 +36,10 @@ defmodule Chainagent.Research.AgentChange do
   chain to attach to the agent may not read `target_not_found`, an attachment
   that is not the chain's `attachment_not_found`, a writer past their allowance
   `too_many_requests` with `retry_after`, and input the change cannot take
-  `invalid_change`.
+  `invalid_change`. An item to keep the agent may not read is
+  `source_not_found`, a keep that is not its person's `keep_not_found`, one its
+  person removed `keep_removed`, and a keep for no chain or already placed
+  `keep_loose` or `keep_placed`.
   """
 
   use Ash.Resource.Actions.Implementation
@@ -40,7 +49,9 @@ defmodule Chainagent.Research.AgentChange do
   alias Chainagent.Agents
   alias Chainagent.Agents.Operation
   alias Chainagent.Research
-  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Refused}
+  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Keep, Refused}
+
+  @keeps [:keep, :keep_and_place, :place]
 
   @impl true
   def run(input, opts, %{actor: %Agent{pairing: :active} = actor}) do
@@ -62,7 +73,7 @@ defmodule Chainagent.Research.AgentChange do
   defp write(change, capability, fingerprint, args, actor) do
     result =
       Ash.transact([Chain, Operation], fn ->
-        with {:ok, chain} <- chain(change, args[:chain], actor),
+        with {:ok, chain} <- chain_of(change, args, actor),
              {:ok, record} <- change(change, chain, args, actor),
              do: settle(record, chain, capability, fingerprint, args, actor)
       end)
@@ -73,22 +84,36 @@ defmodule Chainagent.Research.AgentChange do
     end
   end
 
-  # An add answered by the citation, link or attachment already there spends no
-  # key; any other change spends it on what it wrote, a new chain on itself.
+  # An add answered by the citation, link, attachment or keep already there
+  # spends no key; any other change spends it on what it wrote, a new chain on
+  # itself.
+  defp settle(%Keep{} = keep, chain, capability, fingerprint, args, actor) do
+    if keep.__metadata__[:research_existing],
+      do: keep_answer("duplicate", keep, chain && chain.revision),
+      else:
+        spend(capability, fingerprint, args, actor, keep.id, fn ->
+          keep_answer("accepted", keep, revision(args, chain))
+        end)
+  end
+
   defp settle(record, chain, capability, fingerprint, args, actor) do
     cond do
       record.__metadata__[:research_existing] ->
         answer("duplicate", chain.id, chain.revision, record.id)
 
       chain ->
-        spend(capability, fingerprint, args, actor, chain.id, record.id, revision(args, chain))
+        spend(capability, fingerprint, args, actor, record.id, fn ->
+          answer("accepted", chain.id, revision(args, chain), record.id)
+        end)
 
       true ->
-        spend(capability, fingerprint, args, actor, record.id, record.id, 0)
+        spend(capability, fingerprint, args, actor, record.id, fn ->
+          answer("accepted", record.id, 0, record.id)
+        end)
     end
   end
 
-  defp spend(capability, fingerprint, args, actor, chain_id, id, revision) do
+  defp spend(capability, fingerprint, args, actor, id, answer) do
     operation = %{
       principal: actor.agent_id,
       capability: capability,
@@ -98,7 +123,7 @@ defmodule Chainagent.Research.AgentChange do
     }
 
     with {:ok, _operation} <- Agents.record_operation(operation, actor: %System{}),
-         do: answer("accepted", chain_id, revision, id)
+         do: answer.()
   end
 
   # The key was spent by a call that committed while this one waited.
@@ -108,6 +133,14 @@ defmodule Chainagent.Research.AgentChange do
       {:ok, nil} -> {:error, refusal(error)}
       {:error, error} -> {:error, error}
     end
+  end
+
+  defp reuse(%Operation{fingerprint: fingerprint} = operation, change, fingerprint, args, actor)
+       when change in @keeps do
+    with {:ok, keep} <-
+           found(Research.get_keep(operation.result_id, actor: actor), "keep_not_found"),
+         {:ok, chain} <- chain(change, keep.chain_id, actor),
+         do: {:ok, keep_answer("duplicate", keep, revision(args, chain))}
   end
 
   defp reuse(%Operation{fingerprint: fingerprint} = operation, change, fingerprint, args, actor) do
@@ -121,8 +154,20 @@ defmodule Chainagent.Research.AgentChange do
 
   defp reuse(_operation, _change, _fingerprint, _args, _actor), do: refuse("idempotency_conflict")
 
-  # The chain the change is to, as the agent reads it, and its person's.
-  defp chain(:create, nil, _actor), do: {:ok, nil}
+  # The chain the change is to, as the agent reads it, and its person's: a
+  # placing's is its keep's.
+  defp chain_of(:place, %{keep: id}, actor) do
+    case found(Research.get_keep(id, actor: actor), "keep_not_found") do
+      {:ok, %Keep{chain_id: nil}} -> refuse("keep_loose")
+      {:ok, %Keep{chain_id: chain_id}} -> chain(:place, chain_id, actor)
+      error -> error
+    end
+  end
+
+  defp chain_of(change, args, actor), do: chain(change, args[:chain], actor)
+
+  # A new chain has none yet, and a loose keep none at all.
+  defp chain(change, nil, _actor) when change in [:create, :keep], do: {:ok, nil}
 
   defp chain(_change, id, actor) do
     case Research.get_chain(id, actor: actor) do
@@ -226,6 +271,35 @@ defmodule Chainagent.Research.AgentChange do
          do: Research.detach_chain(attachment, %{}, actor: actor, return_destroyed?: true)
   end
 
+  defp change(:keep, chain, args, actor), do: keep(chain, args, actor)
+
+  # A keep already placed answers as it is; any other is placed now.
+  defp change(:keep_and_place, chain, args, actor) do
+    with {:ok, keep} <- keep(chain, args, actor) do
+      if keep.node_id, do: {:ok, keep}, else: place(keep, args, actor)
+    end
+  end
+
+  defp change(:place, _chain, args, actor) do
+    with {:ok, keep} <- found(Research.get_keep(args.keep, actor: actor), "keep_not_found"),
+         do: place(keep, args, actor)
+  end
+
+  # The item kept is one the agent may read (`Chainagent.Research.Source` `in_lake`).
+  defp keep(chain, args, actor) do
+    with {:ok, source} <-
+           found(Research.get_source(args.source, actor: actor), "source_not_found"),
+         do:
+           Research.keep_item(
+             %{source_id: source.id, chain_id: chain && chain.id, reason: args.reason},
+             actor: actor
+           )
+  end
+
+  # Only the revision it is placed against: the keep's reason stays the keep's.
+  defp place(keep, args, actor),
+    do: Research.place_keep(keep, Map.take(args, [:expected_revision]), actor: actor)
+
   defp add_node(chain, kind, params, actor),
     do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
 
@@ -257,9 +331,19 @@ defmodule Chainagent.Research.AgentChange do
   # moves it on from `expected_revision` by one, and any other leaves it as read.
   defp revision(%{expected_revision: expected}, _chain), do: expected + 1
   defp revision(_args, %Chain{revision: revision}), do: revision
+  defp revision(_args, nil), do: nil
 
   defp answer(outcome, chain_id, revision, id),
     do: %{outcome: outcome, chain_id: chain_id, revision: revision, id: id}
+
+  defp keep_answer(outcome, keep, revision),
+    do: %{
+      outcome: outcome,
+      id: keep.id,
+      chain_id: keep.chain_id,
+      revision: revision,
+      node_id: keep.node_id
+    }
 
   defp fingerprint(args) do
     args

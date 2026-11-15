@@ -153,6 +153,7 @@ defmodule ChainagentWeb.SourcePagesTest do
     gone = ResearchFixtures.source(%{url: site <> "/strike-gone"})
     chain = ResearchFixtures.chain!(builder)
     ResearchFixtures.evidence!(chain.id, builder, %{sources: [gone]})
+    {:ok, _public} = ResearchFixtures.publish(chain.id, builder)
     Oban.drain_queue(queue: :source_reads)
     source = Research.get_source_by_url!(gone.url)
     page = "/sources/#{source.id}"

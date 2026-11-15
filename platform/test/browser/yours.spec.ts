@@ -1,0 +1,100 @@
+import type {Locator, Page} from "@playwright/test"
+import {expect, test} from "./support/test"
+import {signedIn, watch} from "./support/person"
+
+// Yours (YoursLive), the walk's person's page of what their agents kept. sign_in.exs
+// has the Walk Agent keep the Lake's items: for each width, a private "<Width> harbour
+// plan" with the strike (Fact) placed on it, the rumour (Hype) waiting for it and the
+// tide tables (not labelled) kept and then removed; and the ships (Signal) loose.
+//
+// The person opens Yours, the Feed's first view for them, and reads the day's counts
+// and the keeps under their labels, each with its private reason, who kept it and
+// where it is. They approve the rumour, move a keep to Loose and remove the rumour,
+// putting each back with Undo; the removed tide tables stay listed
+// to be taken back. A visitor is asked to sign in, and the Feed opens on Everyone's.
+
+const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+
+test.describe("signed in", () => {
+  test.use(signedIn)
+
+  test("A person reads what their agent kept and steers each keep, undoing it", async ({page, hasTouch}, info) => {
+    const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
+    const problems = watch(page)
+    const plan = `${info.project.name === "desktop" ? "Desktop" : "Phone"} harbour plan`
+
+    await page.goto("/yours")
+    await opened(page)
+    await expect(page.locator("#shell-tabs a").first()).toHaveText("Yours")
+    await expect(page.locator("#shell-tabs a").nth(1)).toHaveText("Everyone's")
+    await expect(page.locator('#yours-size input[value="day"]')).toBeChecked()
+    for (const name of ["arrived", "kept", "placed", "loose"])
+      await expect(page.locator(`#yours-count-${name}`)).toHaveText(/^\d+$/)
+    await expect(page.locator("#yours-agents li")).toHaveCount(4)
+
+    // Each label is a group of its own, and the ones not labelled yet one more.
+    await expect(page.locator(".yours-group__title")).toContainText(["Hype", "Fact", "Signal", "Unlabelled"])
+
+    // This width's keeps, each found once by the chain it is for.
+    const mine = async (group: string) => {
+      const item = page
+        .locator(`#yours-group-${group} li.yours-item`)
+        .filter({has: page.locator(".yours-item__place", {hasText: plan})})
+      await expect(item).toHaveCount(1)
+      return page.locator(`#${await item.getAttribute("id")}`)
+    }
+    const strike = await mine("fact")
+    const rumour = await mine("hype")
+    const tide = await mine("none")
+    const ships = page.locator("#yours-group-signal li.yours-item")
+
+    await expect(ships.locator(".yours-item__reason")).toHaveText("Worth watching: the queue grows each day")
+    await expect(ships.locator(".yours-item__place")).toHaveText("Loose")
+    await expect(strike.locator('[id$="-by"]')).toHaveText("Walk Agent")
+    await expect(strike.locator(".yours-item__place")).toHaveText(`On ${plan}`)
+    await expect(strike.locator(".yours-item__place a")).toHaveAttribute("href", /^\/chains\/[0-9a-f-]{36}\?node=[0-9a-f-]{36}$/)
+    await expect(rumour.locator(".yours-item__place")).toHaveText(`Waiting for ${plan}`)
+
+    // Removed, and kept on screen to be taken back.
+    await expect(tide).toHaveAttribute("data-state", "removed")
+    await expect(tide.locator('[id$="-approve"]')).toBeVisible()
+    await expect(tide.locator('[id$="-remove"], [id$="-move"]')).toHaveCount(0)
+
+    // Approve, and Undo.
+    await press(rumour.locator('[id$="-approve"]'))
+    await expect(rumour).toHaveAttribute("data-state", "approved")
+    await expect(rumour.locator('[id$="-state"]')).toHaveText("Approved")
+    await press(rumour.locator('[id$="-undo"]'))
+    await expect(rumour).toHaveAttribute("data-state", "kept")
+    await expect(rumour.locator('[id$="-undo"]')).toHaveCount(0)
+
+    // Moved to Loose, and Undo puts it back where it was: the strike, placed, on the
+    // desktop, and the rumour, waiting, on the phone, so the widths never hold the
+    // same item loose at once.
+    const [moved, where] = info.project.name === "desktop" ? [strike, `On ${plan}`] : [rumour, `Waiting for ${plan}`]
+    await moved.locator("select").selectOption({label: "Loose"})
+    await expect(moved.locator(".yours-item__place")).toHaveText("Loose")
+    await press(moved.locator('[id$="-undo"]'))
+    await expect(moved.locator(".yours-item__place")).toHaveText(where)
+
+    // Remove, and Undo.
+    await press(rumour.locator('[id$="-remove"]'))
+    await expect(rumour).toHaveAttribute("data-state", "removed")
+    await expect(rumour.locator('[id$="-state"]')).toHaveText("Removed")
+    await press(rumour.locator('[id$="-undo"]'))
+    await expect(rumour).toHaveAttribute("data-state", "kept")
+    await expect(rumour.locator(".yours-item__place")).toHaveText(`Waiting for ${plan}`)
+    await expect(page.locator("#yours-notice")).toHaveCount(0)
+    await problems.expect()
+  })
+})
+
+test("A visitor is asked to sign in, and the Feed opens on Everyone's", async ({page}) => {
+  const problems = watch(page)
+  await page.goto("/yours")
+  await opened(page)
+  await expect(page.locator("#yours-signed-out")).toBeVisible()
+  await expect(page.locator("#yours-counts, #yours-agents")).toHaveCount(0)
+  await expect(page.locator("#shell-tabs a").first()).toHaveText("Everyone's")
+  await problems.expect()
+})

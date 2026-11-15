@@ -9,13 +9,16 @@ defmodule ChainagentWeb.ExploreLive do
   Its search takes a link: pasted or sent, the link is put in the one spelling
   saving a source puts it in (`Chainagent.Research.SourceUrl`), and the public
   chains citing the source kept under it take the list's place, each with the
-  nodes that cite it. A link nobody has cited yet offers to start a chain.
+  nodes that cite it. The source is found only while it is in the Lake, or is
+  the reader's own (`Chainagent.Research.Source` `in_lake`); any other link, and
+  a link nobody has cited yet, offers to start a chain.
   """
 
   use ChainagentWeb, :live_component
 
   import ChainagentWeb.Components.PageHead
 
+  alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Node, Source, SourceUrl}
   alias ChainagentWeb.Components.ChainParts
@@ -30,12 +33,24 @@ defmodule ChainagentWeb.ExploreLive do
   def mount(socket),
     do:
       {:ok,
-       assign(socket, chains: %Read{}, found: %Read{}, link: nil, typed: "", link_error: nil)}
+       assign(socket,
+         actor: nil,
+         chains: %Read{},
+         found: %Read{},
+         link: nil,
+         typed: "",
+         link_error: nil
+       )}
 
   # The shell renders this with every update of its own; the list is read once.
   @impl true
   def update(%{id: id, account: account}, socket) do
-    socket = assign(socket, id: id, signed_in?: account != nil)
+    socket =
+      assign(socket,
+        id: id,
+        signed_in?: account != nil,
+        actor: account && Human.for_account(account)
+      )
 
     if socket.assigns.chains.generation == 0,
       do: {:ok, read(socket, nil)},
@@ -234,13 +249,14 @@ defmodule ChainagentWeb.ExploreLive do
     end)
   end
 
-  # The source kept under the link, if any, and the public chains citing it, read
-  # as nobody in particular: on screen, and where the next page starts.
-  defp find(%{assigns: %{link: url}} = socket, after_keyset) do
+  # The source kept under the link, if the reader may read it, and the public
+  # chains citing it, read as nobody in particular: on screen, and where the next
+  # page starts.
+  defp find(%{assigns: %{link: url, actor: actor}} = socket, after_keyset) do
     {_source, shown, _more} = socket.assigns.found.value || {nil, [], nil}
 
     Read.now(socket, :found, url, fn ->
-      with {:ok, source} <- Research.get_source_by_url(url),
+      with {:ok, source} <- Research.get_source_by_url(url, actor: actor),
            {:ok, chains, more} <- citing(source, after_keyset),
            do: {:ok, {source, shown ++ chains, more}}
     end)

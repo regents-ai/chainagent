@@ -775,6 +775,119 @@ a.chain-node__title:hover {
   gap: var(--space-1) var(--space-2);
 }
 
+/* A private chain's line to its owner: calm, under the chain's own line. */
+.chain-private {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--space-1) / 2);
+  max-width: 44rem;
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-private .rg-icon {
+  flex: none;
+}
+
+/* What publishing makes public: each part named on the left, beside it on a wide
+   screen and above it on a phone. */
+.chain-preview {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-raised);
+  border-radius: var(--radius);
+}
+
+.chain-preview h3 {
+  margin: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.chain-preview__lead {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-preview__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.chain-preview__list > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-0) var(--space-2);
+}
+
+.chain-preview__list dt {
+  color: var(--ash-quiet);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-label-line);
+}
+
+.chain-preview__list dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ash-ink);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.chain-preview__items {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-preview__items > li {
+  display: grid;
+  gap: var(--space-0);
+}
+
+.chain-preview__comment,
+.chain-preview__publisher,
+.chain-preview__relation {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-preview__sources {
+  display: grid;
+  gap: var(--space-0);
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--ash-raised);
+  list-style: none;
+}
+
+.chain-preview__sources .chain-preview__publisher::before {
+  content: "· ";
+}
+
+.chain-preview__items > li:has(> .chain-preview__relation) {
+  display: block;
+}
+
+@media (max-width: 30rem) {
+  .chain-preview__list > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .chain-publish__revision {
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
@@ -1103,6 +1216,30 @@ a.chain-node__title:hover {
   max-width: 20rem;
 }
 
+/* Bring: the link and its button in one row, the button under it on a phone. */
+.lake-bring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-2);
+  max-width: 44rem;
+}
+
+.lake-bring > .rg-field {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.lake-bring__submit {
+  padding-block-start: calc(var(--type-label-line) + var(--space-1));
+}
+
+@media (max-width: 30rem) {
+  .lake-bring__submit {
+    padding-block-start: 0;
+  }
+}
+
 /* The slice on screen between its steps; its name never wraps under them. */
 .lake-slice {
   display: flex;
@@ -1247,6 +1384,116 @@ a.chain-node__title:hover {
   align-items: center;
   gap: calc(var(--space-1) / 2);
   white-space: nowrap;
+}
+
+/* ---- Yours ---- */
+
+/* The paired agents, each with when it last read its changes, in one wrapping line. */
+.yours-agents {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 44rem;
+}
+
+.yours-agents__title,
+.yours-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--ash-ink);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.yours-group__title .rg-figure {
+  color: var(--ash-quiet);
+}
+
+.yours-agents__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yours-agent {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--space-1) / 2);
+  min-width: 0;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.yours-agent__name {
+  color: var(--ash-ink);
+  overflow-wrap: anywhere;
+}
+
+.yours-agent__synced {
+  color: var(--ash-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.yours-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* The keep's private reason, in the agent's words, marked as the person's alone. */
+.yours-item__reason {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--space-1) / 2);
+  max-width: 44rem;
+  margin: 0;
+  color: var(--ash-ink);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.yours-item__reason .rg-icon {
+  flex: none;
+  color: var(--ash-quiet);
+}
+
+.yours-item__place {
+  color: var(--ash-ink);
+}
+
+/* Approve, the chain it moves to, Remove and Undo, wrapping whole on a phone. */
+.yours-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding-block-start: var(--space-0);
+}
+
+.yours-item__move {
+  display: contents;
+}
+
+.yours-item__chain {
+  min-width: 0;
+  max-width: min(18rem, 100%);
+}
+
+.yours-item__chain > select {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yours-item[data-state="removed"] :is(.lake-item__title, .yours-item__reason) {
+  color: var(--ash-quiet);
 }
 
 /* ---- The Streams (admins only) ---- */

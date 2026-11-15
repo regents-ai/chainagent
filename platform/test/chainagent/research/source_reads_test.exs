@@ -25,6 +25,9 @@ defmodule Chainagent.Research.SourceReadsTest do
   alias Chainagent.Research.{Source, SourcePage}
   alias Chainagent.Research.Source.Workers.Retrieve
 
+  # The site itself, which reads every source, the Lake's or not.
+  @system %Chainagent.Actors.System{}
+
   defmodule Site do
     # Every page these tests read: each link answers as its path says, and every
     # ask is told to the process that made it (the test, which also runs the
@@ -104,7 +107,7 @@ defmodule Chainagent.Research.SourceReadsTest do
 
     evidence!(chain.id, someone, %{sources: [source(%{url: dated, published_on: ~D[2026-04-30]})]})
 
-    supplied = Research.get_source_by_url!(site <> "/story")
+    supplied = Research.get_source_by_url!(site <> "/story", actor: someone)
 
     assert {supplied.fetch_state, supplied.read_at, supplied.title} ==
              {:link_supplied, nil, "Strike report"}
@@ -122,7 +125,7 @@ defmodule Chainagent.Research.SourceReadsTest do
 
     assert %{success: 2} = Oban.drain_queue(queue: :source_reads)
 
-    read = Research.get_source_by_url!(site <> "/story")
+    read = Research.get_source_by_url!(site <> "/story", actor: someone)
     assert read.fetch_state == :retrieved
     assert read.read_at
     assert read.title == "Port strike ends"
@@ -132,7 +135,7 @@ defmodule Chainagent.Research.SourceReadsTest do
     assert read.unavailable_reason == nil
 
     # The page's date fills only a date nobody gave.
-    assert Research.get_source_by_url!(dated).published_on == ~D[2026-04-30]
+    assert Research.get_source_by_url!(dated, actor: someone).published_on == ~D[2026-04-30]
   end
 
   test "a page that can't be read is recorded unavailable with its reason, never as read",
@@ -146,13 +149,13 @@ defmodule Chainagent.Research.SourceReadsTest do
 
     # A busy site fails the try and is tried again; the source stays unread meanwhile.
     assert %{success: 2, failure: 1} = Oban.drain_queue(queue: :source_reads)
-    assert Research.get_source_by_url!(site <> "/busy").fetch_state == :link_supplied
+    assert Research.get_source_by_url!(site <> "/busy", actor: someone).fetch_state == :link_supplied
 
     # Its last try is recorded instead of failing.
     Oban.drain_queue(queue: :source_reads, with_scheduled: true, with_recursion: true)
 
     for {path, reason} <- [{"/gone", :not_found}, {"/file", :not_a_page}, {"/busy", :site_error}] do
-      source = Research.get_source_by_url!(site <> path)
+      source = Research.get_source_by_url!(site <> path, actor: someone)
       assert {source.fetch_state, source.unavailable_reason} == {:unavailable, reason}
       assert source.read_at
       assert {source.title, source.excerpt, source.publisher} == {"Report", nil, nil}
@@ -191,7 +194,7 @@ defmodule Chainagent.Research.SourceReadsTest do
     chain = chain!(someone)
     evidence!(chain.id, someone, %{sources: [source(%{url: "https://localhost/admin"})]})
     Oban.drain_queue(queue: :source_reads)
-    source = Research.get_source_by_url!("https://localhost/admin")
+    source = Research.get_source_by_url!("https://localhost/admin", actor: someone)
     assert {source.fetch_state, source.unavailable_reason} == {:unavailable, :private_address}
   end
 
@@ -220,20 +223,20 @@ defmodule Chainagent.Research.SourceReadsTest do
 
     evidence!(chain!(first).id, first, %{sources: [source(%{url: site <> "/story"})]})
     evidence!(chain!(second).id, second, %{sources: [source(%{url: site <> "/story/#top"})]})
-    source = Research.get_source_by_url!(site <> "/story")
+    source = Research.get_source_by_url!(site <> "/story", actor: first)
     assert %Oban.Job{conflict?: true} = AshOban.run_trigger(source, :retrieve)
     assert [_one] = all_enqueued(worker: Retrieve)
 
     assert %{success: 1} = Oban.drain_queue(queue: :source_reads)
     assert_received {:asked, _url, _opts}
-    read = Research.get_source_by_url!(site <> "/story")
+    read = Research.get_source_by_url!(site <> "/story", actor: first)
     assert read.fetch_state == :retrieved
 
     # Run again once read, it is cancelled without reading the page.
     assert %Oban.Job{conflict?: false} = AshOban.run_trigger(read, :retrieve)
     assert %{cancelled: 1} = Oban.drain_queue(queue: :source_reads)
     refute_received {:asked, _url, _opts}
-    assert Research.get_source_by_url!(site <> "/story").read_at == read.read_at
+    assert Research.get_source_by_url!(site <> "/story", actor: first).read_at == read.read_at
   end
 
   test "new links, reads asked for again and reads of one site are held to allowances",
@@ -258,24 +261,24 @@ defmodule Chainagent.Research.SourceReadsTest do
              )
 
     assert retry_after(error) in 1..86_400
-    assert {:ok, nil} = Research.get_source_by_url(site <> "/story")
+    assert {:ok, nil} = Research.get_source_by_url(site <> "/story", actor: someone)
     assert [_first_only] = all_enqueued(worker: Retrieve)
 
     # Reads asked for again a day.
     Oban.drain_queue(queue: :source_reads)
-    gone = Research.get_source_by_url!(site <> "/gone")
+    gone = Research.get_source_by_url!(site <> "/gone", actor: someone)
 
     assert {:ok, %Source{fetch_state: :link_supplied}} =
              Research.retry_source(gone, actor: someone)
 
     Oban.drain_queue(queue: :source_reads)
-    gone = Research.get_source_by_url!(site <> "/gone")
+    gone = Research.get_source_by_url!(site <> "/gone", actor: someone)
     assert gone.fetch_state == :unavailable
 
     for _ <- 2..limit(:source_retry), do: Limits.spend(:source_retry, {:human, account.id})
     assert {:error, error} = Research.retry_source(gone, actor: someone)
     assert retry_after(error) in 1..86_400
-    assert Research.get_source_by_url!(site <> "/gone").fetch_state == :unavailable
+    assert Research.get_source_by_url!(site <> "/gone", actor: someone).fetch_state == :unavailable
 
     # Reads of one site a minute: past it, the job waits, unread.
     _asked_so_far = messages()
@@ -286,7 +289,7 @@ defmodule Chainagent.Research.SourceReadsTest do
 
     Oban.drain_queue(queue: :source_reads)
     refute_received {:asked, _url, _opts}
-    assert Research.get_source_by_url!(site <> "/story").fetch_state == :link_supplied
+    assert Research.get_source_by_url!(site <> "/story", actor: other).fetch_state == :link_supplied
     assert [%Oban.Job{state: "scheduled"} = job] = all_enqueued(worker: Retrieve)
     assert DateTime.after?(job.scheduled_at, DateTime.utc_now())
   end
@@ -299,7 +302,7 @@ defmodule Chainagent.Research.SourceReadsTest do
     evidence!(chain.id, someone, %{sources: [source(%{url: site <> "/story"})]})
     Oban.drain_queue(queue: :source_reads)
 
-    gone = Research.get_source_by_url!(site <> "/back-later")
+    gone = Research.get_source_by_url!(site <> "/back-later", actor: someone)
     assert gone.fetch_state == :unavailable
 
     # Only a signed-in person, or an agent they paired, asks.
@@ -314,12 +317,12 @@ defmodule Chainagent.Research.SourceReadsTest do
     assert [_queued] = all_enqueued(worker: Retrieve)
 
     Oban.drain_queue(queue: :source_reads)
-    assert Research.get_source_by_url!(site <> "/back-later").fetch_state == :retrieved
+    assert Research.get_source_by_url!(site <> "/back-later", actor: someone).fetch_state == :retrieved
 
-    read = Research.get_source_by_url!(site <> "/story")
+    read = Research.get_source_by_url!(site <> "/story", actor: someone)
     assert {:error, error} = Research.retry_source(read, actor: someone)
     assert retry_after(error) == nil
-    assert Research.get_source_by_url!(site <> "/story").read_at == read.read_at
+    assert Research.get_source_by_url!(site <> "/story", actor: someone).read_at == read.read_at
   end
 
   test "the one-off step queues each source saved before pages were read, once", %{site: site} do
@@ -334,14 +337,14 @@ defmodule Chainagent.Research.SourceReadsTest do
     for _twice <- 1..2 do
       Source
       |> Ash.Query.filter(fetch_state == :link_supplied)
-      |> Ash.read!()
+      |> Ash.read!(actor: @system)
       |> AshOban.run_triggers(:retrieve)
     end
 
     assert length(all_enqueued(worker: Retrieve)) == 2
     assert %{success: 2} = Oban.drain_queue(queue: :source_reads)
-    assert Research.get_source_by_url!(site <> "/story").fetch_state == :retrieved
-    assert Research.get_source_by_url!(site <> "/gone").fetch_state == :unavailable
+    assert Research.get_source_by_url!(site <> "/story", actor: @system).fetch_state == :retrieved
+    assert Research.get_source_by_url!(site <> "/gone", actor: @system).fetch_state == :unavailable
   end
 
   defp limit(name), do: Application.fetch_env!(:chainagent, :limits)[name][:limit]

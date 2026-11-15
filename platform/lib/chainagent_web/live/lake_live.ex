@@ -1,11 +1,15 @@
 defmodule ChainagentWeb.LakeLive do
   @moduledoc """
-  The Lake: every link that arrived (`Chainagent.Research.Source` `:lake`), from a
-  Stream or saved by a person or agent, by slice of time, an hour or a day in UTC,
-  newest first. Above them, how many arrived in the slice and how many Jev
-  labelled Hype, Fact and Signal; a reader narrows the list to one label or one
-  Stream. Each item opens its Source page and says how many public chains cite
-  it.
+  The Lake: every link in it (`Chainagent.Research.Source` `:lake`, `in_lake`),
+  brought by a Stream, a person or an agent, or cited by a public chain, by slice
+  of time, an hour or a day in UTC, newest first. Above them, how many arrived in
+  the slice and how many Jev labelled Hype, Fact and Signal; a reader narrows the
+  list to one label or one Stream. Each item opens its Source page and says how
+  many public chains cite it. A link cited only on private chains, or only kept,
+  is never in it.
+
+  A signed-in person brings a link with Bring (`Chainagent.Research` `bring_link`),
+  which says first that it publishes the link; the slice is read again.
 
   Anyone reads it, as nobody in particular. A page is read at a time, and "More"
   adds the next under the ones on screen. An item Jev labels while the page is
@@ -18,10 +22,12 @@ defmodule ChainagentWeb.LakeLive do
 
   import ChainagentWeb.Components.PageHead
 
+  alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Lake, Slice}
+  alias Chainagent.Research.{Lake, Slice, Source}
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{FormErrors, Read}
+  alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
   @page 24
@@ -32,7 +38,12 @@ defmodule ChainagentWeb.LakeLive do
   @impl true
   def mount(socket) do
     {:ok,
-     assign(socket,
+     socket
+     |> Session.check_component_lease(&take_account/2)
+     |> assign(
+       actor: nil,
+       bring: nil,
+       brought: nil,
        slice: Slice.at(:hour, DateTime.utc_now()),
        label: nil,
        stream_id: nil,
@@ -56,14 +67,33 @@ defmodule ChainagentWeb.LakeLive do
     end
   end
 
-  # The shell renders this with every update of its own; the page is read once.
-  def update(%{id: id}, socket) do
-    socket = assign(socket, :id, id)
+  # The shell renders this with every update of its own; the page is read once,
+  # and Bring is made again only for a different person.
+  def update(%{id: id, lease: lease, account: account}, socket) do
+    actor = account && Human.for_account(account)
+    socket = assign(socket, id: id, lease: lease)
+    socket = if socket.assigns.actor == actor, do: socket, else: take_actor(socket, actor)
 
     if socket.assigns.items.generation == 0,
       do: {:ok, socket |> read_streams() |> read_slice()},
       else: {:ok, socket}
   end
+
+  # The account as it reads now, before each event (`Session.check_component_lease/2`).
+  defp take_account(socket, account), do: assign(socket, :actor, Human.for_account(account))
+
+  defp take_actor(socket, actor),
+    do: socket |> assign(actor: actor, brought: nil) |> new_bring()
+
+  defp new_bring(%{assigns: %{actor: nil}} = socket), do: assign(socket, :bring, nil)
+
+  defp new_bring(%{assigns: %{actor: actor}} = socket),
+    do:
+      assign(
+        socket,
+        :bring,
+        Source |> AshPhoenix.Form.for_action(:bring, actor: actor, as: "bring") |> to_form()
+      )
 
   @impl true
   def handle_event("filter", params, socket) do
@@ -93,6 +123,26 @@ defmodule ChainagentWeb.LakeLive do
     {:noreply, read_items(socket, more)}
   end
 
+  def handle_event("bring_typed", %{"bring" => params}, socket),
+    do:
+      {:noreply,
+       assign(socket,
+         bring: AshPhoenix.Form.validate(socket.assigns.bring, params),
+         brought: nil
+       )}
+
+  # A link brought, or one already in the Lake by being brought, says so; the
+  # slice on screen is read again.
+  def handle_event("bring", %{"bring" => params}, socket) do
+    case AshPhoenix.Form.submit(socket.assigns.bring, params: params) do
+      {:ok, source} ->
+        {:noreply, socket |> assign(:brought, source) |> new_bring() |> read_slice()}
+
+      {:error, form} ->
+        {:noreply, assign(socket, bring: form, brought: nil)}
+    end
+  end
+
   @impl true
   def render(assigns) do
     {shown, more} = assigns.items.value || {[], nil}
@@ -107,6 +157,45 @@ defmodule ChainagentWeb.LakeLive do
           Every link that arrives, from Streams and from people, kept once. Jev labels each one Hype, Fact or Signal.
         </:tip>
       </.page_head>
+
+      <.form
+        :if={@bring}
+        for={@bring}
+        id="lake-bring"
+        class="lake-bring"
+        phx-change="bring_typed"
+        phx-submit="bring"
+        phx-target={@myself}
+      >
+        <Primitives.field
+          :let={field}
+          id="lake-bring-url"
+          label="Link"
+          errors={FormErrors.messages(@bring[:url])}
+        >
+          <input
+            id={field.id}
+            type="url"
+            name={@bring[:url].name}
+            value={@bring[:url].value}
+            maxlength="2048"
+            placeholder="https://"
+            autocomplete="off"
+            inputmode="url"
+            phx-debounce="blur"
+            aria-invalid={field.aria_invalid}
+            aria-describedby={field.described_by}
+          />
+          <:hint>Bringing a link publishes it in the Lake, where anyone can read it.</:hint>
+        </Primitives.field>
+        <div class="lake-bring__submit">
+          <Primitives.button type="submit" phx-disable-with="Bringing…">Bring</Primitives.button>
+        </div>
+      </.form>
+      <Primitives.notice :if={@brought} id="lake-brought" tone="success">
+        <.link navigate={~p"/sources/#{@brought.id}"}>{@brought.title}</.link>
+        {if @brought.__metadata__.brought, do: "is in the Lake now.", else: "was already in the Lake."}
+      </Primitives.notice>
 
       <form id="lake-filters" class="lake-filters" phx-change="filter" phx-target={@myself}>
         <Primitives.segmented

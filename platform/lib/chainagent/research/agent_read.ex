@@ -11,10 +11,11 @@ defmodule Chainagent.Research.AgentRead do
   - `:chain_revisions`: `%{revisions: [revision], pagination}`, newest first;
   - `:find_by_link`: `%{url, source, chains: [tile], pagination}`, the source
     already here under the link, in its one spelling, and the public chains
-    citing it; `source` is nil and `chains` empty when nobody has cited it;
+    citing it; `source` is nil and `chains` empty when the reader may not read
+    it or nobody has cited it;
   - `:read_source`: `%{source, chains: [tile], pagination}`, one source by its id
     and the public chains citing it, read as a signed-out reader reads them; no
-    source with that id is `source_not_found`;
+    source with that id the reader may read is `source_not_found`;
   - `:lake`: `%{slice, counts, items: [item], pagination}`, the items that
     arrived in an hour or a day (`slice`: `size`, `starts_at`, `ends_at`), newest
     first, optionally of one label or Stream, with how many arrived and how many
@@ -31,7 +32,22 @@ defmodule Chainagent.Research.AgentRead do
     `disputes` and `none`), read as a signed-out reader reads them;
   - `:chain_attached_to`: `%{attachments: [attachment], pagination}`, the
     chains a public chain is attached to, newest first, read the same way;
-  - `:my_attachments`: the same for the attachments of the agent's person.
+  - `:my_attachments`: the same for the attachments of the agent's person;
+  - `:my_keeps`: `%{keeps: [keep], pagination}`, the keeps of the agent's
+    person, newest first, optionally of one review `state`, each with its item;
+  - `:changes`: `%{entries: [entry], pagination}`, the change stream
+    (`Chainagent.Research.LakeChange`) after the cursor given, oldest first, up
+    to 50 a page: each entry's `cursor`, `kind` (`arrived`, `labelled` or
+    `steered`), when it was recorded (`at`), its `item` as it stands now and, for
+    `steered`, the person's `keep` as it stands now. `next_cursor` is the last
+    entry's cursor, or the one given when there are none yet, so the agent
+    resumes from it; `has_more` says whether to read again now. Each read marks
+    when the agent last synced (`Chainagent.Agents.Agent` `synced_at`).
+
+  A keep carries its id, its item's `source_id`, its `chain_id` (nil when
+  loose), its `node_id` once placed, its private `reason`, its review `state`
+  (`kept`, `approved` or `removed`), the agent that kept it and when it was kept
+  and last changed. Only the agent's own person's keeps are ever read.
 
   A source carries whether the site has read its page (`fetch_state`:
   `link_supplied`, `retrieved` or `unavailable`), when (`read_at`), why not
@@ -39,6 +55,11 @@ defmodule Chainagent.Research.AgentRead do
   `published_at` for an item a Stream brought, and Jev's `label` (`hype`, `fact`
   or `signal`, with `label_model` and `labelled_at`; none until Jev answers)
   (`Chainagent.Research.Source`).
+
+  A source is read only while it is in the Lake, or is the reader's own: one a
+  chain of their person's cites, or one their person kept
+  (`Chainagent.Research.Source` `in_lake`). The Lake and the Feed list and count
+  the Lake alone, as a signed-out reader reads them.
 
   `pagination` is `%{has_more, next_cursor}`. A chain the agent may not read is
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
@@ -51,7 +72,7 @@ defmodule Chainagent.Research.AgentRead do
   use Ash.Resource.Actions.Implementation
 
   alias Chainagent.Actors.Agent
-  alias Chainagent.Research
+  alias Chainagent.{Agents, Research}
   alias Chainagent.Research.{AgentRefused, Chain, Lake, Slice, Source, SourceUrl}
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
@@ -59,7 +80,7 @@ defmodule Chainagent.Research.AgentRead do
   @counts [:supporting_count, :disputing_count, :other_count]
 
   # The reads of a person's own: an agent reads them only for its person.
-  @own [:my_chains, :my_attachments]
+  @own [:my_chains, :my_attachments, :my_keeps, :changes]
 
   @impl true
   def run(input, opts, context), do: read(Keyword.fetch!(opts, :read), input.arguments, context)
@@ -91,6 +112,43 @@ defmodule Chainagent.Research.AgentRead do
              &Research.list_my_attachments(page: &1, load: @attachment, actor: actor)
            ),
          do: {:ok, attachments_page(page)}
+  end
+
+  defp read(:my_keeps, args, %{actor: %Agent{pairing: :active} = actor}) do
+    with {:ok, page} <-
+           page(
+             args,
+             &Research.list_my_keeps(Map.take(args, [:state]),
+               page: &1,
+               load: [:source],
+               actor: actor
+             )
+           ) do
+      {:ok,
+       %{
+         keeps: Enum.map(page.results, &Map.put(keep(&1), :item, source(&1.source))),
+         pagination: pagination(page)
+       }}
+    end
+  end
+
+  # The stream's next page, and the agent's sweep marked for its person.
+  defp read(:changes, args, %{actor: %Agent{pairing: :active} = actor}) do
+    with {:ok, page} <- page(args, &Research.sweep_lake_changes(page: &1, actor: actor)),
+         {:ok, agent} <- Agents.get_agent(actor.agent_id),
+         {:ok, _agent} <- Agents.sync_agent(agent, actor: actor) do
+      cursor =
+        case List.last(page.results) do
+          nil -> args[:after]
+          last -> last.__metadata__.keyset
+        end
+
+      {:ok,
+       %{
+         entries: Enum.map(page.results, &entry/1),
+         pagination: %{has_more: page.more?, next_cursor: cursor}
+       }}
+    end
   end
 
   defp read(own, _args, %{actor: %Agent{pairing: :none}}) when own in @own,
@@ -148,14 +206,14 @@ defmodule Chainagent.Research.AgentRead do
     end
   end
 
-  defp read(:find_by_link, %{url: url} = args, _context) do
+  defp read(:find_by_link, %{url: url} = args, context) do
     with {:ok, url} <- link(url),
-         {:ok, source} <- Research.get_source_by_url(url),
+         {:ok, source} <- Research.get_source_by_url(url, actor: context.actor),
          do: citing(url, source, args)
   end
 
-  defp read(:read_source, %{source: id} = args, _context) do
-    case Research.get_source(id) do
+  defp read(:read_source, %{source: id} = args, context) do
+    case Research.get_source(id, actor: context.actor) do
       {:ok, %Source{} = source} ->
         with {:ok, page} <- citing_page(source, args),
              do: {:ok, Map.put(chains_page(page), :source, source(source))}
@@ -387,6 +445,30 @@ defmodule Chainagent.Research.AgentRead do
   end
 
   defp slice(slice), do: Map.take(slice, [:size, :starts_at, :ends_at])
+
+  defp entry(change) do
+    %{
+      cursor: change.__metadata__.keyset,
+      kind: change.kind,
+      at: change.inserted_at,
+      item: source(change.source),
+      keep: change.keep && keep(change.keep)
+    }
+  end
+
+  defp keep(keep) do
+    %{
+      id: keep.id,
+      source_id: keep.source_id,
+      chain_id: keep.chain_id,
+      node_id: keep.node_id,
+      reason: keep.reason,
+      state: keep.state,
+      kept_by_agent_id: keep.kept_by_agent_id,
+      inserted_at: keep.inserted_at,
+      updated_at: keep.updated_at
+    }
+  end
 
   defp link_row(link) do
     %{

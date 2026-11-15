@@ -3,7 +3,8 @@ import {signedIn, watch} from "./support/person"
 
 // The walk's person starts a chain, adds two dated pieces of evidence and a point,
 // each from the one adding form chosen above it, links them (a backward "led to" is refused beside the form), refers to the
-// friend's public chain (sign_in.exs), and publishes it once the point is held up.
+// friend's public chain (sign_in.exs), and publishes it once the point is held up,
+// each time first shown what becomes public, which Cancel puts away.
 // A signed-out visitor then reads it as a dated timeline, opens a node in the
 // inspector, and opens the chain it refers to in place.
 test.use(signedIn)
@@ -77,8 +78,28 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await press(page.locator("#reference-actions button[type=submit]"))
   await expect(timeline.locator(".chain-reference__claim", {hasText: "The drought raised grain prices."})).toBeVisible()
 
+  // Private to the person, said once on the editor. Publish shows first what
+  // becomes public, and Cancel puts that away with nothing changed.
+  await expect(page.locator("#chain-edit-private")).toContainText("Keep secrets with your agent.")
+  await press(page.locator("#chain-publish"))
+  const preview = page.locator("#chain-publish-preview")
+  await expect(preview.locator("#chain-preview-claim")).toBeVisible()
+  await expect(preview.locator("[id^=chain-preview-node-]")).toHaveCount(4)
+  await expect(preview.locator("[id^=chain-preview-chain-]")).toHaveCount(1)
+  await expect(preview.locator("#chain-preview-private")).toBeVisible()
+  await press(page.locator("#chain-publish-cancel"))
+  await expect(preview).toHaveCount(0)
+  await expect(page.locator("#chain-visibility-state")).toHaveText("Private")
+
+  // The chain's own page says the same to its owner while it is private.
+  await page.goto(chain)
+  await expect(page.locator("#chain-private")).toContainText("Keep secrets with your agent.")
+  await page.goto(`/app${chain}/edit`)
+  await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+
   // The point is held up by nothing yet: refused, and the chain stays private.
   await press(page.locator("#chain-publish"))
+  await press(page.locator("#chain-publish-confirm"))
   await expect(page.locator("#chain-publish-said p")).toBeVisible()
   await expect(page.locator("#chain-visibility-state")).toHaveText("Private")
 
@@ -86,7 +107,10 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await link("4 Mar 2026 · Harbour shut", "Supports", "9 Mar 2026 · Shelves emptied")
   await expect(timeline.locator("li.chain-link[id]")).toHaveCount(2)
   await press(page.locator("#chain-publish"))
+  await expect(preview.locator("[id^=chain-preview-link-]")).toHaveCount(2)
+  await press(page.locator("#chain-publish-confirm"))
   await expect(page.locator("#chain-visibility-state")).toHaveText("Public")
+  await expect(page.locator("#chain-edit-private")).toHaveCount(0)
   await expect(page.locator("#chain-publish-said p")).toHaveCount(0)
   await problems.expect()
 

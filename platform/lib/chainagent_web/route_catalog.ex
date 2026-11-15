@@ -52,7 +52,8 @@ defmodule ChainagentWeb.RouteCatalog do
       id: :feed,
       title: "Feed",
       targets: [
-        %{route_id: :feed, label: "Feed", path: "/feed"},
+        %{route_id: :feed_yours, label: "Yours", path: "/yours"},
+        %{route_id: :feed, label: "Everyone's", path: "/feed"},
         %{route_id: :lake, label: "Lake", path: "/lake"},
         %{route_id: :explore, label: "Explore", path: "/explore"}
       ]
@@ -125,9 +126,11 @@ defmodule ChainagentWeb.RouteCatalog do
     help: Map.put(@help, :id, :help)
   }
 
+  # The Feed's views: Yours leads for a signed-in person (`tabs/2`).
   @tabs %{
     feed: [
-      %{route_id: :feed, label: "Feed", path: "/feed"},
+      %{route_id: :feed_yours, label: "Yours", path: "/yours"},
+      %{route_id: :feed, label: "Everyone's", path: "/feed"},
       %{route_id: :lake, label: "Lake", path: "/lake"}
     ],
     home: [
@@ -174,6 +177,8 @@ defmodule ChainagentWeb.RouteCatalog do
     activity:
       {:home,
        %{route_id: :activity, destination: "/app/activity", page_display_label: "Activity"}},
+    feed_yours:
+      {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Yours"}},
     feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
     lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Lake"}},
     explore:
@@ -254,6 +259,7 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Overview", path: "/app"},
     %{label: "Activity", path: "/app/activity"},
     %{label: "Feed", path: "/feed"},
+    %{label: "Yours", path: "/yours"},
     %{label: "Lake", path: "/lake"},
     %{label: "Explore", path: "/explore"},
     %{label: "Chains", path: "/app/chains"},
@@ -296,6 +302,22 @@ defmodule ChainagentWeb.RouteCatalog do
       do: @sections,
       else: Enum.reject(@sections, &(&1.id == :design))
   end
+
+  @doc """
+  Where a rail section opens for the reader: the Feed on Yours for a signed-in
+  person, on Everyone's otherwise.
+  """
+  def section_path(%{id: :feed}, true = _signed_in?), do: "/yours"
+  def section_path(section, _signed_in?), do: section.path
+
+  @doc """
+  A page's tabs for the reader: the Feed's lead with Yours for a signed-in
+  person, and with Everyone's otherwise.
+  """
+  def tabs(%{section: :feed, tabs: [yours, everyone | rest]}, false = _signed_in?),
+    do: [everyone, yours | rest]
+
+  def tabs(route_spec, _signed_in?), do: route_spec.tabs
 
   @doc "The design pages the Design section lists, in order."
   def design_pages, do: @sidebars.design.targets

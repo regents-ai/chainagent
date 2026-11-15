@@ -11343,3 +11343,49 @@ Tests only; no code changed.
   test in `chains_api_test.exs`, and `platform/test/browser/lake.spec.ts` and
   `streams.spec.ts`. The walk's server answers the walk's own feed itself
   (`Chainagent.WalkOffline`) and makes the walk's person its one admin.
+
+## 2026-11-14 — Keeps, Yours, Bring and the agents' change stream
+
+- `Chainagent.Research.Keep` (shown as Kept): a paired agent keeps a Lake item for one
+  of its person's chains, or loose, with a one-line private `reason` (sensitive, so
+  redacted wherever a keep is inspected), once for each person, item and chain. It is
+  placed through the chain's own node and citation actions (`Keep.Place`), dated by the
+  item's published day, at the chain's expected revision, and an agent keeps and places
+  in one change under one operation id (`AgentChange`). The person steers it: `:review`
+  (Approve and its Undo), `:move` (to another of their chains or loose) and `:remove`;
+  removing or moving a placed keep takes its node off through the chain's own remove. A
+  removed keep is refused to the agent for that chain (`keep_removed`) until the person
+  takes it back with Approve. A keep is its owner's alone by policy.
+- The Lake's one rule, `in_lake` on `Chainagent.Research.Source` (brought by a Stream, a
+  person or an agent, or cited by a public chain), is the source read policy, so the
+  Lake, the Feed, Explore's lookup, a source's page and every agent read answer the
+  same; a link only private chains cite or only a keep holds is its owner's alone.
+  `:bring` (`bring_link`, the Lake page's Bring) publishes a link.
+- `Chainagent.Research.LakeChange`: the change stream of arrivals, labels and the
+  person's steering, written in each change's own transaction under an advisory lock so
+  `position` follows commit order, read by keyset from a cursor; each read sets the
+  agent's `synced_at`.
+- Migration `20261114230145_keeps_and_lake_changes` (from `mix ash.codegen
+  keeps_and_lake_changes`) creates `chainagent_app.research_keeps` (one per owner, item
+  and chain, loose counted as one; indexed by owner and time, item and chain) and
+  `chainagent_app.research_lake_changes` (a check ties `keep_id` to steered entries), adds
+  `brought_at` to `research_sources` (set to arrival for every item a Stream brought) and
+  `synced_at` to `agents`. Down drops both tables and both columns; every source, chain
+  and agent stays.
+- Pages: `/yours` (`ChainagentWeb.YoursLive`), the Feed's first tab when signed in, in
+  the route catalog and the shell; Bring on `/lake`; every private chain's page and
+  editor say who can read it, and Publish first previews what becomes public, with keeps
+  shown as staying private.
+- Agents: `lake_bring`, `lake_changes`, `keeps_keep`, `keeps_keep_and_place`,
+  `keeps_place` and `keeps_mine` (`POST /api/v1/lake/bring`, `/lake/changes`,
+  `/keeps`, `/chains/{chain}/keeps`, `/keeps/{keep}/place`, `/keeps/mine`) as browser
+  tools, hosted MCP tools and CLI commands (`lake bring`, `lake changes`, `keeps keep`,
+  `keeps keep-and-place`, `keeps place`, `keeps mine`, waiting on the regents-cli
+  release). OpenAPI 20.3.0; 90 browser tools, up from 84; 34 hosted chain tools, up from
+  28. The guides and skill teach the loop: sweep, judge on the agent's own side, write a
+  reason fit for the site to hold, keep and place, and read corrections.
+- Tests: `platform/test/chainagent/research/keeps_test.exs` and
+  `lake_changes_test.exs`, `platform/test/chainagent_web/keep_privacy_test.exs`,
+  `lake_rule_test.exs` and `yours_page_test.exs`, new tests in `chains_api_test.exs` and
+  `lake_pages_test.exs`, `platform/test/browser/yours.spec.ts`, and new steps in
+  `lake.spec.ts` and `chains.spec.ts`.

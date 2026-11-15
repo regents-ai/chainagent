@@ -5,11 +5,18 @@ defmodule Chainagent.Research.Source do
   the database holds one row per spelling, so any spelling of a link already here
   finds that row (`:find_or_create`).
 
-  Every source is an item of the Lake, the one place everything arriving is kept:
-  a link a person or agent cites or saves (`:find_or_create`), or an entry of a
-  feed the site collects (`:collect`, from `Chainagent.Research.Stream`), with the
-  feed's title, `summary` (the entry's text, up to 1,000 characters),
-  `published_at`, publisher and the Stream that first brought it (`stream_id`).
+  A source is a link a person or agent cites (`:find_or_create`), brings to the
+  Lake (`:bring`, `Chainagent.Research.Source.Bring`), or an entry of a feed the
+  site collects (`:collect`, from `Chainagent.Research.Stream`), with the feed's
+  title, `summary` (the entry's text, up to 1,000 characters), `published_at`,
+  publisher and the Stream that first brought it (`stream_id`).
+
+  The Lake is public, and a source is in it (`in_lake`, the one rule every page
+  and agent read keeps, through the read policy below) only while a Stream or a
+  person or agent brought it (`brought_at`, when it first was) or a public chain
+  cites it. A link cited only on private chains, or kept only in a person's
+  keeps (`Chainagent.Research.Keep`), is read by nobody but the person whose
+  chain cites it or who kept it, and the agents they paired.
 
   The site reads a link's page once (`Chainagent.Research.SourcePage`), in a job
   queued in the transaction that saves it when a person or agent first cites or
@@ -46,8 +53,10 @@ defmodule Chainagent.Research.Source do
   a slice, the most placed first (`placements`). `public_chain_count` counts the
   public chains citing an item; a private chain is never counted.
 
-  Everyone reads every source; a signed-in person, or an agent they paired, adds
-  one, and the system saves a Stream's. A change of state is told on `topic/1`,
+  A signed-in person, or an agent they paired, adds or brings one, and the system
+  saves a Stream's. Each item brought into the Lake and each new label is
+  recorded for the agents' change stream in the same transaction
+  (`Chainagent.Research.LakeChange`). A change of state is told on `topic/1`,
   and each new label also on `lake_topic/0`.
   """
 
@@ -135,6 +144,10 @@ defmodule Chainagent.Research.Source do
     attribute :labelled_at, :utc_datetime_usec, public?: true
     attribute :label_asked_at, :utc_datetime_usec
 
+    # When a Stream, a person or an agent first brought it to the Lake; nil for a
+    # link only ever cited.
+    attribute :brought_at, :utc_datetime_usec, public?: true
+
     create_timestamp :inserted_at, public?: true
   end
 
@@ -145,6 +158,7 @@ defmodule Chainagent.Research.Source do
   relationships do
     belongs_to :stream, Chainagent.Research.Stream, public?: true, attribute_public?: true
     has_many :citations, Chainagent.Research.Citation
+    has_many :keeps, Chainagent.Research.Keep
   end
 
   aggregates do
@@ -157,6 +171,16 @@ defmodule Chainagent.Research.Source do
   end
 
   calculations do
+    # The Lake's one rule: an item is in the public Lake while a Stream, a person
+    # or an agent brought it, or a public chain cites it.
+    calculate :in_lake,
+              :boolean,
+              expr(
+                not is_nil(brought_at) or
+                  exists(citations, node.chain.visibility == :public)
+              ),
+              public?: true
+
     # The public chains that placed the item in the slice from `since` to `until`
     # (`Chainagent.Research.Citation` `inserted_at`), each counted once, and when
     # the last of them did; a private chain is never counted.
@@ -282,15 +306,16 @@ defmodule Chainagent.Research.Source do
     end
 
     # A Stream's entry, saved as the system (`Chainagent.Research.Stream.Collect`).
-    # A link already here is left as it is, so the first Stream or person to
-    # bring it stays its origin. The page is not read until someone cites it.
+    # A link already in the Lake is left as it is, so the first Stream or person
+    # to bring it stays its origin; one only ever cited is brought now, by this
+    # Stream. The page is not read until someone cites it.
     create :collect do
       accept [:url, :title, :publisher, :summary, :published_at, :stream_id]
 
       upsert? true
       upsert_identity :unique_url
-      upsert_fields []
-      upsert_condition expr(false)
+      upsert_fields [:brought_at, :stream_id]
+      upsert_condition expr(is_nil(brought_at))
       return_skipped_upsert? true
 
       validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
@@ -308,15 +333,26 @@ defmodule Chainagent.Research.Source do
         end
       end
 
+      change set_attribute(:brought_at, &DateTime.utc_now/0)
       change Chainagent.Research.Source.QueueLabel
+      change {Chainagent.Research.LakeChange.Note, kind: :arrived}
     end
 
-    # The job's one question to Jev, outside any transaction.
+    # A link already here but not yet brought, brought to the Lake now
+    # (`Chainagent.Research.Source.Bring`, its one caller).
+    update :mark_brought do
+      accept []
+      require_atomic? false
+      change set_attribute(:brought_at, &DateTime.utc_now/0)
+      change {Chainagent.Research.LakeChange.Note, kind: :arrived}
+    end
+
+    # The job's one question to Jev, before the label's own transaction.
     update :label do
       accept []
-      transaction? false
       require_atomic? false
       change Chainagent.Research.Source.AskJev
+      change {Chainagent.Research.LakeChange.Note, kind: :labelled}
     end
 
     # The day's question taken for the item, in a short transaction of its own.
@@ -439,6 +475,32 @@ defmodule Chainagent.Research.Source do
       run {Chainagent.Research.AgentRead, read: :feed}
     end
 
+    # A link brought to the Lake by a person or an agent they paired, which
+    # publishes it: found or added, then marked brought.
+    action :bring, :struct do
+      constraints instance_of: __MODULE__
+
+      argument :url, :string, allow_nil?: false, constraints: [max_length: 2048]
+      argument :title, :string, constraints: [max_length: 300]
+
+      run Chainagent.Research.Source.Bring
+    end
+
+    # A paired agent brings a link to the Lake, as its person can on the Lake page.
+    action :agent_bring, :map do
+      argument :url, :string,
+        allow_nil?: false,
+        constraints: [max_length: 2048],
+        description: "The full http or https link, in any spelling. It becomes public."
+
+      argument :title, :string,
+        constraints: [max_length: 300],
+        description:
+          "The page's own title, up to 300 characters; the link stands for it until the site reads the page."
+
+      run Chainagent.Research.Source.AgentBring
+    end
+
     # A paired agent asks for an unavailable source to be read again, as its
     # person can on the source's page.
     action :agent_retry, :map do
@@ -492,8 +554,13 @@ defmodule Chainagent.Research.Source do
       authorize_if always()
     end
 
+    # The Lake's rule (`in_lake`): anyone reads an item in the Lake; one outside
+    # it only the person whose chain cites it or who kept it, and their agents.
     policy action_type(:read) do
-      authorize_if always()
+      authorize_if actor_attribute_equals(:role, :system)
+      authorize_if expr(in_lake)
+      authorize_if expr(exists(citations, node.chain.owner_id == ^actor(:human_account_id)))
+      authorize_if expr(exists(keeps, owner_id == ^actor(:human_account_id)))
     end
 
     # Anyone looks a link or a source up, except an app connected to a person's
@@ -503,11 +570,11 @@ defmodule Chainagent.Research.Source do
       authorize_if always()
     end
 
-    policy action(:agent_retry) do
+    policy action([:agent_retry, :agent_bring]) do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    policy action(:find_or_create) do
+    policy action([:find_or_create, :bring, :mark_brought]) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end

@@ -138,7 +138,7 @@ defmodule ChainagentWeb.FeedLive do
           <p class="lake-item__meta">
             <span>{ChainParts.publisher(placed.item)}</span>
             <span id={"feed-#{placed.item.id}-origin"} class="lake-item__origin">
-              <Icons.icon name={origin_icon(placed.item)} />{origin(placed.item)}
+              <Icons.icon name={ChainParts.origin_icon(placed.item)} />{ChainParts.origin(placed.item)}
             </span>
             <span id={"feed-#{placed.item.id}-placements"} class="feed-item__placements">
               Placed on <ChainParts.count value={placed.placements} one="chain" many="chains" />
@@ -174,13 +174,6 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   defp sizes, do: @sizes
-
-  # Where an item came from: the Stream that brought it, or a person or agent.
-  defp origin(%{stream: %{name: name}}), do: name
-  defp origin(_item), do: "Saved link"
-
-  defp origin_icon(%{stream: %{}}), do: "rss"
-  defp origin_icon(_item), do: "link"
 
   defp read_slice(socket), do: socket |> Read.clear(:items) |> read_items(nil)
 

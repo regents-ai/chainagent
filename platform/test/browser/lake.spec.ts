@@ -1,6 +1,6 @@
 import type {Locator, Page} from "@playwright/test"
 import {expect, test} from "./support/test"
-import {watch} from "./support/person"
+import {signedIn, watch} from "./support/person"
 
 // The Lake and the Feed (LakeLive, FeedLive), read by a visitor. sign_in.exs seeds
 // the Harbour Wire Stream and four items it brought: the strike (Fact), the ships
@@ -12,6 +12,9 @@ import {watch} from "./support/person"
 // A visitor reads today's Lake, narrows it to the wire and then to Signal, and opens
 // an item's page, which shows its label and Stream. On the Feed, the ships are placed
 // on two chains, never the private one, ahead of the strike, and its chains open.
+//
+// The walk's person brings a link of their own into the Lake, told first that it
+// publishes it, and finds it there and on its own page; a visitor is offered no Bring.
 
 const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
@@ -93,4 +96,38 @@ test("A visitor reads the Feed: the most placed first, public chains only", asyn
   await expect(page).toHaveURL(/\/chains\/[0-9a-f-]{36}/)
   await expect(page.getByText("Ships waited for the harbour to open.").first()).toBeVisible()
   await problems.expect()
+})
+
+test.describe("signed in", () => {
+  test.use(signedIn)
+
+  test("A person brings a link into the Lake, told it publishes it", async ({page, hasTouch}, info) => {
+    const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
+    const problems = watch(page)
+    const link = `https://news.example.com/walk-brought-${info.project.name}`
+
+    await page.goto("/lake")
+    await opened(page)
+    await expect(page.locator("#lake-bring-url-hint")).toBeVisible()
+    await page.locator("#lake-bring-url").fill(link)
+    await press(page.locator("#lake-bring button[type=submit]"))
+
+    const brought = page.locator("#lake-brought a")
+    await expect(brought).toHaveAttribute("href", /^\/sources\/[0-9a-f-]{36}$/)
+    const source = (await brought.getAttribute("href"))!
+    await expect(page.locator(`#lake-items a[href="${source}"]`)).toBeVisible()
+    await expect(page.locator("#lake-bring-url")).toHaveValue("")
+
+    await press(brought)
+    await expect(page).toHaveURL(new RegExp(`${source}$`))
+    await expect(page.locator("#source-open")).toHaveAttribute("href", link)
+    await problems.expect()
+  })
+})
+
+test("A visitor is offered no Bring on the Lake", async ({page}) => {
+  await page.goto("/lake")
+  await opened(page)
+  await expect(page.locator("#lake-items")).toBeVisible()
+  await expect(page.locator("#lake-bring")).toHaveCount(0)
 })

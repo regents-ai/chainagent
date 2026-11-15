@@ -3,11 +3,14 @@ defmodule Chainagent.Research.Lake do
   What the Lake and Feed pages and every agent surface read alike
   (`Chainagent.Research.Source` `:lake` and `:feed`): how many items arrived in a
   slice and how many of each label, and the public chains that placed each item
-  of a Feed page.
+  of a Feed page; and how many items a person's agents kept in a slice, for
+  their Yours page (`kept/2`).
   """
 
+  require Ash.Query
+
   alias Chainagent.Research
-  alias Chainagent.Research.{Slice, Source}
+  alias Chainagent.Research.{Keep, Slice, Source}
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown_chains 3
@@ -40,6 +43,28 @@ defmodule Chainagent.Research.Lake do
       label: label
     })
     |> Ash.count()
+  end
+
+  @type kept :: %{kept: non_neg_integer(), placed: non_neg_integer(), loose: non_neg_integer()}
+
+  @doc """
+  How many items the reader's agents kept in `slice` that the reader has not
+  removed (`Chainagent.Research.Keep` `:in_slice`), how many of those are placed
+  and how many are loose.
+  """
+  @spec kept(Slice.t(), Ash.Resource.record()) :: {:ok, kept()} | {:error, term()}
+  def kept(%Slice{} = slice, actor) do
+    kept =
+      Keep
+      |> Ash.Query.for_read(:in_slice, %{since: slice.starts_at, until: slice.ends_at},
+        actor: actor
+      )
+      |> Ash.Query.filter(state != :removed)
+
+    with {:ok, count} <- Ash.count(kept, actor: actor),
+         {:ok, placed} <- Ash.count(Ash.Query.filter(kept, not is_nil(node_id)), actor: actor),
+         {:ok, loose} <- Ash.count(Ash.Query.filter(kept, is_nil(chain_id)), actor: actor),
+         do: {:ok, %{kept: count, placed: placed, loose: loose}}
   end
 
   @doc """

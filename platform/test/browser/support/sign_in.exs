@@ -315,7 +315,8 @@ end
 # read pages was, and never read; and an archive whose page is gone. The person
 # cites the rain report in a private chain of their own, which its page shows to
 # them alone. Each width also has a notice of its own to ask to be read again,
-# uncited: the site was too slow when it first read it, and answers now.
+# uncited and brought into the Lake by the person: the site was too slow when it
+# first read it, and answers now.
 Ash.Seed.seed!(Chainagent.Research.Source, %{
   url: "https://news.example.com/walk-ledger",
   title: "Harbour ledger"
@@ -327,7 +328,8 @@ for project <- ["desktop", "phone"] do
     title: "Harbour notice",
     fetch_state: :unavailable,
     unavailable_reason: :timed_out,
-    read_at: DateTime.utc_now()
+    read_at: DateTime.utc_now(),
+    brought_at: DateTime.utc_now()
   })
 end
 
@@ -412,6 +414,7 @@ lake_items =
       summary: summary,
       published_at: lake_now,
       stream_id: wire.id,
+      brought_at: lake_now,
       label: label,
       label_model: label && "jev-walk",
       labelled_at: label && lake_now,
@@ -483,6 +486,49 @@ for {name, digit} <- [
   RegentAgents.pair_agent!(code.code, name, :hermes,
     actor: %RegentAgents.Agent{wallet: "0x" <> String.duplicate(digit, 40)}
   )
+end
+
+# Yours (yours.spec.ts): the Walk Agent, signed in as an agent signs in, kept the
+# Lake's items for the person. For each width, a private chain of the person's with
+# the strike (Fact) placed on it, the rumour (Hype) waiting for it and the tide tables
+# (not labelled) kept for it and then removed; and the ships (Signal) kept loose once,
+# which the walk only reads. Each width steers only its own chain's keeps.
+[_strike, _ships, rumour_item, tide_item] = lake_items
+walk_agent = Chainagent.Agents.sign_in_agent!("0x" <> String.duplicate("c", 40), actor: %Chainagent.Actors.System{})
+{:ok, walk_pairing} = RegentAgents.Authority.resolve(Chainagent.Repo, walk_agent.wallet_address)
+{:ok, profile_id} = RegentIdentity.profile_id(app_id, account.privy_user_id)
+as_agent = [actor: Chainagent.Actors.Agent.paired(walk_agent, account, walk_pairing, profile_id)]
+
+kept = fn item, reason, rest ->
+  Map.merge(%{source: item.id, reason: reason, operation_id: Ecto.UUID.generate()}, rest)
+end
+
+Chainagent.Research.agent_keep!(kept.(ships_item, "Worth watching: the queue grows each day", %{}), as_agent)
+
+for width <- ["Desktop", "Phone"] do
+  plan =
+    Chainagent.Research.create_chain!(
+      %{title: "#{width} harbour plan", claim: "The harbour reopens within the month, #{width}."},
+      as_person
+    )
+
+  Chainagent.Research.agent_keep_and_place!(
+    kept.(strike_item, "The strike is why the harbour shut", %{chain: plan.id, expected_revision: 0}),
+    as_agent
+  )
+
+  Chainagent.Research.agent_keep!(
+    kept.(rumour_item, "A rumour that it stays shut, unconfirmed", %{chain: plan.id}),
+    as_agent
+  )
+
+  %{id: removed} =
+    Chainagent.Research.agent_keep!(
+      kept.(tide_item, "Tides set when ships can come in", %{chain: plan.id}),
+      as_agent
+    )
+
+  Chainagent.Research.remove_keep!(Chainagent.Research.get_keep!(removed, as_person), as_person)
 end
 
 options = Plug.Session.init(Application.fetch_env!(:chainagent, :session_options))

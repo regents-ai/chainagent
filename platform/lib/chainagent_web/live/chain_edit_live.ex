@@ -16,6 +16,13 @@ defmodule ChainagentWeb.ChainEditLive do
 
   A node without a date whose sources state when they were published is offered
   the earliest of those dates in its own form, which the person may take or leave.
+
+  A private chain says it is private to the person, and Publish first shows
+  exactly what becomes public, read from the chain as it is now: its claim, title
+  and description, each node with its comment and sources, its links, the chains
+  used in it and its earlier revisions; and that the person's keeps and their
+  reasons stay private. Publish there publishes it at the revision shown, and
+  Cancel puts the preview away.
   """
 
   use ChainagentWeb, :live_component
@@ -69,7 +76,9 @@ defmodule ChainagentWeb.ChainEditLive do
        # The node whose own form is open: `{node_id, :node | :source}`.
        open: nil,
        # What the page answered each control's last press with.
-       said: %{}
+       said: %{},
+       # Whether Publish is showing what becomes public, before it publishes.
+       previewing?: false
      )}
   end
 
@@ -87,7 +96,7 @@ defmodule ChainagentWeb.ChainEditLive do
       else:
         {:ok,
          socket
-         |> assign(shown: {actor, chain_id}, forms: %{}, open: nil, said: %{})
+         |> assign(shown: {actor, chain_id}, forms: %{}, open: nil, said: %{}, previewing?: false)
          |> reload()}
   end
 
@@ -132,8 +141,18 @@ defmodule ChainagentWeb.ChainEditLive do
     do:
       {:noreply, socket |> assign(:open, nil) |> update(:forms, &Map.drop(&1, [:node, :source]))}
 
+  def handle_event("preview_publish", _params, socket),
+    do: {:noreply, assign(socket, :previewing?, true)}
+
+  def handle_event("cancel_publish", _params, socket),
+    do: {:noreply, assign(socket, :previewing?, false)}
+
   def handle_event("publish", _params, %{assigns: %{chain: %Read{value: chain}}} = socket),
-    do: {:noreply, write(socket, :publish, &Research.publish_chain(chain, &1, actor: &2))}
+    do:
+      {:noreply,
+       socket
+       |> assign(:previewing?, false)
+       |> write(:publish, &Research.publish_chain(chain, &1, actor: &2))}
 
   def handle_event("unpublish", _params, %{assigns: %{chain: %Read{value: chain}}} = socket),
     do: {:noreply, write(socket, :publish, &Research.unpublish_chain(chain, &1, actor: &2))}
@@ -251,6 +270,10 @@ defmodule ChainagentWeb.ChainEditLive do
 
         <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
           <h2 id="chain-visibility-title">Visibility</h2>
+          <ChainParts.private_notice
+            :if={@shown_chain.visibility == :private}
+            id="chain-edit-private"
+          />
           <div class="chain-publish">
             <Primitives.status id="chain-visibility-state">
               {if @shown_chain.visibility == :public, do: "Public", else: "Private"}
@@ -260,12 +283,11 @@ defmodule ChainagentWeb.ChainEditLive do
             </span>
             <fieldset class="chain-form__actions">
               <Primitives.button
-                :if={@shown_chain.visibility == :private}
+                :if={@shown_chain.visibility == :private and not @previewing?}
                 id="chain-publish"
                 type="button"
-                phx-click="publish"
+                phx-click="preview_publish"
                 phx-target={@myself}
-                phx-disable-with="Publishing…"
               >
                 Publish
               </Primitives.button>
@@ -282,6 +304,13 @@ defmodule ChainagentWeb.ChainEditLive do
               </Primitives.button>
             </fieldset>
           </div>
+          <.publish_preview
+            :if={@shown_chain.visibility == :private and @previewing?}
+            chain={@shown_chain}
+            ordered={@ordered}
+            nodes={@nodes}
+            myself={@myself}
+          />
           <.said id="chain-publish-said" said={@said[:publish]} />
         </section>
       </div>
@@ -766,6 +795,114 @@ defmodule ChainagentWeb.ChainEditLive do
       </Primitives.button>
     </fieldset>
     <.said :if={is_nil(@close)} id={"#{@id}-said"} said={@said} />
+    """
+  end
+
+  attr :chain, Chain, required: true
+  attr :ordered, :list, required: true, doc: "its nodes in the Timeline's order"
+  attr :nodes, :map, required: true, doc: "its nodes by id"
+  attr :myself, :any, required: true
+
+  # What publishing makes public, exactly as the chain is now, with Publish and Cancel.
+  defp publish_preview(assigns) do
+    assigns = assign(assigns, :used, Enum.filter(assigns.ordered, & &1.referenced_chain))
+
+    ~H"""
+    <section
+      id="chain-publish-preview"
+      class="chain-preview"
+      aria-labelledby="chain-publish-preview-title"
+    >
+      <h3 id="chain-publish-preview-title">Preview</h3>
+      <p class="chain-preview__lead">
+        Publishing shows all of this to anyone, and its sources join the Lake.
+      </p>
+      <dl class="chain-preview__list">
+        <div>
+          <dt>Claim</dt>
+          <dd id="chain-preview-claim">{@chain.claim}</dd>
+        </div>
+        <div>
+          <dt>Title</dt>
+          <dd>{@chain.title}</dd>
+        </div>
+        <div :if={@chain.description}>
+          <dt>Description</dt>
+          <dd>{@chain.description}</dd>
+        </div>
+        <div>
+          <dt>Items</dt>
+          <dd>
+            <span :if={@ordered == []}>None yet</span>
+            <ol :if={@ordered != []} class="chain-preview__items">
+              <li :for={node <- @ordered} id={"chain-preview-node-#{node.id}"}>
+                <span class="chain-preview__item">{ChainParts.label(node)}</span>
+                <span :if={node.comment} class="chain-preview__comment">{node.comment}</span>
+                <ul :if={node.citations != []} class="chain-preview__sources">
+                  <li :for={citation <- node.citations}>
+                    {citation.source.title}
+                    <span class="chain-preview__publisher">
+                      {ChainParts.publisher(citation.source)}
+                    </span>
+                  </li>
+                </ul>
+              </li>
+            </ol>
+          </dd>
+        </div>
+        <div :if={@chain.links != []}>
+          <dt>Links</dt>
+          <dd>
+            <ul class="chain-preview__items">
+              <li :for={link <- @chain.links} id={"chain-preview-link-#{link.id}"}>
+                {ChainParts.label(Map.fetch!(@nodes, link.from_node_id))}
+                <span class="chain-preview__relation">{ChainParts.leaving(link.relation)}</span>
+                {ChainParts.label(Map.fetch!(@nodes, link.to_node_id))}
+              </li>
+            </ul>
+          </dd>
+        </div>
+        <div :if={@used != []}>
+          <dt>Chains</dt>
+          <dd>
+            <ul class="chain-preview__items">
+              <li :for={node <- @used} id={"chain-preview-chain-#{node.id}"}>
+                {node.referenced_chain.title}
+              </li>
+            </ul>
+          </dd>
+        </div>
+        <div>
+          <dt>History</dt>
+          <dd>Each earlier revision, with anything since removed.</dd>
+        </div>
+        <div id="chain-preview-private">
+          <dt>Private</dt>
+          <dd>Your keeps and their reasons stay private.</dd>
+        </div>
+      </dl>
+      <fieldset class="chain-form__actions">
+        <Primitives.button
+          id="chain-publish-confirm"
+          type="button"
+          phx-click="publish"
+          phx-target={@myself}
+          phx-disable-with="Publishing…"
+        >
+          Publish
+        </Primitives.button>
+        <Primitives.button
+          id="chain-publish-cancel"
+          type="button"
+          variant="secondary"
+          arrow={false}
+          phx-click="cancel_publish"
+          phx-target={@myself}
+        >
+          Cancel
+        </Primitives.button>
+      </fieldset>
+    </section>
     """
   end
 

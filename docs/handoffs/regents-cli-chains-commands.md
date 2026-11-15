@@ -139,3 +139,36 @@ in `cli/commands.json`. The OpenAPI documents move to 20.2.0, additions only.
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Keeps
+
+A fifth note, for the commit that adds this section. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: <the full commit that adds the Keeps section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
+Added: lake bring, lake changes, keeps keep, keeps keep-and-place, keeps place, keeps mine
+Changed: lake list, lake feed, sources find, sources get <source> - a link only kept, or cited only on a private chain, is answered to its owner's agents alone
+Removed: none
+For callers: nothing; no answer changes shape
+Docs: cli/COMMANDS.md#keeps-keep
+```
+
+The commands are described in `cli/COMMANDS.md`, "lake bring" through "keeps mine", and
+listed in `cli/commands.json`. The OpenAPI documents move to 20.3.0, additions only.
+
+- `lake changes` and `keeps mine` are signed `POST` reads for a paired agent with body flags
+  and `pagination`, as `chains my-attachments` is; `keeps mine --state` is a string flag with
+  `enum`.
+- `lake bring` is a signed `POST` with stdin and no `operation_id`: bringing a link twice
+  answers `duplicate`, so a retry is safe. Its `next_steps` runs `sources get <source>` with
+  `source.id`.
+- `keeps keep`, `keeps keep-and-place <chain>` and `keeps place <keep>` are signed `POST`
+  changes with stdin and an `operation_id`, as `chains add-evidence` is. `keeps keep` is the
+  first command whose stdin may leave out a uuid field (`chain`) to mean none.
+- Refusals to try: 409 `keep_removed` (keep an item for a chain after the person removed it
+  there on `/yours`), 422 `keep_loose` (`keeps place` on a keep with no chain), and 409
+  `keep_placed` (`keeps place` twice with new `operation_id`s).
+
+`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

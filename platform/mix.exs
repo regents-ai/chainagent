@@ -231,7 +231,10 @@ defmodule Chainagent.MixProject do
         # The agents' chain actions add ten: nine generic actions on the Research resources
         # (Chain and Attachment each run both AgentRead and AgentChange) and the chains API, a
         # signed-agent controller.
-        "xref graph --label compile-connected --fail-above 65",
+        # Keeps add seven: the Research domain's two new resources (Keep and LakeChange), Keep's
+        # two generic actions (AgentChange and AgentRead), LakeChange's one (AgentRead), and
+        # Source's two Bring actions (Bring for people, AgentBring for agents).
+        "xref graph --label compile-connected --fail-above 72",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

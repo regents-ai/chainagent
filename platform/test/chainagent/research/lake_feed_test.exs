@@ -101,10 +101,9 @@ defmodule Chainagent.Research.LakeFeedTest do
       refute inspect(feed) =~ private.id
     end
 
-    # The secret link is in the Lake, but no public chain counts it.
+    # The secret link is cited on a private chain alone, so it is not in the Lake.
     assert {:ok, %{items: lake}} = Research.read_lake(%{})
-    secret_item = Enum.find(lake, &(&1.url == "https://harbour.example.com/secret"))
-    assert secret_item.public_chain_count == 0
+    assert Enum.map(lake, & &1.url) |> Enum.sort() == [strike.url, ships.url] |> Enum.sort()
 
     # A week holds the day; the slice before holds none of it.
     assert {:ok, %{items: [_, _]}} = Research.read_feed(%{slice: :week})

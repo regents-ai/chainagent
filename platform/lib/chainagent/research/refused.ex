@@ -16,7 +16,12 @@ defmodule Chainagent.Research.Refused do
   - `private_reference`: publishing needs every referenced chain to be public;
   - `same_chain`: a chain is attached to itself;
   - `not_public`: an attachment needs both chains public;
-  - `empty_chain`: an attached chain needs at least one node.
+  - `empty_chain`: an attached chain needs at least one node;
+  - `not_chain_owner`: a keep's chain is one of its owner's own;
+  - `keep_removed`: the person removed that keep, so it is not kept again or
+    placed;
+  - `keep_loose`: a keep for no chain is not placed;
+  - `keep_placed`: a placed keep is not placed again.
   """
   use Splode.Error, fields: [:code, :ids], class: :invalid
 

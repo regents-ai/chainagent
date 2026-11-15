@@ -199,7 +199,7 @@ after the migration (`20261114200508_source_reads`), from a console on the site:
 ```elixir
 Chainagent.Research.Source
 |> Ash.Query.filter(fetch_state == :link_supplied)
-|> Ash.read!()
+|> Ash.read!(actor: %Chainagent.Actors.System{})
 |> AshOban.run_triggers(:retrieve)
 ```
 
@@ -207,6 +207,14 @@ A source already queued is not queued twice, and the jobs read at most 10 pages 
 site a minute.
 
 ## Lake
+
+An item is in the public Lake only while a Stream, a person or an agent brought it
+(Bring, on the Lake page or `lake_bring`, which says it publishes the link), or a
+public chain cites it: one rule, `in_lake` in
+`platform/lib/chainagent/research/source.ex`, enforced by that resource's read policy,
+so the Lake, the Feed, Explore's link lookup, a source's page and every agent read
+answer the same. A link only private chains cite, or only a keep holds, is listed,
+counted and answered to nobody but its owner and their agents.
 
 Everything a Stream brings is saved once, as a source, in the Lake. A Stream is a
 feed a site admin adds, pauses or removes on `/admin/streams`. Each active Stream is
@@ -246,6 +254,35 @@ counted. A new label shows on an open Lake, Feed or source page without a reload
 | Anyone reads the Lake and the Feed over the API and hosted MCP, with the label on every source; a bad slice, time, label, Stream, page size or cursor is refused by name | `platform/test/chainagent_web/chains_api_test.exs` |
 | A visitor reads the Lake by day, Stream and label, sees each label's word and icon, and opens an item's page with its label and Stream; on the Feed the most placed item comes first, a private chain never shows, and a chain that placed it opens, at both widths | `platform/test/browser/lake.spec.ts`; the Lake, the Feed, the Streams page and a labelled source page, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
 | The site's admin sees each Stream's state, last collect, items and last failure, and adds, pauses, resumes and removes one; a visitor gets the not-found page | `platform/test/browser/streams.spec.ts` |
+| A link only a private chain or a keep holds is on no Lake, Feed, lookup or source page, in no API read, no other person's agent's read and no change stream, but its owner's; a streamed, brought or publicly cited link is there for everyone; publishing the chain that cites a link brings it in and unpublishing takes it out | `platform/test/chainagent_web/lake_rule_test.exs` |
+| A signed-in person brings a link, a private one among them, and it is listed once; a visitor is offered no Bring | `platform/test/chainagent_web/lake_pages_test.exs`; `platform/test/browser/lake.spec.ts` |
+
+## Keeps
+
+A person's agent keeps Lake items for their chains, or loose, each with a one-line
+private reason (`platform/lib/chainagent/research/keep.ex`), once for each person,
+item and chain. It places a keep through the chain's own node and citation actions,
+dated by the item's published day, at the chain's revision, or keeps and places in
+one change under one operation id. Yours (`/yours`, the Feed's first view when signed
+in) shows a slice's counts (arrived, kept, placed, loose), the keeps by Jev's label and
+when each paired agent last synced; Approve, Move and Remove steer a keep with one
+press, each with Undo while the page is open. A removed keep stays on record, so the
+agent never keeps that item for that chain again; the person takes it back with
+Approve. The reason is the owner's alone: never shown to anyone else, copied into a
+node, counted, sent to Jev or logged (the attribute is sensitive). The change stream
+(`lake_changes`, `platform/lib/chainagent/research/lake_change.ex`) answers new Lake
+items, new labels and the person's steering in commit order, resumed from a cursor.
+
+| What | Check |
+| --- | --- |
+| An agent keeps an item for its person's chain or loose and places it through the chain's own add; keep and place is one change, a retry changes nothing more; a stale revision keeps nothing; a loose keep is not placed | `platform/test/chainagent/research/keeps_test.exs` |
+| Approve, Move and Remove and their opposites; a removed keep is never kept again by the agent; only the person steers; a keep moves only to its owner's chain; another person and their agent read, place and keep nothing | same |
+| A reason carrying a marker reaches no other person's page, no API or hosted tool read by anyone else, no node and no public figure; Jev is never sent it; no log line at production's level carries it; an inspected keep hides it | `platform/test/chainagent_web/keep_privacy_test.exs` |
+| The change stream answers arrivals, late labels and steering in commit order, a page at a time, resumed exactly from its cursor; steering reaches the person's own agents alone; each read marks the agent's last sync; a page holds at most 50 | `platform/test/chainagent/research/lake_changes_test.exs` |
+| An agent brings, sweeps, keeps, places and lists keeps over the API and hosted MCP, with keep_removed, keep_loose, keep_placed, keep_not_found and invalid_state refused by name, and another person's agent refused | `platform/test/chainagent_web/chains_api_test.exs` |
+| Yours shows the counts, the keeps by label with where each is, steering with Undo, a keep made while it is open, last synced, the way to pair and sign-in for a visitor | `platform/test/chainagent_web/yours_page_test.exs` |
+| A person reads Yours at both widths and approves, moves to Loose and removes a keep, undoing each; a visitor is asked to sign in and the Feed opens on Everyone's | `platform/test/browser/yours.spec.ts` |
+| A private chain's page and editor say it is private and readable by the people who run the site; Publish first previews what becomes public, keeps staying private, with Cancel | `platform/test/browser/chains.spec.ts` |
 
 ## Agents
 

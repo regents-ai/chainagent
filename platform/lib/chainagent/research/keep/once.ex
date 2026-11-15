@@ -1,0 +1,53 @@
+defmodule Chainagent.Research.Keep.Once do
+  @moduledoc """
+  A person keeps an item once for each chain, and once loose
+  (`Chainagent.Research.Keep` `:keep`). Keeping it again answers the keep already
+  there, with `research_existing: true` in its metadata, and writes nothing; one
+  the person removed is refused (`Chainagent.Research.Refused` `keep_removed`),
+  so their agent never keeps it for that chain again.
+  """
+
+  use Ash.Resource.Change
+
+  require Ash.Query
+
+  alias Chainagent.Research.Refused
+
+  @impl true
+  def change(changeset, _opts, context) do
+    Ash.Changeset.before_action(changeset, fn changeset ->
+      case Ash.read_one(same(changeset), scope: context) do
+        {:ok, nil} ->
+          changeset
+
+        {:ok, %{state: :removed} = removed} ->
+          Ash.Changeset.add_error(
+            changeset,
+            Refused.exception(code: :keep_removed, ids: [removed.id])
+          )
+
+        {:ok, existing} ->
+          changeset
+          |> Ash.Changeset.put_context(:research_existing, true)
+          |> Ash.Changeset.set_result(
+            {:ok, Ash.Resource.put_metadata(existing, :research_existing, true)}
+          )
+
+        {:error, error} ->
+          Ash.Changeset.add_error(changeset, error)
+      end
+    end)
+  end
+
+  # The owner's keep of the same item for the same chain, or loose.
+  defp same(changeset) do
+    owner = Ash.Changeset.get_attribute(changeset, :owner_id)
+    source = Ash.Changeset.get_attribute(changeset, :source_id)
+    query = Ash.Query.filter(changeset.resource, owner_id == ^owner and source_id == ^source)
+
+    case Ash.Changeset.get_attribute(changeset, :chain_id) do
+      nil -> Ash.Query.filter(query, is_nil(chain_id))
+      chain -> Ash.Query.filter(query, chain_id == ^chain)
+    end
+  end
+end

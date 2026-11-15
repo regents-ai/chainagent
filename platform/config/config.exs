@@ -148,6 +148,8 @@ config :regent_agents,
       "Search the chat rooms.",
       "List, start, edit, publish and unpublish your person's chains, and add, change or remove their evidence, points, references, sources and links.",
       "Ask for a source that couldn't be read to be read again, also with the sources_retry tool.",
+      "Sweep what changed in the Lake and on your person's keeps, keep Lake items for your person's chains with a private reason, place them, and list them, also with the lake_changes, keeps_keep, keeps_keep_and_place, keeps_place and keeps_mine tools.",
+      "Bring a link into the Lake, where anyone can read it, also with the lake_bring tool.",
       "Read your person's latest activity.",
       "Read your person's Points.",
       "Pin your person's notes, each pin paid with 1 USDC from your own wallet."

@@ -185,7 +185,7 @@ defmodule ChainagentWeb.Components.Shell do
           <ul>
             <li :for={section <- RouteCatalog.sections()}>
               <.link
-                patch={section.path}
+                patch={RouteCatalog.section_path(section, signed_in?(@account_control))}
                 class="shell-rail__section"
                 aria-label={section.label}
                 aria-current={@route_spec.section == section.id && "page"}
@@ -264,7 +264,7 @@ defmodule ChainagentWeb.Components.Shell do
           aria-label={"#{section_label(@route_spec.section)} views"}
         >
           <.link
-            :for={tab <- @route_spec.tabs}
+            :for={tab <- RouteCatalog.tabs(@route_spec, signed_in?(@account_control))}
             patch={tab.path}
             aria-current={@route_spec.route_id == tab.route_id && "page"}
           >
@@ -440,6 +440,8 @@ defmodule ChainagentWeb.Components.Shell do
 
   defp section_label(section),
     do: Enum.find_value(RouteCatalog.sections(), "Page", &(&1.id == section && &1.label))
+
+  defp signed_in?(account_control), do: account_control.kind in [:signed_in, :preview]
 
   defp initials(label),
     do: label |> String.trim_leading("0x") |> String.slice(0, 2) |> String.upcase()

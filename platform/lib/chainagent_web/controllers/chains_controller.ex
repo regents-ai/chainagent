@@ -5,13 +5,16 @@ defmodule ChainagentWeb.ChainsController do
   read to be read again (`{"source"}`, 200); an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
   them as its person can on the chain's page, and attaches its person's public
-  chains to other public chains. Anyone reads the chains attached to a public
-  chain, and the chains it is attached to.
+  chains to other public chains, keeps Lake items for its person's chains, places
+  them, lists its person's keeps, sweeps the change stream and brings links into
+  the Lake. Anyone reads the chains attached to a public chain, and the chains it
+  is attached to.
 
   Each answer is the generic action's own (`Chainagent.Research.AgentRead`,
   `Chainagent.Research.AgentChange`), so HTTP, the hosted MCP tools and the
   browser tools answer alike. A change answers
-  `{"outcome", "chain_id", "revision", "id"}`: 201 when an add was made, 200 for
+  `{"outcome", "chain_id", "revision", "id"}` (a keep also `node_id`, and a
+  brought link `{"outcome", "source"}`): 201 when an add was made, 200 for
   any other change and for a `duplicate`, the answer an earlier call with the same
   `operation_id` (or the same citation, link or attachment) already had. Every refusal answers
   `{"error": {"code", "message", "hint"}}`, with `revision` on a
@@ -114,6 +117,21 @@ defmodule ChainagentWeb.ChainsController do
     "source_not_found" =>
       {404, "There is no source with that id.",
        "Look a link up with GET /api/v1/sources?url=…, or read a chain's sources with GET /api/v1/chains/{chain}."},
+    "keep_not_found" =>
+      {404, "Your person has no keep with that id.",
+       "List your person's keeps with POST /api/v1/keeps/mine."},
+    "keep_removed" =>
+      {409, "Your person removed this item from that chain; nothing changed.",
+       "Never keep it for that chain again: POST /api/v1/keeps/mine with state removed lists what your person removed."},
+    "keep_loose" =>
+      {422, "A loose keep has no chain to be placed on.",
+       "Keep the item for one of your person's chains with POST /api/v1/chains/{chain}/keeps, which places it there."},
+    "keep_placed" =>
+      {409, "That keep is already placed; nothing changed.",
+       "List your person's keeps with POST /api/v1/keeps/mine: node_id names the node it is on."},
+    "invalid_state" =>
+      {422, "state must be kept, approved or removed.",
+       "Send one of those, or none for every keep."},
     "source_not_unavailable" =>
       {409, "Only a source that couldn’t be read is read again; nothing changed.",
        "Read it with GET /api/v1/sources/{source}: fetch_state says whether the site has read its page yet."},
@@ -135,7 +153,8 @@ defmodule ChainagentWeb.ChainsController do
     slice: "invalid_slice",
     at: "invalid_at",
     label: "invalid_label",
-    stream: "invalid_stream"
+    stream: "invalid_stream",
+    state: "invalid_state"
   }
 
   # A change's path fields: an id that is not one is not found.
@@ -145,7 +164,8 @@ defmodule ChainagentWeb.ChainsController do
     citation: "citation_not_found",
     link: "link_not_found",
     attachment: "attachment_not_found",
-    source: "source_not_found"
+    source: "source_not_found",
+    keep: "keep_not_found"
   }
 
   @doc """
@@ -209,6 +229,13 @@ defmodule ChainagentWeb.ChainsController do
   def lake(conn, _params), do: read(conn, &Research.read_lake/2, conn.query_params)
   def lake_feed(conn, _params), do: read(conn, &Research.read_feed/2, conn.query_params)
   def retry_source(conn, _params), do: change(conn, &Research.agent_retry_source/2, :ok)
+  def bring(conn, _params), do: change(conn, &Research.agent_bring_link/2, :created)
+  def changes(conn, _params), do: read(conn, &Research.lake_changes/2, conn.body_params)
+
+  def my_keeps(conn, _params), do: read(conn, &Research.my_keeps/2, conn.body_params)
+  def keep(conn, _params), do: change(conn, &Research.agent_keep/2, :created)
+  def keep_and_place(conn, _params), do: change(conn, &Research.agent_keep_and_place/2, :created)
+  def place_keep(conn, _params), do: change(conn, &Research.agent_place_keep/2, :created)
 
   def mine(conn, _params), do: read(conn, &Research.my_chains/2, conn.body_params)
   def show(conn, _params), do: read(conn, &Research.read_chain/2, %{})

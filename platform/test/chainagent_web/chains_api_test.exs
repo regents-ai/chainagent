@@ -23,7 +23,12 @@ defmodule ChainagentWeb.ChainsApiTest do
   # - anyone reads a source with whether the site could read its page, and a
   #   paired agent asks for one it couldn't to be read again, through either door;
   # - anyone reads the Lake and the Feed by slice, through either door, every source
-  #   answering Jev's label, and input they cannot take is refused with its code.
+  #   answering Jev's label, and input they cannot take is refused with its code;
+  # - a paired agent brings a link to the Lake, sweeps the change stream, keeps an
+  #   item for its person's chain or loose, places it, and lists its person's keeps,
+  #   through either door: a retry answers the first change, what its person removed
+  #   is refused, as are a loose or placed keep placed, and another person's agent
+  #   reads, keeps and places nothing of this person's.
   # The sign-in service is stubbed: it vouches for the wallet a request names when
   # the request carries the fixture proof. Each test calls from its own address.
   use ExUnit.Case, async: false
@@ -761,7 +766,9 @@ defmodule ChainagentWeb.ChainsApiTest do
     {:ok, _private} =
       Research.unpublish_chain(
         Research.get_chain!(target.id, actor: owner),
-        %{expected_revision: revision(target.id)}, actor: owner)
+        %{expected_revision: revision(target.id)},
+        actor: owner
+      )
 
     assert {json(public(from, "/api/v1/chains/#{target.id}/attachments"))["error"]["code"]} ==
              {"chain_not_found"}
@@ -886,7 +893,9 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{
              "slice" => %{"size" => "week"},
-             "items" => [%{"item" => %{"id" => ^id}, "placements" => 1, "chains" => [%{"id" => ^chain_id}]}]
+             "items" => [
+               %{"item" => %{"id" => ^id}, "placements" => 1, "chains" => [%{"id" => ^chain_id}]}
+             ]
            } = json(public(from, "/api/v1/lake/feed?slice=week"))
 
     # The hosted tools answer the same.
@@ -919,6 +928,165 @@ defmodule ChainagentWeb.ChainsApiTest do
              mcp(from, agent, "lake_list", %{slice: "week"})
 
     assert %{"code" => "invalid_slice"} = Jason.decode!(text)["error"]
+  end
+
+  test "a paired agent brings, sweeps, keeps, places and lists its person's keeps, through either door",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    chain = chain!(owner)
+    url = "https://news.example.com/" <> Ecto.UUID.generate()
+
+    # Bring publishes the link; bringing it again changes nothing.
+    brought =
+      signed(from, agent, :post, "/api/v1/lake/bring", %{url: url, title: "Strike report"})
+
+    assert brought.status == 201
+    assert %{"outcome" => "accepted", "source" => %{"id" => item, "url" => ^url}} = json(brought)
+
+    assert %{"content" => [%{"text" => text}]} = mcp(from, agent, "lake_bring", %{url: url})
+    assert %{"outcome" => "duplicate", "source" => %{"id" => ^item}} = Jason.decode!(text)
+
+    # The change stream names it, and the next read resumes after it.
+    %{"entries" => entries, "pagination" => %{"next_cursor" => cursor}} =
+      read!(from, agent, :post, "/api/v1/lake/changes", %{})
+
+    assert %{"kind" => "arrived", "item" => %{"id" => ^item}} = List.last(entries)
+
+    assert %{"entries" => [], "pagination" => %{"next_cursor" => ^cursor, "has_more" => false}} =
+             read!(from, agent, :post, "/api/v1/lake/changes", %{after: cursor})
+
+    # Kept for the chain, then placed: a retry answers the first.
+    keep = %{
+      source: item,
+      chain: chain.id,
+      reason: "Bears on the claim",
+      operation_id: Ecto.UUID.generate()
+    }
+
+    assert %{"outcome" => "accepted", "id" => keep_id, "node_id" => nil} =
+             send!(from, agent, :post, "/api/v1/keeps", keep)
+
+    place = %{expected_revision: 0, operation_id: Ecto.UUID.generate()}
+    placed = send!(from, agent, :post, "/api/v1/keeps/#{keep_id}/place", place)
+
+    assert %{"outcome" => "accepted", "id" => ^keep_id, "revision" => 1, "node_id" => node} =
+             placed
+
+    assert node
+
+    assert send!(from, agent, :post, "/api/v1/keeps/#{keep_id}/place", place) == %{
+             placed
+             | "outcome" => "duplicate"
+           }
+
+    assert refused(
+             signed(from, agent, :post, "/api/v1/keeps/#{keep_id}/place", %{
+               place
+               | operation_id: Ecto.UUID.generate()
+             })
+           ) == {409, "keep_placed"}
+
+    # Kept and placed at once, through the hosted tools; a loose keep has nothing to be placed on.
+    other =
+      Research.collect_source!(
+        %{url: "https://news.example.com/" <> Ecto.UUID.generate(), title: "Ships queue"},
+        actor: %Chainagent.Actors.System{}
+      )
+
+    assert %{"content" => [%{"text" => text}]} =
+             mcp(from, agent, "keeps_keep_and_place", %{
+               source: other.id,
+               chain: chain.id,
+               reason: "Bears on the claim",
+               expected_revision: 1,
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"outcome" => "accepted", "revision" => 2, "node_id" => _} = Jason.decode!(text)
+
+    assert %{"content" => [%{"text" => text}]} =
+             mcp(from, agent, "keeps_keep", %{
+               source: other.id,
+               reason: "Worth a look",
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"outcome" => "accepted", "id" => loose, "chain_id" => nil} = Jason.decode!(text)
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             mcp(from, agent, "keeps_place", %{
+               keep: loose,
+               expected_revision: 2,
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"code" => "keep_loose"} = Jason.decode!(text)["error"]
+
+    # Its person's keeps, newest first, of one state when asked.
+    assert %{
+             "keeps" => [%{"id" => ^loose, "item" => %{"id" => other_id}}, _, %{"id" => ^keep_id}]
+           } =
+             read!(from, agent, :post, "/api/v1/keeps/mine", %{})
+
+    assert other_id == other.id
+
+    assert %{"content" => [%{"text" => text}]} =
+             mcp(from, agent, "keeps_mine", %{state: "kept", limit: 1})
+
+    assert %{"keeps" => [%{"id" => ^loose}], "pagination" => %{"has_more" => true}} =
+             Jason.decode!(text)
+
+    assert refused(signed(from, agent, :post, "/api/v1/keeps/mine", %{state: "gone"})) ==
+             {422, "invalid_state"}
+
+    # What its person removed is never kept for that chain again.
+    {:ok, _} = Research.remove_keep(Research.get_keep!(keep_id, actor: owner), actor: owner)
+
+    assert refused(
+             signed(from, agent, :post, "/api/v1/keeps", %{
+               keep
+               | operation_id: Ecto.UUID.generate()
+             })
+           ) == {409, "keep_removed"}
+
+    # The stream tells it, after the item kept and placed through the hosted tools.
+    %{"entries" => entries} = read!(from, agent, :post, "/api/v1/lake/changes", %{after: cursor})
+
+    assert Enum.map(entries, &{&1["kind"], &1["item"]["id"]}) ==
+             [{"arrived", other.id}, {"steered", item}]
+
+    assert %{"keep" => %{"id" => ^keep_id, "state" => "removed", "node_id" => nil}} =
+             List.last(entries)
+
+    # Another person's agent reads, keeps and places nothing of this person's.
+    assert %{"keeps" => []} = read!(from, stranger, :post, "/api/v1/keeps/mine", %{})
+
+    assert refused(
+             signed(from, stranger, :post, "/api/v1/keeps/#{loose}/place", %{
+               expected_revision: 2,
+               operation_id: Ecto.UUID.generate()
+             })
+           ) == {404, "keep_not_found"}
+
+    assert refused(
+             signed(from, stranger, :post, "/api/v1/keeps", %{
+               keep
+               | operation_id: Ecto.UUID.generate()
+             })
+           ) == {404, "chain_not_found"}
+
+    assert refused(
+             signed(from, stranger, :post, "/api/v1/chains/#{chain.id}/keeps", %{
+               source: item,
+               reason: "Bears on the claim",
+               expected_revision: 2,
+               operation_id: Ecto.UUID.generate()
+             })
+           ) == {404, "chain_not_found"}
+
+    refute Enum.any?(
+             read!(from, stranger, :post, "/api/v1/lake/changes", %{})["entries"],
+             &(&1["kind"] == "steered")
+           )
   end
 
   defp evidence_input(title, revision) do
@@ -978,6 +1146,8 @@ defmodule ChainagentWeb.ChainsApiTest do
     |> json()
     |> Map.fetch!("result")
   end
+
+  defp refused(conn), do: {conn.status, json(conn)["error"]["code"]}
 
   defp json(conn), do: Jason.decode!(conn.resp_body)
 end

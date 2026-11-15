@@ -14,7 +14,9 @@ defmodule Chainagent.Agents do
       define :record_backing, action: :record_backing, args: [:human_id, :agent_count]
       define :use_post_before_pairing, action: :use_post_before_pairing
       define :get_agent, action: :read, get_by: [:id]
+      define :list_agents_with_wallets, action: :with_wallets, args: [:wallets]
       define :edit_agent_profile, action: :edit_profile
+      define :sync_agent, action: :sync
     end
 
     resource Chainagent.Agents.Operation do

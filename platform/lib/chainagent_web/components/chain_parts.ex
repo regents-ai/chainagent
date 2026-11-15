@@ -185,6 +185,20 @@ defmodule ChainagentWeb.Components.ChainParts do
     """
   end
 
+  attr :id, :string, required: true
+
+  @doc "The line a private chain shows its owner on its page and in its editor: where it is kept, and who may read it."
+  def private_notice(assigns) do
+    ~H"""
+    <p id={@id} class="chain-private">
+      <Icons.icon name="lock" />
+      <span>
+        Private to your account. Stored on Chainagent, and readable by the people who run it. Keep secrets with your agent.
+      </span>
+    </p>
+    """
+  end
+
   attr :value, :integer, required: true
   attr :one, :string, required: true
   attr :many, :string, required: true
@@ -426,9 +440,19 @@ defmodule ChainagentWeb.Components.ChainParts do
   def publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
   def publisher(%{publisher: publisher}), do: publisher
 
+  @doc "Where a Lake item came from: the Stream that brought it, or a saved link."
+  def origin(%{stream: %{name: name}}), do: name
+  def origin(_item), do: "Saved link"
+
+  @doc "The icon beside `origin/1`."
+  def origin_icon(%{stream: %{}}), do: "rss"
+  def origin_icon(_item), do: "link"
+
   @doc """
   A revision's chain as the Timeline and the Graph draw it, `%{planes, nodes, links,
-  spine}`, with each citation's source taken from `sources`. The nodes come on their
+  spine}`, with each citation's source taken from `sources`, the ones the reader may
+  read: a citation of a source since gone from the Lake, and not the reader's own,
+  is left out (`Chainagent.Research.Source` `in_lake`). The nodes come on their
   dated planes the way `Chainagent.Research.Graph.planes/1` orders them, by the order
   the revision lists them in, which is the order the site learned of them; the spine
   is `Chainagent.Research.Graph.spine/2`'s in that order. A chain node in it names
@@ -448,12 +472,9 @@ defmodule ChainagentWeb.Components.ChainParts do
           event_on: node["event_on"] && Date.from_iso8601!(node["event_on"]),
           referenced_chain_id: node["referenced_chain_id"],
           citations:
-            for citation <- Map.get(cited, node["id"], []) do
-              %{
-                id: citation["id"],
-                first_hand: citation["first_hand"],
-                source: Map.fetch!(sources, citation["source_id"])
-              }
+            for citation <- Map.get(cited, node["id"], []),
+                {:ok, source} <- [Map.fetch(sources, citation["source_id"])] do
+              %{id: citation["id"], first_hand: citation["first_hand"], source: source}
             end
         }
       end)

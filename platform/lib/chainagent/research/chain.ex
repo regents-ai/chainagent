@@ -283,6 +283,7 @@ defmodule Chainagent.Research.Chain do
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change PublishRules
       change RecordRevision
+      change {Chainagent.Research.LakeChange.Enter, from: :chain}
     end
 
     update :unpublish do

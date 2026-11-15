@@ -101,6 +101,7 @@ defmodule Chainagent.Research.Citation do
       change {ReturnExisting, fields: [:node_id, :source_id]}
       change TakeTurn
       change RecordRevision
+      change {Chainagent.Research.LakeChange.Enter, from: :citation}
     end
 
     # One of a new evidence node's sources, written with the node and recorded in
@@ -115,6 +116,7 @@ defmodule Chainagent.Research.Citation do
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
       change FindSource
+      change {Chainagent.Research.LakeChange.Enter, from: :citation}
     end
 
     destroy :remove do
