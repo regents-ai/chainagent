@@ -11542,3 +11542,40 @@ Tests only; no code changed.
   the canvas views added to `keep_privacy_test.exs`; the home page tests read the
   canvas. The walk's fixtures attach two of the person's public chains to "Bread
   prices".
+
+## 2026-11-14 — The canvas in the c2 design: room, colours, lanes, the Lake beneath
+
+- Room: the canvas takes the content width and `clamp(26rem, 78dvh, 64rem)`; Expand
+  (`?full=1`, kept by `ShellLive` and passed to the chain, Feed and Yours views) fills
+  the window, Close or Escape returns. Controls float at the foot; the Layers panel
+  floats at the right when the canvas is 64rem or wider, else opens from its button,
+  and is a bottom sheet under 48rem. Fit and the first view fit `data-bounds` inside
+  the room the controls, the panel and the date column leave, with a 24px margin.
+- Colour: eight chain colours as `--chain-N-tint/-text/-line` in
+  `platform/assets/css/tokens/root.css`, light and dark, by place in Layers
+  (`ChainagentWeb.Canvas.tone/1`); text at least 6.1:1 on its tint, lines at least
+  3.6:1 on tint and ground. Stance keeps its line and mark; the chain itself stays ink.
+- Lines: one spine per lane; links between neighbours ride it, others take gutter
+  slots beside the column with an arrowhead for led to; each word on a backing, hidden
+  far; an attached chain joins the claim in its own colour. Lanes keep their place
+  whether on or off, so a toggle fades and slides only that lane (200ms, transform and
+  opacity, none under reduced motion).
+- Cards are 216 by 56: mark and title on one line, kind, reason, source and time under
+  it. Dates keep their own column at the left (4rem on a narrow canvas, the year
+  wrapping). Layers has All and None and a count in a sticky top row.
+- Lake beneath: `Source` read `:lake_days` (`Research.list_lake_days/3`), Lake items of
+  a span of days, as the reader, keyset paged, at most 300, the page saying when cut
+  short; a "Lake" layer on the chain page, last and off at first; on the Feed and Yours
+  the items no shown chain placed are dots. Each dot links to its item, named by its
+  title, with a small card on hover and focus. Fit counts only the dots within the
+  lanes on. No stored data changed.
+- The Feed and Yours start with their first three chains on when the address names
+  none.
+- Fixed: the clipped Undated label; one-finger pan and two-finger zoom at 375 without
+  scrolling the page.
+- Tests: `platform/test/chainagent_web/canvas_pages_test.exs` (expanded and layers
+  from the address, a Lake dot never from a private-only item, the Feed's first
+  chains), `platform/assets/test/canvas_view.test.ts` (fit within the room),
+  `platform/test/browser/canvas.spec.ts` (fit clear of controls, words not
+  overlapping, colours, Layers sheet and None/All, Lake dots, full window, the Feed);
+  walk fixtures add twelve Lake items.

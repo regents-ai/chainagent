@@ -544,6 +544,28 @@ for %{label: label} = item <- lake_items, label do
   })
 end
 
+# The Lake beneath the friend's "Bread prices" (canvas.spec.ts): items the wire
+# brought on that chain's own dates, which its canvas shows as dots once its Lake
+# layer is on. Each is seeded as already read on its own day, so the walk reads no
+# page for them and today's Lake and Feed are as they were.
+for n <- 1..12 do
+  day = Date.add(~D[2026-08-01], n * 4)
+  at = DateTime.new!(day, ~T[09:00:00], "Etc/UTC")
+
+  Ash.Seed.seed!(Chainagent.Research.Source, %{
+    url: "https://news.example.com/walk-lake-bread-#{n}",
+    title: "Grain market note #{n}",
+    publisher: "Harbour Wire",
+    published_on: day,
+    published_at: at,
+    stream_id: wire.id,
+    brought_at: at,
+    fetch_state: :retrieved,
+    read_at: at,
+    inserted_at: at
+  })
+end
+
 [strike_item, ships_item | _] = lake_items
 cite = fn item -> %{url: item.url, title: item.title} end
 

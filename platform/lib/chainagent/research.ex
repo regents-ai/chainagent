@@ -95,6 +95,7 @@ defmodule Chainagent.Research do
       define :collect_source, action: :collect
       define :take_label_question, action: :take_question
       define :list_lake, action: :lake, args: [:since, :until]
+      define :list_lake_days, action: :lake_days, args: [:from, :to]
       define :list_feed, action: :feed, args: [:since, :until]
       define :read_lake, action: :read_lake
       define :read_feed, action: :read_feed

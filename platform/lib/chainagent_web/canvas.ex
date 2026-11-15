@@ -4,204 +4,500 @@ defmodule ChainagentWeb.Canvas do
   out once on the server so the page only moves and scales the whole picture.
 
   Time runs down the page in `rows`, in the order given; a row is as tall as the
-  most cards any lane stacks in it, and a row with no card is left out. `lanes`
-  stand side by side, left to right: a lane of cards, each card in its row, or a
-  lane of marks, each mark level with the card it points at and joined to it.
-  `lines` join two cards by their relation, as an arc on the cards' right side,
-  or join a card to the top of a lane (`to_lane`), as a chain card does the
-  layer it opens to. Every position is in the picture's own units, before any
-  zoom.
+  most cards any lane stacks in it, and a row nothing stands in is left out.
+  `lanes` stand side by side, left to right, in the order of the page's Layers
+  list. Every lane keeps its place whether it is on or off, and its cards count
+  toward the rows either way, so switching one on or off never moves the rest.
+
+  Each lane on has one spine down through its cards. A link between two cards
+  next to each other in the lane rides the spine; any other link leaves the
+  card's right edge and runs down a gutter beside the lane, each in a slot of its
+  own so no two overlap, ending in an arrowhead for "led to". A lane that
+  answers the first lane's claim (`join: :claim`) runs its spine up to the claim
+  at the top; a lane opened from a card (`join: {:card, key}`) is joined to that
+  card. Each link's word sits at the first place along its path where it covers
+  no card and no other word, or is left out.
+
+  `dots` are the Lake's items on none of the lanes on: small marks in the free
+  space of their row, a row growing only when it has no room left. Every
+  position is in the picture's own units, before any zoom; `bounds` holds
+  everything on, which the first view and Fit bring into the frame.
   """
 
-  @card_w 240
-  @card_h 96
-  @stack_gap 12
-  @row_pad 20
-  @lane_gap 72
-  @mark_pitch 200
-  @mark_inset 20
-  @left 128
-  @top 64
-  @right 72
+  @card_w 216
+  @card_h 56
+  @stack_gap 8
+  @row_pad 10
+  @dot_row 56
+  @cell 24
+  @gutter 18
+  @slot 12
+  @lane_gap 40
+  @left 24
+  @top 72
+  @head_y 64
+  @head_h 72
+  @right 32
   @bottom 56
+  @word_h 18
+
+  @words %{
+    led_to: "led to",
+    supports: "supports",
+    contradicts: "contradicts",
+    related: "related",
+    opens: "opens"
+  }
+
+  @doc "The chain colour of the layer at `index` in a Layers list: 1 to 8, wrapping."
+  def tone(index), do: rem(index, 8) + 1
 
   @doc "A card's size, which every card shares."
   def card_size, do: {@card_w, @card_h}
 
   @doc """
-  Lays out `rows` (`%{key, label}`), `lanes` (each `%{key, kind: :cards, cards}`
-  with each card `%{key, row}`, or `%{key, kind: :marks, marks}` with each mark
-  `%{key, card}`) and `lines` (`%{from, to, relation}` between card keys, or
-  `%{from, to_lane}`). Lanes and cards keep every other field they came with.
+  Lays out `rows` (`%{key, label}`) and `lanes`, each `%{key, on?, cards, links}`
+  with each card `%{key, row}` and each link `%{from, to, relation}` between its
+  own cards, and optionally `join` (`:claim` with `join_word`, or `{:card, key}`
+  for a card of an earlier lane). Options: `head`, the first lane's claim
+  (`%{title, text}`) drawn at its top; `dots`, each `%{key, row}`. Lanes, cards
+  and dots keep every other field they came with.
   """
-  def layout(rows, lanes, lines) do
-    cards = for %{kind: :cards, cards: cards} <- lanes, card <- cards, do: card
-    used = MapSet.new(cards, & &1.row)
+  def layout(rows, lanes, opts \\ []) do
+    head = opts[:head]
+    dots = Enum.sort_by(opts[:dots] || [], & &1.key)
+    top = if head, do: @head_y + @head_h + 40, else: @top
+
+    used =
+      MapSet.new(for(lane <- lanes, card <- lane.cards, do: card.row) ++ Enum.map(dots, & &1.row))
+
     rows = Enum.filter(rows, &MapSet.member?(used, &1.key))
     stacks = stacks(lanes)
+    heights = Map.new(rows, &{&1.key, row_h(Map.get(stacks, &1.key, 0))})
 
-    {rows, bottom} =
-      Enum.map_reduce(rows, @top, fn row, y ->
-        high = Map.get(stacks, row.key, 1)
-        h = high * @card_h + (high - 1) * @stack_gap + 2 * @row_pad
+    # Which gutter slot each routed link takes depends only on the order of the
+    # cards down the page, which the dots never change, so the lanes are placed
+    # once, on the rows before any grows for its dots.
+    first = place(lanes, stack_rows(rows, heights, top))
+    {lanes_x, width} = lane_xs(first)
+    # The claim stands at the top of the first lane, which is always on.
+    head_box = head && Map.merge(head, %{x: @left, y: @head_y, w: @card_w, h: @head_h})
+    at_x = &(&1 |> Map.put(:x, lanes_x[&1.key]) |> shift_cards())
+
+    heights = grow(rows, heights, top, Enum.map(first, at_x), dots, width, head_box)
+    rows = stack_rows(rows, heights, top)
+    on = lanes |> place(rows) |> Enum.map(at_x) |> Enum.filter(& &1.on?)
+    cards = for lane <- on, card <- lane.cards, do: card
+    by_key = Map.new(cards, &{&1.key, &1})
+    {routes, taken} = routes(on, by_key, head_box, cards)
+    dots = place_dots(rows, on, dots, width, head_box)
+    height = rows |> Enum.map(&(&1.y + &1.h)) |> Enum.max(fn -> top end)
+
+    %{
+      width: width,
+      height: height + @bottom,
+      rows: rows,
+      head: head_box,
+      lanes:
+        Enum.map(on, fn lane ->
+          Map.merge(lane, %{
+            w: @card_w,
+            spine: spine(lane, head_box),
+            routes: Map.get(routes, lane.key, [])
+          })
+        end),
+      cards:
+        Enum.sort_by(cards, &{&1.y - &1.stack * (@card_h + @stack_gap), &1.lane_index, &1.y}),
+      dots: dots,
+      bounds: bounds(cards, head_box, dots, taken, routes)
+    }
+  end
+
+  # How many cards each row stacks at most in any one lane, on or off.
+  defp stacks(lanes) do
+    for lane <- lanes, {row, n} <- Enum.frequencies_by(lane.cards, & &1.row), reduce: %{} do
+      acc -> Map.update(acc, row, n, &max(&1, n))
+    end
+  end
+
+  defp row_h(0), do: @dot_row
+  defp row_h(n), do: n * @card_h + (n - 1) * @stack_gap + 2 * @row_pad
+
+  defp stack_rows(rows, heights, top) do
+    {rows, _bottom} =
+      Enum.map_reduce(rows, top, fn row, y ->
+        h = Map.fetch!(heights, row.key)
         {Map.merge(row, %{y: y, h: h}), y + h}
       end)
 
+    rows
+  end
+
+  # Each lane's cards on their rows, stacked in the order given, and the links
+  # that ride its spine or run down its gutter, in their slots.
+  defp place(lanes, rows) do
     row_y = Map.new(rows, &{&1.key, &1.y})
 
-    {lanes, right} =
+    lanes
+    |> Enum.with_index()
+    |> Enum.map(fn {lane, index} ->
+      {cards, _seen} =
+        Enum.map_reduce(lane.cards, %{}, fn card, seen ->
+          n = Map.get(seen, card.row, 0)
+          y = Map.fetch!(row_y, card.row) + @row_pad + n * (@card_h + @stack_gap)
+
+          {Map.merge(card, %{
+             y: y,
+             w: @card_w,
+             h: @card_h,
+             stack: n,
+             lane_index: index,
+             tone: lane.tone
+           }), Map.put(seen, card.row, n + 1)}
+        end)
+
+      Map.merge(lane, %{cards: Enum.sort_by(cards, & &1.y), index: index})
+    end)
+    |> then(fn lanes -> Enum.map(lanes, &Map.put(&1, :paths, paths(&1, lanes))) end)
+  end
+
+  # The links a lane draws: those between its own cards, and the joins from one
+  # of its cards to a lane opened from it. Each is on the spine, when its cards
+  # are neighbours, or in a gutter slot of the lane.
+  defp paths(lane, lanes) do
+    order = lane.cards |> Enum.with_index(&{&1.key, &2}) |> Map.new()
+    at = Map.new(lane.cards, &{&1.key, &1})
+
+    own =
+      for link <- Map.get(lane, :links, []),
+          at[link.from] && at[link.to] && link.from != link.to,
+          do:
+            Map.put(
+              link,
+              :kind,
+              if(abs(order[link.from] - order[link.to]) == 1, do: :spine, else: :gutter)
+            )
+
+    opened =
+      for other <- lanes,
+          match?({:card, _key}, other[:join]),
+          {:card, key} = other.join,
+          at[key],
+          other.cards != [],
+          do: %{from: key, to_lane: other.key, relation: :opens, kind: :gutter}
+
+    {gutter, spine} = Enum.split_with(own ++ opened, &(&1.kind == :gutter))
+    spine ++ slots(gutter, at, lanes)
+  end
+
+  # The gutter links of a lane in slots: the fewest such that no two links whose
+  # spans down the page overlap share one.
+  defp slots(links, at, lanes) do
+    firsts = Map.new(lanes, &{&1.key, List.first(&1.cards)})
+
+    links
+    |> Enum.map(fn link ->
+      y2 = if link[:to_lane], do: firsts[link.to_lane].y, else: at[link.to].y
+      {a, b} = Enum.min_max([at[link.from].y, y2])
+      {link, a, b}
+    end)
+    |> Enum.sort_by(fn {_link, a, b} -> {a, b} end)
+    |> Enum.map_reduce([], fn {link, a, b}, ends ->
+      slot = Enum.find_index(ends, &(&1 < a)) || length(ends)
+      ends = if slot < length(ends), do: List.replace_at(ends, slot, b), else: ends ++ [b]
+      {Map.put(link, :slot, slot), ends}
+    end)
+    |> elem(0)
+  end
+
+  # Each lane's left edge, and the picture's width: a lane is as wide as its
+  # cards and its gutter's slots.
+  defp lane_xs(lanes) do
+    {xs, right} =
       Enum.map_reduce(lanes, @left, fn lane, x ->
-        pitch = if lane.kind == :cards, do: @card_w + @lane_gap, else: @mark_pitch
-        {Map.merge(lane, %{x: x, w: pitch - 16}), x + pitch}
+        slots = lane.paths |> Enum.map(&(Map.get(&1, :slot, -1) + 1)) |> Enum.max(fn -> 0 end)
+        {{lane.key, x}, x + @card_w + @gutter + slots * @slot + @lane_gap}
       end)
 
-    lanes = Enum.map(lanes, &place_lane(&1, row_y))
-
-    placed =
-      for %{kind: :cards, cards: cards} <- lanes, card <- cards, into: %{}, do: {card.key, card}
-
-    lanes = Enum.map(lanes, &place_marks(&1, placed))
-    by_lane = Map.new(lanes, &{&1.key, &1})
-
-    %{
-      width: right - @lane_gap + @right,
-      height: bottom + @bottom,
-      rows: rows,
-      lanes: lanes,
-      cards: placed |> Map.values() |> Enum.sort_by(&{&1.order_row, &1.lane_index, &1.y}),
-      lines: lines |> Enum.flat_map(&line(&1, placed, by_lane)) |> spread_words(),
-      joins: Enum.flat_map(lanes, &joins(&1, placed))
-    }
+    {Map.new(xs), max(right - @lane_gap + @right, @left + 2 * (@card_w + @lane_gap))}
   end
 
-  # How many cards each row stacks at most in any one lane.
-  defp stacks(lanes) do
-    for %{kind: :cards, cards: cards} <- lanes,
-        {row, in_row} <- Enum.frequencies_by(cards, & &1.row),
-        reduce: %{} do
-      acc -> Map.update(acc, row, in_row, &max(&1, in_row))
-    end
+  defp shift_cards(lane),
+    do: Map.update!(lane, :cards, fn cards -> Enum.map(cards, &Map.put(&1, :x, lane.x)) end)
+
+  # ---- Lines ----
+
+  defp spine(%{cards: []}, _head), do: nil
+
+  defp spine(lane, head) do
+    x = lane.x + div(@card_w, 2)
+    last = List.last(lane.cards)
+    y1 = if lane.index == 0 and head, do: head.y + head.h, else: hd(lane.cards).y - 12
+    %{x: x, y1: y1, y2: last.y + @card_h + 12}
   end
 
-  defp place_lane(%{kind: :cards} = lane, row_y) do
-    index = lane.x
+  # Every line of every lane on, with its word placed, by lane; and the boxes
+  # the words took.
+  defp routes(lanes, by_key, head, cards) do
+    firsts = Map.new(lanes, &{&1.key, List.first(&1.cards)})
+    joined = claim_joins(lanes, head)
 
-    {cards, _seen} =
-      Enum.map_reduce(lane.cards, %{}, fn card, seen ->
-        n = Map.get(seen, card.row, 0)
-        y = Map.fetch!(row_y, card.row) + @row_pad + n * (@card_h + @stack_gap)
+    {drawn, _ports} =
+      Enum.flat_map_reduce(lanes, %{}, fn lane, ports ->
+        {paths, ports} =
+          lane.paths
+          |> Enum.filter(&((&1[:to_lane] && firsts[&1.to_lane]) || &1[:to]))
+          |> Enum.map_reduce(ports, fn path, ports ->
+            {points, ports} = points(path, lane, by_key, firsts, ports)
 
-        {Map.merge(card, %{
-           x: lane.x,
-           y: y,
-           w: @card_w,
-           h: @card_h,
-           lane_index: index,
-           order_row: y - n * (@card_h + @stack_gap)
-         }), Map.put(seen, card.row, n + 1)}
+            {%{
+               key: route_key(path),
+               lane: lane.key,
+               relation: path.relation,
+               points: points,
+               arrow: path.relation in [:led_to, :opens],
+               text: Map.fetch!(@words, path.relation),
+               line: if(path.relation == :opens, do: :dashdot, else: nil)
+             }, ports}
+          end)
+
+        {paths ++ Map.get(joined, lane.key, []), ports}
       end)
 
-    Map.merge(lane, %{
-      cards: cards,
-      spine: spine(lane.x + div(@card_w, 2), Enum.map(cards, & &1.y), @card_h)
-    })
-  end
+    obstacles = Enum.map(cards, &box/1) ++ if(head, do: [box(head)], else: [])
 
-  defp place_lane(%{kind: :marks} = lane, _row_y), do: lane
-
-  defp place_marks(%{kind: :marks} = lane, placed) do
-    x = lane.x + @mark_inset
-
-    marks =
-      for mark <- lane.marks,
-          card = placed[mark.card],
-          card != nil,
-          do: Map.merge(mark, %{x: x, y: card.y + div(@card_h, 2)})
-
-    Map.merge(lane, %{marks: marks, spine: spine(x, Enum.map(marks, & &1.y), 0)})
-  end
-
-  defp place_marks(lane, _placed), do: lane
-
-  # The lane's own line, down through everything in it.
-  defp spine(_x, [], _h), do: nil
-
-  defp spine(x, ys, h),
-    do: %{x: x, y1: Enum.min(ys) - 12, y2: Enum.max(ys) + h + 12}
-
-  # A mark lane's joins: each card it marks, to its mark.
-  defp joins(%{kind: :marks, marks: marks} = lane, placed) do
-    for mark <- marks do
-      card = Map.fetch!(placed, mark.card)
-      %{lane: lane.key, card: card.key, x1: card.x + @card_w, x2: mark.x, y: mark.y}
-    end
-  end
-
-  defp joins(_lane, _placed), do: []
-
-  defp line(%{from: from, to_lane: lane_key} = line, placed, by_lane) do
-    with %{} = card <- placed[from],
-         %{cards: [first | _]} <- by_lane[lane_key] do
-      {x1, y1} = {card.x + @card_w, card.y + div(@card_h, 2)}
-      {x2, y2} = {first.x, first.y + div(@card_h, 2)}
-      mid = div(x1 + x2, 2)
-      {fx1, fx2} = {card.x + div(@card_w, 2), first.x + div(@card_w, 2)}
-
-      [
-        Map.merge(line, %{
-          relation: :opens,
-          d: "M#{x1} #{y1} C#{mid} #{y1} #{mid} #{y2} #{x2} #{y2}",
-          far:
-            "M#{fx1} #{y1} C#{div(fx1 + fx2, 2)} #{y1} #{div(fx1 + fx2, 2)} #{y2} #{fx2} #{y2}",
-          word: nil
-        })
-      ]
-    else
-      _missing -> []
-    end
-  end
-
-  defp line(%{from: from, to: to} = line, placed, _by_lane) do
-    case {placed[from], placed[to]} do
-      {%{} = a, %{} = b} -> [Map.merge(line, arc(a, b))]
-      _missing -> []
-    end
-  end
-
-  # A line's word that would sit on another's moves down until each reads alone.
-  defp spread_words(lines) do
-    {lines, _taken} =
-      Enum.map_reduce(lines, [], fn
-        %{word: %{x: x, y: y}} = line, taken ->
-          y = free_y(x, y, taken)
-          {put_in(line, [:word, :y], y), [{x, y} | taken]}
-
-        line, taken ->
-          {line, taken}
+    {routes, taken} =
+      Enum.map_reduce(drawn, [], fn route, taken ->
+        word = word(route, obstacles ++ taken)
+        taken = if word, do: [word | taken], else: taken
+        {route |> Map.put(:word, word) |> Map.put(:d, d(route.points)), taken}
       end)
 
-    lines
+    {Enum.group_by(routes, & &1.lane), taken}
   end
 
-  defp free_y(x, y, taken) do
-    if Enum.any?(taken, fn {tx, ty} -> abs(tx - x) < 80 and abs(ty - y) < 14 end),
-      do: free_y(x, y + 14, taken),
-      else: y
+  defp route_key(%{to_lane: lane, from: from}), do: "#{from}-#{lane}"
+  defp route_key(%{from: from, to: to}), do: "#{from}-#{to}"
+
+  # A spine link from one card's edge to its neighbour's; a gutter link out of
+  # the right edge, down its slot and back in; a join from a card to the lane it
+  # opens, along its slot to that lane's first card.
+  defp points(%{kind: :spine, from: from, to: to}, lane, by_key, _firsts, ports) do
+    {a, b} = {by_key[from], by_key[to]}
+    x = lane.x + div(@card_w, 2)
+
+    {if(a.y < b.y, do: [{x, a.y + @card_h}, {x, b.y}], else: [{x, a.y}, {x, b.y + @card_h}]),
+     ports}
   end
 
-  # An arc out to the right of both cards, wider the further apart they stand.
-  defp arc(a, b) do
-    {ya, yb} = {a.y + div(@card_h, 2), b.y + div(@card_h, 2)}
-    bulge = min(56, 18 + div(abs(yb - ya), 8))
-    {xa, xb} = {a.x + @card_w, b.x + @card_w}
-    edge = max(xa, xb) + bulge
-    {ca, cb} = {a.x + div(@card_w, 2), b.x + div(@card_w, 2)}
-    far_edge = max(ca, cb) + bulge + 24
+  defp points(%{to_lane: to_lane} = path, lane, by_key, firsts, ports) do
+    {a, b} = {by_key[path.from], firsts[to_lane]}
+    gx = lane.x + @card_w + @gutter + path.slot * @slot
+    {ya, ports} = port(a, ports)
+    yb = b.y + 30
+    {[{lane.x + @card_w, ya}, {gx, ya}, {gx, yb}, {b.x, yb}], ports}
+  end
 
-    %{
-      d: "M#{xa} #{ya} C#{edge} #{ya} #{edge} #{yb} #{xb} #{yb}",
-      far: "M#{ca} #{ya} C#{far_edge} #{ya} #{far_edge} #{yb} #{cb} #{yb}",
-      word: %{x: edge - div(bulge, 4) + 4, y: div(ya + yb, 2)}
-    }
+  defp points(path, lane, by_key, _firsts, ports) do
+    {a, b} = {by_key[path.from], by_key[path.to]}
+    gx = lane.x + @card_w + @gutter + path.slot * @slot
+    {ya, ports} = port(a, ports)
+    {yb, ports} = port(b, ports)
+    {[{lane.x + @card_w, ya}, {gx, ya}, {gx, yb}, {lane.x + @card_w, yb}], ports}
+  end
+
+  # Where the next gutter line meets a card's right edge, each a step below the
+  # last, so lines meeting one card never share a point.
+  defp port(card, ports) do
+    n = Map.get(ports, card.key, 0)
+    {min(card.y + 18 + n * 10, card.y + @card_h - 10), Map.put(ports, card.key, n + 1)}
+  end
+
+  # Each lane that answers the claim, joined to it by its spine run up and
+  # across: the nearest lane lowest, so no join crosses another.
+  defp claim_joins(_lanes, nil), do: %{}
+
+  defp claim_joins(lanes, head) do
+    joining = Enum.filter(lanes, &(&1[:join] == :claim and &1.cards != []))
+    n = length(joining)
+    step = if n > 1, do: min(12, div(head.h - 28, n - 1)), else: 0
+
+    joining
+    |> Enum.with_index()
+    |> Map.new(fn {lane, j} ->
+      y = head.y + head.h - 14 - j * step
+      x = lane.x + div(@card_w, 2)
+
+      {lane.key,
+       [
+         %{
+           key: "claim-#{lane.key}",
+           lane: lane.key,
+           relation: :claim,
+           points: [{x, hd(lane.cards).y - 12}, {x, y}, {head.x + head.w, y}],
+           arrow: true,
+           text: lane.join_word,
+           line: lane.line
+         }
+       ]}
+    end)
+  end
+
+  # The path through `points`, its corners rounded.
+  defp d([{x, y} | rest]) do
+    {segments, _prev} =
+      rest
+      |> Enum.with_index()
+      |> Enum.map_reduce({x, y}, fn {{px, py}, i}, {lx, ly} ->
+        case Enum.at(rest, i + 1) do
+          nil ->
+            {"L#{px} #{py}", {px, py}}
+
+          {nx, ny} ->
+            r = Enum.min([8, dist({lx, ly}, {px, py}) / 2, dist({px, py}, {nx, ny}) / 2])
+            {ax, ay} = toward({px, py}, {lx, ly}, r)
+            {bx, by} = toward({px, py}, {nx, ny}, r)
+            {"L#{num(ax)} #{num(ay)} Q#{px} #{py} #{num(bx)} #{num(by)}", {px, py}}
+        end
+      end)
+
+    Enum.join(["M#{x} #{y}" | segments], " ")
+  end
+
+  defp dist({x1, y1}, {x2, y2}), do: abs(x2 - x1) + abs(y2 - y1)
+
+  defp toward({x, y}, {tx, ty}, r) do
+    len = max(dist({x, y}, {tx, ty}), 1)
+    {x + (tx - x) * r / len, y + (ty - y) * r / len}
+  end
+
+  defp num(v), do: Float.round(v, 1)
+
+  # The first spot along the path, from its middle outward, where the word
+  # covers no card and no other word; nil when there is none.
+  defp word(%{text: nil}, _taken), do: nil
+
+  defp word(route, taken) do
+    w = String.length(route.text) * 7 + 14
+
+    route.points
+    |> along()
+    |> Enum.map(fn {x, y} -> %{x: x - div(w, 2), y: y - div(@word_h, 2), w: w, h: @word_h} end)
+    |> Enum.find(fn spot -> not Enum.any?(taken, &overlap?(spot, &1)) end)
+    |> case do
+      nil -> nil
+      spot -> Map.put(spot, :text, route.text)
+    end
+  end
+
+  # Points every 8 units along a path, the middle first, then outward.
+  defp along(points) do
+    spots =
+      points
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.flat_map(fn [{x1, y1}, {x2, y2}] ->
+        n = max(div(dist({x1, y1}, {x2, y2}), 8), 1)
+        for i <- 0..(n - 1), do: {round(x1 + (x2 - x1) * i / n), round(y1 + (y2 - y1) * i / n)}
+      end)
+
+    mid = div(length(spots), 2)
+
+    spots
+    |> Enum.with_index()
+    |> Enum.sort_by(fn {_spot, i} -> abs(i - mid) end)
+    |> Enum.map(&elem(&1, 0))
+  end
+
+  defp box(%{x: x, y: y, w: w, h: h}), do: %{x: x, y: y, w: w, h: h}
+
+  defp overlap?(a, b),
+    do:
+      a.x < b.x + b.w + 4 and b.x < a.x + a.w + 4 and a.y < b.y + b.h + 2 and b.y < a.y + a.h + 2
+
+  # ---- The Lake's dots ----
+
+  # Rows grow for the dots they cannot hold, a band of cells at a time.
+  defp grow(_rows, heights, _top, _lanes, [], _width, _head), do: heights
+
+  defp grow(rows, heights, top, lanes, dots, width, head) do
+    lanes = Enum.filter(lanes, & &1.on?)
+    wanted = Enum.frequencies_by(dots, & &1.row)
+    cols = div(width - @left - @right, @cell)
+
+    rows
+    |> stack_rows(heights, top)
+    |> Map.new(fn row ->
+      short = Map.get(wanted, row.key, 0) - length(cells(row, lanes, width, head))
+      extra = if short > 0, do: div(short + cols - 1, cols) * @cell, else: 0
+      {row.key, row.h + extra}
+    end)
+  end
+
+  # The cells of a row no card and no claim takes.
+  defp cells(row, lanes, width, head) do
+    blocked =
+      for(
+        lane <- lanes,
+        card <- lane.cards,
+        card.y < row.y + row.h,
+        card.y + @card_h > row.y,
+        do: box(card)
+      ) ++ if(head, do: [box(head)], else: [])
+
+    for y <- Range.new(row.y + 4, row.y + row.h - @cell, @cell),
+        x <- Range.new(@left, width - @right - @cell, @cell),
+        cell = %{x: x, y: y, w: @cell, h: @cell},
+        not Enum.any?(blocked, &overlap?(cell, &1)),
+        do: cell
+  end
+
+  defp place_dots(_rows, _lanes, [], _width, _head), do: []
+
+  defp place_dots(rows, lanes, dots, width, head) do
+    by_row = Enum.group_by(dots, & &1.row)
+
+    for row <- rows,
+        in_row = Map.get(by_row, row.key, []),
+        in_row != [],
+        free = row |> cells(lanes, width, head) |> Enum.sort_by(&:erlang.phash2({row.key, &1})),
+        {dot, cell} <- Enum.zip(in_row, free),
+        do: Map.merge(dot, %{x: cell.x + div(@cell, 2), y: cell.y + div(@cell, 2)})
+  end
+
+  # Everything on: its cards, the claim and the lines with their words, and the
+  # dots beneath them. Dots wider than the lanes on are the picture's
+  # surroundings, there to pan to; with no lane on, the dots are the picture.
+  defp bounds(cards, head, dots, words, routes) do
+    points =
+      for route <- routes |> Map.values() |> List.flatten(), {x, y} <- route.points, do: {x, y}
+
+    marks = Enum.map(dots, &%{x: &1.x - 6, y: &1.y - 6, w: 12, h: 12})
+
+    boxes =
+      Enum.map(cards, &box/1) ++
+        if(head, do: [box(head)], else: []) ++
+        Enum.map(words, &box/1) ++ Enum.map(points, fn {x, y} -> %{x: x, y: y, w: 0, h: 0} end)
+
+    case boxes do
+      [] ->
+        around(marks)
+
+      boxes ->
+        lanes = around(boxes)
+
+        around(
+          boxes ++ Enum.filter(marks, &(&1.x >= lanes.x and &1.x + &1.w <= lanes.x + lanes.w))
+        )
+    end
+  end
+
+  defp around([]), do: %{x: 0, y: 0, w: 0, h: 0}
+
+  defp around(boxes) do
+    x = boxes |> Enum.map(& &1.x) |> Enum.min()
+    y = boxes |> Enum.map(& &1.y) |> Enum.min()
+    right = boxes |> Enum.map(&(&1.x + &1.w)) |> Enum.max()
+    bottom = boxes |> Enum.map(&(&1.y + &1.h)) |> Enum.max()
+    %{x: x, y: y, w: right - x, h: bottom - y}
   end
 end

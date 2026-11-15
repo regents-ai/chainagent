@@ -1,18 +1,26 @@
 defmodule ChainagentWeb.Components.Canvas do
   @moduledoc """
   The canvas a chain's page and the Feed draw (`docs/prd.md` §6): time down the
-  page, lanes side by side, laid out by `ChainagentWeb.Canvas`. Every card is a
-  real link, in date order on the page, so the keyboard and a screen reader meet
-  them in that order; the lines are a picture behind them, hidden from assistive
-  tech, which reads each card's own words. The Canvas hook
-  (`assets/js/hooks/canvas.ts`) pans and zooms the whole picture by its
-  transform, keeps the lane names and the dates in view at its edges, and says
-  how near the reader is (`data-detail`): far, the cards are dots with their
-  mark; middle, a title; near, a title, where it came from and Jev's reason.
-  Without the hook the canvas stays hidden and the page's list stands alone.
+  page, a lane for each layer on, side by side in the order of the Layers list,
+  laid out by `ChainagentWeb.Canvas`. Every card is a real link, in date order
+  on the page, so the keyboard and a screen reader meet them in that order; the
+  lines are a picture behind them, hidden from assistive tech, which reads each
+  card's own words. Each layer wears its chain colour (`data-tone`, 1 to 8, the
+  chain a page is about in ink) on its cards, its spine and its lines; its
+  stance still shows without colour, in its line and its mark. The Lake's items
+  on none of the lanes on are dots beneath them, each a link to its item.
 
-  `layers/1` is the list of layers a reader turns on and off, each told apart by
-  its mark and its line as well as its colour.
+  The Canvas hook (`assets/js/hooks/canvas.ts`) pans and zooms the whole
+  picture by its transform, keeps the lane names and the dates in view at its
+  edges, and says how near the reader is (`data-detail`): far, the cards are
+  blocks of their colour; middle, a title; near, a title, where it came from and
+  Jev's reason. Its controls float in a corner; Fit and the first view bring
+  everything on into the room the controls and the Layers panel leave. With
+  `full` the canvas fills the window, and Close or Escape returns. Without the
+  hook the canvas stays hidden and the page's list stands alone.
+
+  `layers/1` is the Layers panel, floating over the canvas at its right, or a
+  sheet from the foot on a phone, opened from the Layers control.
   """
 
   use Phoenix.Component
@@ -21,8 +29,9 @@ defmodule ChainagentWeb.Components.Canvas do
   alias Phoenix.LiveView.JS
   alias Regent.Icons
 
-  # Each relation's word on its line, as the node it leaves says it.
-  @words %{led_to: "led to", supports: "supports", contradicts: "contradicts", related: "related"}
+  # How a lane or a layer leaves when it is turned off: as it came, faded and
+  # lifted, in the time the stylesheet gives it.
+  @leave {"canvas-leave", "canvas-in", "canvas-out"}
 
   attr :id, :string, required: true
   attr :picture, :map, required: true, doc: "as `ChainagentWeb.Canvas.layout/3` gives it"
@@ -33,7 +42,11 @@ defmodule ChainagentWeb.Components.Canvas do
     default: false,
     doc: "a still picture: it fits, and the page scrolls past it"
 
+  attr :full, :boolean, default: false, doc: "whether it fills the window"
+  attr :expand, :string, default: nil, doc: "the address with the canvas filling the window"
+  attr :close, :string, default: nil, doc: "the address with the canvas back in the page"
   attr :class, :string, default: nil
+  slot :layers, doc: "the Layers panel (`layers/1`)"
   slot :note, doc: "a few words under the picture, such as that it was cut short"
 
   def canvas(assigns) do
@@ -43,15 +56,17 @@ defmodule ChainagentWeb.Components.Canvas do
       class={["canvas", @class]}
       aria-labelledby={"#{@id}-title"}
       phx-hook="Canvas"
-      phx-mounted={JS.ignore_attributes(["data-ready", "data-detail", "data-dragging"])}
+      phx-mounted={JS.ignore_attributes(["data-ready", "data-detail", "data-dragging", "data-panel"])}
       data-width={@picture.width}
       data-height={@picture.height}
+      data-bounds={bounds(@picture.bounds)}
       data-lanes={Enum.map_join(@picture.lanes, " ", & &1.key)}
       data-focus={@focus}
       data-still={to_string(@still)}
+      data-full={to_string(@full)}
       style={@still && "--canvas-h: #{@picture.height}"}
     >
-      <h2 id={"#{@id}-title"} class={["canvas__title", @still && "visually-hidden"]}>{@title}</h2>
+      <h2 id={"#{@id}-title"} class="visually-hidden">{@title}</h2>
       <div
         id={"#{@id}-stage"}
         class="canvas__stage"
@@ -68,7 +83,17 @@ defmodule ChainagentWeb.Components.Canvas do
           phx-mounted={JS.ignore_attributes(["style"])}
         >
           <.lines id={@id} picture={@picture} />
+          <div
+            :if={@picture.head}
+            id={"#{@id}-head"}
+            class="canvas-head"
+            style={"left: #{@picture.head.x}px; top: #{@picture.head.y}px"}
+          >
+            <span class="canvas-head__kicker">Claim</span>
+            <span class="canvas-head__text">{@picture.head.text}</span>
+          </div>
           <.card :for={card <- @picture.cards} id={@id} card={card} />
+          <.dot :for={dot <- @picture.dots} id={@id} dot={dot} />
         </div>
         <ol class="canvas__rows" aria-hidden="true">
           <li
@@ -77,7 +102,6 @@ defmodule ChainagentWeb.Components.Canvas do
             class="canvas__row"
             data-canvas-row
             data-y={row.y}
-            data-h={row.h}
             phx-mounted={JS.ignore_attributes(["style"])}
           >
             {row.label}
@@ -91,29 +115,71 @@ defmodule ChainagentWeb.Components.Canvas do
             data-canvas-lane
             data-x={lane.x}
             data-w={lane.w}
+            data-tone={lane.tone}
             data-line={lane.line}
-            style={"--tone: #{lane.tone}"}
             phx-mounted={JS.ignore_attributes(["style"])}
+            phx-remove={JS.transition(leave(), time: 200)}
           >
             <.lane_name id={"#{@id}-lane-#{lane.key}"} lane={lane} />
           </li>
         </ul>
-        <div :if={!@still} class="canvas__tools" role="group" aria-label="Zoom">
-          <button type="button" class="canvas__tool" data-canvas-zoom="out" aria-label="Zoom out">
-            <Icons.icon name="minus" />
-          </button>
-          <button type="button" class="canvas__tool" data-canvas-zoom="in" aria-label="Zoom in">
-            <Icons.icon name="plus" />
-          </button>
-          <button type="button" class="canvas__tool canvas__tool--word" data-canvas-zoom="fit">
-            Fit
-          </button>
-        </div>
+      </div>
+      <div :if={!@still} class="canvas__tools" data-canvas-tools role="group" aria-label="View">
+        <button type="button" class="canvas__tool" data-canvas-zoom="out" aria-label="Zoom out">
+          <Icons.icon name="minus" />
+        </button>
+        <button type="button" class="canvas__tool" data-canvas-zoom="in" aria-label="Zoom in">
+          <Icons.icon name="plus" />
+        </button>
+        <button type="button" class="canvas__tool canvas__tool--word" data-canvas-zoom="fit">
+          Fit
+        </button>
+        <button
+          :if={@layers != []}
+          id={"#{@id}-layers-toggle"}
+          type="button"
+          class="canvas__tool canvas__tool--word canvas__tool--gap"
+          data-canvas-panel-toggle
+          aria-controls={"#{@id}-panel"}
+          phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+        >
+          <Icons.icon name="layers" /> Layers
+        </button>
+        <.link
+          :if={@expand && !@full}
+          id={"#{@id}-expand"}
+          patch={@expand}
+          class="canvas__tool canvas__tool--gap"
+          aria-label="Expand"
+        >
+          <Icons.icon name="maximize-2" />
+        </.link>
+        <.link
+          :if={@close && @full}
+          id={"#{@id}-close"}
+          patch={@close}
+          class="canvas__tool canvas__tool--word canvas__tool--gap"
+          data-canvas-close
+          aria-keyshortcuts="Escape"
+        >
+          <Icons.icon name="minimize-2" /> Close
+        </.link>
+      </div>
+      <div
+        :if={@layers != []}
+        id={"#{@id}-panel"}
+        class="canvas__panel"
+        data-canvas-panel
+        phx-mounted={JS.ignore_attributes(["data-sheet"])}
+      >
+        {render_slot(@layers)}
       </div>
       <p :if={@note != []} class="canvas__note">{render_slot(@note)}</p>
     </section>
     """
   end
+
+  defp bounds(%{x: x, y: y, w: w, h: h}), do: "#{x} #{y} #{w} #{h}"
 
   attr :id, :string, required: true
   attr :lane, :map, required: true
@@ -152,25 +218,24 @@ defmodule ChainagentWeb.Components.Canvas do
       data-canvas-card
       data-x={@card.x}
       data-y={@card.y}
+      data-tone={@card.tone}
       data-label={@card[:label]}
       data-kind={@card[:kind]}
       data-line={@card[:line]}
       data-selected={to_string(@card[:selected] == true)}
-      style={"left: #{@card.x}px; top: #{@card.y}px; --tone: #{@card.tone}"}
+      style={"left: #{@card.x}px; top: #{@card.y}px"}
+      phx-remove={JS.transition(leave(), time: 200)}
     >
       <.card_link link={@card.link} class="canvas-card__link">
-        <span class="canvas-card__dot" aria-hidden="true"><Icons.icon name={@card.mark} /></span>
-        <span class="canvas-card__body">
-          <span class="canvas-card__kicker">
-            <Icons.icon name={@card.mark} />
-            <span>{@card.kicker}</span>
-            <span :if={@card[:reason]} class="canvas-card__reason">· {@card.reason}</span>
-          </span>
-          <span class="canvas-card__title">{@card.title}</span>
-          <span class="canvas-card__meta">
-            <span :if={@card[:origin]}>{@card.origin}</span>
-            <span :if={@card[:when]}>{@card.when}</span>
-          </span>
+        <span class="canvas-card__title">
+          <Icons.icon name={@card.mark} />
+          <span>{@card.title}</span>
+        </span>
+        <span class="canvas-card__meta">
+          <span class="canvas-card__kicker">{@card.kicker}</span>
+          <span :if={@card[:reason]} class="canvas-card__reason">{@card.reason}</span>
+          <span :if={@card[:origin]} class="canvas-card__origin">{@card.origin}</span>
+          <span :if={@card[:when]}>{@card.when}</span>
         </span>
       </.card_link>
       <button
@@ -189,6 +254,8 @@ defmodule ChainagentWeb.Components.Canvas do
     """
   end
 
+  defp leave, do: @leave
+
   attr :link, :any, required: true
   attr :class, :string, required: true
   slot :inner_block, required: true
@@ -204,12 +271,38 @@ defmodule ChainagentWeb.Components.Canvas do
   end
 
   attr :id, :string, required: true
+  attr :dot, :map, required: true
+
+  # One of the Lake's items: a dot that is a link to it, named by its title,
+  # with a small card of it on hover and focus.
+  defp dot(assigns) do
+    ~H"""
+    <.link
+      id={"#{@id}-dot-#{@dot.key}"}
+      navigate={@dot.href}
+      class="canvas-dot"
+      data-canvas-dot
+      data-label={@dot.label}
+      style={"left: #{@dot.x}px; top: #{@dot.y}px"}
+      aria-label={@dot.title}
+    >
+      <span class="canvas-dot__card" aria-hidden="true">
+        <span class="canvas-dot__title">{@dot.title}</span>
+        <span class="canvas-dot__meta">
+          <span :if={@dot.origin}>{@dot.origin}</span>
+          <span :if={@dot.when}>{@dot.when}</span>
+        </span>
+      </span>
+    </.link>
+    """
+  end
+
+  attr :id, :string, required: true
   attr :picture, :map, required: true
 
-  # The picture behind the cards: the rule above each row, each lane's own line,
-  # the lines between cards with their word, and the marks of a lane of marks,
-  # each joined to its card. Twice over where the shape depends on how near the
-  # reader is: to the cards' edges near, to their dots far.
+  # The picture behind the cards: the rule above each row, then each lane on in
+  # its colour, its spine and its lines with their words, as one group that
+  # comes and goes with the lane.
   defp lines(assigns) do
     ~H"""
     <svg
@@ -219,9 +312,23 @@ defmodule ChainagentWeb.Components.Canvas do
       viewBox={"0 0 #{@picture.width} #{@picture.height}"}
       aria-hidden="true"
     >
-      <defs>
+      <line
+        :for={row <- tl_or_empty(@picture.rows)}
+        class="canvas__rule"
+        x1="0"
+        x2={@picture.width}
+        y1={row.y}
+        y2={row.y}
+      />
+      <g
+        :for={lane <- @picture.lanes}
+        id={"#{@id}-lines-#{lane.key}"}
+        class="canvas__lane-lines"
+        data-tone={lane.tone}
+        phx-remove={JS.transition(leave(), time: 200)}
+      >
         <marker
-          id={"#{@id}-arrow"}
+          id={"#{@id}-arrow-#{lane.key}"}
           viewBox="0 0 8 8"
           refX="7"
           refY="4"
@@ -231,141 +338,104 @@ defmodule ChainagentWeb.Components.Canvas do
         >
           <path d="M0 0 L8 4 L0 8 z" class="canvas__arrow" />
         </marker>
-      </defs>
-      <line
-        :for={row <- tl_or_empty(@picture.rows)}
-        class="canvas__rule"
-        x1="0"
-        x2={@picture.width}
-        y1={row.y}
-        y2={row.y}
-      />
-      <line
-        :for={lane <- @picture.lanes}
-        :if={lane[:spine]}
-        class="canvas__spine"
-        data-line={lane.line}
-        style={"--tone: #{lane.tone}"}
-        x1={lane.spine.x}
-        x2={lane.spine.x}
-        y1={lane.spine.y1}
-        y2={lane.spine.y2}
-      />
-      <line
-        :for={join <- @picture.joins}
-        class="canvas__join"
-        x1={join.x1}
-        x2={join.x2}
-        y1={join.y}
-        y2={join.y}
-      />
-      <g class="canvas__near">
-        <path
-          :for={line <- @picture.lines}
-          class="canvas__line"
-          data-relation={line.relation}
-          d={line.d}
-          marker-end={line.relation == :led_to && "url(##{@id}-arrow)"}
+        <line
+          :if={lane.spine}
+          class="canvas__spine"
+          data-line={lane.line}
+          x1={lane.spine.x}
+          x2={lane.spine.x}
+          y1={lane.spine.y1}
+          y2={lane.spine.y2}
         />
-        <text
-          :for={line <- @picture.lines}
-          :if={line.word}
-          class="canvas__word"
-          x={line.word.x}
-          y={line.word.y}
-        >
-          {Map.fetch!(words(), line.relation)}
-        </text>
-      </g>
-      <g class="canvas__far">
         <path
-          :for={line <- @picture.lines}
+          :for={route <- lane.routes}
           class="canvas__line"
-          data-relation={line.relation}
-          d={line.far}
+          data-relation={route.relation}
+          data-line={route.line}
+          d={route.d}
+          marker-end={route.arrow && "url(##{@id}-arrow-#{lane.key})"}
         />
+        <g :for={route <- lane.routes} :if={route.word} class="canvas__word" data-canvas-word>
+          <rect x={route.word.x} y={route.word.y} width={route.word.w} height={route.word.h} rx="4" />
+          <text x={route.word.x + div(route.word.w, 2)} y={route.word.y + div(route.word.h, 2)}>
+            {route.word.text}
+          </text>
+        </g>
       </g>
-      <%= for lane <- @picture.lanes, lane.kind == :marks, mark <- lane.marks do %>
-        <.mark shape={lane.shape} tone={lane.tone} x={mark.x} y={mark.y} />
-      <% end %>
     </svg>
     """
   end
 
-  defp words, do: @words
   defp tl_or_empty([]), do: []
   defp tl_or_empty([_first | rest]), do: rest
-
-  attr :shape, :atom, required: true
-  attr :tone, :string, required: true
-  attr :x, :integer, required: true
-  attr :y, :integer, required: true
-
-  defp mark(%{shape: :circle} = assigns),
-    do: ~H|<circle class="canvas__mark" style={"--tone: #{@tone}"} cx={@x} cy={@y} r="7" />|
-
-  defp mark(%{shape: :square} = assigns),
-    do: ~H"""
-    <rect
-      class="canvas__mark"
-      style={"--tone: #{@tone}"}
-      x={@x - 6}
-      y={@y - 6}
-      width="12"
-      height="12"
-    />
-    """
-
-  defp mark(%{shape: :diamond} = assigns),
-    do: ~H"""
-    <polygon
-      class="canvas__mark"
-      style={"--tone: #{@tone}"}
-      points={"#{@x},#{@y - 8} #{@x + 8},#{@y} #{@x},#{@y + 8} #{@x - 8},#{@y}"}
-    />
-    """
-
-  defp mark(%{shape: :triangle} = assigns),
-    do: ~H"""
-    <polygon
-      class="canvas__mark"
-      style={"--tone: #{@tone}"}
-      points={"#{@x},#{@y - 8} #{@x + 8},#{@y + 6} #{@x - 8},#{@y + 6}"}
-    />
-    """
 
   attr :id, :string, required: true
 
   attr :groups, :list,
     required: true,
-    doc: "each `%{key, title, note, layers}`, each layer `%{key, title, mark, tone, line, on?}`"
+    doc:
+      "each `%{key, title, layers}`, each layer `%{key, title, mark, tone, line, on?}`, in the list's order"
 
   attr :myself, :any, required: true
   attr :event, :string, default: "layer"
+  attr :all, :string, default: "layers", doc: "the event All and None send, with `to`"
 
   @doc """
-  The layers a reader turns on and off, in groups; a group's note says when its
-  layers start off. Each press changes the page's address, so the same layers
-  open again from it.
+  The Layers panel: how many are on, All and None, then each layer in groups,
+  its row in its chain colour with its mark and its line. Each press changes the
+  page's address, so the same layers open again from it.
   """
   def layers(assigns) do
+    shown = Enum.flat_map(assigns.groups, & &1.layers)
+    assigns = assign(assigns, on: Enum.count(shown, & &1.on?), total: length(shown))
+
     ~H"""
     <section id={@id} class="canvas-layers" aria-labelledby={"#{@id}-title"}>
-      <h2 id={"#{@id}-title"} class="canvas-layers__title">Layers</h2>
-      <p :if={@groups == []} class="canvas-layers__none">None</p>
-      <div :for={group <- @groups} id={"#{@id}-#{group.key}"} class="canvas-layers__group">
-        <h3 class="canvas-layers__head">
-          <span>{group.title}</span>
-          <span :if={group[:note]} class="canvas-layers__note">{group.note}</span>
-        </h3>
+      <div class="canvas-layers__top">
+        <h2 id={"#{@id}-title"} class="canvas-layers__title">Layers</h2>
+        <span class="canvas-layers__count">{@on} of {@total}</span>
+        <div :if={@total > 0} class="canvas-layers__all" role="group" aria-label="Every layer">
+          <button
+            id={"#{@id}-all"}
+            type="button"
+            class="canvas-layers__pick"
+            phx-click={@all}
+            phx-value-to="all"
+            phx-target={@myself}
+          >
+            All
+          </button>
+          <button
+            id={"#{@id}-none"}
+            type="button"
+            class="canvas-layers__pick"
+            phx-click={@all}
+            phx-value-to="none"
+            phx-target={@myself}
+          >
+            None
+          </button>
+        </div>
+        <button
+          type="button"
+          class="canvas-layers__close"
+          data-canvas-panel-close
+          aria-label="Close layers"
+        >
+          <Icons.icon name="x" />
+        </button>
+      </div>
+      <p :if={@total == 0} class="canvas-layers__none">None</p>
+      <div :for={group <- @groups} id={"#{@id}-group-#{group.key}"} class="canvas-layers__group">
+        <h3 class="canvas-layers__head">{group.title}</h3>
         <ul class="canvas-layers__list">
           <li :for={layer <- group.layers}>
             <button
               id={"#{@id}-#{layer.key}"}
               type="button"
               class="canvas-layer"
+              data-tone={layer.tone}
               data-line={layer.line}
-              style={"--tone: #{layer.tone}"}
               aria-pressed={to_string(layer.on?)}
               phx-click={@event}
               phx-value-layer={layer.key}

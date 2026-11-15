@@ -248,9 +248,9 @@
   opacity: 0.3;
 }
 
-/* ---- The canvas beside its Layers, over the Timeline. Narrow, the canvas and
-   the Timeline take turns under tabs, the Timeline first; where the canvas
-   cannot be drawn, the Timeline is the page. ---- */
+/* ---- The canvas across the page, its Layers floating over it, above the
+   Timeline. Narrow, the canvas and the Timeline take turns under tabs, the
+   Timeline first; where the canvas cannot be drawn, the Timeline is the page. ---- */
 
 .chain-views__control {
   display: none;
@@ -259,16 +259,7 @@
 .chain-canvas-area,
 .feed-canvas-area {
   display: grid;
-  gap: var(--space-3);
   min-width: 0;
-}
-
-@media (min-width: 64rem) {
-  .chain-canvas-area:has(> .canvas-layers),
-  .feed-canvas-area {
-    grid-template-columns: minmax(0, 1fr) 17rem;
-    align-items: start;
-  }
 }
 
 @media (max-width: 47.99rem) {
@@ -574,6 +565,21 @@ a.chain-node__title:hover {
 @media (prefers-reduced-motion: reduce) {
   .chain-inspector {
     transition: none;
+  }
+}
+
+/* With the canvas filling the window, the inspector stands over it: at its
+   right, wide; risen from the foot, narrow. */
+.chain-page:has(#chain-canvas[data-full="true"]) .chain-inspector {
+  z-index: calc(var(--rg-layer-header) + 3);
+}
+
+@media (min-width: 64rem) {
+  .chain-page:has(#chain-canvas[data-full="true"]) .chain-inspector {
+    position: fixed;
+    inset: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-2) auto auto;
+    inline-size: 20rem;
+    max-block-size: calc(100dvh - var(--space-4));
   }
 }
 

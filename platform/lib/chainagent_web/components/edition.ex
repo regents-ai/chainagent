@@ -43,9 +43,18 @@ defmodule ChainagentWeb.Components.Edition do
       else: Phoenix.LiveView.push_patch(socket, to: address(path, view))
   end
 
-  @doc "The Feed page at `path` on the Canvas with the layers `on`, as the address writes them."
-  def canvas_address(path, on),
-    do: path <> "?" <> URI.encode_query(view: "canvas", layers: on)
+  @doc """
+  The Feed page at `path` on the Canvas with the layers `on` (as the address
+  writes them, or nil for the page's own first layers), filling the window when
+  `full?`.
+  """
+  def canvas_address(path, on, full?) do
+    query =
+      [view: "canvas", layers: on, full: full? && "1"]
+      |> Enum.reject(&(elem(&1, 1) in [nil, false]))
+
+    path <> "?" <> URI.encode_query(query)
+  end
 
   defp address(path, :edition), do: path <> "?" <> URI.encode_query(view: "edition")
   defp address(path, :canvas), do: path <> "?" <> URI.encode_query(view: "canvas")

@@ -7,9 +7,13 @@ defmodule ChainagentWeb.CanvasPagesTest do
   #   private, nor any chain the address names that is not attached to this one;
   # - its cards follow time, dated first in date order, then the undated, so the
   #   keyboard meets them in that order;
+  # - the canvas filling the window is in the address too, and opens so again;
+  # - the Lake beneath a chain is its dates' items in the Lake, never one cited only
+  #   on a private chain, for any reader;
   # - on the Feed, the layers are the public chains that placed the slice's items,
-  #   never a private one, and the address opens the same picture again.
-  # test/browser/canvas.spec.ts drags and zooms the picture itself.
+  #   the first few on at first, never a private one; every item on no chain on is
+  #   a dot linking to it; and the address opens the same picture again.
+  # test/browser/canvas.spec.ts drags and zooms the picture itself, and measures it.
   use ExUnit.Case, async: false
 
   import Chainagent.ResearchFixtures
@@ -63,8 +67,8 @@ defmodule ChainagentWeb.CanvasPagesTest do
     for {chain, on} <- [{supporting, "true"}, {disputing, "true"}, {earlier, "false"}, {hidden, "false"}],
         do: assert(has_element?(view, ~s(#chain-layers-#{chain.id}[aria-pressed="#{on}"])))
 
-    assert has_element?(view, "#chain-layers-earlier #chain-layers-#{earlier.id}")
-    assert has_element?(view, "#chain-layers-hidden #chain-layers-#{hidden.id}")
+    assert has_element?(view, "#chain-layers-group-earlier #chain-layers-#{earlier.id}")
+    assert has_element?(view, "#chain-layers-group-hidden #chain-layers-#{hidden.id}")
 
     view |> element("#chain-layers-#{earlier.id}") |> render_click()
     assert layers_in(assert_patch(view)) == MapSet.new([supporting.id, disputing.id, earlier.id])
@@ -133,7 +137,67 @@ defmodule ChainagentWeb.CanvasPagesTest do
            ]
   end
 
-  test "the Feed's layers are the public chains that placed its items, kept in the address" do
+  test "the expanded canvas and its layers open again from the address",
+       %{attacher: attacher, target: target} do
+    supporting = public_chain!(attacher, "The locks were repaired.")
+    {:ok, _attachment} = attach(supporting, target, attacher, :supports)
+
+    {:ok, view, _html} = live(visitor(), "/chains/#{target.id}?layers=")
+    assert has_element?(view, ~s(#chain-canvas[data-full="false"]))
+    view |> element("#chain-canvas-expand") |> render_click()
+    address = assert_patch(view)
+    assert has_element?(view, ~s(#chain-canvas[data-full="true"]))
+
+    {:ok, again, _html} = live(visitor(), address)
+    assert has_element?(again, ~s(#chain-canvas[data-full="true"]))
+    assert lanes(again) == ["chain"]
+
+    again |> element("#chain-layers-#{supporting.id}") |> render_click()
+    address = assert_patch(again)
+    assert has_element?(again, ~s(#chain-canvas[data-full="true"]))
+    assert lanes(again) == ["chain", "a-#{supporting.id}"]
+
+    again |> element("#chain-canvas-close") |> render_click()
+    assert_patch(again)
+    assert has_element?(again, ~s(#chain-canvas[data-full="false"]))
+    assert lanes(again) == ["chain", "a-#{supporting.id}"]
+
+    {:ok, reopened, _html} = live(visitor(), address)
+    assert has_element?(reopened, ~s(#chain-canvas[data-full="true"]))
+    assert lanes(reopened) == ["chain", "a-#{supporting.id}"]
+  end
+
+  test "the Lake beneath a chain never shows an item cited only on a private chain",
+       %{owner: owner, attacher: attacher, attacher_account: attacher_account} do
+    chain = chain!(owner, %{title: "Canal", claim: "The canal reopened."})
+    evidence!(chain.id, owner, %{title: "Reopening", event_on: ~D[2026-08-01]})
+    {:ok, chain} = publish(chain.id, owner)
+
+    elsewhere = chain!(attacher, %{title: "Elsewhere", claim: "Barges returned."})
+    open = source(%{title: "Barges return", published_on: ~D[2026-08-01]})
+    evidence!(elsewhere.id, attacher, %{sources: [open]})
+    {:ok, _elsewhere} = publish(elsewhere.id, attacher)
+
+    diary = chain!(attacher, %{title: "Diary", claim: "A private chain."})
+    kept = source(%{title: "Private lock notes", published_on: ~D[2026-08-01]})
+    evidence!(diary.id, attacher, %{sources: [kept]})
+
+    [open, kept] = Enum.map([open, kept], &Research.get_source_by_url!(&1.url, authorize?: false))
+
+    {:ok, off, _html} = live(visitor(), "/chains/#{chain.id}")
+    assert has_element?(off, ~s(#chain-layers-lake[aria-pressed="false"]))
+    refute has_element?(off, "[data-canvas-dot]")
+
+    for conn <- [visitor(), signed_in(attacher_account)] do
+      {:ok, view, _html} = live(conn, "/chains/#{chain.id}?layers=lake")
+      assert has_element?(view, ~s(#chain-canvas-dot-d-#{open.id}[href="/sources/#{open.id}"]))
+      refute has_element?(view, "#chain-canvas-dot-d-#{kept.id}")
+      refute render(view) =~ "Private lock notes"
+    end
+  end
+
+  test "the Feed's layers are the public chains that placed its items, the first few on, kept in the address",
+       %{target: target} do
     {owner, owner_account} = person()
     {other, other_account} = person()
     strike = source(%{url: "https://harbour.example.com/strike", title: "Strike"})
@@ -147,27 +211,42 @@ defmodule ChainagentWeb.CanvasPagesTest do
 
     for conn <- [visitor(), signed_in(owner_account), signed_in(other_account)] do
       {:ok, view, _html} = live(conn, "/feed?view=canvas")
-      assert lanes(view, "#feed-canvas") == ["lake"]
-      assert has_element?(view, ~s(#feed-canvas-card-i-#{strike.id} a[href="/sources/#{strike.id}"]))
-      assert has_element?(view, "#feed-canvas-card-i-#{ships.id}")
-      assert has_element?(view, ~s(#feed-layers-#{first.id}[aria-pressed="false"]))
-      assert has_element?(view, "#feed-layers-#{others.id}")
+      # The most placing first, then by title: the setup's chain placed one too.
+      assert lanes(view, "#feed-canvas") == ["c-#{first.id}", "c-#{others.id}", "c-#{target.id}"]
+
+      assert has_element?(
+               view,
+               ~s(#feed-canvas-card-c-#{first.id}-#{strike.id} a[href="/sources/#{strike.id}"])
+             )
+
+      assert has_element?(view, "#feed-canvas-card-c-#{others.id}-#{strike.id}")
+      assert has_element?(view, ~s(#feed-layers-#{first.id}[aria-pressed="true"]))
       refute has_element?(view, "#feed-layers-#{private.id}")
       refute render(view) =~ "Private harbour diary"
     end
 
+    # None leaves every item in the Lake beneath, each a dot linking to it.
     {:ok, view, _html} = live(visitor(), "/feed?view=canvas")
-    view |> element("#feed-layers-#{first.id}") |> render_click()
-    address = "/feed?#{URI.encode_query(view: "canvas", layers: first.id)}"
+    view |> element("#feed-layers-none") |> render_click()
+    assert_patch(view, "/feed?#{URI.encode_query(view: "canvas", layers: "")}")
+    assert lanes(view, "#feed-canvas") == []
+
+    for item <- [strike, ships],
+        do: assert(has_element?(view, ~s(#feed-canvas-dot-d-#{item.id}[href="/sources/#{item.id}"])))
+
+    view |> element("#feed-layers-#{others.id}") |> render_click()
+    address = "/feed?#{URI.encode_query(view: "canvas", layers: others.id)}"
     assert_patch(view, address)
-    assert lanes(view, "#feed-canvas") == ["lake", "c-#{first.id}"]
+    assert lanes(view, "#feed-canvas") == ["c-#{others.id}"]
+    refute has_element?(view, "#feed-canvas-dot-d-#{strike.id}")
+    assert has_element?(view, "#feed-canvas-dot-d-#{ships.id}")
 
     {:ok, again, _html} = live(visitor(), address)
-    assert lanes(again, "#feed-canvas") == ["lake", "c-#{first.id}"]
+    assert lanes(again, "#feed-canvas") == ["c-#{others.id}"]
 
     # The address naming the private chain brings nothing in, even for its owner.
     {:ok, view, _html} = live(signed_in(other_account), "/feed?view=canvas&layers=#{private.id}")
-    assert lanes(view, "#feed-canvas") == ["lake"]
+    assert lanes(view, "#feed-canvas") == []
   end
 
   defp layers_in(address) do
@@ -184,7 +263,7 @@ defmodule ChainagentWeb.CanvasPagesTest do
       |> LazyHTML.query(canvas)
       |> LazyHTML.attribute("data-lanes")
 
-    String.split(lanes, " ")
+    String.split(lanes, " ", trim: true)
   end
 
   defp cards(view, canvas) do

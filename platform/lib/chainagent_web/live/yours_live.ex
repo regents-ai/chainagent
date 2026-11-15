@@ -82,7 +82,8 @@ defmodule ChainagentWeb.YoursLive do
        undo: %{},
        notice: nil,
        view: :list,
-       layers: [],
+       layers: nil,
+       full?: false,
        folded: false,
        open: nil,
        open_chain: %Read{}
@@ -100,7 +101,15 @@ defmodule ChainagentWeb.YoursLive do
   # The shell renders this with every update of its own, so the page is read
   # again only for a different person.
   def update(
-        %{id: id, lease: lease, account: account, view: view, layers: layers, time_zone: zone},
+        %{
+          id: id,
+          lease: lease,
+          account: account,
+          view: view,
+          layers: layers,
+          full?: full?,
+          time_zone: zone
+        },
         socket
       ) do
     actor = account && Human.for_account(account)
@@ -112,7 +121,8 @@ defmodule ChainagentWeb.YoursLive do
         account: account,
         actor: actor,
         view: view,
-        layers: Canvas.named(layers) || [],
+        layers: Canvas.named(layers),
+        full?: full?,
         time_zone: zone
       )
 
@@ -148,8 +158,13 @@ defmodule ChainagentWeb.YoursLive do
     do: {:noreply, Edition.choose(socket, view, ~p"/yours")}
 
   def handle_event("layer", %{"layer" => key}, socket) do
-    on = Canvas.address(Canvas.toggle(socket.assigns.layers, key))
-    {:noreply, push_patch(socket, to: Edition.canvas_address(~p"/yours", on))}
+    on = Canvas.toggle(layers_on(socket.assigns), key)
+    {:noreply, push_patch(socket, to: canvas_path(on, socket.assigns.full?))}
+  end
+
+  def handle_event("layers", %{"to" => to}, socket) do
+    on = if to == "all", do: Enum.map(socket.assigns.chains.value || [], & &1.id), else: []
+    {:noreply, push_patch(socket, to: canvas_path(on, socket.assigns.full?))}
   end
 
   def handle_event("fold", _params, socket),
@@ -575,13 +590,21 @@ defmodule ChainagentWeb.YoursLive do
         id="yours-canvas-area"
         class="feed-canvas-area"
       >
-        <Canvas.canvas id="yours-canvas" picture={@picture}>
+        <Canvas.canvas
+          id="yours-canvas"
+          picture={@picture}
+          full={@full?}
+          expand={Edition.canvas_address(~p"/yours", @layers && Canvas.address(@layers), true)}
+          close={Edition.canvas_address(~p"/yours", @layers && Canvas.address(@layers), false)}
+        >
+          <:layers>
+            <Canvas.layers id="yours-layers" groups={@layer_groups} myself={@myself} />
+          </:layers>
           <:note :if={@more}>
             Showing the first
             <Primitives.figure value={Integer.to_string(length(@shown))} />. More adds the next.
           </:note>
         </Canvas.canvas>
-        <Canvas.layers id="yours-layers" groups={@layer_groups} myself={@myself} />
       </div>
 
       <div :if={@more} class="chain-more">
@@ -714,9 +737,11 @@ defmodule ChainagentWeb.YoursLive do
   defp sizes, do: @sizes
 
   # The items kept on screen on the Canvas, each once, at when it was first
-  # kept, with the person's chains as layers. No keep's reason is drawn.
+  # kept, with the person's chains as layers, each in its colour by its place in
+  # the list. No keep's reason is drawn.
   defp canvas(assigns) do
     kept = Enum.reject(assigns.shown, &(&1.state == :removed))
+    on = layers_on(assigns)
 
     items =
       kept
@@ -726,44 +751,45 @@ defmodule ChainagentWeb.YoursLive do
       end)
 
     chains =
-      assigns.chain_list
-      |> Enum.with_index()
-      |> Enum.map(fn {chain, index} ->
+      for chain <- assigns.chain_list do
         sources = for keep <- kept, keep.chain_id == chain.id, uniq: true, do: keep.source.id
-        %{chain: chain, index: index, sources: sources}
-      end)
+        %{chain: chain, sources: sources, on?: chain.id in on}
+      end
 
     %{
       canvas_items?: items != [],
-      picture:
-        FeedPicture.picture(
-          items,
-          Enum.filter(chains, &(&1.chain.id in assigns.layers)),
-          assigns.slice,
-          assigns.time_zone
-        ),
+      picture: FeedPicture.picture(items, chains, assigns.slice, assigns.time_zone),
       layer_groups: [
         %{
           key: "chains",
           title: "Chains",
           layers:
-            for %{chain: chain, index: index, sources: sources} <- chains do
-              look = FeedPicture.look(index)
-
+            chains
+            |> Enum.with_index()
+            |> Enum.map(fn {%{chain: chain, sources: sources, on?: on?}, index} ->
               %{
                 key: chain.id,
                 title: chain.title,
                 sub: FeedPicture.items_word(sources),
-                mark: look.mark,
-                tone: look.tone,
-                line: look.line,
-                on?: chain.id in assigns.layers
+                mark: "circle",
+                tone: ChainagentWeb.Canvas.tone(index),
+                line: :solid,
+                on?: on?
               }
-            end
+            end)
         }
       ]
     }
   end
+
+  # The chains on: those the address names, or with none named, the first few.
+  defp layers_on(%{layers: nil, chains: chains}),
+    do: FeedPicture.first_on(Enum.map(chains.value || [], & &1.id))
+
+  defp layers_on(%{layers: layers}), do: layers
+
+  defp canvas_path(on, full?),
+    do: Edition.canvas_address(~p"/yours", Canvas.address(on), full?)
 
   # The Edition's cards: one per item, in the order its first keep is on screen,
   # with a row for each of its keeps; folded, only the rows not yet on a chain.

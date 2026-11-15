@@ -7,15 +7,19 @@
 export type View = {x: number; y: number; k: number}
 export type Size = {w: number; h: number}
 export type Box = {x: number; y: number; w: number; h: number}
+/** The frame's edges the controls and the Layers panel take, in frame pixels. */
+export type Room = {top: number; right: number; bottom: number; left: number}
 export type Detail = "far" | "mid" | "near"
 
-export const MIN_SCALE = 0.35
+export const MIN_SCALE = 0.15
 export const MAX_SCALE = 2
-/** Below this the cards are dots; at it and above, titles; from NEAR, everything. */
+/** Below this the cards are blocks; at it and above, titles; from NEAR, everything. */
 export const MID = 0.55
 export const NEAR = 0.95
 /** Room kept at the top of the frame for the lane names. */
 export const HEAD = 52
+/** Room Fit leaves around the picture, inside what the controls leave. */
+export const MARGIN = 24
 /** How much of the picture always stays in the frame, so it is never lost. */
 const KEEP = 96
 
@@ -40,38 +44,24 @@ export function clampView(v: View, world: Size, port: Size): View {
   return {x, y, k: v.k}
 }
 
-/** The whole picture in the frame, never larger than life, centred under the names. */
-export function fit(world: Size, port: Size): View {
-  const k = clampScale(Math.min((port.w - 32) / world.w, (port.h - HEAD - 16) / world.h, 1))
+/**
+ * `box` (in picture units) whole in the part of the frame `room` leaves, with a
+ * margin round it, never larger than life. Too big to fit even at the farthest
+ * scale, it starts at that part's top left.
+ */
+export function fit(box: Box, port: Size, room: Room): View {
+  const left = room.left + MARGIN
+  const top = room.top + MARGIN
+  const w = Math.max(1, port.w - room.left - room.right - 2 * MARGIN)
+  const h = Math.max(1, port.h - room.top - room.bottom - 2 * MARGIN)
+  const k = clampScale(Math.min(w / Math.max(box.w, 1), h / Math.max(box.h, 1), 1))
+  const spareW = w - box.w * k
+  const spareH = h - box.h * k
   return {
-    x: (port.w - world.w * k) / 2,
-    y: HEAD + Math.max(0, (port.h - HEAD - world.h * k) / 2),
+    x: left + Math.max(0, spareW / 2) - box.x * k,
+    y: top + Math.max(0, spareH / 2) - box.y * k,
     k,
   }
-}
-
-/**
- * As wide as the frame allows, but no farther than titles still read and no
- * nearer than life size; wider than the frame, it starts at the frame's left.
- */
-function across(world: Size, port: Size, most = 1) {
-  const k = clampScale(Math.min(most, Math.max(MID, (port.w - 32) / world.w)))
-  return {k, x: world.w * k < port.w ? (port.w - world.w * k) / 2 : 16}
-}
-
-/** The first view: every lane across the frame where titles still read, the top of the picture first. */
-export function first(world: Size, port: Size): View {
-  const {k, x} = across(world, port)
-  return {x, y: HEAD - 64 * k, k}
-}
-
-/**
- * The view after lanes came or went: every lane across the frame where titles
- * still read, never nearer than it was, the same moment of time still at the top.
- */
-export function widen(v: View, world: Size, port: Size): View {
-  const {k, x} = across(world, port, v.k)
-  return {x, y: HEAD - ((HEAD - v.y) / v.k) * k, k}
 }
 
 /** The view scaled by `factor` about the frame point (px, py), which stays put. */
@@ -82,23 +72,27 @@ export function zoomAt(v: View, factor: number, px: number, py: number): View {
   return {x: px - wx * k, y: py - wy * k, k}
 }
 
-/** The view at scale `k` with the picture point (cx, cy) in the middle of the frame. */
-export function centreOn(port: Size, cx: number, cy: number, k: number): View {
+/** The view at scale `k` with the picture point (cx, cy) in the middle of what `room` leaves. */
+export function centreOn(port: Size, room: Room, cx: number, cy: number, k: number): View {
   const s = clampScale(k)
-  return {x: port.w / 2 - cx * s, y: (port.h + HEAD) / 2 - cy * s, k: s}
+  const mx = (room.left + port.w - room.right) / 2
+  const my = (room.top + port.h - room.bottom) / 2
+  return {x: mx - cx * s, y: my - cy * s, k: s}
 }
 
-/** The view moved the least that brings `box` (in picture units) wholly into the frame. */
-export function reveal(v: View, port: Size, box: Box, pad = 24): View {
+/** The view moved the least that brings `box` (in picture units) wholly into what `room` leaves. */
+export function reveal(v: View, port: Size, room: Room, box: Box, pad = 24): View {
+  const [minX, maxX] = [room.left + pad, port.w - room.right - pad]
+  const [minY, maxY] = [room.top + pad, port.h - room.bottom - pad]
   const left = box.x * v.k + v.x
   const top = box.y * v.k + v.y
   const right = left + box.w * v.k
   const bottom = top + box.h * v.k
   let {x, y} = v
-  if (left < pad) x += pad - left
-  else if (right > port.w - pad) x -= Math.min(right - (port.w - pad), left - pad)
-  if (top < HEAD + pad) y += HEAD + pad - top
-  else if (bottom > port.h - pad) y -= Math.min(bottom - (port.h - pad), top - HEAD - pad)
+  if (left < minX) x += minX - left
+  else if (right > maxX) x -= Math.min(right - maxX, left - minX)
+  if (top < minY) y += minY - top
+  else if (bottom > maxY) y -= Math.min(bottom - maxY, top - minY)
   return {x, y, k: v.k}
 }
 

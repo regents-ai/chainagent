@@ -1,14 +1,22 @@
 // Where the canvas stands in its frame (assets/js/canvas/view.ts): zooming keeps the
-// point under the pointer still, the picture never leaves the frame, the whole of
-// it fits, a card the keyboard reaches is brought into view, and lanes that come
-// keep the same moment of time at the top.
+// point under the pointer still, the picture never leaves the frame, Fit brings
+// everything on into the room the controls and the Layers panel leave, and a card
+// the keyboard reaches is brought into that room.
 import {describe, expect, it} from "vitest"
 import {
-  HEAD, MAX_SCALE, MID, MIN_SCALE, between, centreOn, clampView, detail, first, fit, reveal, widen, zoomAt,
+  MARGIN, MAX_SCALE, MIN_SCALE, between, centreOn, clampView, detail, fit, reveal, zoomAt,
 } from "../js/canvas/view"
 
 const port = {w: 800, h: 600}
 const world = {w: 1600, h: 2400}
+const room = {top: 52, right: 280, bottom: 64, left: 0}
+
+const onScreen = (box: {x: number; y: number; w: number; h: number}, v: {x: number; y: number; k: number}) => ({
+  left: box.x * v.k + v.x,
+  top: box.y * v.k + v.y,
+  right: (box.x + box.w) * v.k + v.x,
+  bottom: (box.y + box.h) * v.k + v.y,
+})
 
 describe("zoomAt", () => {
   it("keeps the picture point under the pointer where it was", () => {
@@ -45,79 +53,62 @@ describe("clampView", () => {
 })
 
 describe("fit", () => {
-  it("brings the whole picture into the frame, under the lane names, never larger than life", () => {
-    const picture = {w: 1600, h: 1200}
-    const view = fit(picture, port)
-    expect(view.x).toBeGreaterThanOrEqual(0)
-    expect(view.x + picture.w * view.k).toBeLessThanOrEqual(port.w)
-    expect(view.y).toBeGreaterThanOrEqual(HEAD)
-    expect(view.y + picture.h * view.k).toBeLessThanOrEqual(port.h)
-    expect(fit({w: 200, h: 100}, port).k).toBe(1)
+  it("brings everything on into the room the controls and the panel leave, with a margin", () => {
+    const box = {x: 128, y: 64, w: 1400, h: 900}
+    const seen = onScreen(box, fit(box, port, room))
+    expect(seen.left).toBeGreaterThanOrEqual(room.left + MARGIN - 0.01)
+    expect(seen.top).toBeGreaterThanOrEqual(room.top + MARGIN - 0.01)
+    expect(seen.right).toBeLessThanOrEqual(port.w - room.right - MARGIN + 0.01)
+    expect(seen.bottom).toBeLessThanOrEqual(port.h - room.bottom - MARGIN + 0.01)
+  })
+
+  it("is never larger than life, and centres what is small", () => {
+    const box = {x: 0, y: 0, w: 200, h: 100}
+    const view = fit(box, port, room)
+    expect(view.k).toBe(1)
+    const seen = onScreen(box, view)
+    expect((seen.left + seen.right) / 2).toBeCloseTo((port.w - room.right) / 2)
+  })
+
+  it("starts at the room's top left what is too big even at the farthest scale", () => {
+    const box = {x: 100, y: 100, w: 40_000, h: 40_000}
+    const view = fit(box, port, room)
+    expect(view.k).toBe(MIN_SCALE)
+    const seen = onScreen(box, view)
+    expect(seen.left).toBeCloseTo(MARGIN)
+    expect(seen.top).toBeCloseTo(room.top + MARGIN)
   })
 })
 
 describe("reveal", () => {
-  it("moves a card out of sight the least that shows it whole", () => {
+  it("moves a card out of sight the least that shows it whole beside the panel", () => {
     const view = {x: 0, y: 0, k: 1}
     const card = {x: 900, y: 700, w: 240, h: 96}
-    const next = reveal(view, port, card)
-    const left = card.x * next.k + next.x
-    const top = card.y * next.k + next.y
-    expect(left).toBeGreaterThanOrEqual(0)
-    expect(left + card.w).toBeLessThanOrEqual(port.w)
-    expect(top).toBeGreaterThanOrEqual(HEAD)
-    expect(top + card.h).toBeLessThanOrEqual(port.h)
+    const seen = onScreen(card, reveal(view, port, room, card))
+    expect(seen.left).toBeGreaterThanOrEqual(room.left)
+    expect(seen.right).toBeLessThanOrEqual(port.w - room.right)
+    expect(seen.top).toBeGreaterThanOrEqual(room.top)
+    expect(seen.bottom).toBeLessThanOrEqual(port.h - room.bottom)
   })
 
   it("leaves a card already in sight where it is", () => {
     const view = {x: 0, y: 0, k: 1}
-    expect(reveal(view, port, {x: 100, y: 200, w: 240, h: 96})).toEqual(view)
-  })
-})
-
-describe("widen", () => {
-  it("fits every lane across the frame and keeps the same moment at the top", () => {
-    const view = {x: 40, y: -300, k: 1}
-    const wide = {w: 1200, h: 2400}
-    const next = widen(view, wide, port)
-    expect(wide.w * next.k).toBeLessThanOrEqual(port.w)
-    expect((HEAD - next.y) / next.k).toBeCloseTo((HEAD - view.y) / view.k)
-  })
-
-  it("stops where titles still read, from the frame's left", () => {
-    const next = widen({x: 0, y: 0, k: 1}, {w: 4000, h: 2400}, port)
-    expect(next.k).toBe(MID)
-    expect(next.x).toBe(16)
-  })
-
-  it("never zooms in", () => {
-    const view = {x: 0, y: 0, k: 0.5}
-    expect(widen(view, {w: 400, h: 400}, port).k).toBe(0.5)
-  })
-})
-
-describe("first", () => {
-  it("opens on the top of the picture, every lane across the frame, no larger than life", () => {
-    const view = first({w: 700, h: 2400}, port)
-    expect(view.k).toBe(1)
-    expect(view.x).toBe(50)
-    expect(view.y).toBeLessThanOrEqual(HEAD)
-    expect(first({w: 1200, h: 2400}, port).k).toBeCloseTo(768 / 1200)
+    expect(reveal(view, port, room, {x: 100, y: 200, w: 240, h: 96})).toEqual(view)
   })
 })
 
 describe("detail", () => {
-  it("shows dots far off, titles between, everything near", () => {
+  it("shows blocks far off, titles between, everything near", () => {
     expect(detail(MIN_SCALE)).toBe("far")
     expect(detail(0.7)).toBe("mid")
     expect(detail(1)).toBe("near")
   })
 })
 
-it("centres a picture point in the frame below the names", () => {
-  const view = centreOn(port, 500, 400, 1)
-  expect(500 * view.k + view.x).toBe(port.w / 2)
-  expect(400 * view.k + view.y).toBe((port.h + HEAD) / 2)
+it("centres a picture point in the room the controls leave", () => {
+  const view = centreOn(port, room, 500, 400, 1)
+  expect(500 * view.k + view.x).toBe((port.w - room.right) / 2)
+  expect(400 * view.k + view.y).toBe((room.top + port.h - room.bottom) / 2)
 })
 
 it("glides from one view to the next and lands on it", () => {

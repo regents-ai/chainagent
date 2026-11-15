@@ -317,6 +317,26 @@ defmodule Chainagent.Research.Source do
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
+    # The Lake's items of the days from `from` to `to`, each on the day it says
+    # it was published, else the day it arrived; only items in the Lake, so an
+    # owner's own private items never come with them. Newest first, a page at a
+    # time, for the Lake beneath a chain's canvas.
+    read :lake_days do
+      argument :from, :date, allow_nil?: false
+      argument :to, :date, allow_nil?: false
+
+      filter expr(
+               in_lake and
+                 ((not is_nil(published_on) and published_on >= ^arg(:from) and
+                     published_on <= ^arg(:to)) or
+                    (is_nil(published_on) and type(inserted_at, :date) >= ^arg(:from) and
+                       type(inserted_at, :date) <= ^arg(:to)))
+             )
+
+      prepare build(sort: [inserted_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 300, max_page_size: 300
+    end
+
     # The items placed on public chains from `since` to `until`, the ones the
     # most people placed first (`people_count`), then the most recently placed.
     read :feed do

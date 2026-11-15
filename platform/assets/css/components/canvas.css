@@ -1,7 +1,9 @@
 /* ---- The canvas (ChainagentWeb.Components.Canvas, hooks/canvas.ts): time
-   down the page, lanes side by side; the picture moves and scales as one,
-   with the lane names along its top and the dates down its left. Card sizes
-   here match ChainagentWeb.Canvas. ---- */
+   down the page, a lane for each layer on, each in its chain colour; the
+   picture moves and scales as one, with the lane names along its top and the
+   dates down its left. Its controls float at the foot, the Layers panel at the
+   right, or as a sheet from the foot on a phone. Card sizes here match
+   ChainagentWeb.Canvas. ---- */
 
 .canvas,
 .canvas-layers {
@@ -10,28 +12,44 @@
     color-mix(in srgb, var(--ash-ground), var(--ash-raised) 45%)
   );
   --canvas-edge: color-mix(in srgb, var(--ash-raised), var(--ash-ink) 22%);
-  --canvas-faint: color-mix(in srgb, var(--ash-quiet), var(--ash-ground) 50%);
 }
+
+/* Each layer's colour: its cards' fill, its words, and its spine, lines, card
+   edge and switch. The chain a page is about is in ink; the Lake is quiet. */
+[data-tone="ink"] {
+  --tone-tint: var(--canvas-sheet);
+  --tone-text: var(--ash-ink);
+  --tone-line: var(--ash-ink);
+}
+
+[data-tone="quiet"] {
+  --tone-tint: var(--canvas-sheet);
+  --tone-text: var(--ash-quiet);
+  --tone-line: var(--ash-quiet);
+}
+
+[data-tone="1"] { --tone-tint: var(--chain-1-tint); --tone-text: var(--chain-1-text); --tone-line: var(--chain-1-line); }
+[data-tone="2"] { --tone-tint: var(--chain-2-tint); --tone-text: var(--chain-2-text); --tone-line: var(--chain-2-line); }
+[data-tone="3"] { --tone-tint: var(--chain-3-tint); --tone-text: var(--chain-3-text); --tone-line: var(--chain-3-line); }
+[data-tone="4"] { --tone-tint: var(--chain-4-tint); --tone-text: var(--chain-4-text); --tone-line: var(--chain-4-line); }
+[data-tone="5"] { --tone-tint: var(--chain-5-tint); --tone-text: var(--chain-5-text); --tone-line: var(--chain-5-line); }
+[data-tone="6"] { --tone-tint: var(--chain-6-tint); --tone-text: var(--chain-6-text); --tone-line: var(--chain-6-line); }
+[data-tone="7"] { --tone-tint: var(--chain-7-tint); --tone-text: var(--chain-7-text); --tone-line: var(--chain-7-line); }
+[data-tone="8"] { --tone-tint: var(--chain-8-tint); --tone-text: var(--chain-8-text); --tone-line: var(--chain-8-line); }
 
 .canvas {
+  position: relative;
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
-}
-
-.canvas__title {
-  margin: 0;
-  font-family: var(--font-family-ui);
-  font-size: var(--type-headline-size);
-  font-weight: 400;
-  line-height: var(--type-headline-line);
+  container: canvas / inline-size;
 }
 
 /* Until the picture is drawn it scrolls as it stands. */
 .canvas__stage {
   position: relative;
   min-width: 0;
-  block-size: clamp(22rem, 64dvh, 40rem);
+  block-size: clamp(26rem, 78dvh, 64rem);
   overflow: auto;
   border: 1px solid var(--ash-raised);
   border-radius: var(--radius);
@@ -74,7 +92,7 @@
   inset: 0 auto auto 0;
 }
 
-.canvas:not([data-ready="true"]) :is(.canvas__rows, .canvas__lanes, .canvas__tools) {
+.canvas:not([data-ready="true"]) :is(.canvas__rows, .canvas__lanes, .canvas__tools, .canvas__panel) {
   display: none;
 }
 
@@ -83,6 +101,32 @@
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
+}
+
+/* ---- The whole window: the canvas over the page, which stays still behind it ---- */
+
+.canvas[data-full="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--rg-layer-header) + 1);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--ash-ground);
+}
+
+.canvas[data-full="true"] .canvas__stage {
+  block-size: auto;
+  border: 0;
+}
+
+.canvas[data-full="true"] .canvas__note {
+  padding: var(--space-1) var(--space-2);
+}
+
+html:has(.canvas[data-full="true"]) {
+  overflow: hidden;
 }
 
 /* ---- Dates down the left, lane names along the top ---- */
@@ -95,18 +139,24 @@
   pointer-events: none;
 }
 
+/* The dates keep a column of their own, so they never sit over a card. */
 .canvas__rows {
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 0;
+  inline-size: 96px;
   overflow: hidden;
+  border-inline-end: 1px solid var(--ash-raised);
+  background: var(--ash-ground);
+}
+
+.canvas__rows:not(:has(li)) {
+  display: none;
 }
 
 .canvas__row {
   position: absolute;
-  inset: 0 auto auto var(--space-1);
+  inset: 0 auto auto 0;
   padding: 0.125rem var(--space-1);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
@@ -114,10 +164,22 @@
   white-space: nowrap;
 }
 
+/* A narrow frame: a slimmer column, the year below the day. */
+@container canvas (max-width: 40rem) {
+  .canvas__rows {
+    inline-size: 4rem;
+  }
+
+  .canvas__row {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+}
+
 .canvas__lanes {
   position: absolute;
   inset: 0 0 auto 0;
-  block-size: 3rem;
+  block-size: 3.25rem;
   overflow: hidden;
   border-block-end: 1px solid var(--ash-raised);
   background: var(--ash-ground);
@@ -130,7 +192,7 @@
   align-content: start;
   min-width: 0;
   padding-block-start: var(--space-1);
-  border-block-start: 2px solid var(--tone);
+  border-block-start: 3px solid var(--tone-line);
   pointer-events: auto;
 }
 
@@ -148,7 +210,7 @@
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
-  color: var(--ash-ink);
+  color: var(--tone-text);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
   text-decoration: none;
@@ -163,7 +225,6 @@ a.canvas__lane-name:focus-visible {
   flex: none;
   inline-size: 1rem;
   block-size: 1rem;
-  color: var(--tone);
 }
 
 .canvas__lane-title,
@@ -180,20 +241,33 @@ a.canvas__lane-name:focus-visible {
   line-height: var(--type-caption-line);
 }
 
-/* ---- Zoom ---- */
+/* ---- Controls: at the foot, on a solid ground of their own ---- */
 
 .canvas__tools {
   position: absolute;
-  inset: auto auto var(--space-2) var(--space-2);
+  inset: auto auto var(--space-1) var(--space-1);
+  z-index: var(--rg-layer-card);
   display: flex;
-  border: 1px solid var(--ash-raised);
+  flex-wrap: wrap;
+  border: 1px solid var(--canvas-edge);
   border-radius: var(--radius);
   background: var(--ash-ground);
 }
 
+.canvas[data-full="true"] .canvas__tools {
+  inset-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
+  inset-inline-start: calc(var(--space-2) + env(safe-area-inset-left));
+}
+
+.canvas:has(.canvas__note) .canvas__tools {
+  inset-block-end: calc(var(--space-1) + var(--type-caption-line) + var(--space-1));
+}
+
 .canvas__tool {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
   min-inline-size: 2.75rem;
   min-block-size: 2.75rem;
   padding: 0 var(--space-1);
@@ -202,8 +276,11 @@ a.canvas__lane-name:focus-visible {
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-label-size);
+  text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   transition: transform var(--duration-fast) var(--ease-out);
 }
 
@@ -211,8 +288,17 @@ a.canvas__lane-name:focus-visible {
   border-inline-start: 1px solid var(--ash-raised);
 }
 
+.canvas__tool + .canvas__tool--gap {
+  border-inline-start-color: var(--canvas-edge);
+}
+
 .canvas__tool:active {
   transform: scale(var(--active-scale));
+}
+
+.canvas__tool:focus-visible {
+  outline: 2px solid var(--ash-ink);
+  outline-offset: -2px;
 }
 
 .canvas__tool svg {
@@ -220,27 +306,74 @@ a.canvas__lane-name:focus-visible {
   block-size: 1rem;
 }
 
+.canvas__tool[aria-expanded="true"] {
+  background: var(--ash-raised);
+}
+
+/* ---- The claim at the top of the chain's own lane ---- */
+
+.canvas-head {
+  position: absolute;
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+  box-sizing: border-box;
+  inline-size: 216px;
+  block-size: 72px;
+  padding: 0.5rem 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--ash-ink);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+  color: var(--ash-ink);
+}
+
+.canvas-head__kicker {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.canvas-head__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-family-title);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 /* ---- Cards ---- */
 
 .canvas-card {
   position: absolute;
-  inline-size: 240px;
-  block-size: 96px;
+  inline-size: 216px;
+  block-size: 56px;
 }
 
 .canvas-card__link {
   position: relative;
-  display: block;
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
   box-sizing: border-box;
   block-size: 100%;
-  padding: 0.625rem 0.75rem;
+  padding: 0.375rem 0.625rem;
   overflow: hidden;
-  border: 1px solid var(--canvas-edge);
-  border-block-start: 2px solid var(--tone);
+  border: 1px solid color-mix(in srgb, var(--tone-line), transparent 55%);
+  border-inline-start: 3px solid var(--tone-line);
   border-radius: var(--radius);
-  background: var(--canvas-sheet);
+  background: var(--tone-tint);
   color: var(--ash-ink);
   text-decoration: none;
+}
+
+.canvas-card[data-tone="ink"] .canvas-card__link {
+  border-color: var(--canvas-edge);
+  border-inline-start-color: var(--ash-ink);
+  background: var(--ash-ground);
 }
 
 .canvas-card[data-line="dashed"] .canvas-card__link,
@@ -262,86 +395,68 @@ a.canvas__lane-name:focus-visible {
   outline-offset: 2px;
 }
 
-.canvas-card__body {
-  display: grid;
-  gap: 0.125rem;
-}
-
-.canvas-card__kicker,
-.canvas-card__meta {
+/* The title on one line, its mark before it, in the chain's colour. */
+.canvas-card__title {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.375rem;
   min-width: 0;
-  overflow: hidden;
-  color: var(--ash-quiet);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
-  white-space: nowrap;
+  color: var(--tone-text);
+  font-size: var(--type-label-size);
+  line-height: 1.25;
 }
 
-.canvas-card__meta {
-  gap: var(--space-1);
-}
-
-.canvas-card__reason {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.canvas-card__kicker svg {
-  flex: none;
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-}
-
-.canvas-card :is(.canvas-card__kicker, .canvas-card__dot) svg {
-  color: var(--ash-quiet);
-}
-
-.canvas-card[data-label="fact"] :is(.canvas-card__kicker, .canvas-card__dot) svg {
+.canvas-card[data-tone="ink"] .canvas-card__title {
   color: var(--ash-ink);
 }
 
-.canvas-card[data-label="signal"] :is(.canvas-card__kicker, .canvas-card__dot) svg {
-  color: var(--ash-signal);
+.canvas-card__title svg {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
 }
 
-.canvas-card__title {
-  display: -webkit-box;
+.canvas-card__title > span,
+.canvas-card__meta > * {
   overflow: hidden;
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-line);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Far, each card is a dot with its mark. */
-.canvas-card__dot {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  display: grid;
-  place-items: center;
-  inline-size: 48px;
-  block-size: 48px;
-  translate: -50% -50%;
-  border: 2px solid var(--tone);
-  border-radius: 50%;
-  background: var(--canvas-sheet);
-  opacity: 0;
-  pointer-events: none;
+/* Below it, quiet: its kind, the reason it was placed, where and when. */
+.canvas-card__meta {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: 1.125rem;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
 }
 
-.canvas-card__dot svg {
-  inline-size: 26px;
-  block-size: 26px;
+/* The kind and the time stay whole; the reason and the source give way. */
+.canvas-card__meta > * {
+  flex: none;
+}
+
+.canvas-card__meta > :is(.canvas-card__reason, .canvas-card__origin) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.canvas-card__meta > * + *::before {
+  content: "· ";
+}
+
+.canvas-card:has(.canvas-card__open) .canvas-card__meta {
+  padding-inline-end: 3rem;
 }
 
 .canvas-card__open {
   position: absolute;
-  inset: auto 0.5rem 0.5rem auto;
-  min-block-size: 1.75rem;
+  inset: auto 0.25rem 0.25rem auto;
+  min-block-size: 1.5rem;
   padding: 0 0.5rem;
   border: 1px solid var(--canvas-edge);
   border-radius: var(--radius);
@@ -357,38 +472,113 @@ a.canvas__lane-name:focus-visible {
   transform: scale(var(--active-scale));
 }
 
+/* Far, each card is a block of its colour. */
 .canvas[data-detail="far"] .canvas-card__link {
-  border-color: transparent;
-  background: none;
+  background: color-mix(in srgb, var(--tone-line), var(--tone-tint) 60%);
 }
 
-.canvas[data-detail="far"] :is(.canvas-card__body, .canvas-card__open) {
+.canvas[data-detail="far"] .canvas-card[data-tone="ink"] .canvas-card__link {
+  background: color-mix(in srgb, var(--ash-ink), var(--ash-ground) 78%);
+}
+
+.canvas[data-detail="far"] :is(.canvas-card__link > *, .canvas-card__open, .canvas-head > *) {
   opacity: 0;
   pointer-events: none;
 }
 
-.canvas[data-detail="far"] .canvas-card__dot {
-  opacity: 1;
-}
-
 /* Between far and near, only each card's title, larger, so it still reads. */
-.canvas[data-detail="mid"] .canvas-card__kicker {
-  opacity: 0;
-}
-
-.canvas[data-detail="mid"] .canvas-card__body {
-  translate: 0 -1rem;
+.canvas[data-detail="mid"] .canvas-card__meta {
+  display: none;
 }
 
 .canvas[data-detail="mid"] .canvas-card__title {
-  font-size: calc(var(--type-label-size) * 1.375);
-  line-height: 1.25;
-  -webkit-line-clamp: 3;
+  font-size: calc(var(--type-label-size) * 1.25);
 }
 
-/* Where an item came from and Jev's reason, only near. */
-.canvas:not([data-detail="near"]) :is(.canvas-card__meta, .canvas-card__reason, .canvas__word) {
+/* ---- The Lake beneath: quiet dots, each a link with a small card of it ---- */
+
+.canvas-dot {
+  position: absolute;
+  inline-size: 24px;
+  block-size: 24px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  outline: none;
+}
+
+.canvas-dot::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ash-quiet), transparent 45%);
+}
+
+.canvas-dot[data-label="fact"]::before {
+  background: var(--ash-ink);
+}
+
+.canvas-dot[data-label="signal"]::before {
+  background: var(--ash-signal);
+}
+
+.canvas-dot:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid var(--ash-ink);
+  border-radius: 50%;
+}
+
+.canvas-dot__card {
+  position: absolute;
+  inset: auto auto calc(100% + 4px) 50%;
+  z-index: var(--rg-layer-card);
+  display: grid;
+  gap: 0.125rem;
+  inline-size: max-content;
+  max-inline-size: 16rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--canvas-edge);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+  color: var(--ash-ink);
   opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.canvas-dot:focus-visible .canvas-dot__card {
+  opacity: 1;
+  translate: -50% 0;
+  visibility: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .canvas-dot:hover .canvas-dot__card {
+    opacity: 1;
+    translate: -50% 0;
+    visibility: visible;
+  }
+
+  .canvas-dot:hover::before {
+    background: var(--ash-ink);
+  }
+}
+
+.canvas-dot__title {
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  overflow-wrap: anywhere;
+}
+
+.canvas-dot__meta {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
 }
 
 /* ---- Lines ---- */
@@ -411,102 +601,190 @@ a.canvas__lane-name:focus-visible {
 }
 
 .canvas__spine {
-  stroke: var(--tone);
-  stroke-width: 2;
+  stroke: var(--tone-line);
+  stroke-width: 2.5;
   stroke-linecap: round;
-  opacity: 0.45;
-}
-
-:is(.canvas__spine, .canvas__line)[data-line="dashed"] {
-  stroke-dasharray: 8 6;
-}
-
-:is(.canvas__spine, .canvas__line)[data-line="dotted"] {
-  stroke-dasharray: 1 5;
-}
-
-.canvas__spine[data-line="dashdot"] {
-  stroke-dasharray: 10 4 2 4;
+  opacity: 0.55;
 }
 
 .canvas__line {
-  stroke: var(--ash-quiet);
-  stroke-width: 1.25;
+  stroke: var(--tone-line);
+  stroke-width: 1.5;
 }
 
 .canvas__line[data-relation="led_to"] {
-  stroke: var(--ash-ink);
-  stroke-width: 1.75;
-}
-
-.canvas__line[data-relation="contradicts"] {
-  stroke-width: 1.5;
-  stroke-dasharray: 6 4;
-}
-
-.canvas__line[data-relation="related"] {
-  stroke: var(--canvas-faint);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-dasharray: 1 4;
-}
-
-.canvas__line[data-relation="opens"] {
-  stroke: var(--ash-ink);
-  stroke-width: 1.5;
-  stroke-dasharray: 10 4 2 4;
-}
-
-.canvas__arrow {
-  fill: var(--ash-ink);
-}
-
-.canvas__word {
-  fill: var(--ash-quiet);
-  stroke: var(--ash-ground);
-  stroke-width: 3px;
-  paint-order: stroke;
-  font-family: var(--font-family-ui);
-  font-size: 11px;
-  dominant-baseline: middle;
-}
-
-.canvas__join {
-  stroke: var(--ash-quiet);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-  opacity: 0.6;
-}
-
-.canvas__mark {
-  fill: var(--tone);
-  stroke: var(--ash-ground);
   stroke-width: 2;
 }
 
-.canvas[data-detail="far"] .canvas__near,
-.canvas:not([data-detail="far"]) .canvas__far {
+:is(.canvas__spine, .canvas__line)[data-line="dashed"],
+.canvas__line[data-relation="contradicts"] {
+  stroke-dasharray: 7 5;
+}
+
+:is(.canvas__spine, .canvas__line)[data-line="dotted"],
+.canvas__line[data-relation="related"] {
+  stroke-linecap: round;
+  stroke-dasharray: 1 5;
+}
+
+:is(.canvas__spine, .canvas__line)[data-line="dashdot"] {
+  stroke-dasharray: 10 4 2 4;
+}
+
+.canvas__line[data-relation="supports"] {
+  opacity: 0.8;
+}
+
+.canvas__arrow {
+  fill: var(--tone-line);
+}
+
+.canvas__word rect {
+  fill: var(--ash-ground);
+  stroke: color-mix(in srgb, var(--tone-line), transparent 60%);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas__word text {
+  fill: var(--tone-text);
+  font-family: var(--font-family-ui);
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Far off the words would be specks: only the lines stay. */
+.canvas[data-detail="far"] .canvas__word {
   opacity: 0;
 }
 
+/* ---- Coming and going: a lane turned on fades and settles into its place, and
+   leaves the same way; the rest stays where it is. Only opacity and transform. ---- */
+
 @media (prefers-reduced-motion: no-preference) {
-  .canvas-card__link,
-  :is(.canvas-card__body, .canvas-card__dot, .canvas-card__open, .canvas-card__meta, .canvas-card__reason),
-  :is(.canvas__near, .canvas__far, .canvas__word, .canvas__row) {
-    transition: opacity var(--duration-fast) var(--ease-out);
+  .canvas[data-ready="true"] :is(.canvas-card, .canvas__lane-lines, .canvas__lane) {
+    transition:
+      opacity 200ms var(--ease-out),
+      translate 200ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+
+  .canvas-leave {
+    transition:
+      opacity 200ms var(--ease-out),
+      translate 200ms var(--ease-out);
+  }
+
+  .canvas-out {
+    translate: 0 -8px;
+  }
+
+  .canvas-card__link > *,
+  .canvas-head > *,
+  :is(.canvas__word, .canvas__row, .canvas-dot__card) {
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      translate var(--duration-fast) var(--ease-out);
   }
 }
 
-/* ---- Layers ---- */
+.canvas-out {
+  opacity: 0;
+}
+
+/* ---- The Layers panel: floating at the right of the frame ---- */
+
+.canvas__panel {
+  position: absolute;
+  inset: calc(3.25rem + var(--space-1)) var(--space-1) auto auto;
+  z-index: var(--rg-layer-panel);
+  display: grid;
+  inline-size: min(18rem, calc(100% - 2 * var(--space-1)));
+  max-block-size: calc(100% - 3.25rem - var(--space-2) - 3.5rem);
+  overflow: hidden;
+  border: 1px solid var(--canvas-edge);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+}
+
+.canvas[data-full="true"] .canvas__panel {
+  inset-inline-end: calc(var(--space-2) + env(safe-area-inset-right));
+  max-block-size: calc(100% - 3.25rem - var(--space-4));
+}
+
+.canvas[data-panel="closed"] .canvas__panel {
+  display: none;
+}
+
+/* A frame too narrow to give the picture room beside it: closed at first,
+   opened over the picture from its button. */
+@container canvas (max-width: 63.99rem) {
+  .canvas:not([data-panel="open"]) .canvas__panel {
+    display: none;
+  }
+}
+
+/* A phone: closed at first; open, a sheet risen from the foot. */
+@media (max-width: 47.99rem) {
+  .canvas:not([data-panel="open"]) .canvas__panel {
+    display: none;
+  }
+
+  .canvas__panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: calc(var(--rg-layer-header) + 2);
+    inline-size: auto;
+    max-block-size: 70dvh;
+    border-inline: 0;
+    border-block-end: 0;
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+
+  .canvas[data-full="true"] .canvas__panel {
+    inset-inline-end: 0;
+    max-block-size: 70dvh;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .canvas__panel {
+      transition: translate var(--duration-slow) var(--ease-out);
+
+      @starting-style {
+        translate: 0 100%;
+      }
+    }
+  }
+}
 
 .canvas-layers {
   display: grid;
   align-content: start;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
+  min-block-size: 0;
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The title, the count, All and None, and close stay at the top as the list scrolls. */
+.canvas-layers__top {
+  position: sticky;
+  inset-block-start: calc(-1 * var(--space-1));
+  z-index: var(--rg-layer-card);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-start: calc(-1 * var(--space-1));
+  padding-block-start: var(--space-1);
+  padding-inline-start: 0.375rem;
+  background: var(--ash-ground);
 }
 
 .canvas-layers .canvas-layers__title {
@@ -517,8 +795,62 @@ a.canvas__lane-name:focus-visible {
   line-height: var(--type-label-line);
 }
 
+.canvas-layers__count {
+  flex: 1;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-layers__close {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ash-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.canvas-layers__close svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.canvas-layers__all {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.canvas-layers__pick {
+  min-block-size: 2rem;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--canvas-edge);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+  color: var(--ash-ink);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.canvas-layers__pick:active {
+  transform: scale(var(--active-scale));
+}
+
+:is(.canvas-layers__pick, .canvas-layers__close, .canvas-layer):focus-visible {
+  outline: 2px solid var(--ash-ink);
+  outline-offset: -2px;
+}
+
 .canvas-layers__none {
   margin: 0;
+  padding-inline: 0.375rem;
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
 }
@@ -529,11 +861,8 @@ a.canvas__lane-name:focus-visible {
 }
 
 .canvas-layers__head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1);
-  margin: 0;
+  margin: var(--space-1) 0 0;
+  padding-inline: 0.375rem;
   color: var(--ash-quiet);
   font-family: var(--font-family-ui);
   font-size: var(--type-caption-size);
@@ -573,18 +902,19 @@ a.canvas__lane-name:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .canvas-layer:hover {
-    background: color-mix(in srgb, var(--ash-raised), transparent 50%);
-  }
-
-  .canvas__tool:hover {
+  :is(.canvas-layer, .canvas__tool, .canvas-layers__pick, .canvas-layers__close):hover {
     background: color-mix(in srgb, var(--ash-raised), transparent 50%);
   }
 }
 
 .canvas-layer__mark {
-  display: inline-flex;
-  color: var(--tone);
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background: var(--tone-tint);
+  color: var(--tone-line);
 }
 
 .canvas-layer__mark svg {
@@ -616,7 +946,7 @@ a.canvas__lane-name:focus-visible {
 }
 
 .canvas-layer__line {
-  border-block-start: 2px solid var(--tone);
+  border-block-start: 2px solid var(--tone-line);
 }
 
 .canvas-layer[data-line="dashed"] .canvas-layer__line,
@@ -644,14 +974,13 @@ a.canvas__lane-name:focus-visible {
   inset: 0.125rem auto auto 0.125rem;
   inline-size: 0.875rem;
   block-size: 0.875rem;
-  border-radius: 50%;
   background: var(--ash-quiet);
   transition: transform var(--duration-fast) var(--ease-out);
 }
 
 .canvas-layer[aria-pressed="true"] .canvas-layer__switch {
-  border-color: var(--tone);
-  background: var(--tone);
+  border-color: var(--tone-line);
+  background: var(--tone-line);
 }
 
 .canvas-layer[aria-pressed="true"] .canvas-layer__switch::after {

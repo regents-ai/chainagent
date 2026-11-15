@@ -1,110 +1,98 @@
 defmodule ChainagentWeb.Canvas.FeedPicture do
   @moduledoc """
-  A Feed slice as a canvas (`ChainagentWeb.Canvas`): the slice's Lake items in
-  the first lane, down the page by when each was placed or kept, those in the
-  same moment by Jev's label, Fact, Signal, Hype, then no label, each card
-  marked with its label. Each chain switched on stands in a lane of its own to
-  the right, with a mark level with each of its items, joined to it, so the
-  chain shows where its items sit. Each chain keeps one colour, mark and line,
-  given by its place in the list of chains, so turning another on or off never
-  changes it.
+  A Feed slice as a canvas (`ChainagentWeb.Canvas`): time down the page, a row
+  for each step of the slice, and a lane for each chain in the page's Layers
+  list, in its order, keeping its place and its colour whether it is on or
+  off. A chain on shows the slice's items it holds as cards, each marked with
+  Jev's label; every item on no chain on is a dot in the Lake beneath them, at
+  its time, so turning a chain on lifts its items out of the Lake.
   """
 
   alias ChainagentWeb.Canvas
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.TimeZone
 
-  @looks [
-    %{tone: "var(--ash-ink)", shape: :circle, mark: "circle", line: :solid},
-    %{tone: "var(--ash-signal)", shape: :square, mark: "square", line: :dashed},
-    %{tone: "var(--ash-quiet)", shape: :diamond, mark: "diamond", line: :dotted},
-    %{tone: "var(--ash-ink)", shape: :triangle, mark: "triangle", line: :dashed},
-    %{tone: "var(--ash-signal)", shape: :diamond, mark: "diamond", line: :solid},
-    %{tone: "var(--ash-quiet)", shape: :triangle, mark: "triangle", line: :solid}
-  ]
   @label_order %{fact: 0, signal: 1, hype: 2}
-  @tones %{
-    "neutral" => "var(--ash-quiet)",
-    "info" => "var(--ash-ink)",
-    "warning" => "var(--ash-signal)"
-  }
   # How long each row of a slice lasts, in seconds.
   @rows %{hour: 600, day: 3600, week: 86_400}
-
-  @doc "The look of the chain at `index` in the page's list of chains."
-  def look(index), do: Enum.at(@looks, rem(index, length(@looks)))
+  # The chains on when the address names none: the first few in the list.
+  @first_on 3
 
   @doc "How many of the slice's items a chain holds, as its row in Layers says it."
   def items_word([_one]), do: "1 item"
   def items_word(items), do: "#{length(items)} items"
 
+  @doc "The chains on when the address names none: the first few of `ids`, in the list's order."
+  def first_on(ids), do: Enum.take(ids, @first_on)
+
   @doc """
   The picture for `items` (each `%{source, at}`, `at` when it was placed or
-  kept) in `slice`, named in `zone`, with the chains on (each `%{chain, index,
-  sources}`, `sources` the ids of its items here).
+  kept) in `slice`, named in `zone`, with `chains` in the Layers list's order
+  (each `%{chain, sources, on?}`, `sources` the ids of its items here).
   """
   def picture(items, chains, slice, zone) do
     step = Map.fetch!(@rows, slice.size)
     row = fn at -> div(DateTime.diff(at, slice.starts_at), step) end
 
-    cards =
+    items =
       items
-      |> Enum.sort_by(&{row.(&1.at), Map.get(@label_order, &1.source.label, 3)})
-      |> Enum.map(&card(&1, row.(&1.at), slice.size, zone))
+      |> Enum.sort_by(&{row.(&1.at), Map.get(@label_order, &1.source.label, 3), &1.source.id})
+      |> Enum.map(&Map.put(&1, :row, row.(&1.at)))
 
     rows =
-      for n <- cards |> Enum.map(& &1.row) |> Enum.uniq() do
-        at = DateTime.add(slice.starts_at, n * step)
-        %{key: n, label: row_label(slice.size, at, zone)}
+      for n <- items |> Enum.map(& &1.row) |> Enum.uniq() do
+        %{key: n, label: row_label(slice.size, DateTime.add(slice.starts_at, n * step), zone)}
       end
 
-    lake = %{
-      key: "lake",
-      kind: :cards,
-      title: "Lake",
-      href: nil,
-      mark: "layers",
-      tone: "var(--ash-quiet)",
-      line: :solid,
-      cards: cards
-    }
-
     lanes =
-      for %{chain: chain, index: index, sources: sources} <- chains do
-        look = look(index)
+      chains
+      |> Enum.with_index()
+      |> Enum.map(fn {%{chain: chain, sources: sources, on?: on?}, index} ->
+        held = MapSet.new(sources)
 
         %{
           key: "c-#{chain.id}",
-          kind: :marks,
+          on?: on?,
           title: chain.title,
           href: "/chains/#{chain.id}",
-          mark: look.mark,
-          shape: look.shape,
-          tone: look.tone,
-          line: look.line,
-          marks: for(id <- sources, do: %{key: "#{chain.id}-#{id}", card: "i-#{id}"})
+          mark: "circle",
+          tone: Canvas.tone(index),
+          line: :solid,
+          cards:
+            for(
+              item <- items,
+              item.source.id in held,
+              do: card(item, "c-#{chain.id}-#{item.source.id}", slice.size, zone)
+            )
         }
-      end
+      end)
 
-    Canvas.layout(rows, [lake | lanes], [])
+    shown = MapSet.new(for %{on?: true, sources: sources} <- chains, id <- sources, do: id)
+
+    Canvas.layout(rows, lanes,
+      dots: for(item <- items, item.source.id not in shown, do: dot(item, slice.size, zone))
+    )
   end
 
   defp row_label(:week, at, zone), do: TimeZone.date(at, zone)
   defp row_label(_size, at, zone), do: TimeZone.clock(at, zone)
 
-  defp card(%{source: source, at: at}, row, size, zone) do
-    {kicker, mark, tone} =
+  defp moment(:week, at, zone), do: TimeZone.moment(at, zone)
+  defp moment(_size, at, zone), do: TimeZone.clock(at, zone)
+
+  defp card(%{source: source, at: at, row: row}, key, size, zone) do
+    {kicker, mark} =
       case source.label do
         nil ->
-          {"No label", "circle-dashed", "var(--ash-quiet)"}
+          {"No label", "circle-dashed"}
 
         label ->
-          {word, icon, tone} = ChainParts.label_parts(label)
-          {word, icon, Map.fetch!(@tones, tone)}
+          {word, icon, _tone} = ChainParts.label_parts(label)
+          {word, icon}
       end
 
     %{
-      key: "i-#{source.id}",
+      key: key,
       row: row,
       link: {:navigate, "/sources/#{source.id}"},
       title: source.title,
@@ -113,8 +101,18 @@ defmodule ChainagentWeb.Canvas.FeedPicture do
       label: source.label,
       reason: source.label && source.label_reason && ChainParts.label_reason(source.label_reason),
       origin: ChainParts.origin(source),
-      when: if(size == :week, do: TimeZone.moment(at, zone), else: TimeZone.clock(at, zone)),
-      tone: tone
+      when: moment(size, at, zone)
     }
   end
+
+  defp dot(%{source: source, at: at, row: row}, size, zone),
+    do: %{
+      key: "d-#{source.id}",
+      row: row,
+      href: "/sources/#{source.id}",
+      title: source.title,
+      label: source.label,
+      origin: ChainParts.origin(source),
+      when: moment(size, at, zone)
+    }
 end

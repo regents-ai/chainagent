@@ -13,13 +13,17 @@ defmodule ChainagentWeb.ChainLive do
   and the Timeline is the page alone where the canvas cannot be drawn. `?hide=`
   names the relations whose links the reader turned off, in both.
 
-  Layers beside the canvas turn on and off, each a lane of its own: the public
-  chains attached to this one, by stance, and each chain node's chain, which also
-  opens in place in the Timeline, on the revision it was pinned at, read only; a
-  chain the reader may not see shows as not available and nothing of it. Which
-  are on is in the address, `?layers=`, the attached chains' ids and the chain
-  nodes' ids, and changes by patch; with none named, the attached chains counted
-  beside the claim are on, and those under Earlier claim and Hidden are off.
+  Layers over the canvas turn on and off, each a lane of its own in its chain
+  colour, by its place in the list: each chain node's chain, which also opens in
+  place in the Timeline, on the revision it was pinned at, read only; then the
+  public chains attached to this one, by stance; a chain the reader may not see
+  shows as not available and nothing of it. Last, the Lake: the Lake's items of
+  the chain's dates that no lane on cites, as dots beneath the lanes, a few
+  hundred at most, and the canvas says so when there were more. Which are on is
+  in the address, `?layers=`, the chain nodes' ids, the attached chains' ids and
+  `lake`, and changes by patch; with none named, the attached chains counted
+  beside the claim are on, and the rest are off. `?full=1` has the canvas fill
+  the window.
 
   Under the Timeline, Attached shows the public chains attached to it
   (`Chainagent.Research.Attachment`) as tiles, grouped by whether they support
@@ -77,6 +81,7 @@ defmodule ChainagentWeb.ChainLive do
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
   @views [%{value: "timeline", label: "Timeline"}, %{value: "canvas", label: "Canvas"}]
   @layer_load [:owner_person, :links, nodes: [citations: :source]]
+  @lake_most 300
 
   @impl true
   def mount(socket) do
@@ -91,7 +96,9 @@ defmodule ChainagentWeb.ChainLive do
        attached: %Read{},
        attached_to: %Read{},
        layer_chains: %Read{},
+       lake: %Read{},
        layers: nil,
+       full?: false,
        editable?: false,
        opened: %{},
        said: %{}
@@ -113,7 +120,8 @@ defmodule ChainagentWeb.ChainLive do
           chain_id: chain_id,
           node_id: node_id,
           hide: hide,
-          layers: layers
+          layers: layers,
+          full?: full?
         },
         socket
       ) do
@@ -129,7 +137,8 @@ defmodule ChainagentWeb.ChainLive do
         chain_id: chain_id,
         node_id: node_id,
         hidden: hidden(hide),
-        layers: layers
+        layers: layers,
+        full?: full?
       )
 
     cond do
@@ -147,14 +156,19 @@ defmodule ChainagentWeb.ChainLive do
   # A layer turned on or off, in the address so the same layers open again.
   @impl true
   def handle_event("layer", %{"layer" => key}, socket) do
-    %{chain_id: chain_id, node_id: node_id, hidden: hidden} = socket.assigns
-    on = Canvas.address(Canvas.toggle(layers_on(socket.assigns), key))
-    {:noreply, push_patch(socket, to: chain_path(chain_id, node_id, hidden, on))}
+    on = Canvas.toggle(layers_on(socket.assigns), key)
+    {:noreply, push_patch(socket, to: layers_path(socket.assigns, on))}
+  end
+
+  # Every layer on, or none.
+  def handle_event("layers", %{"to" => to}, socket) do
+    on = if to == "all", do: Enum.map(layer_list(socket.assigns), & &1.key), else: []
+    {:noreply, push_patch(socket, to: layers_path(socket.assigns, on))}
   end
 
   # A relation's links turned off or on again, in the address so they stay so.
   def handle_event("relation", %{"relation" => name}, socket) do
-    %{chain_id: chain_id, node_id: node_id, hidden: hidden} = socket.assigns
+    %{hidden: hidden} = socket.assigns
     relation = Map.fetch!(Map.new(relation_names()), name)
 
     hidden =
@@ -162,8 +176,7 @@ defmodule ChainagentWeb.ChainLive do
         do: List.delete(hidden, relation),
         else: [relation | hidden]
 
-    {:noreply,
-     push_patch(socket, to: chain_path(chain_id, node_id, hidden, socket.assigns.layers))}
+    {:noreply, push_patch(socket, to: chain_path(socket.assigns, hidden: hidden))}
   end
 
   # The next page of attachments, under the ones on screen.
@@ -199,18 +212,17 @@ defmodule ChainagentWeb.ChainLive do
     {attached, more_attached} = assigns.attached.value || {[], nil}
     {attached_to, more_attached_to} = assigns.attached_to.value || {[], nil}
 
+    {groups, [{_earlier, _title, earlier}, {_hidden, _name, hidden}]} =
+      Enum.split(attachment_groups(attached), length(@stance_groups))
+
     assigns =
       assign(assigns,
         shown_chain: chain,
         nodes: nodes,
         selected: assigns.node_id && Map.get(nodes, assigns.node_id),
-        groups:
-          for(
-            {key, title, stance} <- @stance_groups,
-            do: {key, title, Enum.filter(attached, &(counted?(&1) and &1.stance == stance))}
-          ),
-        earlier_attached: Enum.filter(attached, &(not &1.hidden and &1.earlier_claim)),
-        hidden_attached: Enum.filter(attached, & &1.hidden),
+        groups: groups,
+        earlier_attached: earlier,
+        hidden_attached: hidden,
         attached_shown: attached,
         more_attached: more_attached,
         attached_to_shown: attached_to,
@@ -219,10 +231,16 @@ defmodule ChainagentWeb.ChainLive do
         standing?: chain.supporting_count > 0 or chain.disputing_count > 0
       )
 
+    on = layers_on(assigns)
+    list = Enum.map(layer_list(assigns), &Map.put(&1, :on?, &1.key in on))
+    {lake, lake_more?} = lake(assigns, on)
+
     assigns =
       assign(assigns,
-        picture: picture(assigns),
-        layer_groups: layer_groups(assigns, layers_on(assigns))
+        to: &chain_path(assigns, &1),
+        picture: picture(assigns, list, lake),
+        layer_groups: layer_groups(list),
+        lake_more?: lake_more?
       )
 
     ~H"""
@@ -287,7 +305,7 @@ defmodule ChainagentWeb.ChainLive do
         <ol :for={path <- @shown_chain.spine} class="chain-spine">
           <li :for={node_id <- path}>
             <.link
-              patch={chain_path(@shown_chain.id, node_id, @hidden, @layers)}
+              patch={@to.(node_id: node_id)}
               aria-current={to_string(node_id == @node_id)}
             >
               {ChainParts.label(Map.fetch!(@nodes, node_id))}
@@ -343,13 +361,18 @@ defmodule ChainagentWeb.ChainLive do
               id="chain-canvas"
               picture={@picture}
               focus={@selected && "n-#{@selected.id}"}
-            />
-            <Canvas.layers
-              :if={@layer_groups != []}
-              id="chain-layers"
-              groups={@layer_groups}
-              myself={@myself}
-            />
+              full={@full?}
+              expand={@to.(full?: true)}
+              close={@to.(full?: false)}
+            >
+              <:layers :if={@layer_groups != []}>
+                <Canvas.layers id="chain-layers" groups={@layer_groups} myself={@myself} />
+              </:layers>
+              <:note :if={@lake_more?}>
+                The Lake shows its newest <Primitives.figure value={Integer.to_string(lake_most())} />
+                items of these dates.
+              </:note>
+            </Canvas.canvas>
           </div>
 
           <section id="chain-timeline" class="chain-section" aria-labelledby="chain-timeline-title">
@@ -364,7 +387,7 @@ defmodule ChainagentWeb.ChainLive do
               planes={@shown_chain.planes}
               nodes={@nodes}
               links={@shown_chain.links}
-              select={&chain_path(@shown_chain.id, &1, @hidden, @layers)}
+              select={&@to.(node_id: &1)}
               selected={@node_id}
               hidden={@hidden}
             >
@@ -386,7 +409,7 @@ defmodule ChainagentWeb.ChainLive do
             nodes={@nodes}
             links={@shown_chain.links}
             hidden={@hidden}
-            close={chain_path(@shown_chain.id, nil, @hidden, @layers)}
+            close={@to.(node_id: nil)}
           />
         </aside>
       </div>
@@ -527,21 +550,31 @@ defmodule ChainagentWeb.ChainLive do
   defp modes, do: @modes
   defp views, do: @views
 
-  # The chain on its canvas, with the layers on.
-  defp picture(assigns) do
+  defp lake_most, do: @lake_most
+
+  # The chain on its canvas, with the layers in `list` that are on, and the
+  # Lake's items beneath them while the Lake is on.
+  defp picture(assigns, list, lake) do
     by_id = Map.new(assigns.layer_chains.value || [], &{&1.id, &1})
 
-    attached =
-      for attachment <- in_groups(assigns),
-          layer = by_id[attachment.attached_chain_id],
-          do: {attachment, layer}
+    layers =
+      for layer <- list, layer.kind != :lake do
+        case layer do
+          %{kind: :reference, node: node} ->
+            Map.put(layer, :shape, layer.on? && assigns.opened[node.id])
+
+          %{kind: :attached, attachment: attachment} ->
+            Map.put(layer, :chain, by_id[attachment.attached_chain_id])
+        end
+      end
+      |> Enum.reject(&(&1.kind == :attached and &1.chain == nil))
 
     ChainPicture.picture(assigns.shown_chain,
       hidden: assigns.hidden,
-      opened: assigns.opened,
-      attached: attached,
+      layers: layers,
+      lake: lake,
       selected: assigns.node_id,
-      select: &{:patch, chain_path(assigns.shown_chain.id, &1, assigns.hidden, assigns.layers)},
+      select: &{:patch, chain_path(assigns, node_id: &1)},
       toggle: fn node ->
         %{
           on?: Map.has_key?(assigns.opened, node.id),
@@ -553,61 +586,108 @@ defmodule ChainagentWeb.ChainLive do
     )
   end
 
-  # The attached chains in the order Attached lists them: supporting, disputing,
-  # neither, then those under Earlier claim, then the hidden.
-  defp in_groups(assigns) do
-    Enum.flat_map(assigns.groups, &elem(&1, 2)) ++
-      assigns.earlier_attached ++ assigns.hidden_attached
-  end
+  # The Lake's items beneath the canvas while the Lake is on, and whether there
+  # were more than it shows.
+  defp lake(%{lake: %Read{value: {items, more?}}}, on),
+    do: if("lake" in on, do: {items, more?}, else: {nil, false})
 
-  # Layers: the chain nodes' chains, then the attached chains in their groups;
-  # those under Earlier claim and Hidden say they start off.
-  defp layer_groups(assigns, on) do
-    inside =
-      for node <- assigns.shown_chain.nodes, node.kind == :chain, node.referenced_chain != nil do
-        look = ChainPicture.reference_look()
+  defp lake(_assigns, _on), do: {nil, false}
 
-        Map.merge(look, %{
-          key: node.id,
-          title: ChainParts.label(node),
-          on?: node.id in on
-        })
+  # The Layers list in its order, each layer with the colour of its place: the
+  # chain nodes' chains, then the attached chains in the order Attached lists
+  # them (supporting, disputing, neither, those under Earlier claim, the
+  # hidden), then the Lake, quiet, when the chain has dates for it.
+  defp layer_list(%{chain: %Read{value: chain}, attached: attached}) do
+    {shown, _more} = attached.value || {[], nil}
+
+    references =
+      for node <- chain.nodes, node.kind == :chain, node.referenced_chain != nil do
+        %{key: node.id, kind: :reference, group: {"inside", "Inside"}, node: node}
       end
 
-    attached = fn attachments ->
-      for attachment <- attachments do
-        chain = attachment.attached_chain
+    attached =
+      for {key, title, attachments} <- attachment_groups(shown),
+          attachment <- attachments,
+          do: %{
+            key: attachment.attached_chain_id,
+            kind: :attached,
+            group: {key, title},
+            attachment: attachment
+          }
 
-        Map.merge(ChainPicture.stance_look(attachment.stance), %{
-          key: chain.id,
-          title: chain.title,
-          owner: chain.owner_person,
-          on?: chain.id in on
-        })
-      end
-    end
+    lake =
+      if ChainPicture.dates(chain),
+        do: [%{key: "lake", kind: :lake, group: {"lake", "Lake"}, tone: :quiet}],
+        else: []
 
-    ([%{key: "inside", title: "Inside", layers: inside}] ++
-       for(
-         {key, title, attachments} <- assigns.groups,
-         do: %{key: key, title: title, layers: attached.(attachments)}
-       ) ++
-       [
-         %{
-           key: "earlier",
-           title: "Earlier claim",
-           note: "Off at first",
-           layers: attached.(assigns.earlier_attached)
-         },
-         %{
-           key: "hidden",
-           title: "Hidden",
-           note: "Off at first",
-           layers: attached.(assigns.hidden_attached)
-         }
-       ])
-    |> Enum.reject(&(&1.layers == []))
+    (references ++ attached)
+    |> Enum.with_index(&Map.put(&1, :tone, ChainagentWeb.Canvas.tone(&2)))
+    |> Kernel.++(lake)
   end
+
+  # The attached chains in the groups Attached lists them in: supporting,
+  # disputing and neither, counted beside the claim; then those answering an
+  # earlier claim, then the hidden.
+  defp attachment_groups(attached) do
+    for(
+      {key, title, stance} <- @stance_groups,
+      do: {key, title, Enum.filter(attached, &(counted?(&1) and &1.stance == stance))}
+    ) ++
+      [
+        {"earlier", "Earlier claim",
+         Enum.filter(attached, &(not &1.hidden and &1.earlier_claim))},
+        {"hidden", "Hidden", Enum.filter(attached, & &1.hidden)}
+      ]
+  end
+
+  # The Layers panel's groups, in the list's order, each layer with its mark and
+  # its line.
+  defp layer_groups(list) do
+    list
+    |> Enum.chunk_by(& &1.group)
+    |> Enum.map(fn [%{group: {key, title}} | _rest] = layers ->
+      %{key: key, title: title, layers: Enum.map(layers, &panel_row/1)}
+    end)
+  end
+
+  defp panel_row(%{kind: :reference, node: node} = layer) do
+    look = ChainPicture.reference_look()
+
+    %{
+      key: layer.key,
+      title: ChainParts.label(node),
+      mark: look.mark,
+      line: look.line,
+      tone: layer.tone,
+      on?: layer.on?
+    }
+  end
+
+  defp panel_row(%{kind: :attached, attachment: attachment} = layer) do
+    look = ChainPicture.stance_look(attachment.stance)
+    chain = attachment.attached_chain
+
+    %{
+      key: layer.key,
+      title: chain.title,
+      owner: chain.owner_person,
+      mark: look.mark,
+      line: look.line,
+      tone: layer.tone,
+      on?: layer.on?
+    }
+  end
+
+  defp panel_row(%{kind: :lake} = layer),
+    do: %{
+      key: layer.key,
+      title: "Lake items",
+      sub: "Of these dates",
+      mark: "dot",
+      line: :dotted,
+      tone: :quiet,
+      on?: layer.on?
+    }
 
   attr :id, :string, required: true
   attr :attachment, :map, required: true
@@ -818,15 +898,27 @@ defmodule ChainagentWeb.ChainLive do
     """
   end
 
-  # The chain's address with the node open in the inspector, if any, the
-  # relations turned off, if any, in the order the page lists them, and the
-  # layers on, when the reader chose them.
-  defp chain_path(chain_id, node_id, hidden, layers) do
+  # The chain's address as the page stands, with `changes` made: the node open
+  # in the inspector, if any, the relations turned off, if any, in the order the
+  # page lists them, the layers on, when the reader chose them, and whether the
+  # canvas fills the window.
+  defp chain_path(assigns, changes) do
+    %{chain_id: chain_id, node_id: node_id, hidden: hidden, layers: layers, full?: full?} =
+      assigns
+      |> Map.take([:chain_id, :node_id, :hidden, :layers, :full?])
+      |> Map.merge(Map.new(changes))
+
     hide = for {name, relation} <- relation_names(), relation in hidden, do: name
-    query = Enum.reject([node: node_id, hide: Enum.join(hide, ",")], &(elem(&1, 1) in [nil, ""]))
+
+    query =
+      [node: node_id, hide: Enum.join(hide, ","), full: full? && "1"]
+      |> Enum.reject(&(elem(&1, 1) in [nil, "", false]))
+
     query = if layers, do: query ++ [layers: layers], else: query
     ~p"/chains/#{chain_id}?#{query}"
   end
+
+  defp layers_path(assigns, on), do: chain_path(assigns, layers: Canvas.address(on))
 
   # The layers on: those the address names, or with none named, the attached
   # chains counted beside the claim.
@@ -837,18 +929,16 @@ defmodule ChainagentWeb.ChainLive do
 
   defp layers_on(%{layers: layers}), do: Canvas.named(layers)
 
-  # Reads the layers on that are not read yet: each chain node's chain at its
-  # pinned revision, kept while it stays on, and the attached chains on, all in
-  # one read as the reader; only chains attached to this one count, so the
-  # address never brings in any other. The shell hears each attached chain on.
+  # Reads the layers not read yet: every attached chain listed, on or off, so a
+  # layer turned on or off moves nothing else on the canvas, in one read as the
+  # reader, only chains attached to this one, so the address never brings in
+  # any other; each chain node's chain at its pinned revision while it is on;
+  # and the Lake's items of the chain's dates while the Lake is on. The shell
+  # hears each attached chain listed.
   defp layer(%{assigns: %{chain: %Read{value: %Chain{} = chain}}} = socket) do
     on = layers_on(socket.assigns)
     {shown, _more} = socket.assigns.attached.value || {[], nil}
-
-    ids =
-      for attachment <- shown,
-          attachment.attached_chain_id in on,
-          do: attachment.attached_chain_id
+    ids = Enum.map(shown, & &1.attached_chain_id)
 
     opened =
       for node <- chain.nodes,
@@ -862,13 +952,37 @@ defmodule ChainagentWeb.ChainLive do
 
     socket
     |> assign(:opened, opened)
-    |> Read.now(:layer_chains, {reader(socket), ids}, fn ->
+    |> read_once(:layer_chains, {reader(socket), ids}, fn ->
       read_layers(ids, socket.assigns.actor)
     end)
+    |> read_lake("lake" in on && ChainPicture.dates(chain))
     |> ShellLive.hear_layers(ids)
   end
 
   defp layer(socket), do: socket
+
+  # A read for `owner` unless it is already on screen for them.
+  defp read_once(socket, name, owner, fun) do
+    if Map.fetch!(socket.assigns, name).owner == owner,
+      do: socket,
+      else: Read.now(socket, name, owner, fun)
+  end
+
+  # The Lake's newest items of the chain's dates, read as the reader, and
+  # whether there were more.
+  defp read_lake(socket, false), do: socket
+  defp read_lake(socket, nil), do: socket
+
+  defp read_lake(socket, {from, to}) do
+    read_once(socket, :lake, {reader(socket), from, to}, fn ->
+      with {:ok, page} <-
+             Research.list_lake_days(from, to,
+               page: [limit: @lake_most],
+               actor: socket.assigns.actor
+             ),
+           do: {:ok, {page.results, page.more?}}
+    end)
+  end
 
   defp read_layers([], _actor), do: {:ok, []}
 
@@ -891,6 +1005,8 @@ defmodule ChainagentWeb.ChainLive do
   defp read(%{assigns: %{chain_id: chain_id, actor: actor}} = socket) do
     socket =
       socket
+      |> Read.clear(:layer_chains)
+      |> Read.clear(:lake)
       |> Read.now(:chain, reader(socket), fn ->
         Research.get_chain_for_display(chain_id, actor: actor, load: @load)
       end)

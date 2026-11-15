@@ -88,6 +88,7 @@ defmodule ChainagentWeb.ShellLive do
        node_id: nil,
        hide: nil,
        layers: nil,
+       full?: false,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -128,6 +129,7 @@ defmodule ChainagentWeb.ShellLive do
        node_id: params["node"],
        hide: params["hide"],
        layers: params["layers"],
+       full?: params["full"] == "1",
        view: Edition.view(params)
      )
      |> assign(:pair_start, PairLive.start(params))
@@ -567,6 +569,7 @@ defmodule ChainagentWeb.ShellLive do
           account={current_account(@access_context)}
           view={@view}
           layers={@layers}
+          full?={@full?}
           time_zone={@time_zone}
         />
 
@@ -576,6 +579,7 @@ defmodule ChainagentWeb.ShellLive do
           id="feed"
           view={@view}
           layers={@layers}
+          full?={@full?}
           time_zone={@time_zone}
         />
 
@@ -605,6 +609,7 @@ defmodule ChainagentWeb.ShellLive do
           node_id={@node_id}
           hide={@hide}
           layers={@layers}
+          full?={@full?}
         />
 
         <.live_component

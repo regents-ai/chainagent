@@ -4,6 +4,15 @@ Changes to Chainagent, newest first.
 
 ## 14 November 2026
 
+- **Canvas, wider.** The Canvas now fills the page's width and most of the screen, and
+  Expand fills the whole window; Close or Escape brings it back, and a link keeps it
+  open. Each chain you add wears its own colour, with its line still solid to support,
+  broken to dispute or dotted for neither. Cards are compact, one title each, so the
+  first view reads. Layers floats at the right, with All and None, and opens from its
+  button on a phone or a narrow screen. Turning a layer on or off moves only that
+  chain. On a chain's page, the Lake layer shows the items of the chain's dates as
+  small dots, each opening its item; on the Feed they lie beneath every chain, and the
+  first three chains start on.
 - **Chains.** A chain makes one claim and shows what led to it: evidence with its
   sources, the points it makes, and links from cause to effect, each on the day it
   happened. Read the public chains on Explore, as a Timeline or a Graph, and start

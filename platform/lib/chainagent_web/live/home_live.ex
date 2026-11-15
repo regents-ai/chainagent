@@ -187,8 +187,7 @@ defmodule ChainagentWeb.HomeLive do
   defp picture(chain) do
     ChainPicture.picture(chain,
       hidden: [],
-      opened: %{},
-      attached: [],
+      layers: [],
       select: &{:navigate, ~p"/chains/#{chain.id}?#{[node: &1]}"}
     )
   end

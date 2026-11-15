@@ -23,7 +23,7 @@ test("An admin sees each Stream's state, then adds, pauses, resumes and removes 
   // When each last collected, how many items it brought and its last problem, in words.
   const wire = stream("Harbour Wire")
   await expect(wire.locator('[id$="-state"]')).toHaveText("Active")
-  await expect(wire.locator('[id$="-items"]')).toHaveText("4")
+  await expect(wire.locator('[id$="-items"]')).toHaveText("16")
   await expect(wire.locator('[id$="-collected"]')).toContainText("UTC")
   await expect(wire.locator('[id$="-failure"]')).toHaveText("None")
   const desk = stream("Grain Desk")

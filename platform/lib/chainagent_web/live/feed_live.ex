@@ -55,7 +55,8 @@ defmodule ChainagentWeb.FeedLive do
          items: %Read{},
          chains: %Read{},
          view: :list,
-         layers: []
+         layers: nil,
+         full?: false
        )}
 
   # An item Jev was asked about takes its label, or its state, in place if it
@@ -74,9 +75,15 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   # The shell renders this with every update of its own; the page is read once.
-  def update(%{id: id, view: view, layers: layers, time_zone: zone}, socket) do
+  def update(%{id: id, view: view, layers: layers, full?: full?, time_zone: zone}, socket) do
     socket =
-      assign(socket, id: id, view: view, layers: Canvas.named(layers) || [], time_zone: zone)
+      assign(socket,
+        id: id,
+        view: view,
+        layers: Canvas.named(layers),
+        full?: full?,
+        time_zone: zone
+      )
 
     if socket.assigns.items.generation == 0,
       do: {:ok, read_slice(socket)},
@@ -100,8 +107,13 @@ defmodule ChainagentWeb.FeedLive do
     do: {:noreply, Edition.choose(socket, view, ~p"/feed")}
 
   def handle_event("layer", %{"layer" => key}, socket) do
-    on = Canvas.address(Canvas.toggle(socket.assigns.layers, key))
-    {:noreply, push_patch(socket, to: Edition.canvas_address(~p"/feed", on))}
+    on = Canvas.toggle(layers_on(socket.assigns), key)
+    {:noreply, push_patch(socket, to: canvas_path(on, socket.assigns.full?))}
+  end
+
+  def handle_event("layers", %{"to" => to}, socket) do
+    on = if to == "all", do: Enum.map(ordered(socket.assigns), & &1.chain.id), else: []
+    {:noreply, push_patch(socket, to: canvas_path(on, socket.assigns.full?))}
   end
 
   def handle_event("earlier", _params, socket),
@@ -258,13 +270,21 @@ defmodule ChainagentWeb.FeedLive do
       </Edition.columns>
 
       <div :if={@view == :canvas and @shown != []} id="feed-canvas-area" class="feed-canvas-area">
-        <Canvas.canvas id="feed-canvas" picture={@picture}>
+        <Canvas.canvas
+          id="feed-canvas"
+          picture={@picture}
+          full={@full?}
+          expand={Edition.canvas_address(~p"/feed", @layers && Canvas.address(@layers), true)}
+          close={Edition.canvas_address(~p"/feed", @layers && Canvas.address(@layers), false)}
+        >
+          <:layers>
+            <Canvas.layers id="feed-layers" groups={@layer_groups} myself={@myself} />
+          </:layers>
           <:note :if={@more}>
             Showing the first
             <Primitives.figure value={Integer.to_string(length(@shown))} />. More adds the next.
           </:note>
         </Canvas.canvas>
-        <Canvas.layers id="feed-layers" groups={@layer_groups} myself={@myself} />
       </div>
 
       <div :if={@more} class="chain-more">
@@ -286,51 +306,62 @@ defmodule ChainagentWeb.FeedLive do
   defp sizes, do: @sizes
 
   # The items on screen on the Canvas, with the public chains that placed them,
-  # those that placed the most first, as layers.
+  # those that placed the most first, as layers, each in its colour by its
+  # place in the list.
   defp canvas(assigns) do
     items =
       for placed <- assigns.shown, do: %{source: placed.item, at: placed.item.last_placed_at}
 
-    placing = fn chain ->
-      for placed <- assigns.shown, chain.id in placed.item.placing_chain_ids, do: placed.item.id
-    end
-
-    chains =
-      (assigns.chains.value || [])
-      |> Enum.map(&%{chain: &1, sources: placing.(&1)})
-      |> Enum.sort_by(&{-length(&1.sources), &1.chain.title})
-      |> Enum.with_index(fn chain, index -> Map.put(chain, :index, index) end)
+    on = layers_on(assigns)
+    chains = Enum.map(ordered(assigns), &Map.put(&1, :on?, &1.chain.id in on))
 
     %{
-      picture:
-        FeedPicture.picture(
-          items,
-          Enum.filter(chains, &(&1.chain.id in assigns.layers)),
-          assigns.slice,
-          assigns.time_zone
-        ),
+      picture: FeedPicture.picture(items, chains, assigns.slice, assigns.time_zone),
       layer_groups: [
         %{
           key: "chains",
           title: "Chains",
           layers:
-            for %{chain: chain, index: index, sources: sources} <- chains do
-              look = FeedPicture.look(index)
-
+            chains
+            |> Enum.with_index()
+            |> Enum.map(fn {%{chain: chain, sources: sources, on?: on?}, index} ->
               %{
                 key: chain.id,
                 title: chain.title,
                 sub: FeedPicture.items_word(sources),
-                mark: look.mark,
-                tone: look.tone,
-                line: look.line,
-                on?: chain.id in assigns.layers
+                mark: "circle",
+                tone: ChainagentWeb.Canvas.tone(index),
+                line: :solid,
+                on?: on?
               }
-            end
+            end)
         }
       ]
     }
   end
+
+  # The public chains that placed the items on screen, each with those items,
+  # those that placed the most first: the Layers list's order.
+  defp ordered(assigns) do
+    {shown, _more} = assigns.items.value || {[], nil}
+
+    placing = fn chain ->
+      for placed <- shown, chain.id in placed.item.placing_chain_ids, do: placed.item.id
+    end
+
+    (assigns.chains.value || [])
+    |> Enum.map(&%{chain: &1, sources: placing.(&1)})
+    |> Enum.sort_by(&{-length(&1.sources), &1.chain.title})
+  end
+
+  # The chains on: those the address names, or with none named, the first few.
+  defp layers_on(%{layers: nil} = assigns),
+    do: FeedPicture.first_on(Enum.map(ordered(assigns), & &1.chain.id))
+
+  defp layers_on(%{layers: layers}), do: layers
+
+  defp canvas_path(on, full?),
+    do: Edition.canvas_address(~p"/feed", Canvas.address(on), full?)
 
   # The public chains that placed the items on screen, read once for those
   # items while the Canvas is on screen.

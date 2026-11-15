@@ -1,7 +1,7 @@
 /**
- * The canvas (ChainagentWeb.Components.Canvas): the server lays out every card
- * and line; this moves and scales the whole picture by its transform and keeps
- * the lane names and the dates at the frame's edges.
+ * The canvas (ChainagentWeb.Components.Canvas): the server lays out every card,
+ * line and dot; this moves and scales the whole picture by its transform and
+ * keeps the lane names and the dates at the frame's edges.
  *
  * A drag tracks the pointer one to one from the first move past a few pixels,
  * and a press that never moved stays a press on the card under it. Two fingers
@@ -11,20 +11,27 @@
  * reduced motion they jump. A card the keyboard reaches is brought into view.
  * Only transform and opacity change while anything moves.
  *
+ * The first view, and Fit, bring everything on (`data-bounds`) into the room
+ * the controls and the Layers panel leave, with a margin, so neither ever
+ * covers a card there. Layers turning on or off leave the view where it is.
+ * The Layers control opens and closes the panel (`data-panel`); filling the
+ * window (`data-full`) fits again, and Escape presses Close.
+ *
  * `data-ready` says it is drawn, `data-detail` how near the reader is (far,
  * mid, near), `data-dragging` while a drag holds it. With `data-still` it is a
  * still picture: it fits its frame and the page scrolls past it.
  */
 
 import {
-  between, centreOn, clampView, detail, first, fit, least, reveal, widen, zoomAt,
-  type Detail, type Size, type View,
+  HEAD, between, centreOn, clampView, detail, fit, least, reveal, zoomAt,
+  type Box, type Detail, type Room, type Size, type View,
 } from "../canvas/view"
 
 const STEP = 80
 const ZOOM = 1.25
 const GLIDE = 220
 const SLOP = 4
+const CARD = {w: 216, h: 56}
 
 type Point = {x: number; y: number}
 
@@ -35,12 +42,14 @@ export function createCanvas(root: HTMLElement) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)")
 
   let size: Size = {w: 0, h: 0}
+  let bounds: Box = {x: 0, y: 0, w: 0, h: 0}
   let port: Size = {w: 0, h: 0}
-  let lanesKey = root.dataset.lanes ?? ""
+  let full = root.dataset.full
   let view: View | null = null
   let level: Detail | null = null
   let lanes: HTMLElement[] = []
   let rows: HTMLElement[] = []
+  let tall: number[] = []
   let glide = 0
 
   const pointers = new Map<number, Point>()
@@ -50,14 +59,36 @@ export function createCanvas(root: HTMLElement) {
 
   const measure = () => {
     size = {w: Number(root.dataset.width), h: Number(root.dataset.height)}
+    const [x, y, w, h] = (root.dataset.bounds ?? "0 0 0 0").split(" ").map(Number)
+    bounds = {x, y, w, h}
     lanes = [...root.querySelectorAll<HTMLElement>("[data-canvas-lane]")]
     rows = [...root.querySelectorAll<HTMLElement>("[data-canvas-row]")]
+    tall = rows.map(row => row.offsetHeight)
     level = null
   }
 
   const local = (e: {clientX: number; clientY: number}): Point => {
     const r = stage.getBoundingClientRect()
     return {x: e.clientX - r.left, y: e.clientY - r.top}
+  }
+
+  const panel = () => root.querySelector<HTMLElement>("[data-canvas-panel]")
+  const shown = (el: HTMLElement | null) => !!el && getComputedStyle(el).display !== "none"
+
+  // What the controls and the Layers panel take of the frame: the strip above
+  // the controls along the foot, and the panel's column at the right while it
+  // floats beside the picture (as a sheet over a phone's frame it takes none).
+  const room = (): Room => {
+    const r = stage.getBoundingClientRect()
+    const tools = root.querySelector<HTMLElement>("[data-canvas-tools]")
+    const side = panel()
+    const bottom = tools ? Math.max(0, r.bottom - tools.getBoundingClientRect().top) : 0
+    const right =
+      shown(side) && side!.dataset.sheet !== "true"
+        ? Math.max(0, r.right - side!.getBoundingClientRect().left)
+        : 0
+    const dates = root.querySelector<HTMLElement>(".canvas__rows")
+    return {top: still ? 0 : HEAD, right, bottom, left: dates?.offsetWidth ?? 0}
   }
 
   const draw = () => {
@@ -76,13 +107,16 @@ export function createCanvas(root: HTMLElement) {
 
     for (const lane of lanes) lane.style.transform = `translateX(${Number(lane.dataset.x) * k + x}px)`
 
+    // Each date in its own column at the frame's left edge, beside its row;
+    // none above the lane names or over the controls.
+    const foot = port.h - room().bottom - 8
     let below = 0
-    for (const row of rows) {
+    for (const [i, row] of rows.entries()) {
       const top = Number(row.dataset.y) * k + y
-      const seen = top >= below && top > 40 && top < port.h - 16
+      const seen = top >= below && top > HEAD - 4 && top + tall[i] < foot
       row.style.transform = `translateY(${Math.max(top, 0)}px)`
       row.style.opacity = seen ? "" : "0"
-      if (seen) below = top + 20
+      if (seen) below = top + tall[i] + 2
     }
   }
 
@@ -110,20 +144,26 @@ export function createCanvas(root: HTMLElement) {
     glide = requestAnimationFrame(tick)
   }
 
-  const centre = () => ({x: port.w / 2, y: (port.h + 52) / 2})
+  const centre = () => {
+    const r = room()
+    return {x: (r.left + port.w - r.right) / 2, y: (r.top + port.h - r.bottom) / 2}
+  }
+
+  const fitted = () => fit(bounds.w ? bounds : {x: 0, y: 0, ...size}, port, room())
 
   const focusCard = () => {
     const key = root.dataset.focus
     const card = key ? root.querySelector<HTMLElement>(`#${CSS.escape(root.id)}-card-${CSS.escape(key)}`) : null
     if (!card) return null
-    return centreOn(port, Number(card.dataset.x) + 120, Number(card.dataset.y) + 48, 1)
+    return centreOn(port, room(), Number(card.dataset.x) + CARD.w / 2, Number(card.dataset.y) + CARD.h / 2, 1)
   }
 
   const resized = () => {
     const r = stage.getBoundingClientRect()
     port = {w: r.width, h: r.height}
     if (!port.w || !port.h) return
-    if (!view || still) set(still ? fit(size, port) : focusCard() ?? first(size, port))
+    tall = rows.map(row => row.offsetHeight)
+    if (!view || still) set(still ? fitted() : focusCard() ?? fitted())
     else set(view)
   }
 
@@ -217,7 +257,7 @@ export function createCanvas(root: HTMLElement) {
       "+": () => zoomAt(view!, ZOOM, c.x, c.y),
       "=": () => zoomAt(view!, ZOOM, c.x, c.y),
       "-": () => zoomAt(view!, 1 / ZOOM, c.x, c.y),
-      "0": () => fit(size, port),
+      "0": fitted,
     }
     const move = moves[e.key]
     if (!move) return
@@ -232,18 +272,59 @@ export function createCanvas(root: HTMLElement) {
     const card = (e.target as Element).closest<HTMLElement>("[data-canvas-card]")
     if (!card) return
     stop()
-    set(reveal(view, port, {x: Number(card.dataset.x), y: Number(card.dataset.y), w: 240, h: 96}))
+    set(reveal(view, port, room(), {x: Number(card.dataset.x), y: Number(card.dataset.y), ...CARD}))
   }
 
   const onTool = (e: MouseEvent) => {
-    const tool = (e.target as Element).closest<HTMLElement>("[data-canvas-zoom]")
-    if (!tool || !view) return
-    const c = centre()
-    const which = tool.dataset.canvasZoom
-    go(which === "fit" ? fit(size, port) : zoomAt(view, which === "in" ? ZOOM : 1 / ZOOM, c.x, c.y))
+    const target = e.target as Element
+    const tool = target.closest<HTMLElement>("[data-canvas-zoom]")
+    if (tool && view) {
+      const c = centre()
+      const which = tool.dataset.canvasZoom
+      return go(which === "fit" ? fitted() : zoomAt(view, which === "in" ? ZOOM : 1 / ZOOM, c.x, c.y))
+    }
+    if (target.closest("[data-canvas-panel-toggle]")) return showPanel(!shown(panel()))
+    if (target.closest("[data-canvas-panel-close]")) return showPanel(false)
+  }
+
+  // The Layers panel opened or closed; the picture stays where it is.
+  const showPanel = (open: boolean) => {
+    root.dataset.panel = open ? "open" : "closed"
+    marked()
+    if (open) panel()?.querySelector<HTMLElement>("button")?.focus({preventScroll: true})
+    else root.querySelector<HTMLElement>("[data-canvas-panel-toggle]")?.focus({preventScroll: true})
+  }
+
+  const marked = () => {
+    const toggle = root.querySelector<HTMLElement>("[data-canvas-panel-toggle]")
+    toggle?.setAttribute("aria-expanded", String(shown(panel())))
+  }
+
+  // Escape closes the sheet on a phone first, then leaves the full window.
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return
+    const side = panel()
+    if (shown(side) && side!.dataset.sheet === "true") {
+      e.preventDefault()
+      return showPanel(false)
+    }
+    const close = root.querySelector<HTMLElement>("[data-canvas-close]")
+    if (root.dataset.full === "true" && close) {
+      e.preventDefault()
+      close.click()
+    }
+  }
+
+  // Whether the panel is a sheet over the frame (a phone) or floats beside the picture.
+  const sheet = window.matchMedia("(max-width: 47.99rem)")
+  const sheeted = () => {
+    const side = panel()
+    if (side) side.dataset.sheet = String(sheet.matches)
+    marked()
   }
 
   measure()
+  sheeted()
   if (!still) {
     stage.addEventListener("pointerdown", onDown)
     stage.addEventListener("pointermove", onMove)
@@ -254,27 +335,31 @@ export function createCanvas(root: HTMLElement) {
     stage.addEventListener("wheel", onWheel, {passive: false})
     stage.addEventListener("keydown", onKey)
     stage.addEventListener("focusin", onFocus)
-    stage.addEventListener("click", onTool)
+    root.addEventListener("click", onTool)
+    document.addEventListener("keydown", onEscape)
+    sheet.addEventListener("change", sheeted)
   }
   root.dataset.ready = "true"
   resized()
 
   return {
-    // The page changed under it: the same view, unless the lanes changed,
-    // when every lane comes into the frame's width at the same moment of time.
+    // The page changed under it: the same view, layers on or off moving nothing;
+    // filling the window or leaving it fits again.
     refresh() {
       measure()
-      const key = root.dataset.lanes ?? ""
-      if (key !== lanesKey && view && !still) {
-        lanesKey = key
-        return go(widen(view, size, port))
+      sheeted()
+      if (root.dataset.full !== full) {
+        full = root.dataset.full
+        view = null
+        if (full === "true") stage.focus({preventScroll: true})
       }
-      lanesKey = key
       resized()
     },
     destroy() {
       stop()
       observer.disconnect()
+      document.removeEventListener("keydown", onEscape)
+      sheet.removeEventListener("change", sheeted)
     },
   }
 }
