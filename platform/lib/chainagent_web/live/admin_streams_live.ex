@@ -9,12 +9,14 @@ defmodule ChainagentWeb.AdminStreamsLive do
   An admin adds a Stream by its name and feed address, pauses, resumes or removes
   one. Each shows, in plain words, when it last collected, how many items it
   brought and why its last read failed, if it did. Removing a Stream keeps its
-  items in the Lake.
+  items in the Lake. Above them, what Jev's answers cost today, in UTC
+  (`Chainagent.Research.Lake.jev_cost/2`).
   """
 
   use ChainagentWeb, :live_view
 
   alias Chainagent.Research
+  alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.{FormErrors, Read}
   alias Regent.Primitives
 
@@ -41,10 +43,12 @@ defmodule ChainagentWeb.AdminStreamsLive do
        page_title: "Streams",
        page_description: "The feeds the site collects into the Lake.",
        stream_list: %Read{},
+       jev_cost: %Read{},
        said: nil
      )
      |> fresh_form()
-     |> read_streams()}
+     |> read_streams()
+     |> read_jev_cost()}
   end
 
   @impl true
@@ -82,6 +86,21 @@ defmodule ChainagentWeb.AdminStreamsLive do
     <div class="rl-root legal-root rg-sheet rg-frame admin-streams">
       <main class="legal-page">
         <h1>Streams</h1>
+
+        <section id="streams-jev" aria-labelledby="streams-jev-title">
+          <h2 id="streams-jev-title">Jev</h2>
+          <Primitives.notice :if={@jev_cost.state in [:error, :stale]} tone="error">
+            Jev’s cost couldn’t be read. Refresh the page to try again.
+          </Primitives.notice>
+          <dl :if={@jev_cost.value} class="admin-messages__meta">
+            <div>
+              <dt>Today, UTC</dt>
+              <dd id="streams-jev-today">
+                <Primitives.figure value={dollars(@jev_cost.value)} />
+              </dd>
+            </div>
+          </dl>
+        </section>
 
         <section id="streams-add" class="admin-streams__add" aria-labelledby="streams-add-title">
           <h2 id="streams-add-title">Add</h2>
@@ -225,6 +244,14 @@ defmodule ChainagentWeb.AdminStreamsLive do
   defp fresh_form(socket),
     do:
       assign(socket, :form, Research.form_to_add_stream(actor: socket.assigns.admin) |> to_form())
+
+  defp dollars(cost), do: "$" <> (cost |> Decimal.round(4) |> Decimal.to_string(:normal))
+
+  defp read_jev_cost(socket) do
+    Read.now(socket, :jev_cost, :admin, fn ->
+      Lake.jev_cost(Slice.at(:day, DateTime.utc_now()), socket.assigns.admin)
+    end)
+  end
 
   defp read_streams(socket) do
     Read.now(socket, :stream_list, :admin, fn ->

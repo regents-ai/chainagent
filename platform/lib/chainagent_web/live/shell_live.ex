@@ -25,6 +25,7 @@ defmodule ChainagentWeb.ShellLive do
   alias Chainagent.PublicIdentity
   alias Chainagent.Research.{Chain, Keep, Source}
   alias Chainagent.Rooms.{Message, Mute, Room}
+  alias ChainagentWeb.Components.Edition
 
   alias ChainagentWeb.{
     AccountLive,
@@ -118,7 +119,7 @@ defmodule ChainagentWeb.ShellLive do
      |> hear_chain(chain)
      |> assign(:source, source)
      |> hear_sources(sources_in(action, source, socket))
-     |> assign(node_id: params["node"], hide: params["hide"])
+     |> assign(node_id: params["node"], hide: params["hide"], view: Edition.view(params))
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
      |> hear_lake(route_spec)
@@ -530,9 +531,15 @@ defmodule ChainagentWeb.ShellLive do
           id="yours"
           lease={@session_lease}
           account={current_account(@access_context)}
+          view={@view}
         />
 
-        <.live_component :if={@route_spec.route_id == :feed} module={FeedLive} id="feed" />
+        <.live_component
+          :if={@route_spec.route_id == :feed}
+          module={FeedLive}
+          id="feed"
+          view={@view}
+        />
 
         <.live_component
           :if={@route_spec.route_id == :lake}

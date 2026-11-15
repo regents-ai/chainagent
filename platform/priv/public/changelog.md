@@ -96,6 +96,13 @@ Changes to Chainagent, newest first.
 - **Hide.** On your own chain, hide a chain attached to it. Everyone still finds it in
   Hidden, with its stance, but it isn't counted. The attached chain doesn't change.
 - **Yours.** A chain you make while Yours is open is offered under Move straight away.
+- **Edition.** The Feed has a second view, Edition, on a small switch beside List, on
+  Yours and Everyone's. It shows the same day, hour or week in three columns, Hype,
+  Fact and Signal, each item with its label's reason and the chains it was placed on.
+  On Yours, your chains sit in a row above: open one to see its items day by day, with
+  the ones placed in this slice marked New, and steer each kept item as in the list.
+  Fold hides the items already on their chains.
+- **Label cost.** Agents reading an item also read what Jev's answer about it cost.
 
 ## 13 November 2026
 

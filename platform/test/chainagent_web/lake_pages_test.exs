@@ -5,12 +5,14 @@ defmodule ChainagentWeb.LakePagesTest do
   #   and by Stream, a page at a time, and steps to the slice before and back;
   # - the Feed shows the items public chains placed, ranked by the people who placed
   #   each, with how many people and public chains did and which chains, under the
-  #   rule it ranks by, and never a private chain;
+  #   rule it ranks by, and never a private chain, as a list or as the Edition,
+  #   in columns by label, the slice on screen kept across the switch;
   # - an item shows Waiting until Jev is asked; one Jev labels while either page is
   #   open shows its label and its reason there, and the Lake's counts with it,
   #   without a reload;
   # - a signed-in person brings a link into the Lake, which publishes it, a link
   #   only their private chain cited among them; a visitor is not offered Bring;
+  # - an admin reads what Jev's answers cost today, two items' worth;
   # - an admin adds a Stream, sees what is wrong with an address before it is added,
   #   pauses, resumes and removes one, and reads why its last collect failed.
   # Jev is `Jev` below, a local server. test/browser/lake.spec.ts and streams.spec.ts
@@ -154,6 +156,18 @@ defmodule ChainagentWeb.LakePagesTest do
     AshOban.Test.schedule_and_run_triggers({Source, :label})
     render(view)
     assert has_element?(view, ~s(#feed-#{strike.id}-label[data-label="fact"][data-reason="event"]))
+
+    # The Edition: the same items in columns by label, each with its reason beside
+    # it and its chains; the week on screen stays, and a private chain never shows.
+    view |> form("#feed-switch", %{view: "edition"}) |> render_change()
+    assert_patch(view, "/feed?view=edition")
+    assert current_size(view, "#feed-filters") == "week"
+    assert has_element?(view, "#feed-edition-fact #feed-#{strike.id}")
+    assert has_element?(view, "#feed-edition-none #feed-#{ships.id}")
+    assert has_element?(view, "#feed-#{strike.id}-label-reason")
+    assert has_element?(view, "#feed-#{strike.id}-chain-#{others.id}")
+    assert has_element?(view, "#feed-rule")
+    refute render(view) =~ hidden.title
   end
 
   test "a signed-in person brings a link into the Lake; a visitor is not offered it" do
@@ -187,6 +201,17 @@ defmodule ChainagentWeb.LakePagesTest do
 
     {:ok, view, _html} = live(visitor(), "/lake")
     assert shown(view) == [source.id]
+  end
+
+  test "an admin reads what Jev's answers cost today" do
+    {conn, _account} = admin()
+    stream = Ash.Seed.seed!(Stream, %{name: "Harbour", url: "https://harbour.example.com/feed"})
+    item!(stream, "one", :fact)
+    item!(stream, "two", :hype)
+    item!(stream, "waiting", nil)
+
+    {:ok, view, _html} = live(conn, "/admin/streams")
+    assert view |> element("#streams-jev-today") |> render() =~ "$0.0002"
   end
 
   test "an admin adds a Stream, sees a bad address refused, and pauses, resumes and removes one" do
@@ -242,7 +267,7 @@ defmodule ChainagentWeb.LakePagesTest do
         """
         UPDATE chainagent_app.research_sources
         SET label = $2, label_reason = $3, label_version = 1, label_basis = 'feed',
-            label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+            label_model = 'jev-test', label_cost = 0.0001, labelled_at = now(), label_asked_at = now()
         WHERE id = $1
         """,
         [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]

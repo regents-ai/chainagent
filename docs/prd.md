@@ -172,7 +172,7 @@ command-line). Every feature reaches all five together.
 | Streams, Jev labels, Lake page, Everyone's Feed | Being built |
 | Kept items, Yours, corrections, the change stream, the agent skill | Next |
 | Privacy notice, publish preview, earlier-claim rule, hide | Next |
-| The three views: Edition, River, Lake | After the pieces above |
+| The three views: Edition, River, Lake | Edition built; River and Lake not built |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
 ## 9 Acceptance

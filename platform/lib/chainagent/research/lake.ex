@@ -3,8 +3,9 @@ defmodule Chainagent.Research.Lake do
   What the Lake and Feed pages and every agent surface read alike
   (`Chainagent.Research.Source` `:lake` and `:feed`): how many items arrived in a
   slice and how many of each label, and the public chains that placed each item
-  of a Feed page; and how many items a person's agents kept in a slice, for
-  their Yours page (`kept/2`).
+  of a Feed page; how many items a person's agents kept in a slice, for their
+  Yours page (`kept/2`); and what Jev's answers cost in a slice, for the
+  admins' Streams page (`jev_cost/2`).
   """
 
   require Ash.Query
@@ -65,6 +66,23 @@ defmodule Chainagent.Research.Lake do
          {:ok, placed} <- Ash.count(Ash.Query.filter(kept, not is_nil(node_id)), actor: actor),
          {:ok, loose} <- Ash.count(Ash.Query.filter(kept, is_nil(chain_id)), actor: actor),
          do: {:ok, %{kept: count, placed: placed, loose: loose}}
+  end
+
+  @doc """
+  What Jev's answers given in `slice` cost, in US dollars, as `actor` reads the
+  items; Jev labels only items in the Lake, which anyone reads.
+  """
+  @spec jev_cost(Slice.t(), Ash.Resource.record()) :: {:ok, Decimal.t()} | {:error, term()}
+  def jev_cost(%Slice{} = slice, actor) do
+    answered =
+      Source
+      |> Ash.Query.for_read(:read, %{}, actor: actor)
+      |> Ash.Query.filter(labelled_at >= ^slice.starts_at and labelled_at < ^slice.ends_at)
+
+    case Ash.sum(answered, :label_cost, actor: actor) do
+      {:ok, nil} -> {:ok, Decimal.new(0)}
+      summed -> summed
+    end
   end
 
   @doc """

@@ -16,9 +16,9 @@ defmodule Chainagent.Research.Source.AskJev do
 
   The day's question is taken first (`Chainagent.Research.Source.TakeQuestion`);
   past the day's number the job waits until midnight UTC. An answer is kept with
-  its reason, the question's version, its basis, its model and when. An answer
-  Jev was billed for but that used none of the choices leaves the item
-  unlabelled until it is asked again on a later day. A request that did not get
+  its reason, the question's version, its basis, its model, what it cost and
+  when. An answer Jev was billed for but that used none of the choices leaves
+  the item unlabelled until it is asked again on a later day. A request that did not get
   through fails the attempt, so the job tries again with backoff.
   """
 
@@ -45,7 +45,7 @@ defmodule Chainagent.Research.Source.AskJev do
     item = %{title: source.title, publisher: source.publisher, excerpt: excerpt}
 
     case RegentJev.decide(item, LakeLabels.questions(), model: LakeLabels.model()) do
-      {:ok, %{answers: %{"label" => %{choice: choice}}, model: model}} ->
+      {:ok, %{answers: %{"label" => %{choice: choice}}, model: model, cost_usd: cost}} ->
         {label, reason} = LakeLabels.answer(choice)
 
         Ash.Changeset.force_change_attributes(changeset, %{
@@ -54,6 +54,7 @@ defmodule Chainagent.Research.Source.AskJev do
           label_version: LakeLabels.version(),
           label_basis: basis,
           label_model: model,
+          label_cost: cost,
           labelled_at: DateTime.utc_now()
         })
 

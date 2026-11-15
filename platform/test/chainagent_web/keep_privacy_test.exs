@@ -1,8 +1,9 @@
 defmodule ChainagentWeb.KeepPrivacyTest do
   # Invariant: a keep's reason is its owner's alone. A reason carrying a marker,
   # kept through every agent door and steered on Yours:
-  # - reaches no page a visitor or another person opens, and no read of the site's
-  #   API or hosted tools by anyone else or their agent;
+  # - reaches no page a visitor or another person opens, in either of the Feed's
+  #   views, and no read of the site's API or hosted tools by anyone else or
+  #   their agent;
   # - is never copied into the node a keep places, and a keep changes no public
   #   figure;
   # - is never sent to Jev, nor is a link only a private chain cites, and is never
@@ -115,9 +116,11 @@ defmodule ChainagentWeb.KeepPrivacyTest do
             "/chains/#{ctx.chain.id}",
             "/lake",
             "/feed",
+            "/feed?view=edition",
             "/sources/#{ctx.placed.id}",
             "/sources/#{ctx.loose.id}",
-            "/yours"
+            "/yours",
+            "/yours?view=edition"
           ] do
         html = page(conn, path)
         refute html =~ @marker, path
@@ -180,6 +183,7 @@ defmodule ChainagentWeb.KeepPrivacyTest do
 
     # Its owner reads it on Yours and through their own agent.
     assert page(signed_in(ctx.account), "/yours") =~ @marker
+    assert page(signed_in(ctx.account), "/yours?view=edition") =~ @marker
     assert inspect(mcp(ctx.from, ctx.agent, "keeps_mine", %{})) =~ @marker
   end
 

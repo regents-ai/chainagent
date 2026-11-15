@@ -14,7 +14,9 @@ import {signedIn, watch} from "./support/person"
 // mean, narrows it to the wire and then to Signal, and opens an item's page, which
 // shows its label, its reason, what Jev read and its Stream. On the Feed, under the
 // rule it ranks by, the ships are placed by one person on two public chains, never
-// the private one, ahead of the strike, and its chains open.
+// the private one, ahead of the strike. The switch turns it into the Edition, the
+// week kept: the ships under Signal and the strike under Fact, each with its reason,
+// still never the private chain; and its chains open.
 //
 // The walk's person brings a link of their own into the Lake, told first that it
 // publishes it, and finds it there and on its own page; a visitor is offered no Bring.
@@ -111,8 +113,21 @@ test("A visitor reads the Feed: ranked by people, public chains only", async ({p
   await expect(page.locator("#feed-slice-name")).toContainText("–")
   await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public chains")
 
+  // The Edition: the same week, in columns by label, under the same rule.
+  await press(page.locator("#feed-switch label", {hasText: "Edition"}))
+  await expect(page).toHaveURL(/\/feed\?view=edition$/)
+  await expect(page.locator('#feed-size input[value="week"]')).toBeChecked()
+  await expect(page.locator("#feed-rule")).toBeVisible()
+  const edition = page.locator("#feed-edition")
+  const signal = item(page.locator("#feed-edition-signal"), "Ships queue outside the harbour")
+  await expect(signal).toHaveCount(1)
+  await expect(item(page.locator("#feed-edition-fact"), "Dock workers strike at the north harbour")).toHaveCount(1)
+  await expect(signal.locator(".lake-label-reason")).not.toHaveText("")
+  await expect(signal.locator(".edition-chip")).toHaveCount(2)
+  await expect(edition).not.toContainText("Harbour diary")
+
   // A chain that placed it opens.
-  await press(ships.getByRole("link", {name: "Harbour queue"}))
+  await press(signal.getByRole("link", {name: "Harbour queue"}))
   await expect(page).toHaveURL(/\/chains\/[0-9a-f-]{36}/)
   await expect(page.getByText("Ships waited for the harbour to open.").first()).toBeVisible()
   await problems.expect()

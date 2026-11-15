@@ -9,7 +9,11 @@ defmodule ChainagentWeb.YoursPageTest do
   # - a keep an agent makes while the page is open shows without a reload, and a
   #   chain the person makes or renames while it is open is offered under Move;
   # - when each paired agent last synced, how to pair one when there is none, and
-  #   a visitor is asked to sign in.
+  #   a visitor is asked to sign in;
+  # - the Edition (`?view=edition`): the same keeps in columns by label, steered to
+  #   the same saved state, Fold hiding the placed ones, the person's chains each
+  #   folding open to its dated items, and the switch keeping the slice on screen;
+  #   another person's chains never show or open.
   # test/browser/yours.spec.ts walks the page itself.
   use ExUnit.Case, async: false
 
@@ -192,6 +196,71 @@ defmodule ChainagentWeb.YoursPageTest do
     refute has_element?(view, "#yours-counts")
   end
 
+  test "the Edition: columns by label, steered as the list is, folded, and each chain opened", ctx do
+    {:ok, view, _html} = live(signed_in(ctx.account), "/yours?view=edition")
+    %{placed: placed, waiting: waiting, loose: loose, removed: removed} = ctx.keeps
+
+    for {label, id} <- [hype: placed, fact: waiting, signal: loose, none: removed],
+        do: assert(has_element?(view, "#yours-edition-#{label} #keep-#{id}"))
+
+    refute has_element?(view, "#yours-group-hype")
+    assert text(view, "#yours-status-waiting") == "1"
+
+    # Steering from the Edition reaches the same saved state as from the list.
+    view |> element("#keep-#{waiting}-approve") |> render_click()
+    assert keep!(ctx, waiting).state == :approved
+    move(view, waiting, "")
+    assert keep!(ctx, waiting).chain_id == nil
+    view |> element("#keep-#{waiting}-undo") |> render_click()
+    assert keep!(ctx, waiting).chain_id == ctx.chain.id
+    view |> element("#keep-#{loose}-remove") |> render_click()
+    assert keep!(ctx, loose).state == :removed
+    refute has_element?(view, "#yours-notice")
+
+    # Fold hides the placed keep; its column counts it still.
+    view |> element("#yours-fold") |> render_click()
+    refute has_element?(view, "#keep-#{placed}")
+    assert text(view, "#yours-edition-hype-count") == "0 of 1"
+    view |> element("#yours-fold") |> render_click()
+    assert has_element?(view, "#keep-#{placed}")
+
+    # The chain folds open in place, the node this slice placed marked; Loose too.
+    view |> element("#yours-chains-#{ctx.chain.id}") |> render_click()
+    assert has_element?(view, ~s(#yours-chains-open-node-#{ctx.node_id}[data-placed]))
+    assert has_element?(view, ~s(#yours-chains-#{ctx.chain.id}[aria-expanded="true"]))
+    view |> element("#yours-chains-open-close") |> render_click()
+    refute has_element?(view, "#yours-chains-open")
+    move(view, waiting, "")
+    view |> element("#yours-chains-loose") |> render_click()
+    assert has_element?(view, "#yours-chains-open-keep-#{waiting}")
+  end
+
+  test "the switch keeps the slice, and the view lives only in the address", ctx do
+    view = yours(ctx.account)
+    view |> element("#yours-slice-earlier") |> render_click()
+    earlier = text(view, "#yours-slice-name")
+
+    view |> form("#yours-switch", %{view: "edition"}) |> render_change()
+    assert_patch(view, "/yours?view=edition")
+    assert text(view, "#yours-slice-name") == earlier
+    assert has_element?(view, "#yours-chains")
+
+    view |> form("#yours-switch", %{view: "list"}) |> render_change()
+    assert_patch(view, "/yours")
+    assert text(view, "#yours-slice-name") == earlier
+    refute has_element?(view, "#yours-chains")
+  end
+
+  test "another person's Edition never shows or opens this person's chain", ctx do
+    {_someone, account} = person()
+    {:ok, view, _html} = live(signed_in(account), "/yours?view=edition")
+    refute has_element?(view, "#yours-chains-#{ctx.chain.id}")
+
+    view |> element("#yours-chains-loose") |> render_click(%{"chain" => ctx.chain.id})
+    refute has_element?(view, "#yours-chains-open")
+    refute render(view) =~ ctx.chain.id
+  end
+
   defp yours(account) do
     {:ok, view, _html} = live(signed_in(account), "/yours")
     view
@@ -199,6 +268,16 @@ defmodule ChainagentWeb.YoursPageTest do
 
   defp move(view, id, chain_id),
     do: view |> form("#keep-#{id}-move", %{chain: chain_id}) |> render_change()
+
+  defp text(view, selector) do
+    view
+    |> element(selector)
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.text()
+    |> String.split()
+    |> Enum.join(" ")
+  end
 
   defp keep!(ctx, id), do: Research.get_keep!(id, actor: ctx.person)
 
@@ -234,7 +313,7 @@ defmodule ChainagentWeb.YoursPageTest do
         """
         UPDATE chainagent_app.research_sources
         SET label = $2, label_reason = $3, label_version = 1, label_basis = 'supplied',
-            label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+            label_model = 'jev-test', label_cost = 0.0001, labelled_at = now(), label_asked_at = now()
         WHERE id = $1
         """,
         [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]

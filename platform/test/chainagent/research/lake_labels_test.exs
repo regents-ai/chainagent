@@ -7,7 +7,8 @@ defmodule Chainagent.Research.LakeLabelsTest do
   #   none for a link the site couldn't read; a link a person or agent cited or
   #   brought waits for its page to be read, a Stream's item does not;
   # - the label is kept with its reason, the question's version, what Jev read,
-  #   the model and when, and an item labelled is never asked again;
+  #   the model, what the answer cost and when, and an item labelled is never
+  #   asked again;
   # - an item is Waiting until it is asked, and Unlabelled when Jev gave no label;
   # - with no Jev key nothing is asked, and once there is one the sweep asks;
   # - past the site's daily number an item waits for the next day (UTC), and one
@@ -95,6 +96,7 @@ defmodule Chainagent.Research.LakeLabelsTest do
                {:signal, :market_move, :feed, "jev-test"}
 
       assert item.label_version == LakeLabels.version()
+      assert Decimal.equal?(item.label_cost, "0.0001")
       assert item.labelled_at
       assert Source.label_state(item) == :labelled
 

@@ -1562,6 +1562,332 @@ a.chain-node__title:hover {
   color: var(--ash-quiet);
 }
 
+/* ---- The Edition: the Feed in columns by Jev's label ---- */
+
+/* The status line over the columns: the counts on the left, Fold on the right. */
+.edition-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.edition-status__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.edition-status__counts .rg-figure {
+  color: var(--ash-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Three columns side by side; one under another once they no longer fit. */
+.edition-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  align-items: start;
+}
+
+.edition-column[data-label="none"] {
+  grid-column: 1 / -1;
+}
+
+.edition-column[data-label="none"] .edition-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+}
+
+@media (max-width: 56rem) {
+  .edition-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.edition-column {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.edition-column__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: 0;
+  padding-block-end: var(--space-1);
+  border-block-end: 1px solid var(--ash-raised);
+  color: var(--ash-ink);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.edition-column__count {
+  color: var(--ash-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.edition-column__none {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.edition-cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One item: its label, title, where it came from, the reason and its chains.
+   Hype's edge is dashed, so it reads apart from the others without its colour. */
+.edition-card {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-raised);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+}
+
+.edition-card[data-label="hype"] {
+  border-style: dashed;
+}
+
+.edition-card > * {
+  max-width: 100%;
+}
+
+.edition-card__title {
+  color: var(--ash-ink);
+  font-family: var(--font-family-title);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.edition-card__title:hover {
+  text-decoration: underline;
+}
+
+.edition-card .lake-label-group,
+.edition-card .lake-label-reason {
+  white-space: normal;
+}
+
+.edition-card__chains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* A chain an item is on, as a small pill that opens it. */
+.edition-chip {
+  --pill-h: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--pill-h);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--ash-raised);
+  border-radius: calc(var(--pill-h) / 2);
+  color: var(--ash-ink);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-label-line);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.edition-chip:hover {
+  border-color: var(--ash-quiet);
+}
+
+.edition-card .yours-item__actions {
+  padding-block-start: var(--space-1);
+}
+
+.edition-card.yours-item[data-state="removed"] :is(.edition-card__title, .yours-item__reason) {
+  color: var(--ash-quiet);
+}
+
+/* The person's chains, a row of tiles that scrolls sideways on a phone. */
+.edition-chains {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  overflow-x: auto;
+  list-style: none;
+  overscroll-behavior-inline: contain;
+}
+
+.edition-chains > li {
+  flex: 0 0 auto;
+  display: flex;
+}
+
+.edition-chain {
+  display: grid;
+  gap: var(--space-0);
+  width: 14rem;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-raised);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+  color: var(--ash-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.edition-chain:hover {
+  border-color: var(--ash-quiet);
+}
+
+.edition-chain:focus-visible {
+  outline: 2px solid var(--ash-ink);
+  outline-offset: 2px;
+}
+
+.edition-chain[aria-expanded="true"] {
+  border-color: var(--ash-ink);
+}
+
+.edition-chain--loose {
+  width: 8rem;
+}
+
+.edition-chain__title {
+  overflow: hidden;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edition-chain__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.edition-chain__kept {
+  color: var(--ash-ink);
+}
+
+/* A chain folded open under the row: its items day by day. */
+.edition-open {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--ash-ink);
+  border-radius: var(--radius);
+}
+
+.edition-open__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.edition-open__title {
+  margin: 0;
+  font-family: var(--font-family-title);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  overflow-wrap: anywhere;
+}
+
+.edition-open__title a {
+  color: var(--ash-ink);
+  text-decoration: none;
+}
+
+.edition-open__title a:hover {
+  text-decoration: underline;
+}
+
+.edition-planes {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edition-plane {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+@media (max-width: 30rem) {
+  .edition-plane {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0);
+  }
+}
+
+.edition-plane__on {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-family: var(--font-family-ui);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-label-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.edition-plane__nodes {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edition-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0) var(--space-2);
+  min-width: 0;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.edition-node > a {
+  color: var(--ash-ink);
+  overflow-wrap: anywhere;
+}
+
+.edition-node__kind {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+}
+
 /* ---- The Streams (admins only) ---- */
 
 .admin-streams__form {

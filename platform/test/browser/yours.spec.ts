@@ -12,7 +12,10 @@ import {signedIn, watch} from "./support/person"
 // where it is. They approve the rumour, move a keep to Loose and remove the rumour,
 // putting each back with Undo; the removed tide tables stay listed
 // to be taken back. A chain they make in another tab is offered under Move at once,
-// without a reload. A visitor is asked to sign in, and the Feed opens on Everyone's.
+// without a reload. The switch turns the page into the Edition, the day kept: the
+// keeps in columns by label, steered as in the list, the chain folding open in place
+// with the strike's node marked as placed today, and Fold hiding the placed strike.
+// A visitor is asked to sign in, and the Feed opens on Everyone's.
 
 const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
@@ -99,6 +102,32 @@ test.describe("signed in", () => {
     await expect(other).toHaveURL(/\/app\/chains\/[0-9a-f-]{36}\/edit$/)
     await other.close()
     await expect(strike.locator("select option", {hasText: fund})).toHaveCount(1)
+
+    // The Edition: the same day, in columns, steered the same way.
+    await press(page.locator("#yours-switch label", {hasText: "Edition"}))
+    await expect(page).toHaveURL(/\/yours\?view=edition$/)
+    await expect(page.locator('#yours-size input[value="day"]')).toBeChecked()
+    await expect(page.locator(`#yours-edition-fact #${await strike.getAttribute("id")}`)).toBeVisible()
+    await expect(page.locator(`#yours-edition-hype #${await rumour.getAttribute("id")}`)).toBeVisible()
+    await press(rumour.locator('[id$="-approve"]'))
+    await expect(rumour).toHaveAttribute("data-state", "approved")
+    await press(rumour.locator('[id$="-undo"]'))
+    await expect(rumour).toHaveAttribute("data-state", "kept")
+
+    // The chain folds open in place, the strike's node marked as placed today.
+    const tile = page.locator("#yours-chains button", {hasText: plan})
+    await press(tile)
+    await expect(tile).toHaveAttribute("aria-expanded", "true")
+    const open = page.locator("#yours-chains-open")
+    await expect(open.locator(".edition-node[data-placed]")).toHaveCount(1)
+    await press(open.locator("#yours-chains-open-close"))
+    await expect(open).toHaveCount(0)
+
+    // Fold hides the placed strike, which is on its chain; Unfold shows it again.
+    await press(page.locator("#yours-fold"))
+    await expect(strike).toHaveCount(0)
+    await press(page.locator("#yours-fold"))
+    await expect(strike).toBeVisible()
     await problems.expect()
   })
 })

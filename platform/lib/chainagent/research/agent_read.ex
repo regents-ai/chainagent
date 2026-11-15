@@ -58,8 +58,9 @@ defmodule Chainagent.Research.AgentRead do
   (`unavailable_reason`), the page's `excerpt`, the feed's `summary` and
   `published_at` for an item a Stream brought, and Jev's `label` (`hype`, `fact`
   or `signal`) with its one `label_reason`, the question's `label_version`, what
-  it was read from (`label_basis`: `page`, `feed` or `supplied`), `label_model`
-  and `labelled_at`; `label_state` is `labelled`, `waiting` until Jev is asked,
+  it was read from (`label_basis`: `page`, `feed` or `supplied`), `label_model`,
+  `label_cost` (what the answer cost, in US dollars, as a decimal string) and
+  `labelled_at`; `label_state` is `labelled`, `waiting` until Jev is asked,
   or `unlabelled` when no label came back (`Chainagent.Research.Source`).
 
   A source is read only while it is in the Lake, or is the reader's own: one a
@@ -435,6 +436,7 @@ defmodule Chainagent.Research.AgentRead do
       label_version: source.label_version,
       label_basis: source.label_basis,
       label_model: source.label_model,
+      label_cost: source.label_cost,
       labelled_at: source.labelled_at,
       label_state: Source.label_state(source)
     }

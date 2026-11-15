@@ -23,6 +23,14 @@ defmodule ChainagentWeb.YoursLive do
   changes, here or by their agent, reads Move's chains again
   (`Chainagent.Research.Chain.owner_topic/1`). The feeds' words and the reasons
   are shown as text, never as markup.
+
+  It shows as a list, or as the Edition (`ChainagentWeb.Components.Edition`):
+  the keeps in columns by Jev's label, each steered as in the list, and the
+  person's chains in a row above, each folding open in place to show its items
+  on their dated planes, the ones placed from this slice marked New; Loose
+  folds open to the slice's loose keeps. Fold hides the placed keeps, which are
+  on their chains. The view is in the address and changes by patch, so the
+  slice on screen stays; the chain open is read again with the slice.
   """
 
   use ChainagentWeb, :live_component
@@ -32,7 +40,7 @@ defmodule ChainagentWeb.YoursLive do
   alias Chainagent.Actors.Human
   alias Chainagent.{Agents, Research}
   alias Chainagent.Research.{Lake, Slice}
-  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.Components.{ChainParts, Edition}
   alias ChainagentWeb.{LakeLive, Read}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
@@ -63,31 +71,37 @@ defmodule ChainagentWeb.YoursLive do
        agents: %Read{},
        chains: %Read{},
        undo: %{},
-       notice: nil
+       notice: nil,
+       view: :list,
+       folded: false,
+       open: nil,
+       open_chain: %Read{}
      )}
   end
 
   # A keep changed, or an item was labelled: the slice is read again.
   @impl true
-  def update(%{changed: true}, socket), do: {:ok, read_slice(socket)}
+  def update(%{changed: true}, socket), do: {:ok, socket |> read_slice() |> read_open()}
 
   # The person made a chain, or changed one: Move offers their chains as they read now.
-  def update(%{chains_changed: true}, socket), do: {:ok, read_chains(socket)}
+  def update(%{chains_changed: true}, socket),
+    do: {:ok, socket |> read_chains() |> read_open()}
 
   # The shell renders this with every update of its own, so the page is read
   # again only for a different person.
-  def update(%{id: id, lease: lease, account: account}, socket) do
+  def update(%{id: id, lease: lease, account: account, view: view}, socket) do
     actor = account && Human.for_account(account)
-    socket = assign(socket, id: id, lease: lease, account: account, actor: actor)
+    socket = assign(socket, id: id, lease: lease, account: account, actor: actor, view: view)
 
     if socket.assigns.shown == actor,
       do: {:ok, socket},
       else:
         {:ok,
          socket
-         |> assign(shown: actor, undo: %{}, notice: nil)
+         |> assign(shown: actor, undo: %{}, notice: nil, folded: false, open: nil)
          |> read_people()
-         |> read_slice()}
+         |> read_slice()
+         |> read_open()}
   end
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
@@ -105,6 +119,25 @@ defmodule ChainagentWeb.YoursLive do
          socket
          |> assign(:slice, Slice.at(size, LakeLive.latest(socket.assigns.slice)))
          |> read_slice()}
+  end
+
+  def handle_event("view", %{"view" => view}, socket),
+    do: {:noreply, Edition.choose(socket, view, ~p"/yours")}
+
+  def handle_event("fold", _params, socket),
+    do: {:noreply, assign(socket, :folded, !socket.assigns.folded)}
+
+  # A chain's tile, or Loose, folds open under the row; pressing it again, or
+  # Close, folds it away. Only the person's own chains open.
+  def handle_event("open", %{"chain" => chain}, socket) do
+    open =
+      case chain do
+        "loose" -> :loose
+        id -> Enum.find_value(socket.assigns.chains.value || [], &(&1.id == id && id))
+      end
+
+    open = if open == socket.assigns.open, do: nil, else: open
+    {:noreply, socket |> assign(:open, open) |> read_open()}
   end
 
   def handle_event("earlier", _params, socket),
@@ -220,7 +253,22 @@ defmodule ChainagentWeb.YoursLive do
         groups: groups(shown),
         paired: agents,
         names: Map.new(agents, &{&1.wallet, &1.name}),
-        chain_list: assigns.chains.value || []
+        chain_list: assigns.chains.value || [],
+        edition:
+          Edition.by_label(
+            shown,
+            & &1.source.label,
+            &(not assigns.folded or is_nil(&1.node_id))
+          ),
+        placed:
+          for(
+            %{node_id: id, state: state} <- shown,
+            id,
+            state != :removed,
+            into: MapSet.new(),
+            do: id
+          ),
+        loose: Enum.filter(shown, &(is_nil(&1.chain_id) and &1.state != :removed))
       )
 
     ~H"""
@@ -229,6 +277,9 @@ defmodule ChainagentWeb.YoursLive do
         <:tip>
           What your agents kept from the Lake for your chains, and where they put it. Each reason is private to you.
         </:tip>
+        <:actions>
+          <Edition.switch :if={@actor} id="yours-switch" view={@view} myself={@myself} />
+        </:actions>
       </.page_head>
 
       <.signed_out :if={is_nil(@actor)} id="yours-signed-out">
@@ -319,8 +370,112 @@ defmodule ChainagentWeb.YoursLive do
         Your agents kept nothing in this {LakeLive.slice_word(@slice.size)}.
       </Primitives.empty_state>
 
+      <div :if={@actor && @view == :edition && @counts.value} id="yours-status" class="edition-status">
+        <p class="edition-status__counts">
+          <span>
+            <Primitives.figure
+              id="yours-status-placed"
+              value={Integer.to_string(@counts.value.placed)}
+            /> placed
+          </span>
+          <span>
+            <Primitives.figure
+              id="yours-status-waiting"
+              value={
+                Integer.to_string(@counts.value.kept - @counts.value.placed - @counts.value.loose)
+              }
+            /> waiting
+          </span>
+          <span>
+            <Primitives.figure id="yours-status-loose" value={Integer.to_string(@counts.value.loose)} />
+            loose
+          </span>
+        </p>
+        <Primitives.button
+          id="yours-fold"
+          type="button"
+          variant="secondary"
+          arrow={false}
+          aria-pressed={to_string(@folded)}
+          phx-click="fold"
+          phx-target={@myself}
+        >
+          {if @folded, do: "Unfold", else: "Fold"}
+        </Primitives.button>
+      </div>
+
+      <Edition.chain_row
+        :if={@actor && @view == :edition}
+        id="yours-chains"
+        chains={@chain_list}
+        keeps={@shown}
+        open={@open}
+        myself={@myself}
+      />
+      <Primitives.notice
+        :if={@view == :edition and is_binary(@open) and @open_chain.state in [:error, :stale]}
+        tone="error"
+      >
+        That chain couldn’t be loaded. Refresh the page to try again.
+      </Primitives.notice>
+      <Edition.open_chain
+        :if={@view == :edition and is_binary(@open) and @open_chain.value != nil}
+        id="yours-chains-open"
+        chain={@open_chain.value}
+        placed={@placed}
+        myself={@myself}
+      />
+      <Edition.open_loose
+        :if={@view == :edition and @open == :loose}
+        id="yours-chains-open"
+        keeps={@loose}
+        myself={@myself}
+      />
+
+      <Edition.columns
+        :if={@actor && @view == :edition && @shown != []}
+        id="yours-edition"
+        columns={@edition}
+      >
+        <:card :let={keep}>
+          <li
+            id={"keep-#{keep.id}"}
+            class="edition-card yours-item"
+            data-label={keep.source.label}
+            data-state={keep.state}
+          >
+            <ChainParts.lake_label id={"keep-#{keep.id}-label"} source={keep.source} states />
+            <.link navigate={~p"/sources/#{keep.source.id}"} class="edition-card__title">
+              {keep.source.title}
+            </.link>
+            <p class="lake-item__meta">
+              <span>{ChainParts.publisher(keep.source)}</span>
+              <span id={"keep-#{keep.id}-origin"} class="lake-item__origin">
+                <Icons.icon name={ChainParts.origin_icon(keep.source)} />{ChainParts.origin(
+                  keep.source
+                )}
+              </span>
+              <span id={"keep-#{keep.id}-by"} class="lake-item__origin">
+                <Icons.icon name="bot" />{kept_by(keep, @names)}
+              </span>
+            </p>
+            <p id={"keep-#{keep.id}-reason"} class="yours-item__reason">
+              <Icons.icon name="lock" />
+              <span>{keep.reason}</span>
+            </p>
+            <p class="lake-item__meta">
+              <span id={"keep-#{keep.id}-place"} class="yours-item__place">
+                <.placement keep={keep} />
+              </span>
+              <.keep_state keep={keep} />
+            </p>
+            <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+          </li>
+        </:card>
+      </Edition.columns>
+
       <section
-        :for={{label, name, keeps} <- @groups}
+        :for={{label, name, keeps} <- if(@view == :list, do: @groups, else: [])}
         id={"yours-group-#{label}"}
         class="yours-group"
         aria-labelledby={"yours-group-#{label}-title"}
@@ -358,76 +513,9 @@ defmodule ChainagentWeb.YoursLive do
               <span id={"keep-#{keep.id}-place"} class="yours-item__place">
                 <.placement keep={keep} />
               </span>
-              <Primitives.status
-                :if={keep.state == :approved}
-                id={"keep-#{keep.id}-state"}
-                tone="success"
-              >
-                Approved
-              </Primitives.status>
-              <Primitives.status :if={keep.state == :removed} id={"keep-#{keep.id}-state"}>
-                Removed
-              </Primitives.status>
+              <.keep_state keep={keep} />
             </p>
-            <div class="yours-item__actions">
-              <Primitives.button
-                :if={keep.state != :approved}
-                id={"keep-#{keep.id}-approve"}
-                type="button"
-                variant="secondary"
-                arrow={false}
-                phx-click="approve"
-                phx-value-id={keep.id}
-                phx-target={@myself}
-              >
-                <Icons.icon name="check" />Approve
-              </Primitives.button>
-              <form
-                :if={keep.state != :removed}
-                id={"keep-#{keep.id}-move"}
-                class="yours-item__move"
-                phx-change="move"
-                phx-target={@myself}
-              >
-                <input type="hidden" name="keep" value={keep.id} />
-                <span class="rg-pill-select yours-item__chain">
-                  <select id={"keep-#{keep.id}-chain"} name="chain" aria-label="Chain">
-                    <option value="" selected={is_nil(keep.chain_id)}>Loose</option>
-                    <option
-                      :for={chain <- choices(keep, @chain_list)}
-                      value={chain.id}
-                      selected={keep.chain_id == chain.id}
-                    >
-                      {chain.title}
-                    </option>
-                  </select>
-                </span>
-              </form>
-              <Primitives.button
-                :if={keep.state != :removed}
-                id={"keep-#{keep.id}-remove"}
-                type="button"
-                variant="quiet"
-                arrow={false}
-                phx-click="remove"
-                phx-value-id={keep.id}
-                phx-target={@myself}
-              >
-                <Icons.icon name="trash-2" />Remove
-              </Primitives.button>
-              <Primitives.button
-                :if={Map.has_key?(@undo, keep.id)}
-                id={"keep-#{keep.id}-undo"}
-                type="button"
-                variant="quiet"
-                arrow={false}
-                phx-click="undo"
-                phx-value-id={keep.id}
-                phx-target={@myself}
-              >
-                <Icons.icon name="undo-2" />Undo
-              </Primitives.button>
-            </div>
+            <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
           </li>
         </ol>
       </section>
@@ -445,6 +533,90 @@ defmodule ChainagentWeb.YoursLive do
         </Primitives.button>
       </div>
     </article>
+    """
+  end
+
+  attr :keep, :map, required: true
+
+  # Whether the person approved a keep or removed it; nothing while it is only kept.
+  defp keep_state(assigns) do
+    ~H"""
+    <Primitives.status :if={@keep.state == :approved} id={"keep-#{@keep.id}-state"} tone="success">
+      Approved
+    </Primitives.status>
+    <Primitives.status :if={@keep.state == :removed} id={"keep-#{@keep.id}-state"}>
+      Removed
+    </Primitives.status>
+    """
+  end
+
+  attr :keep, :map, required: true
+  attr :chains, :list, required: true
+  attr :undo, :map, required: true
+  attr :myself, :any, required: true
+
+  # Approve, the chain it moves to, Remove, and Undo while the page is open.
+  defp steering(assigns) do
+    ~H"""
+    <div class="yours-item__actions">
+      <Primitives.button
+        :if={@keep.state != :approved}
+        id={"keep-#{@keep.id}-approve"}
+        type="button"
+        variant="secondary"
+        arrow={false}
+        phx-click="approve"
+        phx-value-id={@keep.id}
+        phx-target={@myself}
+      >
+        <Icons.icon name="check" />Approve
+      </Primitives.button>
+      <form
+        :if={@keep.state != :removed}
+        id={"keep-#{@keep.id}-move"}
+        class="yours-item__move"
+        phx-change="move"
+        phx-target={@myself}
+      >
+        <input type="hidden" name="keep" value={@keep.id} />
+        <span class="rg-pill-select yours-item__chain">
+          <select id={"keep-#{@keep.id}-chain"} name="chain" aria-label="Chain">
+            <option value="" selected={is_nil(@keep.chain_id)}>Loose</option>
+            <option
+              :for={chain <- choices(@keep, @chains)}
+              value={chain.id}
+              selected={@keep.chain_id == chain.id}
+            >
+              {chain.title}
+            </option>
+          </select>
+        </span>
+      </form>
+      <Primitives.button
+        :if={@keep.state != :removed}
+        id={"keep-#{@keep.id}-remove"}
+        type="button"
+        variant="quiet"
+        arrow={false}
+        phx-click="remove"
+        phx-value-id={@keep.id}
+        phx-target={@myself}
+      >
+        <Icons.icon name="trash-2" />Remove
+      </Primitives.button>
+      <Primitives.button
+        :if={Map.has_key?(@undo, @keep.id)}
+        id={"keep-#{@keep.id}-undo"}
+        type="button"
+        variant="quiet"
+        arrow={false}
+        phx-click="undo"
+        phx-value-id={@keep.id}
+        phx-target={@myself}
+      >
+        <Icons.icon name="undo-2" />Undo
+      </Primitives.button>
+    </div>
     """
   end
 
@@ -517,11 +689,24 @@ defmodule ChainagentWeb.YoursLive do
       with {:ok, page} <-
              Research.list_chains_by_owner(actor.human_account_id,
                page: [limit: @page],
+               load: [:first_on, :last_on],
                actor: actor
              ),
            do: {:ok, page.results}
     end)
   end
+
+  # The chain folded open, with its items on their dated planes, read as the person.
+  defp read_open(%{assigns: %{open: id, actor: actor}} = socket) when is_binary(id) do
+    Read.now(socket, :open_chain, {actor, id}, fn ->
+      case Research.get_chain(id, load: [:planes, :nodes], actor: actor) do
+        {:ok, nil} -> {:error, :gone}
+        found -> found
+      end
+    end)
+  end
+
+  defp read_open(socket), do: Read.clear(socket, :open_chain)
 
   defp paired(account) do
     with {:ok, paired} <-

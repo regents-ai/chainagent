@@ -490,6 +490,7 @@ lake_items =
       label_version: label && 1,
       label_basis: label && :feed,
       label_model: label && "jev-walk",
+      label_cost: label && Decimal.new("0.0002"),
       labelled_at: label && lake_now,
       label_asked_at: label && lake_now
     })

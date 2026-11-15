@@ -945,7 +945,7 @@ defmodule ChainagentWeb.ChainsApiTest do
       """
       UPDATE chainagent_app.research_sources
       SET label = 'signal', label_reason = 'market_move', label_version = 1, label_basis = 'feed',
-          label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+          label_model = 'jev-test', label_cost = 0.0001, labelled_at = now(), label_asked_at = now()
       WHERE id = $1
       """,
       [Ecto.UUID.dump!(item.id)]
@@ -968,6 +968,7 @@ defmodule ChainagentWeb.ChainsApiTest do
                  "label_basis" => "feed",
                  "label_state" => "labelled",
                  "label_model" => "jev-test",
+                 "label_cost" => "0.0001",
                  "labelled_at" => labelled_at,
                  "summary" => "Twelve ships wait.",
                  "stream" => %{"id" => ^stream_id, "name" => "Harbour"},

@@ -11444,3 +11444,40 @@ Tests only; no code changed.
   `chain_attach_pages_test.exs`, `lake_pages_test.exs` and `yours_page_test.exs`; new
   steps in `platform/test/browser/chain_attach.spec.ts`, `lake.spec.ts` and
   `yours.spec.ts`.
+
+## 2026-11-14 — The Edition, and what each Jev answer cost
+
+- The Feed's second view, the Edition (`ChainagentWeb.Components.Edition`), on Yours and
+  Everyone's: one small switch, List and Edition (`Regent.Primitives.segmented`), puts
+  `?view=edition` in the address by patch, so the live component and its slice stay; the
+  shell passes the view from the address (`Edition.view/1`), and nothing stores it. River
+  and Lake are not built and have no entries.
+- Everyone's Edition: the same `:feed` read and ranking, in three columns by Jev's label,
+  Hype, Fact and Signal, with No label under them and one column under 56rem; each item
+  shows its label with the reason beside it, its publisher and origin, its people and
+  public chains and the chains that placed it. The rule line stays.
+- Yours' Edition: the same keeps and counts, in the same columns, each with its private
+  reason, where it is and the same Approve, Move, Remove and Undo (one `steering`
+  component now draws them in both views); a status line of placed, waiting and loose,
+  and Fold, which leaves the placed keeps out and has each column say how many of how
+  many. A row of the person's chains (`list_chains_by_owner`, now with `first_on` and
+  `last_on`), each with how many of the slice's keeps are for it, and Loose; pressing one
+  folds it open in place, read with `get_chain` and `planes` as the person, its nodes by
+  dated plane with the slice's placed nodes marked New; Loose lists the slice's loose
+  keeps with the day each was kept. Only the person's own chains open, and the open one
+  is read again with the slice when the shell hears a keep or chain change.
+- What each Jev answer cost: `label_cost` (decimal, US dollars) on
+  `Chainagent.Research.Source`, set by `AskJev` from `RegentJev.Decision.cost_usd`, and
+  required with every label by the label check. The Streams page shows the admins
+  today's total (`Chainagent.Research.Lake.jev_cost/2`, `Ash.sum` as the admin). Every
+  source answers `label_cost` over the API and the browser and hosted MCP tools that
+  answer sources; OpenAPI 21.1.0.
+- Migration `20261115015854_jev_label_cost` (from `mix ash.codegen jev_label_cost`) adds
+  `label_cost` to `chainagent_app.research_sources`, clears the labels given before (they
+  have no cost), so those items are asked again, and puts the label check back asking
+  for it. Down removes the column and restores the earlier check; cleared labels stay
+  cleared.
+- Tests: new tests in `platform/test/chainagent_web/yours_page_test.exs`,
+  `lake_pages_test.exs`, `keep_privacy_test.exs` (both views, for a visitor and another
+  person) and `platform/test/chainagent/research/lake_labels_test.exs`; new steps in
+  `platform/test/browser/yours.spec.ts` and `lake.spec.ts`.
