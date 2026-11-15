@@ -211,8 +211,7 @@ fact, not that it has been checked) or `signal` (a reading of what may change, n
 forecast), in `label`, with one `label_reason` from that label's short list (`hype`:
 `promotion`, `repetition`, `opinion`; `fact`: `event`, `measurement`, `official_record`;
 `signal`: `early_sign`, `market_move`, `stated_plan`), the question's `label_version`, what
-Jev read in `label_basis` (`page`, `feed` or `supplied`), `label_model`, what the answer cost
-in `label_cost` (US dollars, as a decimal string) and `labelled_at`.
+Jev read in `label_basis` (`page`, `feed` or `supplied`), `label_model` and `labelled_at`.
 `label_state` says where it stands: `labelled`, `waiting` (not asked yet) or `unlabelled`
 (asked, with no label back; asked again on a later day). Anyone reads it, with no sign-in:
 

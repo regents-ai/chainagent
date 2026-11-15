@@ -2,7 +2,8 @@ defmodule ChainagentWeb.YoursLive do
   @moduledoc """
   Yours: what the signed-in person's agents kept from the Lake
   (`Chainagent.Research.Keep`), for a slice of time, an hour, a day or a week in
-  UTC, as the Feed slices it. Above them, how many items arrived in the Lake in
+  UTC, as the Feed slices it, named in the reader's own zone
+  (`ChainagentWeb.TimeZone`). Above them, how many items arrived in the Lake in
   the slice and how many of those kept are kept, placed and loose
   (`Chainagent.Research.Lake.kept/2`); then when each paired agent last read its
   changes. The keeps come grouped by Jev's label, Hype, Fact and Signal, then
@@ -25,11 +26,13 @@ defmodule ChainagentWeb.YoursLive do
   are shown as text, never as markup.
 
   It shows as a list, or as the Edition (`ChainagentWeb.Components.Edition`):
-  the keeps in columns by Jev's label, each steered as in the list, and the
+  the items in columns by Jev's label, one card per item, holding a row for
+  each of its keeps with its chain, state and private reason, steered as in
+  the list; and the
   person's chains in a row above, each folding open in place to show its items
   on their dated planes, the ones placed from this slice marked New; Loose
   folds open to the slice's loose keeps. Fold hides the placed keeps, which are
-  on their chains. The view is in the address and changes by patch, so the
+  on their chains, and a card whose keeps are all placed. The view is in the address and changes by patch, so the
   slice on screen stays; the chain open is read again with the slice.
   """
 
@@ -41,7 +44,7 @@ defmodule ChainagentWeb.YoursLive do
   alias Chainagent.{Agents, Research}
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Components.{ChainParts, Edition}
-  alias ChainagentWeb.{LakeLive, Read}
+  alias ChainagentWeb.{LakeLive, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
   alias RegentAgents.Person
@@ -89,9 +92,18 @@ defmodule ChainagentWeb.YoursLive do
 
   # The shell renders this with every update of its own, so the page is read
   # again only for a different person.
-  def update(%{id: id, lease: lease, account: account, view: view}, socket) do
+  def update(%{id: id, lease: lease, account: account, view: view, time_zone: zone}, socket) do
     actor = account && Human.for_account(account)
-    socket = assign(socket, id: id, lease: lease, account: account, actor: actor, view: view)
+
+    socket =
+      assign(socket,
+        id: id,
+        lease: lease,
+        account: account,
+        actor: actor,
+        view: view,
+        time_zone: zone
+      )
 
     if socket.assigns.shown == actor,
       do: {:ok, socket},
@@ -255,11 +267,7 @@ defmodule ChainagentWeb.YoursLive do
         names: Map.new(agents, &{&1.wallet, &1.name}),
         chain_list: assigns.chains.value || [],
         edition:
-          Edition.by_label(
-            shown,
-            & &1.source.label,
-            &(not assigns.folded or is_nil(&1.node_id))
-          ),
+          Edition.by_label(items(shown, assigns.folded), & &1.source.label, &(&1.rows != [])),
         placed:
           for(
             %{node_id: id, state: state} <- shown,
@@ -303,7 +311,13 @@ defmodule ChainagentWeb.YoursLive do
         />
       </form>
 
-      <LakeLive.slice_nav :if={@actor} id="yours-slice" slice={@slice} myself={@myself} />
+      <LakeLive.slice_nav
+        :if={@actor}
+        id="yours-slice"
+        slice={@slice}
+        time_zone={@time_zone}
+        myself={@myself}
+      />
 
       <Primitives.notice :if={@actor && @counts.state in [:error, :stale]} tone="error">
         The counts couldn’t be loaded. Refresh the page to try again.
@@ -336,7 +350,7 @@ defmodule ChainagentWeb.YoursLive do
             <span class="yours-agent__name">{agent.name}</span>
             <span id={"yours-agent-#{agent.id}-synced"} class="yours-agent__synced">
               <time :if={agent.synced_at} datetime={DateTime.to_iso8601(agent.synced_at)}>
-                {synced(agent.synced_at)}
+                Last synced {TimeZone.moment(agent.synced_at, @time_zone)}
               </time>
               <span :if={is_nil(agent.synced_at)}>Not synced yet</span>
             </span>
@@ -429,6 +443,7 @@ defmodule ChainagentWeb.YoursLive do
         :if={@view == :edition and @open == :loose}
         id="yours-chains-open"
         keeps={@loose}
+        time_zone={@time_zone}
         myself={@myself}
       />
 
@@ -437,39 +452,53 @@ defmodule ChainagentWeb.YoursLive do
         id="yours-edition"
         columns={@edition}
       >
-        <:card :let={keep}>
+        <:card :let={item}>
           <li
-            id={"keep-#{keep.id}"}
+            id={"yours-item-#{item.source.id}"}
             class="edition-card yours-item"
-            data-label={keep.source.label}
-            data-state={keep.state}
+            data-label={item.source.label}
           >
-            <ChainParts.lake_label id={"keep-#{keep.id}-label"} source={keep.source} states />
-            <.link navigate={~p"/sources/#{keep.source.id}"} class="edition-card__title">
-              {keep.source.title}
+            <ChainParts.lake_label
+              id={"yours-item-#{item.source.id}-label"}
+              source={item.source}
+              states
+            />
+            <.link navigate={~p"/sources/#{item.source.id}"} class="edition-card__title">
+              {item.source.title}
             </.link>
             <p class="lake-item__meta">
-              <span>{ChainParts.publisher(keep.source)}</span>
-              <span id={"keep-#{keep.id}-origin"} class="lake-item__origin">
-                <Icons.icon name={ChainParts.origin_icon(keep.source)} />{ChainParts.origin(
-                  keep.source
+              <span>{ChainParts.publisher(item.source)}</span>
+              <span id={"yours-item-#{item.source.id}-origin"} class="lake-item__origin">
+                <Icons.icon name={ChainParts.origin_icon(item.source)} />{ChainParts.origin(
+                  item.source
                 )}
               </span>
-              <span id={"keep-#{keep.id}-by"} class="lake-item__origin">
-                <Icons.icon name="bot" />{kept_by(keep, @names)}
-              </span>
             </p>
-            <p id={"keep-#{keep.id}-reason"} class="yours-item__reason">
-              <Icons.icon name="lock" />
-              <span>{keep.reason}</span>
-            </p>
-            <p class="lake-item__meta">
-              <span id={"keep-#{keep.id}-place"} class="yours-item__place">
-                <.placement keep={keep} />
-              </span>
-              <.keep_state keep={keep} />
-            </p>
-            <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+            <ul class="yours-keeps" aria-label="Chains">
+              <li
+                :for={keep <- item.rows}
+                id={"keep-#{keep.id}"}
+                class="yours-keep"
+                data-state={keep.state}
+              >
+                <p class="yours-keep__head">
+                  <span id={"keep-#{keep.id}-place"} class="yours-item__place">
+                    <.placement keep={keep} />
+                  </span>
+                  <.keep_state keep={keep} />
+                </p>
+                <p id={"keep-#{keep.id}-reason"} class="yours-item__reason">
+                  <Icons.icon name="lock" />
+                  <span>{keep.reason}</span>
+                </p>
+                <p class="lake-item__meta">
+                  <span id={"keep-#{keep.id}-by"} class="lake-item__origin">
+                    <Icons.icon name="bot" />{kept_by(keep, @names)}
+                  </span>
+                </p>
+                <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+              </li>
+            </ul>
           </li>
         </:card>
       </Edition.columns>
@@ -649,6 +678,17 @@ defmodule ChainagentWeb.YoursLive do
 
   defp sizes, do: @sizes
 
+  # The Edition's cards: one per item, in the order its first keep is on screen,
+  # with a row for each of its keeps; folded, only the rows not yet on a chain.
+  defp items(keeps, folded) do
+    by_source = Enum.group_by(keeps, & &1.source.id)
+
+    for %{source: source} <- Enum.uniq_by(keeps, & &1.source.id) do
+      rows = Map.fetch!(by_source, source.id)
+      %{source: source, rows: if(folded, do: Enum.filter(rows, &is_nil(&1.node_id)), else: rows)}
+    end
+  end
+
   # The keeps on screen by Jev's label, in the labels' order, then the unlabelled.
   defp groups(keeps) do
     by_label = Enum.group_by(keeps, &(&1.source.label || :none))
@@ -667,10 +707,6 @@ defmodule ChainagentWeb.YoursLive do
 
   defp kept_by(%{kept_by_agent: agent}, names),
     do: Map.get(names, agent.wallet_address, "Unpaired agent")
-
-  defp synced(at),
-    do:
-      "Last synced #{ChainParts.date(DateTime.to_date(at))}, #{Calendar.strftime(at, "%H:%M")} UTC"
 
   # The person's paired agents with when each last read its changes, and their
   # chains for Move; read once for the person, the chains again each time the

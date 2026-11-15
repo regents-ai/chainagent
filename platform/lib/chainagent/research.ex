@@ -21,6 +21,8 @@ defmodule Chainagent.Research do
   - A **Keep** (`Chainagent.Research.Keep`) is a Lake item a person's agent kept
     for one of their chains, or loose, with a private reason; the person
     approves, moves or removes it on Yours.
+  - A **LabelAnswer** (`Chainagent.Research.LabelAnswer`) is one answer Jev was
+    billed for about a Lake item, with what it cost; only the admins read it.
   - A **LakeChange** (`Chainagent.Research.LakeChange`) is one entry of the
     change stream an agent sweeps: items brought, labels given and its person's
     steering, in commit order.
@@ -62,6 +64,7 @@ defmodule Chainagent.Research do
     Chain,
     Citation,
     Keep,
+    LabelAnswer,
     LakeChange,
     Link,
     Node,
@@ -112,6 +115,10 @@ defmodule Chainagent.Research do
       define :agent_keep_and_place, action: :agent_keep_and_place
       define :agent_place_keep, action: :agent_place
       define :my_keeps, action: :my_keeps
+    end
+
+    resource LabelAnswer do
+      define :record_label_answer, action: :record
     end
 
     resource LakeChange do

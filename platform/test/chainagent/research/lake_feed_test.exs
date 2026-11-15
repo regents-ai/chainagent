@@ -205,7 +205,7 @@ defmodule Chainagent.Research.LakeFeedTest do
       """
       UPDATE chainagent_app.research_sources
       SET label = $2, label_reason = $3, label_version = 1, label_basis = 'feed',
-          label_model = 'jev-test', label_cost = 0.0001, labelled_at = now(), label_asked_at = now()
+          label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
       WHERE id = $1
       """,
       [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]

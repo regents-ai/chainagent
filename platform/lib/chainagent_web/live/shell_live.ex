@@ -54,6 +54,7 @@ defmodule ChainagentWeb.ShellLive do
     RouteCatalog,
     Showcase,
     SourceLive,
+    TimeZone,
     YoursLive
   }
 
@@ -82,6 +83,7 @@ defmodule ChainagentWeb.ShellLive do
        source: nil,
        heard_sources: [],
        hearing_lake?: false,
+       time_zone: TimeZone.of(socket),
        node_id: nil,
        hide: nil,
        hearing_board?: false,
@@ -532,6 +534,7 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           view={@view}
+          time_zone={@time_zone}
         />
 
         <.live_component
@@ -539,6 +542,7 @@ defmodule ChainagentWeb.ShellLive do
           module={FeedLive}
           id="feed"
           view={@view}
+          time_zone={@time_zone}
         />
 
         <.live_component
@@ -547,6 +551,7 @@ defmodule ChainagentWeb.ShellLive do
           id="lake"
           lease={@session_lease}
           account={current_account(@access_context)}
+          time_zone={@time_zone}
         />
 
         <.live_component
@@ -574,6 +579,7 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           source_id={@source.id}
+          time_zone={@time_zone}
         />
 
         <.live_component

@@ -794,8 +794,8 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 - **Example:** `regents chainagent sources get 9497…`
 - **Answer:** `{"source": {"id", "url", "title", "publisher", "published_on", "fetch_state",
   "read_at", "unavailable_reason", "excerpt", "summary", "published_at", "label",
-  "label_reason", "label_version", "label_basis", "label_model", "label_cost",
-  "labelled_at", "label_state"}, "chains": […], "pagination": {"has_more", "next_cursor"}}`.
+  "label_reason", "label_version", "label_basis", "label_model", "labelled_at",
+  "label_state"}, "chains": […], "pagination": {"has_more", "next_cursor"}}`.
   `fetch_state` is `link_supplied` until the site reads the page, then
   `retrieved` (read at `read_at`, with the page's title, site name, a short `excerpt` and the
   date it says it was published, when it says one) or `unavailable` (tried at `read_at`, not
@@ -808,8 +808,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   label's list (`hype`: `promotion`, `repetition`, `opinion`; `fact`: `event`, `measurement`,
   `official_record`; `signal`: `early_sign`, `market_move`, `stated_plan`), the question's
   `label_version`, and `label_basis`, what Jev read: `page` (the page the site read), `feed`
-  (the Stream's summary) or `supplied` (only the title and site the link came with), and
-  `label_cost`, what the answer cost in US dollars, as a decimal string. All are
+  (the Stream's summary) or `supplied` (only the title and site the link came with). All are
   null until Jev answers. `label_state` is `labelled`, `waiting` (not asked yet) or
   `unlabelled` (asked, and no label came back; asked again on a later day). Only an item in
   the Lake is asked. Each chain is as `chains list` shows one; a private chain is never
@@ -1350,6 +1349,11 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
+- 2026-11-14: Sources no longer answer `label_cost`, in `sources get`, `sources find`, `lake
+  list`, `lake feed` and each citation of `chains get`, nor in the browser and hosted MCP
+  tools that answer sources: what Jev's answers cost is shown to the site's admins alone. The
+  OpenAPI documents move to 22.0.0. The next regents-cli release carries it; until then it is
+  the API and the tools.
 - 2026-11-14: Every source answers `label_cost`, what Jev's answer cost in US dollars, as a
   decimal string, null until labelled, also in `sources find`, `lake list`, `lake feed` and
   each citation of `chains get`, and in the browser and hosted MCP tools that answer

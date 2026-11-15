@@ -11,7 +11,7 @@ defmodule Chainagent.Research.Lake do
   require Ash.Query
 
   alias Chainagent.Research
-  alias Chainagent.Research.{Keep, Slice, Source}
+  alias Chainagent.Research.{Keep, LabelAnswer, Slice, Source}
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown_chains 3
@@ -69,17 +69,20 @@ defmodule Chainagent.Research.Lake do
   end
 
   @doc """
-  What Jev's answers given in `slice` cost, in US dollars, as `actor` reads the
-  items; Jev labels only items in the Lake, which anyone reads.
+  What Jev's answers given in `slice` cost, in US dollars, labelled or not
+  (`Chainagent.Research.LabelAnswer`), as the admin `actor` reads them.
   """
   @spec jev_cost(Slice.t(), Ash.Resource.record()) :: {:ok, Decimal.t()} | {:error, term()}
   def jev_cost(%Slice{} = slice, actor) do
     answered =
-      Source
-      |> Ash.Query.for_read(:read, %{}, actor: actor)
-      |> Ash.Query.filter(labelled_at >= ^slice.starts_at and labelled_at < ^slice.ends_at)
+      Ash.Query.for_read(
+        LabelAnswer,
+        :answered,
+        %{since: slice.starts_at, until: slice.ends_at},
+        actor: actor
+      )
 
-    case Ash.sum(answered, :label_cost, actor: actor) do
+    case Ash.sum(answered, :cost_usd, actor: actor) do
       {:ok, nil} -> {:ok, Decimal.new(0)}
       summed -> summed
     end

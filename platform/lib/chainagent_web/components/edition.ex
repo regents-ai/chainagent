@@ -2,7 +2,7 @@ defmodule ChainagentWeb.Components.Edition do
   @moduledoc """
   The Feed's second view, the Edition (`docs/prd.md` §6): the slice's items in
   three columns by Jev's label, Hype, Fact and Signal, with the unlabelled under
-  them; on Yours, the person's chains in a row above, each folding open in place
+  them, one card per item; on Yours, the person's chains in a row above, each folding open in place
   to show its dated items. The view is in the page's address (`?view=edition`)
   and changes by patch, so the slice on screen stays; it is never stored.
   """
@@ -11,6 +11,7 @@ defmodule ChainagentWeb.Components.Edition do
   use ChainagentWeb, :verified_routes
 
   alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.TimeZone
   alias Regent.{Icons, Primitives}
 
   @views [%{value: "list", label: "List"}, %{value: "edition", label: "Edition"}]
@@ -222,6 +223,11 @@ defmodule ChainagentWeb.Components.Edition do
 
   attr :id, :string, required: true
   attr :keeps, :list, required: true, doc: "the slice's loose keeps on screen"
+
+  attr :time_zone, :string,
+    required: true,
+    doc: "the reader's, as `ChainagentWeb.TimeZone` gives it"
+
   attr :myself, :any, required: true
 
   @doc "Loose folded open: the slice's keeps for no chain yet, each with the day it was kept."
@@ -237,7 +243,7 @@ defmodule ChainagentWeb.Components.Edition do
         <li :for={keep <- @keeps} id={"#{@id}-keep-#{keep.id}"} class="edition-node">
           <.link navigate={~p"/sources/#{keep.source.id}"}>{keep.source.title}</.link>
           <span class="edition-node__kind">
-            {ChainParts.date(DateTime.to_date(keep.inserted_at))} · {ChainParts.publisher(keep.source)}
+            {TimeZone.date(keep.inserted_at, @time_zone)} · {ChainParts.publisher(keep.source)}
           </span>
         </li>
       </ul>

@@ -118,6 +118,9 @@ defmodule Chainagent.MixProject do
       # 3.1.1 has the EEF-CVE-2026-97853 advisory in Decimal.round/3.
       {:decimal, "== 3.2.0"},
       {:jason, "~> 1.2"},
+      # The time-zone database (config :elixir, :time_zone_database): pages show
+      # times in the reader's own zone. Its data is built in, never fetched.
+      {:tz, "~> 0.28.4"},
       {:req, "== 0.7.5"},
       {:bandit, "~> 1.14"},
       {:credo, "~> 1.7", only: :dev, runtime: false},
@@ -234,7 +237,8 @@ defmodule Chainagent.MixProject do
         # Keeps add seven: the Research domain's two new resources (Keep and LakeChange), Keep's
         # two generic actions (AgentChange and AgentRead), LakeChange's one (AgentRead), and
         # Source's two Bring actions (Bring for people, AgentBring for agents).
-        "xref graph --label compile-connected --fail-above 72",
+        # Jev's answers add one: the Research domain's new resource, LabelAnswer.
+        "xref graph --label compile-connected --fail-above 73",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

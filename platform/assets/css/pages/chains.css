@@ -1717,11 +1717,41 @@ a.chain-node__title:hover {
   border-color: var(--ash-quiet);
 }
 
-.edition-card .yours-item__actions {
-  padding-block-start: var(--space-1);
+/* An item's keeps on Yours, one row each: the chain it is for, its state, the
+   private reason, who kept it, and its own Approve, Move, Remove and Undo. */
+.yours-keeps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.edition-card.yours-item[data-state="removed"] :is(.edition-card__title, .yours-item__reason) {
+.yours-keep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-0);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--ash-raised);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ash-raised) 22%, var(--ash-ground));
+}
+
+.yours-keep__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0) var(--space-1);
+  margin: 0;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.yours-keep[data-state="removed"] .yours-item__reason {
   color: var(--ash-quiet);
 }
 

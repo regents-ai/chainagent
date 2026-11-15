@@ -237,10 +237,12 @@ Link supplied until someone cites or saves it, and is then read once like any ot
 Jev labels each item once it is in the Lake, and only then, Hype, Fact or Signal with
 one reason from that label's short list (`platform/lib/chainagent/research/lake_labels.ex`),
 in one choice of nine, so nothing Jev writes in its own words is kept. Each label keeps its
-reason, the question's version, what Jev read (the page the site read, the feed's
-summary, or the title and site alone) and what the answer cost in US dollars
-(`label_cost`, from what `regent_jev` reports); the Streams page shows the admins
-today's total (`Chainagent.Research.Lake.jev_cost/2`). An AshOban schedule every minute queues the Lake
+reason, the question's version and what Jev read (the page the site read, the feed's
+summary, or the title and site alone). Every answer Jev was billed for, labelled or not, is
+recorded with its model, the question's version and what it cost in US dollars
+(`Chainagent.Research.LabelAnswer`, read by admins alone, never on a public or agent
+surface); the Streams page shows the admins today's total
+(`Chainagent.Research.Lake.jev_cost/2`). An AshOban schedule every minute queues the Lake
 items that may be asked now (`:awaiting_label`, newest first, 100 a run), each in its own
 Oban job (`lake_labels` queue, two at a time, three tries), sent only its title,
 publisher and summary or excerpt: one that entered the Lake later, arrived while there was

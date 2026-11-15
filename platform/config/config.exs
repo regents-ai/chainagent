@@ -2,6 +2,10 @@ import Config
 
 config :mdex_native, syntax_highlighter: :lumis
 
+# Times are kept in UTC and shown in the reader's own zone
+# (`ChainagentWeb.TimeZone`), from the zone data `tz` builds in.
+config :elixir, :time_zone_database, Tz.TimeZoneDatabase
+
 # The chat page's free stand-in model (`Chainagent.Chat.StandIn`).
 config :req_llm, custom_providers: [Chainagent.Chat.StandIn]
 

@@ -10,8 +10,9 @@ defmodule ChainagentWeb.YoursPageTest do
   #   chain the person makes or renames while it is open is offered under Move;
   # - when each paired agent last synced, how to pair one when there is none, and
   #   a visitor is asked to sign in;
-  # - the Edition (`?view=edition`): the same keeps in columns by label, steered to
-  #   the same saved state, Fold hiding the placed ones, the person's chains each
+  # - the Edition (`?view=edition`): the same keeps in columns by label, one card
+  #   per item with a row for each chain it is kept for, each steered apart to
+  #   the same saved state as the list, Fold hiding the placed ones, the person's chains each
   #   folding open to its dated items, and the switch keeping the slice on screen;
   #   another person's chains never show or open.
   # test/browser/yours.spec.ts walks the page itself.
@@ -235,6 +236,33 @@ defmodule ChainagentWeb.YoursPageTest do
     assert has_element?(view, "#yours-chains-open-keep-#{waiting}")
   end
 
+  test "the Edition shows an item kept for two chains as one card, each chain steered apart", ctx do
+    other = chain!(ctx.person, %{title: "Shipping", claim: "Shipping slowed."})
+    item = item!(:fact)
+    {:ok, %{id: first}} = keep(ctx.agent, item, ctx.chain)
+    {:ok, %{id: second}} = keep(ctx.agent, item, other)
+    {:ok, view, _html} = live(signed_in(ctx.account), "/yours?view=edition")
+
+    card = "#yours-edition-fact #yours-item-#{item.id}"
+    assert has_element?(view, "#{card} #keep-#{first}")
+    assert has_element?(view, "#{card} #keep-#{second}")
+    assert has_element?(view, ~s(#{card} #keep-#{second}-place a[href="/chains/#{other.id}"]))
+    assert text(view, "#yours-edition-fact-count") == "2"
+
+    # Each row is its own keep: approving one leaves the other as it was.
+    view |> element("#keep-#{second}-approve") |> render_click()
+    assert keep!(ctx, second).state == :approved
+    assert keep!(ctx, first).state == :kept
+    assert has_element?(view, ~s(#keep-#{second}[data-state="approved"]))
+    assert has_element?(view, "#keep-#{first}-approve")
+
+    # The list is unchanged: one entry per keep.
+    view |> form("#yours-switch", %{view: "list"}) |> render_change()
+    assert has_element?(view, "#yours-group-fact > ol > #keep-#{first}")
+    assert has_element?(view, "#yours-group-fact > ol > #keep-#{second}")
+    refute has_element?(view, "#yours-item-#{item.id}")
+  end
+
   test "the switch keeps the slice, and the view lives only in the address", ctx do
     view = yours(ctx.account)
     view |> element("#yours-slice-earlier") |> render_click()
@@ -313,7 +341,7 @@ defmodule ChainagentWeb.YoursPageTest do
         """
         UPDATE chainagent_app.research_sources
         SET label = $2, label_reason = $3, label_version = 1, label_basis = 'supplied',
-            label_model = 'jev-test', label_cost = 0.0001, labelled_at = now(), label_asked_at = now()
+            label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
         WHERE id = $1
         """,
         [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]

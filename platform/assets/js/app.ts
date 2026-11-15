@@ -337,9 +337,14 @@ const hooks = {
 if (!browserCsrfToken()) throw new Error("Missing CSRF token")
 
 // Sign in and refresh renew the session and rotate its CSRF state, so every
-// connection and reconnection reads the token the browser holds now.
+// connection and reconnection reads the token the browser holds now. The
+// browser's time zone name lets pages show times in the reader's own zone
+// (ChainagentWeb.TimeZone); nothing about it is stored.
 const liveSocket = new LiveSocket("/live", Socket, {
-  params: () => ({_csrf_token: browserCsrfToken()}),
+  params: () => ({
+    _csrf_token: browserCsrfToken(),
+    time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }),
   reconnectAfterMs,
   rejoinAfterMs,
   hooks,

@@ -81,7 +81,8 @@ The admin also has Streams.
   No free-written model text is published.
 - No label is a state, not a fourth label: Waiting, or Unlabelled (nothing readable, the
   day's budget is spent, or the model failed). Waiting items are labelled when capacity
-  returns.
+  returns. An answer that gave no label still records its cost, which only the admin
+  sees.
 - A daily budget set by the admin, starting at 2,000 items. Real speed and cost are
   measured on real feeds before any claim about them.
 - A Hype label never hides an item from an agent; Hype can matter to a chain.
@@ -169,10 +170,11 @@ command-line). Every feature reaches all five together.
 | --- | --- |
 | Chains, items, links, revisions, attachments, plain pages, first graph | Built |
 | Lake items read once, item pages, link search | Built |
-| Streams, Jev labels, Lake page, Everyone's Feed | Being built |
-| Kept items, Yours, corrections, the change stream, the agent skill | Next |
-| Privacy notice, publish preview, earlier-claim rule, hide | Next |
-| The three views: Edition, River, Lake | Edition built; River and Lake not built |
+| Streams, Jev labels, Lake page, Everyone's Feed | Built |
+| Kept items, Yours, corrections, the change stream, the agent skill | Built |
+| Privacy notice, publish preview, earlier-claim rule, hide | Built |
+| The Edition view | Built |
+| The River and Lake views | Next |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
 ## 9 Acceptance

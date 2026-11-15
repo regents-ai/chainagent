@@ -8,7 +8,8 @@ import {signedIn, watch} from "./support/person"
 // for Jev; the friend's
 // public "Harbour strike" places the strike and the ships, their public "Harbour
 // queue" the ships again, and the person's private "Harbour diary" the ships too.
-// The server seeds them as it starts, so they arrived today (UTC).
+// The server seeds them as it starts, so they arrived today (UTC). The browser reads
+// in New York, so the day's heading names its UTC start and end in New York's time.
 //
 // A visitor reads today's Lake, presses a label for its reason and what the labels
 // mean, narrows it to the wire and then to Signal, and opens an item's page, which
@@ -20,6 +21,8 @@ import {signedIn, watch} from "./support/person"
 //
 // The walk's person brings a link of their own into the Lake, told first that it
 // publishes it, and finds it there and on its own page; a visitor is offered no Bring.
+
+test.use({timezoneId: "America/New_York"})
 
 const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
@@ -33,7 +36,9 @@ test("A visitor reads the Lake by day, Stream and label, and opens an item", asy
   await page.goto("/lake")
   await opened(page)
   await press(page.locator("#lake-size label", {hasText: "Day"}))
-  await expect(page.locator("#lake-slice-name")).toHaveText(/^\d{1,2} \w+ \d{4} UTC$/)
+  await expect(page.locator("#lake-slice-name")).toHaveText(
+    /^\d{1,2} \w{3} \d{4}, (19|20):00( EDT)? – \d{1,2} \w{3}, (19|20):00 E[DS]T$/,
+  )
   await expect(page.locator("#lake-slice-later")).toBeDisabled()
 
   // One Stream: its four items, newest first, and its counts, whatever the label.

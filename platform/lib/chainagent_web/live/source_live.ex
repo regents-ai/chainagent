@@ -29,7 +29,7 @@ defmodule ChainagentWeb.SourceLive do
   alias Chainagent.Research.{Node, Source}
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Read, TimeZone}
   alias Regent.Primitives
 
   @page 24
@@ -57,9 +57,14 @@ defmodule ChainagentWeb.SourceLive do
 
   # The shell renders this with every update of its own, so the page is read
   # again only for a different reader or source.
-  def update(%{id: id, lease: lease, account: account, source_id: source_id}, socket) do
+  def update(
+        %{id: id, lease: lease, account: account, source_id: source_id, time_zone: zone},
+        socket
+      ) do
     actor = account && Human.for_account(account)
-    socket = assign(socket, id: id, lease: lease, actor: actor, source_id: source_id)
+
+    socket =
+      assign(socket, id: id, lease: lease, actor: actor, source_id: source_id, time_zone: zone)
 
     if socket.assigns.shown == {actor, source_id},
       do: {:ok, socket},
@@ -158,7 +163,7 @@ defmodule ChainagentWeb.SourceLive do
           </div>
           <div>
             <dt>Added</dt>
-            <dd>{ChainParts.date(DateTime.to_date(@shown_source.inserted_at))}</dd>
+            <dd>{TimeZone.date(@shown_source.inserted_at, @time_zone)}</dd>
           </div>
           <div :if={@shown_source.stream}>
             <dt>Stream</dt>
@@ -167,7 +172,7 @@ defmodule ChainagentWeb.SourceLive do
           <div :if={@shown_source.labelled_at}>
             <dt>Labelled</dt>
             <dd id="source-labelled-at">
-              {ChainParts.date(DateTime.to_date(@shown_source.labelled_at))}
+              {TimeZone.date(@shown_source.labelled_at, @time_zone)}
             </dd>
           </div>
           <div :if={@shown_source.label}>
@@ -176,11 +181,11 @@ defmodule ChainagentWeb.SourceLive do
           </div>
           <div :if={@shown_source.fetch_state == :retrieved}>
             <dt>Retrieved</dt>
-            <dd id="source-read-at">{ChainParts.date(DateTime.to_date(@shown_source.read_at))}</dd>
+            <dd id="source-read-at">{TimeZone.date(@shown_source.read_at, @time_zone)}</dd>
           </div>
           <div :if={@shown_source.fetch_state == :unavailable}>
             <dt>Tried</dt>
-            <dd id="source-read-at">{ChainParts.date(DateTime.to_date(@shown_source.read_at))}</dd>
+            <dd id="source-read-at">{TimeZone.date(@shown_source.read_at, @time_zone)}</dd>
           </div>
           <div :if={@shown_source.fetch_state == :unavailable}>
             <dt>Reason</dt>

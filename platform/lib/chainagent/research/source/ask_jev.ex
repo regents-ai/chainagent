@@ -16,10 +16,12 @@ defmodule Chainagent.Research.Source.AskJev do
 
   The day's question is taken first (`Chainagent.Research.Source.TakeQuestion`);
   past the day's number the job waits until midnight UTC. An answer is kept with
-  its reason, the question's version, its basis, its model, what it cost and
-  when. An answer Jev was billed for but that used none of the choices leaves
-  the item unlabelled until it is asked again on a later day. A request that did not get
-  through fails the attempt, so the job tries again with backoff.
+  its reason, the question's version, its basis, its model and when. An answer
+  Jev was billed for but that used none of the choices leaves the item
+  unlabelled until it is asked again on a later day. Every answer Jev was billed
+  for, labelled or not, is recorded with what it cost in the label's transaction
+  (`Chainagent.Research.LabelAnswer`). A request that did not get through was
+  not billed and fails the attempt, so the job tries again with backoff.
   """
 
   use Ash.Resource.Change
@@ -48,18 +50,19 @@ defmodule Chainagent.Research.Source.AskJev do
       {:ok, %{answers: %{"label" => %{choice: choice}}, model: model, cost_usd: cost}} ->
         {label, reason} = LakeLabels.answer(choice)
 
-        Ash.Changeset.force_change_attributes(changeset, %{
+        changeset
+        |> Ash.Changeset.force_change_attributes(%{
           label: label,
           label_reason: reason,
           label_version: LakeLabels.version(),
           label_basis: basis,
           label_model: model,
-          label_cost: cost,
           labelled_at: DateTime.utc_now()
         })
+        |> record(model, cost, :labelled)
 
-      {:error, %Error{usage: %{}}} ->
-        changeset
+      {:error, %Error{usage: %{}, cost_usd: cost}} ->
+        record(changeset, LakeLabels.model(), cost, :no_label)
 
       # A server fault, so a job that runs out of attempts reaches the error page.
       {:error, error} ->
@@ -68,6 +71,22 @@ defmodule Chainagent.Research.Source.AskJev do
           UnknownError.exception(error: "Jev could not be asked: #{Exception.message(error)}")
         )
     end
+  end
+
+  # What the answer cost, written with the label in the label's transaction.
+  defp record(changeset, model, cost, outcome) do
+    Ash.Changeset.after_action(changeset, fn _changeset, source ->
+      answer = %{
+        source_id: source.id,
+        model: model,
+        version: LakeLabels.version(),
+        cost_usd: cost,
+        outcome: outcome
+      }
+
+      with {:ok, _answer} <- Research.record_label_answer(answer, actor: %System{}),
+           do: {:ok, source}
+    end)
   end
 
   defp text(%{fetch_state: :retrieved, excerpt: excerpt}), do: {:page, excerpt}

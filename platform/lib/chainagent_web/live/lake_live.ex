@@ -2,7 +2,8 @@ defmodule ChainagentWeb.LakeLive do
   @moduledoc """
   The Lake: every link in it (`Chainagent.Research.Source` `:lake`, `in_lake`),
   brought by a Stream, a person or an agent, or cited by a public chain, by slice
-  of time, an hour or a day in UTC, newest first. Above them, how many arrived in
+  of time, an hour or a day in UTC shown in the reader's own zone
+  (`ChainagentWeb.TimeZone`), newest first. Above them, how many arrived in
   the slice and how many Jev labelled Hype, Fact and Signal; a reader narrows the
   list to one label or one Stream. Each item opens its Source page and says how
   many public chains cite it. A link cited only on private chains, or only kept,
@@ -26,7 +27,7 @@ defmodule ChainagentWeb.LakeLive do
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice, Source}
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.{FormErrors, Read}
+  alias ChainagentWeb.{FormErrors, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -69,9 +70,9 @@ defmodule ChainagentWeb.LakeLive do
 
   # The shell renders this with every update of its own; the page is read once,
   # and Bring is made again only for a different person.
-  def update(%{id: id, lease: lease, account: account}, socket) do
+  def update(%{id: id, lease: lease, account: account, time_zone: zone}, socket) do
     actor = account && Human.for_account(account)
-    socket = assign(socket, id: id, lease: lease)
+    socket = assign(socket, id: id, lease: lease, time_zone: zone)
     socket = if socket.assigns.actor == actor, do: socket, else: take_actor(socket, actor)
 
     if socket.assigns.items.generation == 0,
@@ -228,7 +229,7 @@ defmodule ChainagentWeb.LakeLive do
         </Primitives.field>
       </form>
 
-      <.slice_nav id="lake-slice" slice={@slice} myself={@myself} />
+      <.slice_nav id="lake-slice" slice={@slice} time_zone={@time_zone} myself={@myself} />
 
       <Primitives.notice :if={@counts.state in [:error, :stale]} tone="error">
         The counts couldn’t be loaded. Refresh the page to try again.
@@ -279,7 +280,7 @@ defmodule ChainagentWeb.LakeLive do
           <p :if={item.summary} class="lake-item__summary">{item.summary}</p>
           <p class="lake-item__meta">
             <span>{ChainParts.publisher(item)}</span>
-            <span>{arrived(item.inserted_at, @slice.size)}</span>
+            <span>{arrived(item.inserted_at, @slice.size, @time_zone)}</span>
             <span :if={item.stream} class="lake-item__origin">
               <Icons.icon name="rss" />{item.stream.name}
             </span>
@@ -308,9 +309,10 @@ defmodule ChainagentWeb.LakeLive do
 
   attr :id, :string, required: true
   attr :slice, Slice, required: true
+  attr :time_zone, :string, required: true
   attr :myself, :any, required: true
 
-  @doc "The slice on screen, in UTC, with steps to the one before and the one after."
+  @doc "The slice on screen, in the reader's zone, with steps to the one before and the one after."
   def slice_nav(assigns) do
     ~H"""
     <nav id={@id} class="lake-slice" aria-label="Slice">
@@ -324,7 +326,7 @@ defmodule ChainagentWeb.LakeLive do
       >
         <Icons.icon name="chevron-left" />Earlier
       </Primitives.button>
-      <p id={"#{@id}-name"} class="lake-slice__name">{slice_name(@slice)}</p>
+      <p id={"#{@id}-name"} class="lake-slice__name">{TimeZone.slice_name(@slice, @time_zone)}</p>
       <Primitives.button
         id={"#{@id}-later"}
         type="button"
@@ -339,18 +341,6 @@ defmodule ChainagentWeb.LakeLive do
     """
   end
 
-  @doc "The slice as a reader names it: its hour, its day or its week, in UTC."
-  def slice_name(%Slice{size: :hour, starts_at: starts_at, ends_at: ends_at}),
-    do:
-      "#{ChainParts.date(DateTime.to_date(starts_at))}, #{clock(starts_at)}–#{clock(ends_at)} UTC"
-
-  def slice_name(%Slice{size: :day, starts_at: starts_at}),
-    do: "#{ChainParts.date(DateTime.to_date(starts_at))} UTC"
-
-  def slice_name(%Slice{size: :week, starts_at: starts_at, ends_at: ends_at}),
-    do:
-      "#{ChainParts.date(DateTime.to_date(starts_at))} – #{ChainParts.date(Date.add(DateTime.to_date(ends_at), -1))} UTC"
-
   @doc "What a slice of `size` is called in a sentence."
   def slice_word(:hour), do: "hour"
   def slice_word(:day), do: "day"
@@ -362,10 +352,8 @@ defmodule ChainagentWeb.LakeLive do
 
   defp sizes, do: @sizes
 
-  defp clock(at), do: Calendar.strftime(at, "%H:%M")
-
-  defp arrived(at, :hour), do: clock(at)
-  defp arrived(at, _size), do: "#{ChainParts.date(DateTime.to_date(at))}, #{clock(at)}"
+  defp arrived(at, :hour, zone), do: TimeZone.clock(at, zone)
+  defp arrived(at, _size, zone), do: "#{TimeZone.date(at, zone)}, #{TimeZone.clock(at, zone)}"
 
   # Only a Stream the page listed is taken; anything else shows them all.
   defp stream_id(id, streams) do

@@ -47,10 +47,10 @@ defmodule Chainagent.Research.Source do
   (`:awaiting_label`): `label` is `:hype`, `:fact` or `:signal`, with one
   `label_reason` from that label's short list, the question's `label_version`,
   what it was read from (`label_basis`: `:page`, `:feed` or `:supplied`),
-  `label_model`, `label_cost` (what the answer cost, in US dollars) and
-  `labelled_at`. With no key, or past the day's questions until
-  the next day, an item waits; one asked with no label back is asked again on a
-  later day. `label_asked_at` is when its question was last taken, the day's
+  `label_model` and `labelled_at`. What each answer cost is kept apart, for the
+  admins alone (`Chainagent.Research.LabelAnswer`). With no key, or past the
+  day's questions until the next day, an item waits; one asked with no label
+  back is asked again on a later day. `label_asked_at` is when its question was last taken, the day's
   count, and `label_state/1` says which of these it is.
 
   `:lake` reads the items that arrived in a slice of time, newest first,
@@ -107,15 +107,13 @@ defmodule Chainagent.Research.Source do
       )
 
       # A label comes with its reason, the question's version, what it was made
-      # from, its model, what the answer cost and its time, and only for an item
-      # asked.
+      # from, its model and its time, and only for an item asked.
       check_constraint(:label, "research_sources_label",
         check: """
         (label IS NULL AND label_reason IS NULL AND label_version IS NULL
-            AND label_basis IS NULL AND label_model IS NULL AND label_cost IS NULL
-            AND labelled_at IS NULL)
+            AND label_basis IS NULL AND label_model IS NULL AND labelled_at IS NULL)
         OR (label IS NOT NULL AND label_reason IS NOT NULL AND label_version IS NOT NULL
-            AND label_basis IS NOT NULL AND label_model IS NOT NULL AND label_cost IS NOT NULL
+            AND label_basis IS NOT NULL AND label_model IS NOT NULL
             AND labelled_at IS NOT NULL AND label_asked_at IS NOT NULL)
         """
       )
@@ -172,8 +170,6 @@ defmodule Chainagent.Research.Source do
     attribute :label_version, :integer, public?: true, constraints: [min: 1]
     attribute :label_basis, :atom, public?: true, constraints: [one_of: [:page, :feed, :supplied]]
     attribute :label_model, :string, public?: true, constraints: [max_length: 200]
-    # What the answer cost, in US dollars, as OpenRouter reported it to Jev.
-    attribute :label_cost, :decimal, public?: true, constraints: [min: 0]
     attribute :labelled_at, :utc_datetime_usec, public?: true
     attribute :label_asked_at, :utc_datetime_usec
 

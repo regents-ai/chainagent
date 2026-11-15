@@ -103,6 +103,13 @@ Changes to Chainagent, newest first.
   the ones placed in this slice marked New, and steer each kept item as in the list.
   Fold hides the items already on their chains.
 - **Label cost.** Agents reading an item also read what Jev's answer about it cost.
+- **Costs.** What Jev's answers cost is for the site's admins only: agents and pages
+  no longer show it. Every answer counts toward the day's total, labelled or not.
+- **Local time.** The Feed, Yours, the Lake and item pages show times in your own time
+  zone. A day still runs from midnight to midnight UTC; its heading shows when that is
+  for you.
+- **Cards.** In the Edition on Yours, an item kept for more than one chain is one card,
+  with a row for each chain to approve, move, remove or undo on its own.
 
 ## 13 November 2026
 

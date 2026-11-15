@@ -11481,3 +11481,33 @@ Tests only; no code changed.
   `lake_pages_test.exs`, `keep_privacy_test.exs` (both views, for a visitor and another
   person) and `platform/test/chainagent/research/lake_labels_test.exs`; new steps in
   `platform/test/browser/yours.spec.ts` and `lake.spec.ts`.
+
+## 2026-11-14 — Jev's costs for admins only, every answer counted, local time, one card per item
+
+- What Jev's answers cost moves to its own resource, `Chainagent.Research.LabelAnswer`:
+  one row per answer Jev was billed for, labelled (`:labelled`) or not (`:no_label`),
+  with the item, model, question version, `cost_usd` and `answered_at`, written by
+  `AskJev` in the label's own transaction. Only an admin reads it, by the resource's
+  own policy (`RegentAgents.Checks.Admin`); only the system writes it. The Streams
+  page's day total (`Lake.jev_cost/2`) sums it. The day's count against the daily
+  number stays on `Source.label_asked_at`, taken under its lock before Jev answers.
+- `label_cost` is gone from `Chainagent.Research.Source`, `AgentRead`, the API, the
+  browser and hosted tools and the guides; OpenAPI 22.0.0, listed under Breaking
+  changes in `platform/priv/public/docs.md` and in `cli/COMMANDS.md`.
+- Migration `20261115021600_jev_label_answers` (from `mix ash.codegen
+  jev_label_answers`, in `chainagent_app` only) makes `research_label_answers`, moves
+  each labelled item's `label_cost` into it as a labelled answer, then removes the
+  column and its place in the label check. Down puts the column back from each item's
+  latest labelled answer and removes the table.
+- Times in the reader's own zone (`ChainagentWeb.TimeZone`): the browser sends its zone
+  with the page's connection, taken only when the zone database (`tz` 0.28.4) knows
+  it; the first render and an unknown zone show UTC, and nothing is stored. Slices
+  keep their UTC boundaries; a slice heading names its local start and end. The Feed,
+  Yours (its slice, Last synced and Loose), the Lake and item pages.
+- Yours' Edition: one card per item, with a row for each of its keeps carrying its
+  chain, state, private reason, who kept it and its own Approve, Move, Remove and Undo;
+  Fold leaves out the placed rows and a card whose rows are all placed. The List is
+  unchanged.
+- Tests: new `platform/test/chainagent_web/jev_cost_privacy_test.exs` and
+  `time_zone_test.exs`; new tests in `yours_page_test.exs`, `lake_labels_test.exs` and
+  `lake_pages_test.exs`; a new step in `platform/test/browser/yours.spec.ts`.

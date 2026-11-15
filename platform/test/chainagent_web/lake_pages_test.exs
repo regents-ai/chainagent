@@ -27,7 +27,7 @@ defmodule ChainagentWeb.LakePagesTest do
   alias Chainagent.Accounts.SessionAuthority
   alias Chainagent.Actors.System
   alias Chainagent.{Accounts, Repo, Research}
-  alias Chainagent.Research.{Source, Stream}
+  alias Chainagent.Research.{LabelAnswer, Source, Stream}
 
   @endpoint ChainagentWeb.Endpoint
   @reasons %{hype: "promotion", fact: "event", signal: "early_sign"}
@@ -203,15 +203,28 @@ defmodule ChainagentWeb.LakePagesTest do
     assert shown(view) == [source.id]
   end
 
-  test "an admin reads what Jev's answers cost today" do
+  test "an admin reads what Jev's answers cost today, the ones with no label included" do
     {conn, _account} = admin()
     stream = Ash.Seed.seed!(Stream, %{name: "Harbour", url: "https://harbour.example.com/feed"})
-    item!(stream, "one", :fact)
-    item!(stream, "two", :hype)
-    item!(stream, "waiting", nil)
+
+    for {slug, label, outcome} <- [
+          {"one", :fact, :labelled},
+          {"two", :hype, :labelled},
+          {"unclear", nil, :no_label}
+        ] do
+      item = item!(stream, slug, label)
+
+      Ash.Seed.seed!(LabelAnswer, %{
+        source_id: item.id,
+        model: "jev-test",
+        version: 1,
+        cost_usd: Decimal.new("0.0001"),
+        outcome: outcome
+      })
+    end
 
     {:ok, view, _html} = live(conn, "/admin/streams")
-    assert view |> element("#streams-jev-today") |> render() =~ "$0.0002"
+    assert view |> element("#streams-jev-today") |> render() =~ "$0.0003"
   end
 
   test "an admin adds a Stream, sees a bad address refused, and pauses, resumes and removes one" do
@@ -267,7 +280,7 @@ defmodule ChainagentWeb.LakePagesTest do
         """
         UPDATE chainagent_app.research_sources
         SET label = $2, label_reason = $3, label_version = 1, label_basis = 'feed',
-            label_model = 'jev-test', label_cost = 0.0001, labelled_at = now(), label_asked_at = now()
+            label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
         WHERE id = $1
         """,
         [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]

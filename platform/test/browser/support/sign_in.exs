@@ -449,9 +449,9 @@ Chainagent.Research.add_node!(
 # The Lake and the Feed (lake.spec.ts) and the Streams page (streams.spec.ts): two
 # Streams, the wire collected a moment ago and the desk paused after a read that took
 # too long, and four items the wire brought, three labelled as Jev labels one, each
-# with its reason, and the tide tables not yet. Every feed on news.example.com lists
-# these four alone (Chainagent.WalkOffline), so a Stream collected during the walk
-# brings nothing new.
+# with its reason and what Jev's answer cost, and the tide tables not yet. Every feed
+# on news.example.com lists these four alone (Chainagent.WalkOffline), so a Stream
+# collected during the walk brings nothing new.
 # The friend's public "Harbour strike" places the strike and the ships, their public
 # "Harbour queue" the ships again, and the person's private "Harbour diary" the ships
 # too, which never counts.
@@ -490,11 +490,22 @@ lake_items =
       label_version: label && 1,
       label_basis: label && :feed,
       label_model: label && "jev-walk",
-      label_cost: label && Decimal.new("0.0002"),
       labelled_at: label && lake_now,
       label_asked_at: label && lake_now
     })
   end
+
+# What each of Jev's three answers cost, for the Streams page's day total.
+for %{label: label} = item <- lake_items, label do
+  Ash.Seed.seed!(Chainagent.Research.LabelAnswer, %{
+    source_id: item.id,
+    model: "jev-walk",
+    version: 1,
+    cost_usd: Decimal.new("0.0002"),
+    outcome: :labelled,
+    answered_at: lake_now
+  })
+end
 
 [strike_item, ships_item | _] = lake_items
 cite = fn item -> %{url: item.url, title: item.title} end

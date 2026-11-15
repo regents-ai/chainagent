@@ -13,7 +13,7 @@ import {signedIn, watch} from "./support/person"
 // putting each back with Undo; the removed tide tables stay listed
 // to be taken back. A chain they make in another tab is offered under Move at once,
 // without a reload. The switch turns the page into the Edition, the day kept: the
-// keeps in columns by label, steered as in the list, the chain folding open in place
+// items in columns by label, one card each with a row per chain, steered as in the list, the chain folding open in place
 // with the strike's node marked as placed today, and Fold hiding the placed strike.
 // A visitor is asked to sign in, and the Feed opens on Everyone's.
 
@@ -109,6 +109,8 @@ test.describe("signed in", () => {
     await expect(page.locator('#yours-size input[value="day"]')).toBeChecked()
     await expect(page.locator(`#yours-edition-fact #${await strike.getAttribute("id")}`)).toBeVisible()
     await expect(page.locator(`#yours-edition-hype #${await rumour.getAttribute("id")}`)).toBeVisible()
+    // The strike is one card, with a row for each width's chain it is kept for.
+    await expect(page.locator("#yours-edition-fact li.yours-item", {has: strike}).locator("li.yours-keep")).toHaveCount(2)
     await press(rumour.locator('[id$="-approve"]'))
     await expect(rumour).toHaveAttribute("data-state", "approved")
     await press(rumour.locator('[id$="-undo"]'))

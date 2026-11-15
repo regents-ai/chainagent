@@ -1,6 +1,7 @@
 defmodule ChainagentWeb.FeedLive do
   @moduledoc """
-  The Feed: for a slice of time, an hour, a day or a week in UTC, the items
+  The Feed: for a slice of time, an hour, a day or a week in UTC shown in the
+  reader's own zone (`ChainagentWeb.TimeZone`), the items
   people placed on public chains then (`Chainagent.Research.Source` `:feed`),
   ranked by how many people placed each, one person counted once however many
   chains or agents they have, then by the most recent placement. A line under the
@@ -62,8 +63,8 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   # The shell renders this with every update of its own; the page is read once.
-  def update(%{id: id, view: view}, socket) do
-    socket = assign(socket, id: id, view: view)
+  def update(%{id: id, view: view, time_zone: zone}, socket) do
+    socket = assign(socket, id: id, view: view, time_zone: zone)
 
     if socket.assigns.items.generation == 0,
       do: {:ok, read_slice(socket)},
@@ -128,7 +129,7 @@ defmodule ChainagentWeb.FeedLive do
         />
       </form>
 
-      <LakeLive.slice_nav id="feed-slice" slice={@slice} myself={@myself} />
+      <LakeLive.slice_nav id="feed-slice" slice={@slice} time_zone={@time_zone} myself={@myself} />
 
       <p id="feed-rule" class="feed-rule">
         Ranked by how many people built on it. Not a measure of truth.
