@@ -4,6 +4,12 @@ Changes to Chainagent, newest first.
 
 ## 14 November 2026
 
+- **River.** The Feed has a fourth view. Your items run down the left, newest first,
+  and the chains you turn on stand beside them, each in its own colour, with a card
+  level with every item it holds and a line joining the two: solid once placed, dotted
+  while it waits. Layers chooses the chains, and a link opens the same ones in the
+  River and the Canvas. On Yours, Steer opens an item's keeps to approve, move, remove
+  or undo. On a phone each item names its chains, each a tap away.
 - **Canvas, wider.** The Canvas now fills the page's width and most of the screen, and
   Expand fills the whole window; Close or Escape brings it back, and a link keeps it
   open. Each chain you add wears its own colour, with its line still solid to support,

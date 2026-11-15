@@ -1,0 +1,504 @@
+/* ---- The River (ChainagentWeb.Components.River): the slice's items as a
+   column at the left, and the chains on as columns to its right, each a spine
+   in its chain colour with a card at the row of each item it holds, joined to
+   the item by a line, dotted while it waits. One grid: the item column and
+   each chain share its rows (subgrid), so a card sits level with its item
+   whatever either holds. Only the chains scroll sideways; the item column
+   stays put. On a phone the item column stands alone, naming its chains as
+   chips. The colours are the Canvas's ([data-tone] in canvas.css). ---- */
+
+.river {
+  --river-col: 13.5rem;
+  --river-gap: var(--space-3);
+  --river-line: 1.25rem;
+  display: grid;
+  min-width: 0;
+}
+
+.river__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 46rem);
+  grid-template-rows: auto repeat(var(--river-rows), auto);
+}
+
+.river__grid[data-chains="true"] {
+  grid-template-columns: minmax(18rem, 27rem) minmax(0, 1fr);
+}
+
+/* The chains, side by side, scrolling sideways in their own area; each line from
+   an item starts at this area's edge, so the lines meet the item column. */
+.river__chains {
+  isolation: isolate;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--river-chains), var(--river-col));
+  grid-template-rows: subgrid;
+  justify-content: start;
+  column-gap: var(--river-gap);
+  min-width: 0;
+  padding-inline-start: var(--river-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+
+  /* Each card's face covers the lines that pass behind it. */
+  & .river-card__link {
+    position: relative;
+    z-index: 2;
+  }
+
+  & .river-card::before,
+  & .river-chain__cards::before {
+    z-index: 0;
+  }
+}
+
+.river__head {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  border-block-end: 1px solid var(--ash-raised);
+}
+
+.river .river__title {
+  margin: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  font-weight: 400;
+  line-height: var(--type-label-line);
+  color: var(--ash-quiet);
+}
+
+.river__layers-toggle,
+.river-row__steer {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-1) / 2);
+  min-block-size: 2rem;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--ash-quiet);
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+  color: var(--ash-ink);
+  font: inherit;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.river__layers-toggle:active,
+.river-row__steer:active {
+  background: var(--ash-raised);
+}
+
+.river__layers-toggle:focus-visible,
+.river-row__steer:focus-visible {
+  outline: 2px solid var(--ash-ink);
+  outline-offset: 2px;
+}
+
+/* The Layers panel, opened over the page at the right, closed by Escape or a press outside. */
+.river__layers[popover] {
+  inset: var(--space-8) var(--space-2) auto auto;
+  inline-size: min(22rem, calc(100vw - 2 * var(--space-2)));
+  max-block-size: calc(100dvh - var(--space-8) - var(--space-2));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--canvas-edge, var(--ash-raised));
+  border-radius: var(--radius);
+  background: var(--ash-ground);
+  color: var(--ash-ink);
+}
+
+.river__layers[popover]:popover-open {
+  display: grid;
+}
+
+/* ---- The item column ---- */
+
+.river__rows {
+  grid-column: 1;
+  grid-row: 2 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.river-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: calc(var(--space-1) / 2) var(--space-1);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border-block-end: 1px solid var(--ash-raised);
+}
+
+.river-row__head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0;
+  min-width: 0;
+}
+
+.river-row__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ash-ink);
+  font-family: var(--font-family-title);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.river-row__origin {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  white-space: nowrap;
+}
+
+.river-row__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding-inline-start: calc(1rem + var(--space-1));
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.river-row__line,
+.river-row__line .yours-item__reason > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.river-row__line .yours-item__reason {
+  min-width: 0;
+  align-items: center;
+}
+
+.river-row__steer .rg-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.river-row__steer[aria-expanded="true"] .rg-icon {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .river-row__steer .rg-icon {
+    transition: rotate 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+/* A row's keeps, steered as in the list, open once Steer is pressed. */
+.river-row .river-row__keeps {
+  display: none;
+  grid-column: 1 / -1;
+  padding-block: var(--space-1) 0;
+}
+
+.river-row .river-row__keeps[data-open="true"] {
+  display: grid;
+}
+
+.river-row[data-label] .river-mark {
+  color: var(--ash-ink);
+}
+
+.river-row[data-label="none"] .river-mark {
+  color: var(--ash-quiet);
+}
+
+.river-mark {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+}
+
+.river-mark .rg-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* Where each line leaves the item, one dot for each chain it is on. */
+.river-row__ends {
+  position: absolute;
+  inset-block-start: calc(var(--river-line) - 3px);
+  inset-inline-end: 0;
+  display: flex;
+  gap: 2px;
+}
+
+.river-row__end {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--tone-line);
+}
+
+.river-row__end[data-waiting="true"] {
+  background: var(--ash-ground);
+  box-shadow: none;
+  outline: 1px dotted var(--tone-line);
+  outline-offset: -1px;
+}
+
+.river-row__chips {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .river-row__title:hover,
+  .river-chain__name a:hover {
+    text-decoration: underline;
+  }
+
+  .river-row:hover {
+    background: color-mix(in srgb, var(--ash-raised) 28%, var(--ash-ground));
+  }
+
+  .river__layers-toggle:hover,
+  .river-row__steer:hover {
+    background: var(--ash-raised);
+  }
+
+  .river-card__link:hover .river-card__title {
+    text-decoration: underline;
+  }
+}
+
+/* ---- The chains ---- */
+
+.river-chain {
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+
+.river-chain__head {
+  display: grid;
+  align-content: end;
+  gap: calc(var(--space-1) / 2);
+  padding-block: var(--space-1);
+  border-block-end: 2px solid var(--tone-line);
+}
+
+.river .river-chain__name {
+  margin: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  font-weight: 400;
+  line-height: var(--type-label-line);
+}
+
+.river-chain__name a {
+  color: var(--tone-text);
+  text-decoration: none;
+}
+
+.river-chain__claim {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.river-chain__cards {
+  position: relative;
+  grid-row: 2 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The chain's spine, down its column behind its cards. */
+.river-chain__cards::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--tone-line);
+  content: "";
+  opacity: 0.5;
+}
+
+.river-card {
+  position: relative;
+  justify-self: start;
+  max-inline-size: 100%;
+  align-self: start;
+  margin-block-start: var(--space-1);
+  min-width: 0;
+}
+
+/* The line from the item to this card: across the chains before it, behind their cards. */
+.river-card::before {
+  position: absolute;
+  inset-block-start: calc(var(--river-line) - var(--space-1));
+  inset-inline-end: 100%;
+  inline-size: calc(var(--at) * (var(--river-col) + var(--river-gap)) + var(--river-gap));
+  border-block-start: 1px solid var(--tone-line);
+  content: "";
+  pointer-events: none;
+}
+
+.river-card[data-waiting="true"]::before {
+  border-block-start-style: dotted;
+}
+
+.river-card__link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: calc(var(--space-1) / 2);
+  padding: calc(var(--space-1) / 2) var(--space-1);
+  border: 1px solid var(--tone-line);
+  border-radius: var(--radius);
+  background: var(--tone-tint);
+  color: var(--tone-text);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  text-decoration: none;
+}
+
+.river-card[data-waiting="true"] .river-card__link {
+  border-style: dashed;
+  background: var(--ash-ground);
+}
+
+.river-card__link .river-mark {
+  align-self: start;
+  block-size: var(--type-caption-line);
+}
+
+.river-card__link .river-mark .rg-icon {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
+.river-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.river-card__link:focus-visible,
+.river-chain__name a:focus-visible,
+.river-row__title:focus-visible,
+.river-chip:focus-visible {
+  outline: 2px solid var(--ash-ink);
+  outline-offset: 2px;
+}
+
+/* ---- A phone: the item column alone, each row naming its chains ---- */
+
+@media (max-width: 47.99rem) {
+  .river__grid,
+  .river__grid[data-chains="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .river__chains,
+  .river__layers-toggle,
+  .river-row__ends {
+    display: none;
+  }
+
+  .river__head {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .river-row {
+    padding-inline-end: 0;
+  }
+
+  .river-row__title {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .river-row__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .river-row__origin {
+    grid-column: 2;
+  }
+
+  .river-row__chips {
+    grid-column: 1 / -1;
+    padding-inline-start: calc(1rem + var(--space-1));
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--space-1) / 2);
+    margin: 0;
+    padding-block: 0;
+    padding-inline-end: 0;
+    list-style: none;
+  }
+}
+
+.river-chip {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: 1.75rem;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  border: 1px solid var(--tone-line);
+  border-radius: var(--radius);
+  background: var(--tone-tint);
+  color: var(--tone-text);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.river-chip[data-waiting="true"] {
+  border-style: dashed;
+  background: var(--ash-ground);
+}

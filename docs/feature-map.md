@@ -261,9 +261,9 @@ that placed them, under its rule: "Ranked by how many people built on it. Not a 
 truth." A chain made public later counts from when it was published; a private chain is
 never counted. A new label shows on an open Lake, Feed or source page without a reload.
 
-The Feed has three views, on one small switch on both Yours and Everyone's: List, the
-Edition (`?view=edition`, `platform/lib/chainagent_web/components/edition.ex`) and the
-Canvas (`?view=canvas`). The view
+The Feed has four views, on one small switch on both Yours and Everyone's: List, the
+Edition (`?view=edition`, `platform/lib/chainagent_web/components/edition.ex`), the
+Canvas (`?view=canvas`) and the River (`?view=river`). The view
 is in the address and changes by patch, so the slice on screen stays; it is stored
 nowhere. The Edition shows the same items in columns by Jev's label, Hype, Fact and
 Signal, with the unlabelled under them, one column on a phone. On Everyone's each item
@@ -279,8 +279,18 @@ Jev's label, each card opening its item's page, and says so when there are more;
 layers, kept in `?layers=`, are the public chains that placed them on Everyone's, read as
 nobody, and the person's own chains on Yours, the first three on when the address names
 none, each in its own colour; the items no chain shown placed lie beneath as small dots,
-each linking to its item; and no keep's reason reaches it; steering stays in the List and
-the Edition. All three read only through the same Ash reads and
+each linking to its item; and no keep's reason reaches it; steering stays in the List, the
+Edition and the River. The River (`ChainagentWeb.Components.River`, `components/river.css`,
+laid out by the stylesheet alone) shows the same items newest first as a column of rows,
+each with its label's mark, title and origin, and on Yours its first private reason and
+Loose or Removed; beside it the chains on are columns, each with its name and claim, a
+spine in its colour and a card at the row of each item it holds, joined to the row by a
+line, solid when placed and dotted while waiting (Yours only). Only the chains scroll
+sideways. The Canvas and the River share one set of chains, colours and Layers
+(`ChainagentWeb.FeedChains`), so the same `?layers=` opens the same chains in either and
+the switch keeps them. On Yours, Steer opens a row's keeps, each with the List's Approve,
+Move, Remove and Undo. On a phone the rows stand alone, each naming its chains as chips in
+their colours, each opening its chain. All four read only through the same Ash reads and
 policies as the list, and hear the same notices.
 
 | What | Check |
@@ -296,6 +306,8 @@ policies as the list, and hear the same notices.
 | The Lake lists a slice newest first with its counts, by label and by Stream, a page at a time; the Feed ranks by the people who placed each item: one person with many chains counts once, a private chain adds nothing, a chain nested in another adds nothing more, a chain published later counts from then, and ties go to the latest placement, then the id | `platform/test/chainagent/research/lake_feed_test.exs` |
 | The Lake and the Feed pages filter, page, step between slices and show a new label without a reload; the Feed's Edition shows the items in columns by label with their reasons and chains, never a private chain, and the switch keeps the slice; an admin reads what Jev's answers cost today, and adds, pauses, resumes and removes a Stream and sees a bad address refused | `platform/test/chainagent_web/lake_pages_test.exs` |
 | The Feed's Canvas, after List and Edition: the slice's items as cards that open their item pages, marked by Jev's label; the public chains that placed them are layers, the first three on when the address names none, never a private one for anyone, not even its owner naming it in the address; a layer switched on is kept in `?layers=` and the address opens the same picture again; no keep's reason reaches the canvas on the Feed or on Yours, not even its owner's | `platform/test/chainagent_web/canvas_pages_test.exs`, `platform/test/chainagent_web/keep_privacy_test.exs` |
+| The River: the same address opens the same chains as the Canvas, the switch keeps them, a layer turned off on one is off on the other; a private chain is never a column, even named by its owner; no keep's reason reaches another person's River, and its owner reads theirs; on Yours a card opens the placed node and a waiting one is dotted, and Approve, Move, Remove and Undo from a River row reach the same saved state as the List | `platform/test/chainagent_web/canvas_pages_test.exs`, `platform/test/chainagent_web/keep_privacy_test.exs`, `platform/test/chainagent_web/yours_page_test.exs` |
+| The view switch's four views fit a 375-wide phone; a visitor turns the Feed into its River, each card level with its item's row, turns a chain off in Layers, which the address keeps and the Canvas opens the same, and scrolls the chains sideways while the rows stay put; on a phone each row's chips open their chains; a person opens a row's keeps with Steer and closes it | `platform/test/browser/river.spec.ts`; the Feed's River signed out and Yours' River with two and four chains on and a row open, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
 | A visitor turns the Feed into its Canvas from the switch, finds the first chain that placed the items on, switches it off and on, which the address keeps, and opens an item from its card, at both widths | `platform/test/browser/canvas.spec.ts`; the Feed's canvas signed out and signed in and Yours' canvas, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
 | Anyone reads the Lake and the Feed over the API and hosted MCP, with the label, its reason, version, basis, cost and state on every source and the Feed's people and chain counts; a bad slice, time, label, Stream, page size or cursor is refused by name | `platform/test/chainagent_web/chains_api_test.exs` |
 | A visitor reads the Lake by day, Stream and label, sees each label's word and icon and Waiting for one not asked yet, presses a label for its reason and what the labels mean, and opens an item's page with its label, reason, what Jev read and its Stream; on the Feed, under its rule, each item shows its people and public chains, the one more people built on comes first, a private chain never shows, the switch turns it into the Edition with the week kept and each item under its label with its reason, and a chain that placed it opens, at both widths | `platform/test/browser/lake.spec.ts`; the Lake, the Feed, the Streams page and a labelled source page, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |

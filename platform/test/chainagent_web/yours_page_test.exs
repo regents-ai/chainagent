@@ -14,7 +14,9 @@ defmodule ChainagentWeb.YoursPageTest do
   #   per item with a row for each chain it is kept for, each steered apart to
   #   the same saved state as the list, Fold hiding the placed ones, the person's chains each
   #   folding open to its dated items, and the switch keeping the slice on screen;
-  #   another person's chains never show or open.
+  #   another person's chains never show or open;
+  # - the River (`?view=river`): each item once beside the person's chains, a card
+  #   where it is kept, steered to the same saved state as the list.
   # test/browser/yours.spec.ts walks the page itself.
   use ExUnit.Case, async: false
 
@@ -261,6 +263,47 @@ defmodule ChainagentWeb.YoursPageTest do
     assert has_element?(view, "#yours-group-fact > ol > #keep-#{first}")
     assert has_element?(view, "#yours-group-fact > ol > #keep-#{second}")
     refute has_element?(view, "#yours-item-#{item.id}")
+  end
+
+  test "the River: each item beside the chains it is kept for, steered to the same saved state as the list",
+       ctx do
+    %{placed: placed, waiting: waiting, loose: loose, removed: removed} = ctx.keeps
+    {:ok, view, _html} = live(signed_in(ctx.account), "/yours?view=river")
+    [placed_item, waiting_item, loose_item] =
+      Enum.map([placed, waiting, loose], &keep!(ctx, &1).source_id)
+
+    # The chain's card for the placed item opens its node; the waiting one waits.
+    assert has_element?(
+             view,
+             ~s(#yours-river-card-#{ctx.chain.id}-#{placed_item}[data-waiting="false"] a[href="/chains/#{ctx.chain.id}?node=#{ctx.node_id}"])
+           )
+
+    assert has_element?(view, ~s(#yours-river-card-#{ctx.chain.id}-#{waiting_item}[data-waiting="true"]))
+    refute has_element?(view, "#yours-river-card-#{ctx.chain.id}-#{loose_item}")
+    assert has_element?(view, "#yours-river-row-#{loose_item}-mark")
+    assert has_element?(view, "#keep-#{waiting}-reason")
+
+    view |> element("#keep-#{waiting}-approve") |> render_click()
+    assert keep!(ctx, waiting).state == :approved
+    view |> element("#keep-#{waiting}-undo") |> render_click()
+    assert keep!(ctx, waiting).state == :kept
+
+    move(view, waiting, "")
+    assert keep!(ctx, waiting).chain_id == nil
+    refute has_element?(view, "#yours-river-card-#{ctx.chain.id}-#{waiting_item}")
+    view |> element("#keep-#{waiting}-undo") |> render_click()
+    assert keep!(ctx, waiting).chain_id == ctx.chain.id
+
+    view |> element("#keep-#{placed}-remove") |> render_click()
+    assert %{state: :removed, node_id: nil} = keep!(ctx, placed)
+    refute has_element?(view, "#yours-river-card-#{ctx.chain.id}-#{placed_item}")
+    view |> element("#keep-#{placed}-undo") |> render_click()
+    assert %{state: :kept, node_id: node_id} = keep!(ctx, placed)
+    assert node_id
+
+    view |> element("#keep-#{removed}-approve") |> render_click()
+    assert keep!(ctx, removed).state == :approved
+    refute has_element?(view, "#yours-notice")
   end
 
   test "the switch keeps the slice, and the view lives only in the address", ctx do

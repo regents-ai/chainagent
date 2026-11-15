@@ -380,10 +380,16 @@ defmodule ChainagentWeb.Components.Canvas do
   attr :event, :string, default: "layer"
   attr :all, :string, default: "layers", doc: "the event All and None send, with `to`"
 
+  attr :popover, :string,
+    default: nil,
+    doc:
+      "the id of the pop-over it opens in, which Close hides; nil in a canvas, whose hook closes it"
+
   @doc """
   The Layers panel: how many are on, All and None, then each layer in groups,
   its row in its chain colour with its mark and its line. Each press changes the
-  page's address, so the same layers open again from it.
+  page's address, so the same layers open again from it. It sits in a canvas
+  (`canvas/1`), or in the River's pop-over (`ChainagentWeb.Components.River`).
   """
   def layers(assigns) do
     shown = Enum.flat_map(assigns.groups, & &1.layers)
@@ -419,7 +425,9 @@ defmodule ChainagentWeb.Components.Canvas do
         <button
           type="button"
           class="canvas-layers__close"
-          data-canvas-panel-close
+          data-canvas-panel-close={is_nil(@popover)}
+          popovertarget={@popover}
+          popovertargetaction={@popover && "hide"}
           aria-label="Close layers"
         >
           <Icons.icon name="x" />

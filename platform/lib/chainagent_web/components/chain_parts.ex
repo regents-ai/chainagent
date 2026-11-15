@@ -483,6 +483,14 @@ defmodule ChainagentWeb.Components.ChainParts do
   @doc "Jev's label as `{word, mark, tone}`: Hype, Fact or Signal, its icon and its tone."
   def label_parts(label), do: Keyword.fetch!(@lake_labels, label)
 
+  @doc "The word and mark an item wears for Jev's label, or for none yet."
+  def label_mark(nil), do: {"No label", "circle-dashed"}
+
+  def label_mark(label) do
+    {word, icon, _tone} = label_parts(label)
+    {word, icon}
+  end
+
   @doc "Jev's reason for a label, in plain words."
   def label_reason(reason), do: Map.fetch!(@label_reasons, reason)
 

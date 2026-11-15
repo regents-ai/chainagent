@@ -5,66 +5,73 @@ defmodule ChainagentWeb.Components.Edition do
   them, one card per item; on Yours, the person's chains in a row above, each folding open in place
   to show its dated items. The third view is the Canvas
   (`ChainagentWeb.Components.Canvas`, laid out by
-  `ChainagentWeb.Canvas.FeedPicture`), with the chains turned on as layers. The
-  view is in the page's address (`?view=edition`, `?view=canvas` with the layers
-  on in `layers`) and changes by patch, so the slice on screen stays; it is
-  never stored.
+  `ChainagentWeb.Canvas.FeedPicture`), with the chains turned on as layers; the
+  fourth the River (`ChainagentWeb.Components.River`), the items as a column
+  beside the same chains. The view is in the page's address (`?view=edition`,
+  `?view=canvas`, `?view=river`, the last two with the chains on in `layers`)
+  and changes by patch, so the slice on screen stays; moving between the Canvas
+  and the River keeps the chains on. It is never stored.
   """
 
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.Components.{Canvas, ChainParts}
   alias ChainagentWeb.TimeZone
   alias Regent.{Icons, Primitives}
 
   @views [
     %{value: "list", label: "List"},
     %{value: "edition", label: "Edition"},
-    %{value: "canvas", label: "Canvas"}
+    %{value: "canvas", label: "Canvas"},
+    %{value: "river", label: "River"}
   ]
-  @view_names %{"list" => :list, "edition" => :edition, "canvas" => :canvas}
+  @view_names %{"list" => :list, "edition" => :edition, "canvas" => :canvas, "river" => :river}
   @columns [hype: "Hype", fact: "Fact", signal: "Signal"]
 
-  @doc "The view a page's address asks for: the Edition, the Canvas, or the list."
-  def view(%{"view" => "edition"}), do: :edition
-  def view(%{"view" => "canvas"}), do: :canvas
+  @doc "The view a page's address asks for: the Edition, the Canvas, the River, or the list."
+  def view(%{"view" => name}) when is_map_key(@view_names, name),
+    do: Map.fetch!(@view_names, name)
+
   def view(_params), do: :list
 
   @doc """
   Patches the Feed page at `path` to the view the reader chose on the switch,
-  unless it is the one on screen.
+  unless it is the one on screen; the Canvas and the River keep the chains on.
   """
   def choose(socket, name, path) do
     view = Map.get(@view_names, name)
 
     if view in [nil, socket.assigns.view],
       do: socket,
-      else: Phoenix.LiveView.push_patch(socket, to: address(path, view))
+      else:
+        Phoenix.LiveView.push_patch(socket,
+          to: address(path, view, socket.assigns.layers && Canvas.address(socket.assigns.layers))
+        )
   end
 
   @doc """
-  The Feed page at `path` on the Canvas with the layers `on` (as the address
-  writes them, or nil for the page's own first layers), filling the window when
-  `full?`.
+  The Feed page at `path` in `view`, with the layers `on` (as the address writes
+  them, or nil for the page's own first layers) on the Canvas and the River,
+  and the Canvas filling the window when `full?`.
   """
-  def canvas_address(path, on, full?) do
+  def address(path, view, on, full? \\ false)
+  def address(path, :list, _on, _full?), do: path
+  def address(path, :edition, _on, _full?), do: path <> "?" <> URI.encode_query(view: "edition")
+
+  def address(path, view, on, full?) do
     query =
-      [view: "canvas", layers: on, full: full? && "1"]
+      [view: Atom.to_string(view), layers: on, full: view == :canvas and full? and "1"]
       |> Enum.reject(&(elem(&1, 1) in [nil, false]))
 
     path <> "?" <> URI.encode_query(query)
   end
 
-  defp address(path, :edition), do: path <> "?" <> URI.encode_query(view: "edition")
-  defp address(path, :canvas), do: path <> "?" <> URI.encode_query(view: "canvas")
-  defp address(path, :list), do: path
-
   attr :id, :string, required: true
   attr :view, :atom, required: true
   attr :myself, :any, required: true
 
-  @doc "The one control that moves between the list, the Edition and the Canvas."
+  @doc "The one control that moves between the list, the Edition, the Canvas and the River."
   def switch(assigns) do
     assigns = assign(assigns, :views, @views)
 

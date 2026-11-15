@@ -11579,3 +11579,26 @@ Tests only; no code changed.
   `platform/test/browser/canvas.spec.ts` (fit clear of controls, words not
   overlapping, colours, Layers sheet and None/All, Lake dots, full window, the Feed);
   walk fixtures add twelve Lake items.
+
+## 2026-11-14 — The River, the Feed's fourth view
+
+- `?view=river` on Yours and Everyone's, after List, Edition and Canvas: the slice's
+  items newest first as a column of rows (label mark, title, origin; on Yours the first
+  private reason and Loose or Removed), and the chains on as columns beside it, each a
+  spine in its chain colour with a card level with each item it holds, joined by a line,
+  solid when placed and dotted while waiting. Rows and cards share one CSS grid through
+  subgrid, so no script lays it out; only the chains scroll sideways.
+- Shared with the Canvas: `ChainagentWeb.FeedChains` (the chains, their colours, which
+  are on, the Layers group), `Edition.address/4` (one address for every view, so
+  `?layers=` opens the same chains in both and the switch keeps them),
+  `ChainParts.label_mark/1`, and the Layers panel, opened on the River as a native
+  popover. `FeedPicture.first_on/1`, `FeedPicture.items_word/1` and
+  `Edition.canvas_address/3` are gone.
+- On Yours, Steer opens a row's keeps with the List's Approve, Move, Remove and Undo,
+  through the same actions. On a phone the rows stand alone with chips naming their
+  chains. The Feed's ranking line is not shown on the River, which is not ranked.
+- Reads are the Canvas's own, as the reader; no stored data changed.
+- Tests: `platform/test/chainagent_web/canvas_pages_test.exs`,
+  `platform/test/chainagent_web/keep_privacy_test.exs`,
+  `platform/test/chainagent_web/yours_page_test.exs`,
+  `platform/test/browser/river.spec.ts` (the four-view switch at 375 wide).

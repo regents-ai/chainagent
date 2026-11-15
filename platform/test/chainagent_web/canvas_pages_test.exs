@@ -249,6 +249,67 @@ defmodule ChainagentWeb.CanvasPagesTest do
     assert lanes(view, "#feed-canvas") == []
   end
 
+  test "the River and the Canvas open the same chains from the same address, and the switch keeps them",
+       %{target: target} do
+    {owner, _owner_account} = person()
+    {other, other_account} = person()
+    strike = source(%{url: "https://harbour.example.com/strike", title: "Strike"})
+    ships = source(%{url: "https://harbour.example.com/ships", title: "Ships"})
+
+    first = feed_chain!(owner, "First", [ships, strike])
+    others = feed_chain!(other, "Other", [strike])
+    private = chain!(other, %{title: "Private harbour diary"})
+    evidence!(private.id, other, %{sources: [ships]})
+    [strike, ships] = Enum.map([strike, ships], &Research.get_source_by_url!(&1.url))
+
+    # With none named, the first few, as on the Canvas; a card at each item's row.
+    for conn <- [visitor(), signed_in(other_account)] do
+      {:ok, view, _html} = live(conn, "/feed?view=river")
+      assert columns(view) == [first.id, others.id, target.id]
+      assert has_element?(view, ~s(#feed-river-card-#{first.id}-#{strike.id} a[href="/chains/#{first.id}"]))
+      assert has_element?(view, "#feed-river-row-#{ships.id}-chip-#{first.id}")
+      refute has_element?(view, "#feed-river-chain-#{private.id}")
+      refute render(view) =~ "Private harbour diary"
+    end
+
+    # One chain named: that one alone, in either view, and across the switch.
+    address = URI.encode_query(view: "river", layers: others.id)
+    {:ok, view, _html} = live(visitor(), "/feed?" <> address)
+    assert columns(view) == [others.id]
+    refute has_element?(view, "#feed-river-card-#{others.id}-#{ships.id}")
+
+    view |> form("#feed-switch", %{view: "canvas"}) |> render_change()
+    assert_patch(view, "/feed?" <> URI.encode_query(view: "canvas", layers: others.id))
+    assert lanes(view, "#feed-canvas") == ["c-#{others.id}"]
+
+    view |> element("#feed-layers-#{first.id}") |> render_click()
+    both = Enum.join([others.id, first.id], ",")
+    assert_patch(view, "/feed?" <> URI.encode_query(view: "canvas", layers: both))
+
+    view |> form("#feed-switch", %{view: "river"}) |> render_change()
+    assert_patch(view, "/feed?" <> URI.encode_query(view: "river", layers: both))
+    assert columns(view) == [first.id, others.id]
+
+    # A layer turned off on the River stays off on the Canvas.
+    view |> element("#feed-river-layers-panel-#{first.id}") |> render_click()
+    assert_patch(view, "/feed?" <> URI.encode_query(view: "river", layers: others.id))
+    {:ok, canvas, _html} = live(visitor(), "/feed?" <> URI.encode_query(view: "canvas", layers: others.id))
+    assert lanes(canvas, "#feed-canvas") == ["c-#{others.id}"]
+
+    # The address naming the private chain brings nothing in, even for its owner.
+    {:ok, view, _html} = live(signed_in(other_account), "/feed?view=river&layers=#{private.id}")
+    assert columns(view) == []
+  end
+
+  defp columns(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("section.river-chain")
+    |> LazyHTML.attribute("id")
+    |> Enum.map(&String.replace_prefix(&1, "feed-river-chain-", ""))
+  end
+
   defp layers_in(address) do
     %{"layers" => layers} = address |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
     layers |> String.split(",") |> MapSet.new()

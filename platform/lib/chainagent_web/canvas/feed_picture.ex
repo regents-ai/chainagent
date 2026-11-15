@@ -15,20 +15,12 @@ defmodule ChainagentWeb.Canvas.FeedPicture do
   @label_order %{fact: 0, signal: 1, hype: 2}
   # How long each row of a slice lasts, in seconds.
   @rows %{hour: 600, day: 3600, week: 86_400}
-  # The chains on when the address names none: the first few in the list.
-  @first_on 3
-
-  @doc "How many of the slice's items a chain holds, as its row in Layers says it."
-  def items_word([_one]), do: "1 item"
-  def items_word(items), do: "#{length(items)} items"
-
-  @doc "The chains on when the address names none: the first few of `ids`, in the list's order."
-  def first_on(ids), do: Enum.take(ids, @first_on)
 
   @doc """
   The picture for `items` (each `%{source, at}`, `at` when it was placed or
-  kept) in `slice`, named in `zone`, with `chains` in the Layers list's order
-  (each `%{chain, sources, on?}`, `sources` the ids of its items here).
+  kept) in `slice`, named in `zone`, with `chains` in the Layers list's order as
+  `ChainagentWeb.FeedChains.list/2` gives them (each `%{chain, sources, tone,
+  on?}`, `sources` the ids of its items here).
   """
   def picture(items, chains, slice, zone) do
     step = Map.fetch!(@rows, slice.size)
@@ -45,9 +37,7 @@ defmodule ChainagentWeb.Canvas.FeedPicture do
       end
 
     lanes =
-      chains
-      |> Enum.with_index()
-      |> Enum.map(fn {%{chain: chain, sources: sources, on?: on?}, index} ->
+      Enum.map(chains, fn %{chain: chain, sources: sources, tone: tone, on?: on?} ->
         held = MapSet.new(sources)
 
         %{
@@ -56,7 +46,7 @@ defmodule ChainagentWeb.Canvas.FeedPicture do
           title: chain.title,
           href: "/chains/#{chain.id}",
           mark: "circle",
-          tone: Canvas.tone(index),
+          tone: tone,
           line: :solid,
           cards:
             for(
@@ -81,15 +71,7 @@ defmodule ChainagentWeb.Canvas.FeedPicture do
   defp moment(_size, at, zone), do: TimeZone.clock(at, zone)
 
   defp card(%{source: source, at: at, row: row}, key, size, zone) do
-    {kicker, mark} =
-      case source.label do
-        nil ->
-          {"No label", "circle-dashed"}
-
-        label ->
-          {word, icon, _tone} = ChainParts.label_parts(label)
-          {word, icon}
-      end
+    {kicker, mark} = ChainParts.label_mark(source.label)
 
     %{
       key: key,

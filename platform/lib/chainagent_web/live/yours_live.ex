@@ -36,9 +36,15 @@ defmodule ChainagentWeb.YoursLive do
   Canvas (`ChainagentWeb.Canvas.FeedPicture`): the items kept down the page by
   when they were first kept, marked by Jev's label, with the person's chains as
   layers to turn on, each showing where the items kept for it sit; steering
-  stays in the list and the Edition, and no reason reaches the Canvas. The view
-  and the layers on are in the address and change by patch, so the slice on
-  screen stays; the chain open is read again with the slice.
+  stays in the list, the Edition and the River, and no reason reaches the
+  Canvas. Or it shows as the River (`ChainagentWeb.Components.River`): the items
+  newest kept first, each once, with its first reason and whether it is loose,
+  beside the person's chains on as columns, each line joining an item to its
+  chain, dotted while it waits; Steer opens a row's keeps, steered as in the
+  list. The Canvas and the River share their chains, colours and Layers
+  (`ChainagentWeb.FeedChains`). The view and the layers on are in the address
+  and change by patch, so the slice on screen stays; the chain open is read
+  again with the slice.
   """
 
   use ChainagentWeb, :live_component
@@ -49,9 +55,10 @@ defmodule ChainagentWeb.YoursLive do
   alias Chainagent.{Agents, Research}
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.FeedPicture
-  alias ChainagentWeb.Components.{Canvas, ChainParts, Edition}
-  alias ChainagentWeb.{LakeLive, Read, TimeZone}
+  alias ChainagentWeb.Components.{Canvas, ChainParts, Edition, River}
+  alias ChainagentWeb.{FeedChains, LakeLive, Read, TimeZone}
   alias ChainagentWeb.Live.Session
+  alias Phoenix.LiveView.JS
   alias Regent.{Icons, Primitives}
   alias RegentAgents.Person
 
@@ -158,13 +165,13 @@ defmodule ChainagentWeb.YoursLive do
     do: {:noreply, Edition.choose(socket, view, ~p"/yours")}
 
   def handle_event("layer", %{"layer" => key}, socket) do
-    on = Canvas.toggle(layers_on(socket.assigns), key)
-    {:noreply, push_patch(socket, to: canvas_path(on, socket.assigns.full?))}
+    on = Canvas.toggle(FeedChains.on_ids(chains(socket.assigns)), key)
+    {:noreply, push_patch(socket, to: layers_path(socket.assigns, on))}
   end
 
   def handle_event("layers", %{"to" => to}, socket) do
     on = if to == "all", do: Enum.map(socket.assigns.chains.value || [], & &1.id), else: []
-    {:noreply, push_patch(socket, to: canvas_path(on, socket.assigns.full?))}
+    {:noreply, push_patch(socket, to: layers_path(socket.assigns, on))}
   end
 
   def handle_event("fold", _params, socket),
@@ -310,10 +317,7 @@ defmodule ChainagentWeb.YoursLive do
         loose: Enum.filter(shown, &(is_nil(&1.chain_id) and &1.state != :removed))
       )
 
-    assigns =
-      if assigns.actor && assigns.view == :canvas,
-        do: assign(assigns, canvas(assigns)),
-        else: assigns
+    assigns = assign(assigns, view_assigns(assigns))
 
     ~H"""
     <article id="yours-page" class="account-page lake-page yours-page">
@@ -594,8 +598,8 @@ defmodule ChainagentWeb.YoursLive do
           id="yours-canvas"
           picture={@picture}
           full={@full?}
-          expand={Edition.canvas_address(~p"/yours", @layers && Canvas.address(@layers), true)}
-          close={Edition.canvas_address(~p"/yours", @layers && Canvas.address(@layers), false)}
+          expand={Edition.address(~p"/yours", :canvas, @layers && Canvas.address(@layers), true)}
+          close={Edition.address(~p"/yours", :canvas, @layers && Canvas.address(@layers))}
         >
           <:layers>
             <Canvas.layers id="yours-layers" groups={@layer_groups} myself={@myself} />
@@ -606,6 +610,78 @@ defmodule ChainagentWeb.YoursLive do
           </:note>
         </Canvas.canvas>
       </div>
+
+      <River.river
+        :if={@actor && @view == :river && @shown != []}
+        id="yours-river"
+        rows={@river_rows}
+        chains={@river_chains}
+      >
+        <:row :let={row}>
+          <p id={"yours-river-row-#{row.source.id}-line"} class="river-row__line">
+            <Primitives.status :if={row.mark} id={"yours-river-row-#{row.source.id}-mark"}>
+              {row.mark}
+            </Primitives.status>
+            <span class="yours-item__reason">
+              <Icons.icon name="lock" /><span>{hd(row.keeps).reason}</span>
+            </span>
+          </p>
+          <button
+            id={"yours-river-row-#{row.source.id}-steer"}
+            type="button"
+            class="river-row__steer"
+            aria-expanded="false"
+            aria-controls={"yours-river-row-#{row.source.id}-keeps"}
+            phx-click={
+              JS.toggle_attribute({"aria-expanded", "true", "false"})
+              |> JS.toggle_attribute({"data-open", "true", "false"},
+                to: "#yours-river-row-#{row.source.id}-keeps"
+              )
+            }
+            phx-mounted={JS.ignore_attributes(["aria-expanded"])}
+          >
+            Steer <Icons.icon name="chevron-down" />
+          </button>
+          <ul
+            id={"yours-river-row-#{row.source.id}-keeps"}
+            class="yours-keeps river-row__keeps"
+            aria-label="Chains"
+            data-open="false"
+            phx-mounted={JS.ignore_attributes(["data-open"])}
+          >
+            <li
+              :for={keep <- row.keeps}
+              id={"keep-#{keep.id}"}
+              class="yours-keep"
+              data-state={keep.state}
+            >
+              <p class="yours-keep__head">
+                <span id={"keep-#{keep.id}-place"} class="yours-item__place">
+                  <.placement keep={keep} />
+                </span>
+                <.keep_state keep={keep} />
+              </p>
+              <p id={"keep-#{keep.id}-reason"} class="yours-item__reason">
+                <Icons.icon name="lock" /><span>{keep.reason}</span>
+              </p>
+              <p class="lake-item__meta">
+                <span id={"keep-#{keep.id}-by"} class="lake-item__origin">
+                  <Icons.icon name="bot" />{kept_by(keep, @names)}
+                </span>
+              </p>
+              <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+            </li>
+          </ul>
+        </:row>
+        <:layers>
+          <Canvas.layers
+            id="yours-river-layers-panel"
+            groups={FeedChains.groups(@river_chains)}
+            popover="yours-river-layers"
+            myself={@myself}
+          />
+        </:layers>
+      </River.river>
 
       <div :if={@more} class="chain-more">
         <Primitives.button
@@ -736,60 +812,98 @@ defmodule ChainagentWeb.YoursLive do
 
   defp sizes, do: @sizes
 
-  # The items kept on screen on the Canvas, each once, at when it was first
-  # kept, with the person's chains as layers, each in its colour by its place in
-  # the list. No keep's reason is drawn.
-  defp canvas(assigns) do
-    kept = Enum.reject(assigns.shown, &(&1.state == :removed))
-    on = layers_on(assigns)
+  # What the Canvas or the River draws, for the person while it is on screen.
+  defp view_assigns(%{actor: nil}), do: %{}
+  defp view_assigns(%{view: :canvas} = assigns), do: canvas(assigns)
+  defp view_assigns(%{view: :river} = assigns), do: river(assigns)
+  defp view_assigns(_assigns), do: %{}
 
+  # The items kept on screen on the Canvas, each once, at when it was first
+  # kept, with the person's chains as layers. No keep's reason is drawn.
+  defp canvas(assigns) do
     items =
-      kept
+      assigns.shown
+      |> Enum.reject(&(&1.state == :removed))
       |> Enum.group_by(& &1.source.id)
       |> Enum.map(fn {_id, keeps} ->
         %{source: hd(keeps).source, at: keeps |> Enum.map(& &1.inserted_at) |> Enum.min(DateTime)}
       end)
 
-    chains =
-      for chain <- assigns.chain_list do
-        sources = for keep <- kept, keep.chain_id == chain.id, uniq: true, do: keep.source.id
-        %{chain: chain, sources: sources, on?: chain.id in on}
-      end
+    chains = chains(assigns)
 
     %{
       canvas_items?: items != [],
       picture: FeedPicture.picture(items, chains, assigns.slice, assigns.time_zone),
-      layer_groups: [
-        %{
-          key: "chains",
-          title: "Chains",
-          layers:
-            chains
-            |> Enum.with_index()
-            |> Enum.map(fn {%{chain: chain, sources: sources, on?: on?}, index} ->
-              %{
-                key: chain.id,
-                title: chain.title,
-                sub: FeedPicture.items_word(sources),
-                mark: "circle",
-                tone: ChainagentWeb.Canvas.tone(index),
-                line: :solid,
-                on?: on?
-              }
-            end)
-        }
-      ]
+      layer_groups: FeedChains.groups(chains)
     }
   end
 
-  # The chains on: those the address names, or with none named, the first few.
-  defp layers_on(%{layers: nil, chains: chains}),
-    do: FeedPicture.first_on(Enum.map(chains.value || [], & &1.id))
+  # The items kept on screen on the River, each once, newest kept first, with
+  # its keeps, whether it is all removed or loose, and each chain it is kept for:
+  # placed there, or waiting.
+  defp river(assigns) do
+    chains = chains(assigns)
+    tones = Map.new(chains, &{&1.chain.id, &1.tone})
 
-  defp layers_on(%{layers: layers}), do: layers
+    rows =
+      for %{source: source, rows: keeps} <- items(assigns.shown, false) do
+        %{
+          source: source,
+          keeps: keeps,
+          mark: mark(keeps),
+          places:
+            for(
+              %{chain: %{id: id} = chain} = keep <- keeps,
+              keep.state != :removed,
+              Map.has_key?(tones, id),
+              uniq: true,
+              do: place(keep, chain, tones[id])
+            )
+        }
+      end
 
-  defp canvas_path(on, full?),
-    do: Edition.canvas_address(~p"/yours", Canvas.address(on), full?)
+    %{river_rows: rows, river_chains: chains}
+  end
+
+  defp place(%{node_id: nil}, chain, tone),
+    do: %{chain: chain, tone: tone, waiting?: true, href: ~p"/chains/#{chain.id}"}
+
+  defp place(%{node_id: node}, chain, tone),
+    do: %{
+      chain: chain,
+      tone: tone,
+      waiting?: false,
+      href: ~p"/chains/#{chain.id}?#{[node: node]}"
+    }
+
+  # A row's marking: Removed when every keep is, Loose when one is on no chain.
+  defp mark(keeps) do
+    cond do
+      Enum.all?(keeps, &(&1.state == :removed)) -> "Removed"
+      Enum.any?(keeps, &(is_nil(&1.chain_id) and &1.state != :removed)) -> "Loose"
+      true -> nil
+    end
+  end
+
+  # The person's chains, each with the items on screen kept for it, in their
+  # colours, those the address names on, or with none named, the first few.
+  defp chains(assigns) do
+    {shown, _more} = assigns.keeps.value || {[], nil}
+    kept = Enum.reject(shown, &(&1.state == :removed))
+
+    (assigns.chains.value || [])
+    |> Enum.map(fn chain ->
+      %{
+        chain: chain,
+        sources: for(keep <- kept, keep.chain_id == chain.id, uniq: true, do: keep.source.id)
+      }
+    end)
+    |> FeedChains.list(assigns.layers)
+  end
+
+  # The page in the view on screen with the layers `on`.
+  defp layers_path(assigns, on),
+    do: Edition.address(~p"/yours", assigns.view, Canvas.address(on), assigns.full?)
 
   # The Edition's cards: one per item, in the order its first keep is on screen,
   # with a row for each of its keeps; folded, only the rows not yet on a chain.
