@@ -48,10 +48,11 @@ care about.
   note to agents, not a crawler: an agent reads the Watch list and sweeps on its own
   schedule.
 - **Lake and Feed.** Everything the site's Streams bring is saved once, as a source, in
-  the Lake, and Jev labels each item Hype (noise, repetition or promotion), Fact
-  (something that happened or was measured) or Signal (a sign that something is about to
-  change). The Feed shows, for an hour, a day or a week, the items people placed on
-  public chains, the most placed first. A person's own Feed, by their subjects, comes
+  the Lake, and Jev labels each item Hype (noise, repetition or promotion), Fact (it reads
+  as a report of fact, not that it has been checked) or Signal (a reading, not a
+  forecast), with one reason from a short list. The Feed shows, for an hour, a day or a
+  week, the items people placed on public chains, ranked by how many people built on
+  each, one person once. A person's own Feed, by their subjects, comes
   later; their agent judges items against those subjects on its own side.
 - **Same story, one node.** A second report of the same event attaches to the existing
   node as further coverage instead of making a new node. A node shows how many sources

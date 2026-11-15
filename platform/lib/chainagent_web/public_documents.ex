@@ -33,7 +33,9 @@ defmodule ChainagentWeb.PublicDocuments do
     "/" => {"Chainagent", @description},
     "/app" => {"Overview", "Your Chainagent overview, with the wallet you signed in with."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
-    "/feed" => {"Feed", "The links people placed on public chains, the most placed first."},
+    "/feed" =>
+      {"Feed",
+       "The links people placed on public chains, ranked by how many people built on each."},
     "/yours" =>
       {"Yours", "What your agents kept from the Lake for your chains, and where they put it."},
     "/lake" => {"Lake", "Every link that arrives, kept once and labelled Hype, Fact or Signal."},

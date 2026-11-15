@@ -2430,6 +2430,81 @@
       "context": "none",
       "retry": "operation_key",
       "lifecycle": "immediate"
+    },
+    {
+      "operation": "confirmAttachmentStance",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Attach your chains to other chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "hideAttachment",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Hide chains attached to your chains, and show them again",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "unhideAttachment",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/chains/{chain}",
+      "may": "Hide chains attached to your chains, and show them again",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
     }
   ]
 }

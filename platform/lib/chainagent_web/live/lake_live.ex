@@ -55,11 +55,11 @@ defmodule ChainagentWeb.LakeLive do
 
   # An item Jev labelled: shown in place if it is on screen, and the counts read again.
   @impl true
-  def update(%{labelled: %{id: id, label: label}}, socket) do
+  def update(%{labelled: %{id: id} = labelled}, socket) do
     {shown, more} = socket.assigns.items.value || {[], nil}
 
     if Enum.any?(shown, &(&1.id == id)) do
-      shown = Enum.map(shown, &if(&1.id == id, do: %{&1 | label: label}, else: &1))
+      shown = Enum.map(shown, &if(&1.id == id, do: Map.merge(&1, labelled), else: &1))
       items = %{socket.assigns.items | value: {shown, more}}
       {:ok, socket |> assign(:items, items) |> read_counts()}
     else
@@ -274,7 +274,7 @@ defmodule ChainagentWeb.LakeLive do
         <li :for={item <- @shown} id={"lake-#{item.id}"} class="lake-item">
           <div class="lake-item__head">
             <.link navigate={~p"/sources/#{item.id}"} class="lake-item__title">{item.title}</.link>
-            <ChainParts.lake_label id={"lake-#{item.id}-label"} source={item} />
+            <ChainParts.lake_label id={"lake-#{item.id}-label"} source={item} states />
           </div>
           <p :if={item.summary} class="lake-item__summary">{item.summary}</p>
           <p class="lake-item__meta">

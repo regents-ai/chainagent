@@ -7,7 +7,8 @@ defmodule Chainagent.Research.Attachment.Rules do
   - `not_public`: both chains are public, with the ids of those that are not;
   - `empty_chain`: the attached chain has at least one node.
 
-  An attach answered by the attachment already there
+  A new attachment answers the target's claim as read here (`claim_revision`). An
+  attach answered by the attachment already there
   (`Chainagent.Research.Changes.ReturnExisting`) is not checked again.
   """
 
@@ -24,19 +25,22 @@ defmodule Chainagent.Research.Attachment.Rules do
   defp keep(changeset, context) do
     if Changes.existing?(changeset),
       do: changeset,
-      else: refuse(changeset, check(changeset, context))
+      else: settle(changeset, check(changeset, context))
   end
 
-  defp refuse(changeset, :ok), do: changeset
-  defp refuse(changeset, {:error, error}), do: Ash.Changeset.add_error(changeset, error)
+  defp settle(changeset, {:ok, target}),
+    do: Ash.Changeset.force_change_attribute(changeset, :claim_revision, target.claim_revision)
+
+  defp settle(changeset, {:error, error}), do: Ash.Changeset.add_error(changeset, error)
 
   defp check(changeset, context) do
     attached = Ash.Changeset.get_attribute(changeset, :attached_chain_id)
     target = Ash.Changeset.get_attribute(changeset, :target_chain_id)
 
     with :ok <- different(attached, target),
-         :ok <- public([attached, target], context),
-         do: has_node(attached, context)
+         {:ok, chains} <- public([attached, target], context),
+         :ok <- has_node(attached, context),
+         do: {:ok, Enum.find(chains, &(&1.id == target))}
   end
 
   defp different(id, id), do: {:error, Refused.exception(code: :same_chain, ids: [id])}
@@ -48,7 +52,7 @@ defmodule Chainagent.Research.Attachment.Rules do
            |> Ash.Query.filter(id in ^ids and visibility == :public)
            |> Ash.read(scope: context) do
       case ids -- Enum.map(chains, & &1.id) do
-        [] -> :ok
+        [] -> {:ok, chains}
         private -> {:error, Refused.exception(code: :not_public, ids: private)}
       end
     end

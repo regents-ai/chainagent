@@ -81,6 +81,21 @@ Changes to Chainagent, newest first.
 - **Private chains.** A private chain says who can read it: you, and the people who run
   Chainagent. Publishing first shows exactly what becomes public, with Publish and
   Cancel; what your agent kept, and why, stays private.
+- **Feed ranking.** The Feed now ranks items by how many people built on them: each
+  person counts once, however many chains they have, and each item shows how many
+  people and how many public chains placed it. A chain counts from when it was
+  published. The rank isn't a measure of truth.
+- **Reasons.** Each label now comes with one short reason, such as Early sign of change
+  or Reports an event, shown on the item's page and when you press its label. Fact means
+  it reads as a report of fact, not that it has been checked; Signal is a reading, not a
+  forecast. Until an item is asked about it shows Waiting, and Unlabelled when no label
+  came back. Only items in the Lake are labelled.
+- **Earlier claim.** When a chain's claim changes, the chains attached to it move under
+  Earlier claim and aren't counted until their authors confirm their stance with one
+  press.
+- **Hide.** On your own chain, hide a chain attached to it. Everyone still finds it in
+  Hidden, with its stance, but it isn't counted. The attached chain doesn't change.
+- **Yours.** A chain you make while Yours is open is offered under Move straight away.
 
 ## 13 November 2026
 

@@ -17,8 +17,13 @@ defmodule Chainagent.Research.Chain do
   always; a chain referring to it then finds it unavailable. `published_at` is
   when it was made public, and nil while it is private.
 
+  `claim_revision` is the revision its claim sentence was last set at: a change
+  of the claim moves it, and no other edit does, so an attachment answering an
+  earlier claim shows as one (`Chainagent.Research.Attachment`).
+
   Each accepted change is told to the pages open on the chain once it commits
-  (`topic/1`); nothing durable depends on it.
+  (`topic/1`), and each new chain and change also to its owner's own pages
+  (`owner_topic/1`); nothing durable depends on it.
   """
 
   use Ash.Resource,
@@ -79,6 +84,9 @@ defmodule Chainagent.Research.Chain do
       constraints: [one_of: [:private, :public]]
 
     attribute :revision, :integer, allow_nil?: false, default: 0, public?: true
+    # The revision its claim sentence was last set at: the one an attachment
+    # answers (`Chainagent.Research.Attachment` `claim_revision`).
+    attribute :claim_revision, :integer, allow_nil?: false, default: 0, public?: true
     attribute :published_at, :utc_datetime_usec, public?: true
     timestamps(public?: true)
   end
@@ -130,19 +138,20 @@ defmodule Chainagent.Research.Chain do
     count :source_count, [:nodes, :citations], field: :source_id, uniq?: true, public?: true
 
     # The chains attached to it with each stance, counted while both chains are
-    # public (`Chainagent.Research.Attachment`).
+    # public, and only those answering its claim as it stands and not hidden
+    # (`Chainagent.Research.Attachment` `counted`).
     count :supporting_count, :attachments do
-      filter expr(stance == :supports)
+      filter expr(stance == :supports and counted)
       public? true
     end
 
     count :disputing_count, :attachments do
-      filter expr(stance == :disputes)
+      filter expr(stance == :disputes and counted)
       public? true
     end
 
     count :other_count, :attachments do
-      filter expr(stance == :none)
+      filter expr(stance == :none and counted)
       public? true
     end
   end
@@ -259,6 +268,8 @@ defmodule Chainagent.Research.Chain do
       validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
       validate CurrentRevision
       change atomic_update(:revision, expr(revision + 1))
+      # Only a new claim sentence moves the revision attachments answer.
+      change atomic_update(:claim_revision, expr(revision + 1)), where: changing(:claim)
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change RecordRevision
     end
@@ -461,8 +472,15 @@ defmodule Chainagent.Research.Chain do
     prefix "research"
     broadcast_type :broadcast
     publish_all :update, ["chain", :id], transform: &%{id: &1.data.id, revision: &1.data.revision}
+
+    # Each new chain and each accepted change, told to its owner's own pages.
+    publish_all :create, ["chains", :owner_id], transform: &%{id: &1.data.id}
+    publish_all :update, ["chains", :owner_id], transform: &%{id: &1.data.id}
   end
 
   @doc "The topic every accepted change to the chain `id` is told on."
   def topic(id), do: "research:chain:#{id}"
+
+  @doc "The topic each new chain of the person `owner_id`, and each change to one, is told on."
+  def owner_topic(owner_id), do: "research:chains:#{owner_id}"
 end

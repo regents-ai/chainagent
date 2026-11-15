@@ -3,10 +3,12 @@ defmodule ChainagentWeb.LakePagesTest do
   # Streams page (`ChainagentWeb.AdminStreamsLive`):
   # - the Lake shows a slice's items, newest first, with its counts, narrowed by label
   #   and by Stream, a page at a time, and steps to the slice before and back;
-  # - the Feed shows the items public chains placed, the most placed first, with the
-  #   chains that placed them, and never a private chain;
-  # - an item Jev labels while either page is open shows its label there, and the
-  #   Lake's counts with it, without a reload;
+  # - the Feed shows the items public chains placed, ranked by the people who placed
+  #   each, with how many people and public chains did and which chains, under the
+  #   rule it ranks by, and never a private chain;
+  # - an item shows Waiting until Jev is asked; one Jev labels while either page is
+  #   open shows its label and its reason there, and the Lake's counts with it,
+  #   without a reload;
   # - a signed-in person brings a link into the Lake, which publishes it, a link
   #   only their private chain cited among them; a visitor is not offered Bring;
   # - an admin adds a Stream, sees what is wrong with an address before it is added,
@@ -23,12 +25,13 @@ defmodule ChainagentWeb.LakePagesTest do
   alias Chainagent.Accounts.SessionAuthority
   alias Chainagent.Actors.System
   alias Chainagent.{Accounts, Repo, Research}
-  alias Chainagent.Research.Stream
+  alias Chainagent.Research.{Source, Stream}
 
   @endpoint ChainagentWeb.Endpoint
+  @reasons %{hype: "promotion", fact: "event", signal: "early_sign"}
 
   defmodule Jev do
-    # Answers every question "fact".
+    # Answers every question "fact_event".
     @moduledoc false
     @behaviour Plug
 
@@ -39,7 +42,7 @@ defmodule ChainagentWeb.LakePagesTest do
     def call(conn, _opts) do
       answer = %{
         "model" => "jev-test",
-        "answers" => %{"label" => %{"choice" => "fact"}},
+        "answers" => %{"label" => %{"choice" => "fact_event"}},
         "usage" => %{"input_tokens" => 1, "output_tokens" => 1, "cost" => 0.0001}
       }
 
@@ -71,8 +74,8 @@ defmodule ChainagentWeb.LakePagesTest do
     {:ok, view, _html} = live(visitor(), "/lake")
     assert counts(view) == %{arrived: "3", hype: "1", fact: "0", signal: "1"}
     assert shown(view) == [wheat.id, ships.id, strike.id]
-    assert has_element?(view, ~s(#lake-#{strike.id}-label[data-label="signal"]))
-    refute has_element?(view, "#lake-#{ships.id}-label")
+    assert has_element?(view, ~s(#lake-#{strike.id}-label[data-label="signal"][data-reason="early_sign"]))
+    assert has_element?(view, ~s(#lake-#{ships.id}-label[data-label-state="waiting"]))
     assert view |> element("#lake-#{strike.id} .lake-item__summary") |> render() =~ "What the feed says of strike."
 
     # By Stream, then by label too; the counts are the Stream's, whatever the label.
@@ -87,10 +90,10 @@ defmodule ChainagentWeb.LakePagesTest do
     assert shown(view) == [wheat.id, ships.id, strike.id]
 
     # Jev labels the ships, the one item without a label, while the page is open: it
-    # shows, and so do the counts.
-    Oban.drain_queue(queue: :lake_labels)
+    # shows with its reason, and so do the counts.
+    AshOban.Test.schedule_and_run_triggers({Source, :label})
     render(view)
-    assert has_element?(view, ~s(#lake-#{ships.id}-label[data-label="fact"]))
+    assert has_element?(view, ~s(#lake-#{ships.id}-label[data-label="fact"][data-reason="event"]))
     assert counts(view).fact == "1"
 
     # The hour before holds none of them; the newest slice has no later one.
@@ -110,25 +113,31 @@ defmodule ChainagentWeb.LakePagesTest do
     refute has_element?(view, "#lake-more")
   end
 
-  test "the Feed ranks what public chains placed, never a private chain, and takes a new label in place" do
+  test "the Feed ranks by the people who placed each item, never a private chain, and takes a new label in place" do
     {owner, _account} = person()
+    {other, _account} = person()
     strike = source(%{url: "https://harbour.example.com/strike", title: "Strike"})
     ships = source(%{url: "https://harbour.example.com/ships", title: "Ships"})
 
-    first = public_chain!(owner, "First", [strike, ships])
-    second = public_chain!(owner, "Second", [strike])
-    hidden = chain!(owner, %{title: "Hidden"})
-    evidence!(hidden.id, owner, %{sources: [ships]})
+    # The owner places the ships on two chains, and the strike with someone else.
+    first = public_chain!(owner, "First", [ships, strike])
+    second = public_chain!(owner, "Second", [ships])
+    others = public_chain!(other, "Other", [strike])
+    hidden = chain!(other, %{title: "Private harbour diary"})
+    evidence!(hidden.id, other, %{sources: [ships]})
 
     strike = Research.get_source_by_url!(strike.url)
     ships = Research.get_source_by_url!(ships.url)
 
     {:ok, view, html} = live(visitor(), "/feed")
+    assert has_element?(view, "#feed-rule")
     assert shown(view, "feed") == [strike.id, ships.id]
-    assert view |> element("#feed-#{strike.id}-placements") |> render() =~ ~r/Placed on.*2.*chains/s
+    assert numbers(view, strike) == {2, 2}
+    assert numbers(view, ships) == {1, 2}
     assert view |> element("#feed-#{ships.id}-origin") |> render() =~ "Saved link"
     assert has_element?(view, "#feed-#{strike.id}-chain-#{first.id}")
-    assert has_element?(view, "#feed-#{strike.id}-chain-#{second.id}")
+    assert has_element?(view, "#feed-#{strike.id}-chain-#{others.id}")
+    assert has_element?(view, "#feed-#{ships.id}-chain-#{second.id}")
     refute html =~ hidden.title
 
     # A week holds the day; the week before holds none of it.
@@ -138,11 +147,13 @@ defmodule ChainagentWeb.LakePagesTest do
     assert has_element?(view, "#feed-empty")
     view |> element("#feed-slice-later") |> render_click()
 
-    # Jev labels the strike while the page is open, and it shows.
-    refute has_element?(view, "#feed-#{strike.id}-label")
-    Oban.drain_queue(queue: :lake_labels)
+    # Jev labels the strike once its page is read, while the page is open, and it
+    # shows with its reason.
+    assert has_element?(view, ~s(#feed-#{strike.id}-label[data-label-state="waiting"]))
+    Ash.Seed.update!(strike, %{fetch_state: :retrieved, read_at: DateTime.utc_now(), excerpt: "The strike ended."})
+    AshOban.Test.schedule_and_run_triggers({Source, :label})
     render(view)
-    assert has_element?(view, ~s(#feed-#{strike.id}-label[data-label="fact"]))
+    assert has_element?(view, ~s(#feed-#{strike.id}-label[data-label="fact"][data-reason="event"]))
   end
 
   test "a signed-in person brings a link into the Lake; a visitor is not offered it" do
@@ -230,10 +241,11 @@ defmodule ChainagentWeb.LakePagesTest do
       Repo.query!(
         """
         UPDATE chainagent_app.research_sources
-        SET label = $2, label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+        SET label = $2, label_reason = $3, label_version = 1, label_basis = 'feed',
+            label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
         WHERE id = $1
         """,
-        [Ecto.UUID.dump!(item.id), Atom.to_string(label)]
+        [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]
       )
     end
 
@@ -271,6 +283,16 @@ defmodule ChainagentWeb.LakePagesTest do
     |> LazyHTML.query("##{page}-items > li")
     |> LazyHTML.attribute("id")
     |> Enum.map(&String.replace_prefix(&1, "#{page}-", ""))
+  end
+
+  # The Feed's two numbers for an item: the people who placed it, and the public chains.
+  defp numbers(view, item) do
+    for name <- ["people", "chains"] do
+      text = view |> element("#feed-#{item.id}-#{name}") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+      [figure] = Regex.run(~r/\d+/, text)
+      String.to_integer(figure)
+    end
+    |> List.to_tuple()
   end
 
   defp counts(view) do

@@ -54,16 +54,19 @@ defmodule Chainagent.WalkOffline do
   @lake_items [
     {"strike", "Dock workers strike at the north harbour",
      "Crews walked off at dawn; the port authority says loading has stopped at four berths.",
-     :fact},
+     {:fact, :event}},
     {"ships", "Ships queue outside the harbour",
-     "Twelve vessels are waiting at anchor, the most since spring.", :signal},
+     "Twelve vessels are waiting at anchor, the most since spring.", {:signal, :early_sign}},
     {"rumour", "Harbour to close for a month, posts claim",
      "Posts shared widely say the harbour will close; the port authority has not said so.",
-     :hype},
+     {:hype, :repetition}},
     {"tide", "Tide tables for the week", "The harbour master's tide tables for the week.", nil}
   ]
 
-  @doc "The Lake's walk items, `{slug, title, summary, label}`, as sign_in.exs seeds them."
+  @doc """
+  The Lake's walk items, `{slug, title, summary, {label, reason}}` (nil for one not
+  labelled yet), as sign_in.exs seeds them.
+  """
   def lake_items, do: @lake_items
 
   def request(:get, "https://news.example.com/" <> path, _opts) do

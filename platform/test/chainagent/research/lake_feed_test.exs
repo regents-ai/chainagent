@@ -4,7 +4,11 @@ defmodule Chainagent.Research.LakeFeedTest do
   # - the Lake lists the items that arrived in an hour or a day, newest first,
   #   with how many arrived and how many of each label, by label and by Stream;
   # - the Feed lists the items public chains placed in an hour, a day or a week,
-  #   the most placed first, with the chains that placed them;
+  #   ranked by the people who placed each, each person once however many chains
+  #   they placed it on, with how many public chains did and which; a chain built
+  #   on another places none of its items again; a chain published later counts
+  #   its placements from when it was published; ties go to the later placement,
+  #   then the later id;
   # - a private chain is never counted or shown, in the Feed or in an item's
   #   count of chains, whoever reads;
   # - an item's label shows wherever the item is read.
@@ -14,6 +18,8 @@ defmodule Chainagent.Research.LakeFeedTest do
 
   alias Chainagent.{Repo, Research}
   alias Chainagent.Actors.System
+
+  @reasons %{hype: "promotion", fact: "event", signal: "early_sign"}
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Repo, shared: true)
@@ -71,55 +77,106 @@ defmodule Chainagent.Research.LakeFeedTest do
     assert {:error, _bad_cursor} = Research.read_lake(%{after: "not-a-cursor"})
   end
 
-  test "the Feed ranks what public chains placed, and a private chain is never counted or shown" do
-    {owner, _account} = person()
+  test "the Feed ranks by the people who placed each item, never a private chain, a page at a time" do
+    {alice, _account} = person()
+    {bob, _account} = person()
+    {carol, _account} = person()
+    {dave, _account} = person()
     {reader, _account} = person()
 
     strike = source(%{url: "https://harbour.example.com/strike"})
     ships = source(%{url: "https://harbour.example.com/ships"})
+    wheat = source(%{url: "https://harbour.example.com/wheat"})
     secret = source(%{url: "https://harbour.example.com/secret"})
 
-    first = public_chain!(owner, [strike, ships])
-    second = public_chain!(owner, [strike])
-    private = chain!(owner, %{title: "Hidden"})
-    evidence!(private.id, owner, %{sources: [ships, secret]})
-    evidence!(private.id, owner, %{title: "Again", sources: [secret]})
+    # Alice places the strike on two chains and counts once; Bob places it too.
+    first = public_chain!(alice, [strike, ships])
+    second = public_chain!(alice, [strike])
+    bobs = public_chain!(bob, [strike])
+    wheats = public_chain!(carol, [wheat])
 
-    for actor <- [nil, reader, owner] do
+    # A private chain adds nothing, whoever's it is.
+    private = chain!(alice, %{title: "Hidden"})
+    evidence!(private.id, alice, %{sources: [ships, secret]})
+    evidence!(private.id, alice, %{title: "Again", sources: [secret]})
+    bobs_private = chain!(bob, %{title: "Bob's notes"})
+    evidence!(bobs_private.id, bob, %{sources: [ships]})
+
+    # A chain built on Alice's places nothing of hers again.
+    nested = chain!(dave, %{title: "Built on it"})
+    reference!(nested.id, dave, first.id)
+    {:ok, nested} = publish(nested.id, dave)
+
+    for actor <- [nil, reader, alice, bob] do
       assert {:ok, %{items: items} = feed} = Research.read_feed(%{}, actor: actor)
       assert feed.slice.size == :day
 
-      assert Enum.map(items, &{&1.item.url, &1.placements}) == [
-               {"https://harbour.example.com/strike", 2},
-               {"https://harbour.example.com/ships", 1}
+      # Wheat and the ships have one person each; Carol's placement is the later.
+      assert Enum.map(items, &{&1.item.url, &1.people_count, &1.chain_count}) == [
+               {strike.url, 2, 3},
+               {wheat.url, 1, 1},
+               {ships.url, 1, 1}
              ]
 
-      [placed_strike, placed_ships] = items
-      assert placed_strike.chains |> Enum.map(& &1.id) |> Enum.sort() == Enum.sort([first.id, second.id])
+      [placed_strike, _placed_wheat, placed_ships] = items
+
+      assert placed_strike.chains |> Enum.map(& &1.id) |> Enum.sort() ==
+               Enum.sort([first.id, second.id, bobs.id])
+
       assert Enum.map(placed_ships.chains, & &1.id) == [first.id]
       assert placed_ships.item.public_chain_count == 1
       refute inspect(feed) =~ private.id
+      refute inspect(feed) =~ bobs_private.id
+      refute inspect(feed) =~ nested.id
     end
 
-    # The secret link is cited on a private chain alone, so it is not in the Lake.
+    # Placed at the same moment, the item with the later id comes first.
+    same = DateTime.utc_now()
+    published_at(first, same)
+    published_at(wheats, same)
+    assert {:ok, %{items: [_strike | tied]}} = Research.read_feed(%{})
+    assert Enum.map(tied, & &1.item.id) == Enum.sort([id_of(wheat), id_of(ships)], :desc)
+
+    # The secret link is cited on private chains alone, so it is not in the Lake.
     assert {:ok, %{items: lake}} = Research.read_lake(%{})
-    assert Enum.map(lake, & &1.url) |> Enum.sort() == [strike.url, ships.url] |> Enum.sort()
+    assert Enum.map(lake, & &1.url) |> Enum.sort() == Enum.sort([strike.url, ships.url, wheat.url])
 
     # A week holds the day; the slice before holds none of it.
-    assert {:ok, %{items: [_, _]}} = Research.read_feed(%{slice: :week})
+    assert {:ok, %{items: [_, _, _]}} = Research.read_feed(%{slice: :week})
     yesterday = DateTime.add(DateTime.utc_now(), -1, :day)
     assert {:ok, %{items: []}} = Research.read_feed(%{at: yesterday})
 
     assert {:ok, %{items: [_one], pagination: %{has_more: true} = more}} = Research.read_feed(%{limit: 1})
-    assert {:ok, %{items: [second_item]}} = Research.read_feed(%{limit: 1, after: more.next_cursor})
-    assert second_item.item.url == "https://harbour.example.com/ships"
+    assert {:ok, %{items: [next]}} = Research.read_feed(%{limit: 1, after: more.next_cursor})
+    assert next.item.url == hd(tied).item.url
+  end
+
+  test "a chain published later counts its placements from when it was published" do
+    {someone, _account} = person()
+    late = source(%{url: "https://harbour.example.com/late"})
+    chain = chain!(someone)
+    evidence!(chain.id, someone, %{sources: [late]})
+
+    # Cited yesterday on a chain that was private until now.
+    yesterday = DateTime.add(DateTime.utc_now(), -1, :day)
+    Repo.query!("UPDATE chainagent_app.research_citations SET inserted_at = $1", [yesterday])
+    assert {:ok, %{items: []}} = Research.read_feed(%{})
+
+    {:ok, _published} = publish(chain.id, someone)
+
+    assert {:ok, %{items: [placed]}} = Research.read_feed(%{})
+    assert {placed.item.url, placed.people_count, placed.chain_count} == {late.url, 1, 1}
+    assert {:ok, %{items: []}} = Research.read_feed(%{at: yesterday})
   end
 
   test "an item's label shows when its source is read" do
     item = item!("labelled", stream!("Harbour"), :signal)
 
     assert {:ok, %{source: source}} = Research.read_source(%{source: item.id})
-    assert {source.label, source.label_model} == {:signal, "jev-test"}
+    assert {source.label, source.label_reason, source.label_basis, source.label_state} ==
+             {:signal, :early_sign, :feed, :labelled}
+
+    assert {source.label_model, source.label_version} == {"jev-test", 1}
     assert source.labelled_at
     assert source.summary == "What the feed says of labelled."
   end
@@ -147,10 +204,11 @@ defmodule Chainagent.Research.LakeFeedTest do
     Repo.query!(
       """
       UPDATE chainagent_app.research_sources
-      SET label = $2, label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+      SET label = $2, label_reason = $3, label_version = 1, label_basis = 'feed',
+          label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
       WHERE id = $1
       """,
-      [Ecto.UUID.dump!(item.id), Atom.to_string(label)]
+      [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]
     )
 
     item
@@ -172,6 +230,15 @@ defmodule Chainagent.Research.LakeFeedTest do
     {:ok, chain} = publish(chain.id, owner)
     chain
   end
+
+  defp published_at(chain, at) do
+    Repo.query!(
+      "UPDATE chainagent_app.research_chains SET published_at = $2 WHERE id = $1",
+      [Ecto.UUID.dump!(chain.id), at]
+    )
+  end
+
+  defp id_of(%{url: url}), do: Research.get_source_by_url!(url, actor: %System{}).id
 
   defp ids(items), do: Enum.map(items, & &1.id)
 end

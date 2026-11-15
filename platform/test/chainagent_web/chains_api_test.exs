@@ -710,6 +710,89 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert revision(target.id) == at
   end
 
+  test "an agent confirms its person's stance on a changed claim, and the target's owner hides it, through either door",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    target = chain!(owner)
+    evidence!(target.id, owner)
+    {:ok, _public} = publish(target.id, owner)
+
+    %{"id" => own} = send!(from, stranger, :post, "/api/v1/chains", %{title: "Doubt", claim: "Prices fell."})
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/evidence", evidence_input("Prices fell", 0))
+    send!(from, stranger, :post, "/api/v1/chains/#{own}/publish", %{expected_revision: 1})
+
+    %{"id" => id} =
+      send!(from, stranger, :post, "/api/v1/chains/#{own}/attach", %{
+        target: target.id,
+        stance: "supports",
+        operation_id: Ecto.UUID.generate()
+      })
+
+    listed = fn -> json(public(from, "/api/v1/chains/#{target.id}/attachments")) end
+
+    # The claim sentence changes: the stance answers an earlier claim and is not counted.
+    chain = Research.get_chain!(target.id, actor: owner)
+
+    {:ok, _edited} =
+      Research.edit_chain(chain, %{claim: "Prices rose sharply.", expected_revision: chain.revision},
+        actor: owner
+      )
+
+    assert %{
+             "attachments" => [%{"id" => ^id, "earlier_claim" => true, "hidden" => false}],
+             "counts" => %{"supports" => 0}
+           } = listed.()
+
+    # Only its author confirms it, and a retry changes nothing.
+    refused =
+      mcp(from, agent, "chains_confirm_stance", %{
+        chain: target.id,
+        attachment: id,
+        operation_id: Ecto.UUID.generate()
+      })
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} = refused
+    assert %{"code" => "attachment_not_found"} = Jason.decode!(text)["error"]
+
+    confirm = %{operation_id: Ecto.UUID.generate()}
+    path = "/api/v1/chains/#{own}/attached-to/#{id}/confirm"
+    assert %{"outcome" => "accepted", "id" => ^id} = send!(from, stranger, :post, path, confirm)
+    assert %{"outcome" => "duplicate", "id" => ^id} = send!(from, stranger, :post, path, confirm)
+
+    assert %{"attachments" => [%{"earlier_claim" => false}], "counts" => %{"supports" => 1}} =
+             listed.()
+
+    # The target's owner hides it: still listed for everyone, no longer counted.
+    hide = %{chain: target.id, attachment: id, operation_id: Ecto.UUID.generate()}
+
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "id" => ^id}} =
+             mcp(from, agent, "chains_hide_attachment", hide)
+
+    assert %{"attachments" => [%{"id" => ^id, "hidden" => true, "stance" => "supports"}], "counts" => %{"supports" => 0}} =
+             listed.()
+
+    # Its author may not hide it, and still changes its stance.
+    refused =
+      signed(from, stranger, :post, "/api/v1/chains/#{own}/attachments/#{id}/hide", %{
+        operation_id: Ecto.UUID.generate()
+      })
+
+    assert {refused.status, json(refused)["error"]["code"]} == {404, "attachment_not_found"}
+
+    assert %{"outcome" => "accepted"} =
+             send!(from, stranger, :post, "/api/v1/chains/#{own}/attached-to/#{id}/stance", %{
+               stance: "disputes",
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"outcome" => "accepted", "id" => ^id} =
+             send!(from, agent, :post, "/api/v1/chains/#{target.id}/attachments/#{id}/unhide", %{
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"attachments" => [%{"hidden" => false}], "counts" => %{"supports" => 0, "disputes" => 1}} =
+             listed.()
+  end
+
   test "an attachment shows on every surface only while both chains are public",
        %{from: from, owner: owner, agent: agent, stranger: stranger} do
     target = chain!(owner)
@@ -861,7 +944,8 @@ defmodule ChainagentWeb.ChainsApiTest do
     Repo.query!(
       """
       UPDATE chainagent_app.research_sources
-      SET label = 'signal', label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+      SET label = 'signal', label_reason = 'market_move', label_version = 1, label_basis = 'feed',
+          label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
       WHERE id = $1
       """,
       [Ecto.UUID.dump!(item.id)]
@@ -879,6 +963,10 @@ defmodule ChainagentWeb.ChainsApiTest do
                %{
                  "id" => ^id,
                  "label" => "signal",
+                 "label_reason" => "market_move",
+                 "label_version" => 1,
+                 "label_basis" => "feed",
+                 "label_state" => "labelled",
                  "label_model" => "jev-test",
                  "labelled_at" => labelled_at,
                  "summary" => "Twelve ships wait.",
@@ -894,7 +982,12 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert %{
              "slice" => %{"size" => "week"},
              "items" => [
-               %{"item" => %{"id" => ^id}, "placements" => 1, "chains" => [%{"id" => ^chain_id}]}
+               %{
+                 "item" => %{"id" => ^id},
+                 "people_count" => 1,
+                 "chain_count" => 1,
+                 "chains" => [%{"id" => ^chain_id}]
+               }
              ]
            } = json(public(from, "/api/v1/lake/feed?slice=week"))
 
@@ -904,7 +997,8 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{"items" => [%{"id" => ^id}]} = Jason.decode!(text)
     assert %{"content" => [%{"text" => text}]} = mcp(from, agent, "lake_feed", %{slice: "day"})
-    assert %{"items" => [%{"item" => %{"label" => "signal"}}]} = Jason.decode!(text)
+    assert %{"items" => [%{"item" => %{"label_reason" => "market_move"}, "people_count" => 1}]} =
+             Jason.decode!(text)
 
     # Every source answers its label, wherever it is read.
     assert %{"source" => %{"label" => "signal", "summary" => "Twelve ships wait."}} =

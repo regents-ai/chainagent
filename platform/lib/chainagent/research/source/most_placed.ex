@@ -1,8 +1,10 @@
 defmodule Chainagent.Research.Source.MostPlaced do
   @moduledoc """
   The Feed's order for a slice (`Chainagent.Research.Source` `:feed`): the items
-  the most public chains placed in it first, then the most recently placed, each
-  with those numbers and the ids of the chains that placed it loaded.
+  the most people placed on public chains in it first, each person counted once;
+  then the most recent placement; then the item's id, so the order never shifts
+  between pages. Each item has those numbers, the number of public chains that
+  placed it and their ids loaded.
   """
 
   use Ash.Resource.Preparation
@@ -15,9 +17,14 @@ defmodule Chainagent.Research.Source.MostPlaced do
     }
 
     query
-    |> Ash.Query.load(placements: slice, last_placed_at: slice, placing_chain_ids: slice)
+    |> Ash.Query.load(
+      people_count: slice,
+      chain_count: slice,
+      last_placed_at: slice,
+      placing_chain_ids: slice
+    )
     |> Ash.Query.sort(
-      placements: {slice, :desc},
+      people_count: {slice, :desc},
       last_placed_at: {slice, :desc},
       id: :desc
     )

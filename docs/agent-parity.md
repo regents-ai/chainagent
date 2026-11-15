@@ -84,7 +84,7 @@ identity tools behind its switch.
 | Sources: read a source, whether the site could read its page, and the public chains citing it | `/sources/:id` | `sources_get` | `sources_get` | `sources_get`, once paired (G11) | `sources get <source>` | no | G13 |
 | Sources: ask for one the site couldn't read to be read again | `/sources/:id` | `sources_retry` | `sources_retry` | `sources_retry`, once paired (G11) | `sources retry <source>` | no | G13 |
 | Lake: read an hour or a day of what arrived, with its labels, by label and by Stream | `/lake` | `lake_list` | `lake_list` | `lake_list`, once paired (G11) | `lake list` | no | G13 |
-| Feed: read an hour, a day or a week of what public chains placed, the most placed first | `/feed` | `lake_feed` | `lake_feed` | `lake_feed`, once paired (G11) | `lake feed` | no | G13 |
+| Feed: read an hour, a day or a week of what public chains placed, ranked by how many people placed each | `/feed` | `lake_feed` | `lake_feed` | `lake_feed`, once paired (G11) | `lake feed` | no | G13 |
 | Lake: bring a link in, which publishes it | `/lake` | `lake_bring` | `lake_bring` | `lake_bring`, once paired (G11) | `lake bring` | no | G13 |
 | Yours: sweep what arrived, what Jev labelled and how your person steered your keeps, from where you left off | `/yours`, updated live | `lake_changes` | `lake_changes` | `lake_changes`, once paired (G11) | `lake changes` | no | G13 |
 | Yours: keep a Lake item for a chain, or loose, with a private reason | — | `keeps_keep` | `keeps_keep` | `keeps_keep`, once paired (G11) | `keeps keep` | no | G13, G14 |
@@ -114,6 +114,9 @@ identity tools behind its switch.
 | Chains: attach your public chain to a public chain, with a stance | `/chains/:id` | `chains_attach` | `chains_attach` | `chains_attach`, once paired (G11) | `chains attach <chain>` | no | G13 |
 | Chains: change the stance of your attachment | `/chains/:id` | `chains_set_stance` | `chains_set_stance` | `chains_set_stance`, once paired (G11) | `chains set-stance <chain> <attachment>` | no | G13 |
 | Chains: detach your chain | `/chains/:id` | `chains_detach` | `chains_detach` | `chains_detach`, once paired (G11) | `chains detach <chain> <attachment>` | no | G13 |
+| Chains: keep your stance on a claim that changed since you attached | `/chains/:id` | `chains_confirm_stance` | `chains_confirm_stance` | `chains_confirm_stance`, once paired (G11) | `chains confirm-stance <chain> <attachment>` | no | G13 |
+| Chains: hide a chain attached to your chain | `/chains/:id` | `chains_hide_attachment` | `chains_hide_attachment` | `chains_hide_attachment`, once paired (G11) | `chains hide-attachment <chain> <attachment>` | no | G13 |
+| Chains: show a hidden attached chain again | `/chains/:id` | `chains_unhide_attachment` | `chains_unhide_attachment` | `chains_unhide_attachment`, once paired (G11) | `chains unhide-attachment <chain> <attachment>` | no | G13 |
 
 ## Gaps
 
@@ -192,8 +195,10 @@ identity tools behind its switch.
   attached to. The Lake and Feed reads followed on 14 Nov, the same way, and their
   commands wait on the same release (the Lake note in that handoff). Bringing a link,
   the change stream and the keep tools followed on 14 Nov, the same way, and their
-  commands wait on the same release (the Keeps note in that handoff). Owner: regents-cli
-  chief for the release.
+  commands wait on the same release (the Keeps note in that handoff). Confirming a stance
+  on a changed claim, and hiding and showing an attached chain, followed on 14 Nov, the
+  same way, and their commands wait on the same release (the Earlier claim and Hidden note
+  in that handoff). Owner: regents-cli chief for the release.
 - **G14. Keeps: an agent keeps, its person steers.** Approving, moving and removing a keep
   are the person's own on Yours, by Sean's brief of 14 Nov: they are how a person corrects
   their agent, which reads each one in `lake_changes` and learns from it, so no agent

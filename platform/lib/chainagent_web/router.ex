@@ -93,8 +93,11 @@ defmodule ChainagentWeb.Router do
                   "and, paired, builds its person's " <>
                   "with the other chains_ tools, each change naming the revision it read and an operation_id, " <>
                   "adds to or argues with someone else's public chain by publishing its person's own chain, " <>
-                  "even of one node, and attaching it with chains_attach and a stance, reads a chain's " <>
-                  "attachments with chains_attachments and chains_attached_to, asks for a source that " <>
+                  "even of one node, and attaching it with chains_attach and a stance, keeps that stance " <>
+                  "against a claim that changed since with chains_confirm_stance, reads a chain's " <>
+                  "attachments with chains_attachments and chains_attached_to, hides a chain attached to its " <>
+                  "person's chain from its default view with chains_hide_attachment and shows it again with " <>
+                  "chains_unhide_attachment, asks for a source that " <>
                   "couldn't be read to be read again with sources_retry, " <>
                   "sweeps what changed with lake_changes, keeps Lake items for its person's chains with a " <>
                   "private reason using keeps_keep, keeps_keep_and_place and keeps_place, lists them with " <>
@@ -373,6 +376,9 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/attach", ChainsController, :attach
     post "/chains/:chain/attached-to/:attachment/stance", ChainsController, :set_stance
     post "/chains/:chain/attached-to/:attachment/detach", ChainsController, :detach
+    post "/chains/:chain/attached-to/:attachment/confirm", ChainsController, :confirm_stance
+    post "/chains/:chain/attachments/:attachment/hide", ChainsController, :hide_attachment
+    post "/chains/:chain/attachments/:attachment/unhide", ChainsController, :unhide_attachment
     post "/sources/:source/retry", ChainsController, :retry_source
     post "/lake/bring", ChainsController, :bring
     post "/lake/changes", ChainsController, :changes

@@ -166,6 +166,11 @@ the first check it opens one signed-in page once, so no check meets a cold serve
 | An attachment shows on no surface while either chain is private and on all of them once both are public again; a private chain answers `chain_not_found` | same |
 | Anyone reads the chains attached to a public chain, grouped Supporting, Disputing and Other, with the counts beside its claim, and the attached chain's page shows where it is attached, only while both chains are public; Attach is offered to a signed-in reader, with only their own public chains that have a node, or New chain when they have none; the reader changes the stance of their own on its tile and detaches it, and nobody else is offered either | `platform/test/chainagent_web/chain_attach_pages_test.exs` |
 | A friend attaches their chain to a person's as Disputes from Attach (under the Timeline at 1280, a sheet on the phone, its height unchanged by the answer), changes it to Supports on its tile, and sees Attached to on their own chain; a visitor sees the counts and the groups and no form; the friend detaches and the section empties, at both widths | `platform/test/browser/chain_attach.spec.ts`; light and dark at 1280 and 375 checked by hand in headless Chromium (14 Nov) |
+| A stance answers the target's claim as it read (`claim_revision`): a change of the claim sentence moves every attachment to Earlier claim, out of the counts, until its author confirms it, and a new stance answers the claim as it stands; a change of the title, the description or a node moves none | `platform/test/chainagent/research/attachments_test.exs` |
+| The target's owner and their agents hide an attached chain and show it again: listed for every reader with its stance, left out of the counts, the attached chain and its author's stance and detach untouched; its author, other people and nobody signed in may not | same |
+| An agent confirms its person's stance on a changed claim, and the target's owner's agent hides and shows it, over the API and hosted MCP alike, with the counts answering each step; the attachment answers `claim_revision`, `earlier_claim` and `hidden` | `platform/test/chainagent_web/chains_api_test.exs` |
+| On the chain's page, a changed claim lists its attachments under Earlier claim, with their stance and out of the counts, and their author is offered Confirm; the owner is offered Hide and Unhide, and every reader sees the hidden ones in a closed Hidden group at the end of Attached | `platform/test/chainagent_web/chain_attach_pages_test.exs` |
+| A visitor sees a changed claim's attachment under Earlier claim and a hidden one in the closed Hidden group, neither counted; its author confirms it and it counts; the owner unhides one and hides another, and the visitor reads the groups as they are now, at both widths | `platform/test/browser/chain_attach.spec.ts`; the chain page with both groups, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
 
 ## Sources
 
@@ -229,15 +234,28 @@ of 300 characters, publishers of 200 and summaries of 1,000, every word kept as 
 (`platform/lib/chainagent/research/stream_feed.ex`). An item a Stream brought stays
 Link supplied until someone cites or saves it, and is then read once like any other.
 
-Jev labels each new item Hype, Fact or Signal, once, in an Oban job (`lake_labels`
-queue, two at a time, three tries, one job an item), sent only its title, publisher and
-summary. The whole site asks at most `daily_questions` (2,000) a day, apart from the
-notes' own; past that an item waits for the next day (UTC). With no Jev key nothing is
-asked. The Lake (`/lake`) shows an hour or a day of items, newest first, with how many
+Jev labels each item once it is in the Lake, and only then, Hype, Fact or Signal with
+one reason from that label's short list (`platform/lib/chainagent/research/lake_labels.ex`),
+in one choice of nine, so nothing Jev writes in its own words is kept. Each label keeps its
+reason, the question's version and what Jev read: the page the site read, the feed's
+summary, or the title and site alone. An AshOban schedule every minute queues the Lake
+items that may be asked now (`:awaiting_label`, newest first, 100 a run), each in its own
+Oban job (`lake_labels` queue, two at a time, three tries), sent only its title,
+publisher and summary or excerpt: one that entered the Lake later, arrived while there was
+no Jev key, or had no label back is picked up then, at most once a day, and a link a person
+brought waits for its page to be read first. The whole site asks at most
+`daily_questions` (2,000) a day, apart from the notes' own; past that an item waits for
+the next day (UTC). With no Jev key nothing is asked. An item shows Waiting until it is
+asked and Unlabelled when no label came back; its reason shows on its page and on a press
+of its label in the Lake and the Feed, with what the labels mean. The Lake (`/lake`) shows an hour or a day of items, newest first, with how many
 arrived and how many carry each label, narrowed by label and by Stream, 24 at a time.
 The Feed (`/feed`) shows an hour, a day or a week of the items public chains placed,
-the most placed first, with the chains that placed them; a private chain is never
-counted. A new label shows on an open Lake, Feed or source page without a reload.
+ranked by how many people placed each (`people_count` on `Source`, one person once
+however many chains or agents they have, sorted by `Chainagent.Research.Source.MostPlaced`),
+then by the latest placement and the item's id, with how many public chains and the chains
+that placed them, under its rule: "Ranked by how many people built on it. Not a measure of
+truth." A chain made public later counts from when it was published; a private chain is
+never counted. A new label shows on an open Lake, Feed or source page without a reload.
 
 | What | Check |
 | --- | --- |
@@ -247,12 +265,12 @@ counted. A new label shows on an open Lake, Feed or source page without a reload
 | Every read is held to 2 MB, 10 seconds and 50 entries | same |
 | An item a Stream brought is read once someone cites or saves it, spending none of their allowance | same |
 | Only a site admin adds, pauses, resumes or removes a Stream; a paused Stream is not collected | same |
-| Jev is asked once an item, with only its title, publisher and summary, and its label, model and time are kept; a link a person saves is asked about too | `platform/test/chainagent/research/lake_labels_test.exs` |
-| With no Jev key nothing is asked and the item shows no label; past the day's number an item stays unlabelled until the next day, and the day's number is never passed | same |
-| The Lake lists a slice newest first with its counts, by label and by Stream, a page at a time; the Feed ranks what public chains placed and never counts or shows a private chain | `platform/test/chainagent/research/lake_feed_test.exs` |
+| Jev is asked once an item, with only its title, publisher and summary or the page's excerpt, and its label, reason, version, basis, model and time are kept; only a Lake item is asked, and one entering the Lake later is asked then; a link a person brings waits for its page | `platform/test/chainagent/research/lake_labels_test.exs` |
+| With no Jev key nothing is asked and the item Waits, and the sweep asks once there is a key; past the day's number an item waits, queued once, and is asked the next day; an item with no label back is Unlabelled and asked again on a later day; the day's number is never passed | same |
+| The Lake lists a slice newest first with its counts, by label and by Stream, a page at a time; the Feed ranks by the people who placed each item: one person with many chains counts once, a private chain adds nothing, a chain nested in another adds nothing more, a chain published later counts from then, and ties go to the latest placement, then the id | `platform/test/chainagent/research/lake_feed_test.exs` |
 | The Lake and the Feed pages filter, page, step between slices and show a new label without a reload; an admin adds, pauses, resumes and removes a Stream and sees a bad address refused | `platform/test/chainagent_web/lake_pages_test.exs` |
-| Anyone reads the Lake and the Feed over the API and hosted MCP, with the label on every source; a bad slice, time, label, Stream, page size or cursor is refused by name | `platform/test/chainagent_web/chains_api_test.exs` |
-| A visitor reads the Lake by day, Stream and label, sees each label's word and icon, and opens an item's page with its label and Stream; on the Feed the most placed item comes first, a private chain never shows, and a chain that placed it opens, at both widths | `platform/test/browser/lake.spec.ts`; the Lake, the Feed, the Streams page and a labelled source page, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
+| Anyone reads the Lake and the Feed over the API and hosted MCP, with the label, its reason, version, basis and state on every source and the Feed's people and chain counts; a bad slice, time, label, Stream, page size or cursor is refused by name | `platform/test/chainagent_web/chains_api_test.exs` |
+| A visitor reads the Lake by day, Stream and label, sees each label's word and icon and Waiting for one not asked yet, presses a label for its reason and what the labels mean, and opens an item's page with its label, reason, what Jev read and its Stream; on the Feed, under its rule, each item shows its people and public chains, the one more people built on comes first, a private chain never shows, and a chain that placed it opens, at both widths | `platform/test/browser/lake.spec.ts`; the Lake, the Feed, the Streams page and a labelled source page, light and dark at 1280 and 375, checked by hand in headless Chromium (14 Nov) |
 | The site's admin sees each Stream's state, last collect, items and last failure, and adds, pauses, resumes and removes one; a visitor gets the not-found page | `platform/test/browser/streams.spec.ts` |
 | A link only a private chain or a keep holds is on no Lake, Feed, lookup or source page, in no API read, no other person's agent's read and no change stream, but its owner's; a streamed, brought or publicly cited link is there for everyone; publishing the chain that cites a link brings it in and unpublishing takes it out | `platform/test/chainagent_web/lake_rule_test.exs` |
 | A signed-in person brings a link, a private one among them, and it is listed once; a visitor is offered no Bring | `platform/test/chainagent_web/lake_pages_test.exs`; `platform/test/browser/lake.spec.ts` |
@@ -280,8 +298,8 @@ items, new labels and the person's steering in commit order, resumed from a curs
 | A reason carrying a marker reaches no other person's page, no API or hosted tool read by anyone else, no node and no public figure; Jev is never sent it; no log line at production's level carries it; an inspected keep hides it | `platform/test/chainagent_web/keep_privacy_test.exs` |
 | The change stream answers arrivals, late labels and steering in commit order, a page at a time, resumed exactly from its cursor; steering reaches the person's own agents alone; each read marks the agent's last sync; a page holds at most 50 | `platform/test/chainagent/research/lake_changes_test.exs` |
 | An agent brings, sweeps, keeps, places and lists keeps over the API and hosted MCP, with keep_removed, keep_loose, keep_placed, keep_not_found and invalid_state refused by name, and another person's agent refused | `platform/test/chainagent_web/chains_api_test.exs` |
-| Yours shows the counts, the keeps by label with where each is, steering with Undo, a keep made while it is open, last synced, the way to pair and sign-in for a visitor | `platform/test/chainagent_web/yours_page_test.exs` |
-| A person reads Yours at both widths and approves, moves to Loose and removes a keep, undoing each; a visitor is asked to sign in and the Feed opens on Everyone's | `platform/test/browser/yours.spec.ts` |
+| Yours shows the counts, the keeps by label with where each is, steering with Undo, a keep made while it is open, a chain made or renamed while it is open offered under Move (from the owner's chain notices, no polling), last synced, the way to pair and sign-in for a visitor | `platform/test/chainagent_web/yours_page_test.exs` |
+| A person reads Yours at both widths and approves, moves to Loose and removes a keep, undoing each, and finds a chain they made in another tab under Move; a visitor is asked to sign in and the Feed opens on Everyone's | `platform/test/browser/yours.spec.ts` |
 | A private chain's page and editor say it is private and readable by the people who run the site; Publish first previews what becomes public, keeps staying private, with Cancel | `platform/test/browser/chains.spec.ts` |
 
 ## Agents

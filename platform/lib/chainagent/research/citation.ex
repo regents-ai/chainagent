@@ -73,8 +73,20 @@ defmodule Chainagent.Research.Citation do
   end
 
   calculations do
-    # The chain the citing node is in, so a source counts the chains placing it.
+    # The chain the citing node is in, and the person whose chain it is, so a
+    # source counts the chains and the people placing it.
     calculate :chain_id, :uuid, expr(node.chain_id)
+    calculate :owner_id, :integer, expr(node.chain.owner_id)
+
+    # When the placement counts on the Feed: when it was made, or when its chain
+    # was published if that came later; nil while the chain is private.
+    calculate :counted_at,
+              :utc_datetime_usec,
+              expr(
+                if inserted_at > node.chain.published_at,
+                  do: inserted_at,
+                  else: node.chain.published_at
+              )
   end
 
   actions do

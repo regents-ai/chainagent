@@ -13,8 +13,9 @@ defmodule Chainagent.Research.AgentChange do
   nothing was placed, nil when loose) and the node it was placed as, if it was.
   Keeping and placing in one call is one change, spent once.
 
-  Only the chain's owner, through the agent, changes the chain and attaches it
-  to another chain.
+  Only the chain's owner, through the agent, changes the chain, attaches it to
+  another chain, and confirms or detaches its attachment; and only the owner of
+  the chain another is attached to hides that attachment or shows it again.
 
   The agent's `operation_id` is spent once (`Chainagent.Agents.Operation`, for
   the capability `chains_<change>`), in the same transaction as the change and
@@ -271,6 +272,21 @@ defmodule Chainagent.Research.AgentChange do
          do: Research.detach_chain(attachment, %{}, actor: actor, return_destroyed?: true)
   end
 
+  defp change(:confirm_stance, chain, args, actor) do
+    with {:ok, attachment} <- attachment(args, chain, actor),
+         do: Research.confirm_attachment(attachment, %{}, actor: actor)
+  end
+
+  defp change(:hide_attachment, chain, args, actor) do
+    with {:ok, attachment} <- attachment(args, chain, actor, :target_chain_id),
+         do: Research.hide_attachment(attachment, %{}, actor: actor)
+  end
+
+  defp change(:unhide_attachment, chain, args, actor) do
+    with {:ok, attachment} <- attachment(args, chain, actor, :target_chain_id),
+         do: Research.unhide_attachment(attachment, %{}, actor: actor)
+  end
+
   defp change(:keep, chain, args, actor), do: keep(chain, args, actor)
 
   # A keep already placed answers as it is; any other is placed now.
@@ -303,12 +319,14 @@ defmodule Chainagent.Research.AgentChange do
   defp add_node(chain, kind, params, actor),
     do: Research.add_node(chain.id, Map.put(params, :kind, kind), actor: actor)
 
-  # The attachment of `chain` to another the agent may read.
-  defp attachment(args, chain, actor) do
-    case found(Research.get_attachment(args.attachment, actor: actor), "attachment_not_found") do
-      {:ok, %{attached_chain_id: id} = attachment} when id == chain.id -> {:ok, attachment}
-      {:ok, _elsewhere} -> refuse("attachment_not_found")
-      error -> error
+  # The attachment the agent may read of `chain` to another, or, by `side`, of
+  # another to `chain`.
+  defp attachment(args, chain, actor, side \\ :attached_chain_id) do
+    with {:ok, attachment} <-
+           found(Research.get_attachment(args.attachment, actor: actor), "attachment_not_found") do
+      if Map.fetch!(attachment, side) == chain.id,
+        do: {:ok, attachment},
+        else: refuse("attachment_not_found")
     end
   end
 

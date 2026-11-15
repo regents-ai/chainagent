@@ -17,6 +17,19 @@ defmodule Chainagent.Research.Attachment do
   is removed when a chain goes private. Attaching changes nothing on either
   chain: no node, link or revision.
 
+  It records the target's claim revision it answers (`claim_revision`, the
+  target's `claim_revision`): the one current when it was attached, or when its
+  author last chose a stance or confirmed it (`:set_stance`, `:confirm`). Once
+  the target's claim sentence changes, it answers an earlier claim
+  (`earlier_claim`) until its author confirms it or chooses a stance again.
+
+  The target chain's owner, in person or through an agent they paired, may hide
+  it from their chain's default view (`:hide`, `hidden`) and show it again
+  (`:unhide`). A hidden one is still listed, by everyone alike, with its stance;
+  the attached chain and its author's rights are untouched. Only an attachment
+  answering the claim as it stands and not hidden counts beside the claim
+  (`counted`, `Chainagent.Research.Chain` `supporting_count`).
+
   It records who attached it (`attached_by`, and `via_agent` when an agent did
   it for them) and when. Each person is held to `attachment` a day, and
   `attachment_chain` a day on one target (`Chainagent.Limits`). Each change is
@@ -40,6 +53,7 @@ defmodule Chainagent.Research.Attachment do
   @own_chain_input "Your person's chain, as chains_mine gives it."
   @attachment_input "The attachment's id, as chains_attach or chains_attached_to gives it."
   @stance_input "supports when your person's chain argues for the other chain's claim, disputes when it argues against it, none when it does neither."
+  @target_chain_input "Your person's chain the other chain is attached to, as chains_mine gives it."
   @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
   @limit_input "Attachments a page, 1 to 50; 50 when left out."
   @after_input "The previous page's pagination.next_cursor, for more."
@@ -77,6 +91,9 @@ defmodule Chainagent.Research.Attachment do
       public?: true,
       constraints: [one_of: @stances]
 
+    attribute :claim_revision, :integer, allow_nil?: false, public?: true
+    attribute :hidden, :boolean, allow_nil?: false, default: false, public?: true
+
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
   end
@@ -104,6 +121,17 @@ defmodule Chainagent.Research.Attachment do
 
   identities do
     identity :pair, [:attached_chain_id, :target_chain_id]
+  end
+
+  calculations do
+    # It answers a claim the target has since changed.
+    calculate :earlier_claim,
+              :boolean,
+              expr(claim_revision < target_chain.claim_revision),
+              public?: true
+
+    # It counts beside the target's claim.
+    calculate :counted, :boolean, expr(not hidden and not earlier_claim)
   end
 
   actions do
@@ -172,10 +200,36 @@ defmodule Chainagent.Research.Attachment do
       change Rules
     end
 
+    # A stance chosen now answers the target's claim as it stands now.
     update :set_stance do
       primary? true
       accept [:stance]
       require_atomic? false
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change atomic_update(:claim_revision, expr(target_chain.claim_revision))
+    end
+
+    # The stance kept, against the target's claim as it stands now.
+    update :confirm do
+      accept []
+      require_atomic? false
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change atomic_update(:claim_revision, expr(target_chain.claim_revision))
+    end
+
+    # Written as the statement's own value, so a copy read before another change
+    # still hides or shows it.
+    update :hide do
+      accept []
+      require_atomic? false
+      change atomic_update(:hidden, expr(true))
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+    end
+
+    update :unhide do
+      accept []
+      require_atomic? false
+      change atomic_update(:hidden, expr(false))
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
     end
 
@@ -255,6 +309,35 @@ defmodule Chainagent.Research.Attachment do
       argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
       run {AgentChange, change: :detach}
     end
+
+    action :agent_confirm_stance, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @own_chain_input
+      argument :attachment, :uuid, allow_nil?: false, description: @attachment_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :confirm_stance}
+    end
+
+    action :agent_hide_attachment, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @target_chain_input
+
+      argument :attachment, :uuid,
+        allow_nil?: false,
+        description: "The attachment's id, as chains_attachments gives it."
+
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :hide_attachment}
+    end
+
+    action :agent_unhide_attachment, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @target_chain_input
+
+      argument :attachment, :uuid,
+        allow_nil?: false,
+        description: "The attachment's id, as chains_attachments gives it."
+
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :unhide_attachment}
+    end
   end
 
   policies do
@@ -266,7 +349,15 @@ defmodule Chainagent.Research.Attachment do
     end
 
     # Each reads and writes under the rules below, as the agent.
-    policy action([:my_attachments, :agent_attach, :agent_set_stance, :agent_detach]) do
+    policy action([
+             :my_attachments,
+             :agent_attach,
+             :agent_set_stance,
+             :agent_detach,
+             :agent_confirm_stance,
+             :agent_hide_attachment,
+             :agent_unhide_attachment
+           ]) do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
@@ -283,8 +374,16 @@ defmodule Chainagent.Research.Attachment do
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
 
-    policy action_type([:create, :update, :destroy]) do
+    # The attached chain's owner attaches it, changes or confirms its stance and
+    # detaches it.
+    policy action([:attach, :set_stance, :confirm, :detach]) do
       authorize_if expr(attached_chain.owner_id == ^actor(:human_account_id))
+    end
+
+    # The target chain's owner hides it from their chain's default view, or
+    # shows it again.
+    policy action([:hide, :unhide]) do
+      authorize_if expr(target_chain.owner_id == ^actor(:human_account_id))
     end
   end
 

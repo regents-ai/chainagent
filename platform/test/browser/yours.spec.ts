@@ -11,7 +11,8 @@ import {signedIn, watch} from "./support/person"
 // and the keeps under their labels, each with its private reason, who kept it and
 // where it is. They approve the rumour, move a keep to Loose and remove the rumour,
 // putting each back with Undo; the removed tide tables stay listed
-// to be taken back. A visitor is asked to sign in, and the Feed opens on Everyone's.
+// to be taken back. A chain they make in another tab is offered under Move at once,
+// without a reload. A visitor is asked to sign in, and the Feed opens on Everyone's.
 
 const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
@@ -32,8 +33,9 @@ test.describe("signed in", () => {
       await expect(page.locator(`#yours-count-${name}`)).toHaveText(/^\d+$/)
     await expect(page.locator("#yours-agents li")).toHaveCount(4)
 
-    // Each label is a group of its own, and the ones not labelled yet one more.
-    await expect(page.locator(".yours-group__title")).toContainText(["Hype", "Fact", "Signal", "Unlabelled"])
+    // Each label is a group of its own, and the ones with no label one more, each Waiting for Jev.
+    await expect(page.locator(".yours-group__title")).toContainText(["Hype", "Fact", "Signal", "No label"])
+    await expect(page.locator('#yours-group-none [data-label-state="waiting"]').first()).toHaveText("Waiting")
 
     // This width's keeps, each found once by the chain it is for.
     const mine = async (group: string) => {
@@ -85,6 +87,18 @@ test.describe("signed in", () => {
     await expect(rumour).toHaveAttribute("data-state", "kept")
     await expect(rumour.locator(".yours-item__place")).toHaveText(`Waiting for ${plan}`)
     await expect(page.locator("#yours-notice")).toHaveCount(0)
+
+    // A chain the person makes in another tab is offered under Move without a reload.
+    const fund = `Harbour fund ${info.project.name}`
+    const other = await page.context().newPage()
+    await other.goto("/app/chains")
+    await opened(other)
+    await other.locator("#chain-new-title-field").fill(fund)
+    await other.locator("#chain-new-claim").fill(`The harbour fund paid the crews, ${info.project.name}.`)
+    await press(other.locator("#chain-new-form button[type=submit]"))
+    await expect(other).toHaveURL(/\/app\/chains\/[0-9a-f-]{36}\/edit$/)
+    await other.close()
+    await expect(strike.locator("select option", {hasText: fund})).toHaveCount(1)
     await problems.expect()
   })
 })

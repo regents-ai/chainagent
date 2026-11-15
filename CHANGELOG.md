@@ -11389,3 +11389,58 @@ Tests only; no code changed.
   `lake_rule_test.exs` and `yours_page_test.exs`, new tests in `chains_api_test.exs` and
   `lake_pages_test.exs`, `platform/test/browser/yours.spec.ts`, and new steps in
   `lake.spec.ts` and `chains.spec.ts`.
+
+## 2026-11-14 — The Feed ranks by people, Jev gives a reason, Earlier claim and Hidden
+
+- The Feed ranks by people: `people_count` on `Chainagent.Research.Source` counts the
+  distinct owners of the public chains that placed an item in the slice, from the
+  placement's own time or the chain's publication, whichever is later (`counted_at` on
+  `Chainagent.Research.Citation`), so one person counts once, a private chain adds
+  nothing, a chain nested in another adds nothing more and a chain published later counts
+  from then. `chain_count` counts the public chains. `Source.MostPlaced` sorts by
+  `people_count`, then `last_placed_at`, then id. The Feed page says the rule under its
+  title, and the agent read answers `people_count` and `chain_count` in place of
+  `placements`.
+- Jev's reason: `Chainagent.Research.LakeLabels` asks one choice of nine, each a label
+  and its reason (Hype: promotion, repetition, opinion; Fact: event, measurement,
+  official record; Signal: early sign, market move, stated plan), so no words of Jev's
+  own are kept. Each label keeps `label_reason`, `label_version` and `label_basis` (the
+  page the site read, the feed's summary, or the title and site alone). An item shows
+  Waiting until it is asked and Unlabelled when no label came back. The reason shows on
+  the source's page, and on a press of the label in the Lake, the Feed and Yours, with
+  what the labels mean.
+- Only Lake items go to Jev: the `:label` AshOban trigger now has a scheduler every
+  minute over `:awaiting_label` (in the Lake, no label, not asked today, a key present;
+  a link a person brought waits for its page), newest first, 100 a run, under the daily
+  number. `QueueLabel` is gone.
+- Earlier claim: a chain's `claim_revision` moves only when its claim sentence changes.
+  An attachment keeps the `claim_revision` it answers (`:attach`, `:set_stance` and the
+  new `:confirm` set it); one answering an earlier claim is listed under Earlier claim and
+  left out of the counts until its author confirms it.
+- Hidden: the target's owner and their agents hide an attachment (`:hide`, `:unhide`). A
+  hidden one is listed for every reader in a closed Hidden group with its stance and left
+  out of the counts; the attached chain and its author's rights are untouched.
+- Yours: Move picks up a chain made or renamed while the page is open, from the owner's
+  chain notices (`research:chains:<owner>`), with no polling. The group of items with no
+  label is No label, each showing Waiting or Unlabelled.
+- Migration `20261115004723_jev_reasons_claim_revisions_hidden_attachments` (from `mix
+  ash.codegen jev_reasons_claim_revisions_hidden_attachments`) adds `label_reason`,
+  `label_version` and `label_basis` to `research_sources`, with the label check asking
+  for them; clears the labels given before (they have no reason), so those items are
+  asked again; adds `claim_revision` to `research_chains` (set to each chain's revision)
+  and `claim_revision` (set to the target's) and `hidden` (false) to
+  `research_attachments`. Down removes the five columns and restores the earlier check;
+  cleared labels stay cleared.
+- Agents: `chains_confirm_stance`, `chains_hide_attachment` and
+  `chains_unhide_attachment` (`POST /api/v1/chains/{chain}/attached-to/{attachment}/confirm`,
+  `/attachments/{attachment}/hide`, `/attachments/{attachment}/unhide`) as browser tools,
+  hosted MCP tools and CLI commands (`chains confirm-stance`, `chains hide-attachment`,
+  `chains unhide-attachment`, waiting on the regents-cli release). Each attachment answers
+  `claim_revision`, `earlier_claim` and `hidden`, each chain `claim_revision`, each source
+  `label_reason`, `label_version`, `label_basis` and `label_state`. OpenAPI 21.0.0, since
+  `placements` is gone; 93 browser tools, up from 90.
+- Tests: `platform/test/chainagent/research/lake_labels_test.exs` rewritten; new tests in
+  `lake_feed_test.exs`, `attachments_test.exs`, `chains_api_test.exs`,
+  `chain_attach_pages_test.exs`, `lake_pages_test.exs` and `yours_page_test.exs`; new
+  steps in `platform/test/browser/chain_attach.spec.ts`, `lake.spec.ts` and
+  `yours.spec.ts`.

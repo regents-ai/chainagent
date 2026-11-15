@@ -22,14 +22,18 @@ defmodule Chainagent.Research.AgentRead do
     of each label (`counts`: `arrived`, `hype`, `fact`, `signal`) for the slice
     and Stream; each item is a source with when it arrived, its Stream and how
     many public chains cite it;
-  - `:feed`: `%{slice, items: [%{item, placements, last_placed_at, chains}],
-    pagination}`, the items placed on public chains in an hour, a day or a week,
-    the most placed first, each with how many public chains placed it then and at
-    most three of them as tiles; a private chain is never counted or shown;
+  - `:feed`: `%{slice, items: [%{item, people_count, chain_count,
+    last_placed_at, chains}], pagination}`, the items placed on public chains in
+    an hour, a day or a week, the ones the most people placed first (each person
+    once, however many chains or agents they have), then the most recent
+    placement, each with how many public chains placed it then and at most three
+    of them as tiles; a chain counts from when it was published, and a private
+    chain is never counted or shown;
   - `:chain_attachments`: `%{counts, attachments: [attachment], pagination}`,
     the chains attached to a public chain, newest first, optionally of one
     `stance`, with how many there are of each stance (`counts`, `supports`,
-    `disputes` and `none`), read as a signed-out reader reads them;
+    `disputes` and `none`), leaving out those answering an earlier claim and
+    those its owner hid, read as a signed-out reader reads them;
   - `:chain_attached_to`: `%{attachments: [attachment], pagination}`, the
     chains a public chain is attached to, newest first, read the same way;
   - `:my_attachments`: the same for the attachments of the agent's person;
@@ -53,8 +57,10 @@ defmodule Chainagent.Research.AgentRead do
   `link_supplied`, `retrieved` or `unavailable`), when (`read_at`), why not
   (`unavailable_reason`), the page's `excerpt`, the feed's `summary` and
   `published_at` for an item a Stream brought, and Jev's `label` (`hype`, `fact`
-  or `signal`, with `label_model` and `labelled_at`; none until Jev answers)
-  (`Chainagent.Research.Source`).
+  or `signal`) with its one `label_reason`, the question's `label_version`, what
+  it was read from (`label_basis`: `page`, `feed` or `supplied`), `label_model`
+  and `labelled_at`; `label_state` is `labelled`, `waiting` until Jev is asked,
+  or `unlabelled` when no label came back (`Chainagent.Research.Source`).
 
   A source is read only while it is in the Lake, or is the reader's own: one a
   chain of their person's cites, or one their person kept
@@ -65,8 +71,11 @@ defmodule Chainagent.Research.AgentRead do
   `chain_not_found`, whoever owns it. A node referring to a chain the reader may
   not read keeps the referenced chain's id and shows `referenced_chain: nil`.
   A tile's `supporting_count` and `disputing_count` count the chains attached to
-  it supporting or disputing its claim. An attachment is seen only while both its
-  chains are public (`Chainagent.Research.Attachment`).
+  it supporting or disputing its claim as it stands (`claim_revision`), and not
+  hidden. An attachment carries the `claim_revision` it answers, whether that is
+  an earlier claim (`earlier_claim`) and whether the target's owner hid it
+  (`hidden`); it is seen only while both its chains are public
+  (`Chainagent.Research.Attachment`).
   """
 
   use Ash.Resource.Actions.Implementation
@@ -76,7 +85,7 @@ defmodule Chainagent.Research.AgentRead do
   alias Chainagent.Research.{AgentRefused, Chain, Lake, Slice, Source, SourceUrl}
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
-  @attachment [attached_chain: @tile, target_chain: @tile]
+  @attachment [:earlier_claim, attached_chain: @tile, target_chain: @tile]
   @counts [:supporting_count, :disputing_count, :other_count]
 
   # The reads of a person's own: an agent reads them only for its person.
@@ -330,6 +339,7 @@ defmodule Chainagent.Research.AgentRead do
       mode: chain.mode,
       visibility: chain.visibility,
       revision: chain.revision,
+      claim_revision: chain.claim_revision,
       published_at: chain.published_at,
       updated_at: chain.updated_at,
       first_on: chain.first_on,
@@ -345,6 +355,9 @@ defmodule Chainagent.Research.AgentRead do
     %{
       id: attachment.id,
       stance: attachment.stance,
+      claim_revision: attachment.claim_revision,
+      earlier_claim: attachment.earlier_claim,
+      hidden: attachment.hidden,
       chain: tile(attachment.attached_chain),
       target: tile(attachment.target_chain),
       via_agent_id: attachment.via_agent_id,
@@ -418,8 +431,12 @@ defmodule Chainagent.Research.AgentRead do
       summary: source.summary,
       published_at: source.published_at,
       label: source.label,
+      label_reason: source.label_reason,
+      label_version: source.label_version,
+      label_basis: source.label_basis,
       label_model: source.label_model,
-      labelled_at: source.labelled_at
+      labelled_at: source.labelled_at,
+      label_state: Source.label_state(source)
     }
   end
 
@@ -438,7 +455,8 @@ defmodule Chainagent.Research.AgentRead do
   defp placed(source, chains) do
     %{
       item: item(source),
-      placements: source.placements,
+      people_count: source.people_count,
+      chain_count: source.chain_count,
       last_placed_at: source.last_placed_at,
       chains: Enum.map(chains, &tile/1)
     }

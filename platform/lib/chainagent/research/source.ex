@@ -42,16 +42,21 @@ defmodule Chainagent.Research.Source do
   `source_host`, the reads of any one site a minute, past which the job waits.
   The job's arguments name the source alone, and nothing is logged.
 
-  Jev labels each new item once, in a job queued with it, while the server has a
-  Jev key (`:label`, `Chainagent.Research.LakeLabels`): `label` is `:hype`,
-  `:fact` or `:signal`, with `label_model` and `labelled_at`; with no key, or past
-  the day's questions until the next day, an item has none. `label_asked_at` is
-  when its question was taken, the day's count.
+  Jev labels an item once it is in the Lake, while the server has a Jev key
+  (`:label`, `Chainagent.Research.LakeLabels`), from a job its scheduler queues
+  (`:awaiting_label`): `label` is `:hype`, `:fact` or `:signal`, with one
+  `label_reason` from that label's short list, the question's `label_version`,
+  what it was read from (`label_basis`: `:page`, `:feed` or `:supplied`),
+  `label_model` and `labelled_at`. With no key, or past the day's questions until
+  the next day, an item waits; one asked with no label back is asked again on a
+  later day. `label_asked_at` is when its question was last taken, the day's
+  count, and `label_state/1` says which of these it is.
 
   `:lake` reads the items that arrived in a slice of time, newest first,
   optionally of one label or Stream; `:feed` the items placed on public chains in
-  a slice, the most placed first (`placements`). `public_chain_count` counts the
-  public chains citing an item; a private chain is never counted.
+  a slice, the ones the most people placed first (`people_count`), with the
+  public chains that did (`chain_count`). `public_chain_count` counts the public
+  chains citing an item; a private chain is never counted.
 
   A signed-in person, or an agent they paired, adds or brings one, and the system
   saves a Stream's. Each item brought into the Lake and each new label is
@@ -100,12 +105,15 @@ defmodule Chainagent.Research.Source do
         """
       )
 
-      # A label comes with its model and its time, and only for an item asked.
+      # A label comes with its reason, the question's version, what it was made
+      # from, its model and its time, and only for an item asked.
       check_constraint(:label, "research_sources_label",
         check: """
-        (label IS NULL AND label_model IS NULL AND labelled_at IS NULL)
-        OR (label IS NOT NULL AND label_model IS NOT NULL AND labelled_at IS NOT NULL
-            AND label_asked_at IS NOT NULL)
+        (label IS NULL AND label_reason IS NULL AND label_version IS NULL
+            AND label_basis IS NULL AND label_model IS NULL AND labelled_at IS NULL)
+        OR (label IS NOT NULL AND label_reason IS NOT NULL AND label_version IS NOT NULL
+            AND label_basis IS NOT NULL AND label_model IS NOT NULL
+            AND labelled_at IS NOT NULL AND label_asked_at IS NOT NULL)
         """
       )
     end
@@ -140,6 +148,26 @@ defmodule Chainagent.Research.Source do
     attribute :published_at, :utc_datetime_usec, public?: true
 
     attribute :label, :atom, public?: true, constraints: [one_of: [:hype, :fact, :signal]]
+
+    # Each label's reasons (`Chainagent.Research.LakeLabels`).
+    attribute :label_reason, :atom,
+      public?: true,
+      constraints: [
+        one_of: [
+          :promotion,
+          :repetition,
+          :opinion,
+          :event,
+          :measurement,
+          :official_record,
+          :early_sign,
+          :market_move,
+          :stated_plan
+        ]
+      ]
+
+    attribute :label_version, :integer, public?: true, constraints: [min: 1]
+    attribute :label_basis, :atom, public?: true, constraints: [one_of: [:page, :feed, :supplied]]
     attribute :label_model, :string, public?: true, constraints: [max_length: 200]
     attribute :labelled_at, :utc_datetime_usec, public?: true
     attribute :label_asked_at, :utc_datetime_usec
@@ -181,10 +209,32 @@ defmodule Chainagent.Research.Source do
               ),
               public?: true
 
-    # The public chains that placed the item in the slice from `since` to `until`
-    # (`Chainagent.Research.Citation` `inserted_at`), each counted once, and when
-    # the last of them did; a private chain is never counted.
-    calculate :placements,
+    # The Feed's numbers for the slice from `since` to `until`: the people who
+    # placed the item on a public chain in it, each counted once however many
+    # chains or agents they have; the public chains that did; when the last of
+    # those placements counted; and those chains' ids. A placement counts when it
+    # was made, or when its chain was published if that came later
+    # (`Chainagent.Research.Citation` `counted_at`); a private chain never counts.
+    calculate :people_count,
+              :integer,
+              expr(
+                count(citations,
+                  field: :owner_id,
+                  uniq?: true,
+                  query: [
+                    filter:
+                      expr(
+                        node.chain.visibility == :public and counted_at >= ^arg(:since) and
+                          counted_at < ^arg(:until)
+                      )
+                  ]
+                )
+              ) do
+      argument :since, :utc_datetime_usec, allow_nil?: false
+      argument :until, :utc_datetime_usec, allow_nil?: false
+    end
+
+    calculate :chain_count,
               :integer,
               expr(
                 count(citations,
@@ -193,8 +243,8 @@ defmodule Chainagent.Research.Source do
                   query: [
                     filter:
                       expr(
-                        inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
-                          node.chain.visibility == :public
+                        node.chain.visibility == :public and counted_at >= ^arg(:since) and
+                          counted_at < ^arg(:until)
                       )
                   ]
                 )
@@ -207,12 +257,12 @@ defmodule Chainagent.Research.Source do
               :utc_datetime_usec,
               expr(
                 max(citations,
-                  field: :inserted_at,
+                  field: :counted_at,
                   query: [
                     filter:
                       expr(
-                        inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
-                          node.chain.visibility == :public
+                        node.chain.visibility == :public and counted_at >= ^arg(:since) and
+                          counted_at < ^arg(:until)
                       )
                   ]
                 )
@@ -230,8 +280,8 @@ defmodule Chainagent.Research.Source do
                   query: [
                     filter:
                       expr(
-                        inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
-                          node.chain.visibility == :public
+                        node.chain.visibility == :public and counted_at >= ^arg(:since) and
+                          counted_at < ^arg(:until)
                       )
                   ]
                 )
@@ -266,8 +316,8 @@ defmodule Chainagent.Research.Source do
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
-    # The items placed on public chains from `since` to `until`, the most placed
-    # first, then the most recently placed.
+    # The items placed on public chains from `since` to `until`, the ones the
+    # most people placed first (`people_count`), then the most recently placed.
     read :feed do
       argument :since, :utc_datetime_usec, allow_nil?: false
       argument :until, :utc_datetime_usec, allow_nil?: false
@@ -275,8 +325,8 @@ defmodule Chainagent.Research.Source do
       filter expr(
                exists(
                  citations,
-                 inserted_at >= ^arg(:since) and inserted_at < ^arg(:until) and
-                   node.chain.visibility == :public
+                 node.chain.visibility == :public and counted_at >= ^arg(:since) and
+                   counted_at < ^arg(:until)
                )
              )
 
@@ -302,7 +352,6 @@ defmodule Chainagent.Research.Source do
       change Chainagent.Research.Source.NormalizeUrl
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change Chainagent.Research.Source.ReadOnce
-      change Chainagent.Research.Source.QueueLabel
     end
 
     # A Stream's entry, saved as the system (`Chainagent.Research.Stream.Collect`).
@@ -334,7 +383,6 @@ defmodule Chainagent.Research.Source do
       end
 
       change set_attribute(:brought_at, &DateTime.utc_now/0)
-      change Chainagent.Research.Source.QueueLabel
       change {Chainagent.Research.LakeChange.Note, kind: :arrived}
     end
 
@@ -353,6 +401,23 @@ defmodule Chainagent.Research.Source do
       require_atomic? false
       change Chainagent.Research.Source.AskJev
       change {Chainagent.Research.LakeChange.Note, kind: :labelled}
+    end
+
+    # The items in the Lake Jev may be asked about now: not labelled, and not
+    # asked yet today; none while the server has no Jev key. A link a person or
+    # agent cited or brought waits for the read that was queued with it, so Jev
+    # reads its page (or what was supplied, if the page couldn't be read); one a
+    # Stream brought is asked with its feed's words, as its page is read only once
+    # someone cites it. The label's scheduler reads it, newest first.
+    read :awaiting_label do
+      filter expr(
+               in_lake and is_nil(label) and
+                 (fetch_state != :link_supplied or not is_nil(summary) or
+                    not is_nil(stream_id))
+             )
+
+      prepare Chainagent.Research.Source.AskableToday
+      pagination keyset?: true, required?: false
     end
 
     # The day's question taken for the item, in a short transaction of its own.
@@ -529,22 +594,28 @@ defmodule Chainagent.Research.Source do
         worker_module_name Chainagent.Research.Source.Workers.Retrieve
       end
 
-      # Each new item queues its own job, so there is no sweep, and an item is
-      # asked once: a job that has run is never queued again. Past the day's
+      # Every minute, the items in the Lake Jev may be asked about now
+      # (`:awaiting_label`) are queued, newest first, a job an item at a time: one
+      # that enters the Lake later, arrived while the server had no Jev key, or
+      # had no label back, is queued then, at most once a day. Past the day's
       # questions the job waits until the next day.
       trigger :label do
         action :label
-        where expr(is_nil(label))
+        read_action :awaiting_label
+        worker_read_action :read
+        where expr(is_nil(label) and in_lake)
+        sort inserted_at: :desc
+        record_limit 100
         # A model call, so it waits in the Lake's own model queue, never with notes.
         queue :lake_labels
         max_attempts 3
-        trigger_once? true
         # A job that gives up logs one safe line (RegentHttp.UnexpectedFailure), not raw text.
         log_errors? false
         log_final_error? false
         lock_for_update? false
-        scheduler_cron false
+        scheduler_cron "* * * * *"
         worker_module_name Chainagent.Research.Source.Workers.Label
+        scheduler_module_name Chainagent.Research.Source.Schedulers.Label
       end
     end
   end
@@ -602,7 +673,7 @@ defmodule Chainagent.Research.Source do
     publish :retry, ["source", :id], transform: &state/1
     publish :label, ["source", :id], transform: &state/1
 
-    publish :label, ["lake"], transform: &%{id: &1.data.id, label: &1.data.label}
+    publish :label, ["lake"], transform: &lake_label/1
   end
 
   @doc "The topic each change of the source `id`'s state is told on."
@@ -610,6 +681,20 @@ defmodule Chainagent.Research.Source do
 
   @doc "The topic every item's new label is told on."
   def lake_topic, do: "research:lake"
+
+  @doc """
+  Jev's state for the item: `:labelled`, `:waiting` until it is asked, or
+  `:unlabelled` when it was asked and no label came back (it is asked again on a
+  later day). Never a fourth label.
+  """
+  @spec label_state(t()) :: :labelled | :waiting | :unlabelled
+  def label_state(%__MODULE__{label: label}) when not is_nil(label), do: :labelled
+  def label_state(%__MODULE__{label_asked_at: nil}), do: :waiting
+  def label_state(%__MODULE__{}), do: :unlabelled
+
+  @doc false
+  def lake_label(%{data: source}),
+    do: Map.take(source, [:id, :label, :label_reason, :label_asked_at])
 
   @doc false
   def state(%{data: source}),

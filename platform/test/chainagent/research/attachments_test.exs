@@ -1,8 +1,13 @@
 defmodule Chainagent.Research.AttachmentsTest do
   # Invariant: an attachment is seen, by everyone and in every read and count,
   # exactly while both its chains are public; only the attached chain's owner
-  # and their agents attach, change or detach it; attaching changes nothing on
-  # either chain.
+  # and their agents attach, change, confirm or detach it; attaching changes
+  # nothing on either chain.
+  # Once the target's claim sentence changes, its attachments answer an earlier
+  # claim and leave the counts until each author confirms or chooses a stance;
+  # no other edit does that. The target's owner and their agents hide and show an
+  # attached chain: still listed for every reader with its stance, left out of
+  # the counts, and nothing else changes for it or its author.
   use ExUnit.Case, async: false
   use ExUnitProperties
 
@@ -61,6 +66,18 @@ defmodule Chainagent.Research.AttachmentsTest do
       from: Enum.map(from, &{&1.target_chain_id, &1.stance}),
       counts: counts && {counts.supporting_count, counts.disputing_count, counts.other_count}
     }
+  end
+
+  defp edit!(chain, actor, attrs) do
+    chain = Research.get_chain!(chain.id, actor: actor)
+    Research.edit_chain!(chain, Map.put(attrs, :expected_revision, chain.revision), actor: actor)
+  end
+
+  # The chains attached to `chain` that answer an earlier claim, read signed out.
+  defp earlier(chain) do
+    for %{earlier_claim: true} = attachment <-
+          Research.list_chain_attachments!(chain.id, page: [limit: 50], load: [:earlier_claim]).results,
+        do: attachment.attached_chain_id
   end
 
   defp refusal({:error, %Ash.Error.Invalid{errors: errors}}),
@@ -197,6 +214,103 @@ defmodule Chainagent.Research.AttachmentsTest do
 
       {:ok, again} = attach(mine, target, attacher)
       assert :ok = Research.detach_chain(again, %{}, actor: actors[:attacher_agent])
+      assert seen(target).on == []
+    end
+  end
+
+  describe "an earlier claim" do
+    test "a changed claim sentence takes its attachments out of the counts until each author confirms",
+         %{attacher: attacher, attacher_account: account, owner: owner, target: target, mine: mine} do
+      {other, _account} = person()
+      theirs = public_chain!(other, "Fuel costs rose.")
+      {:ok, attachment} = attach(mine, target, attacher, :supports)
+      {:ok, _theirs} = attach(theirs, target, other, :disputes)
+      assert seen(target).counts == {1, 1, 0}
+
+      # Another edit, or a new node, is no change of claim.
+      edit!(target, owner, %{title: "Grain, this season", description: "Read at the market."})
+      evidence!(target.id, owner)
+      assert seen(target).counts == {1, 1, 0}
+      assert earlier(target) == []
+
+      edit!(target, owner, %{claim: "Grain prices rose sharply."})
+      assert seen(target).counts == {0, 0, 0}
+      assert Enum.sort(earlier(target)) == Enum.sort([mine.id, theirs.id])
+      assert length(seen(target).on) == 2
+
+      # Only its author confirms it; the target's owner and anyone else may not.
+      for actor <- [owner, nil] do
+        assert {:error, %Ash.Error.Forbidden{}} = Research.confirm_attachment(attachment, %{}, actor: actor)
+      end
+
+      assert {:ok, _confirmed} = Research.confirm_attachment(attachment, %{}, actor: paired_agent(account))
+      assert seen(target).counts == {1, 0, 0}
+      assert earlier(target) == [theirs.id]
+
+      # Choosing a stance again answers the claim as it stands too.
+      [theirs_attachment] = Research.list_attached_to!(theirs.id, page: [limit: 50]).results
+      {:ok, _} = Research.set_attachment_stance(theirs_attachment, %{stance: :none}, actor: other)
+      assert seen(target).counts == {1, 0, 1}
+      assert earlier(target) == []
+
+      # One attached after the change answers the claim as it is.
+      {third, _account} = person()
+      later = public_chain!(third, "Bread costs rose.")
+      {:ok, _later} = attach(later, target, third, :supports)
+      assert seen(target).counts == {2, 0, 1}
+    end
+  end
+
+  describe "hidden" do
+    test "the target's owner hides an attached chain: listed for everyone, not counted, nothing else changed",
+         %{
+           attacher: attacher,
+           attacher_account: attacher_account,
+           owner: owner,
+           owner_account: owner_account,
+           target: target,
+           mine: mine
+         } do
+      {:ok, attachment} = attach(mine, target, attacher, :supports)
+      {stranger, stranger_account} = person()
+      before = Research.get_chain!(mine.id).revision
+
+      actors = [
+        target_owner: owner,
+        target_owner_agent: paired_agent(owner_account),
+        attacher: attacher,
+        attacher_agent: paired_agent(attacher_account),
+        stranger: stranger,
+        stranger_agent: paired_agent(stranger_account),
+        signed_out: nil
+      ]
+
+      allowed = [:target_owner, :target_owner_agent]
+
+      for {who, actor} <- actors do
+        hidden = Research.hide_attachment(attachment, %{}, actor: actor)
+        assert match?({:ok, _}, hidden) == who in allowed, "#{who} hiding"
+        shown = Research.unhide_attachment(attachment, %{}, actor: actor)
+        assert match?({:ok, _}, shown) == who in allowed, "#{who} showing"
+      end
+
+      {:ok, _hidden} = Research.hide_attachment(attachment, %{}, actor: owner)
+
+      # Every reader still sees it, with its stance, marked hidden; it is not counted.
+      assert seen(target) == %{on: [{mine.id, :supports}], from: [], counts: {0, 0, 0}}
+      assert [%{hidden: true}] = Research.list_chain_attachments!(target.id, page: [limit: 50]).results
+      assert [%{hidden: true}] = Research.list_attached_to!(mine.id, page: [limit: 50]).results
+
+      # Its author keeps every right, and their chain is untouched.
+      assert {:ok, attachment} = Research.set_attachment_stance(attachment, %{stance: :disputes}, actor: attacher)
+      assert Research.get_chain!(mine.id).revision == before
+      assert seen(target).counts == {0, 0, 0}
+
+      {:ok, _shown} = Research.unhide_attachment(attachment, %{}, actor: owner)
+      assert seen(target).counts == {0, 1, 0}
+
+      {:ok, hidden} = Research.hide_attachment(attachment, %{}, actor: owner)
+      assert :ok = Research.detach_chain(hidden, %{}, actor: attacher)
       assert seen(target).on == []
     end
   end

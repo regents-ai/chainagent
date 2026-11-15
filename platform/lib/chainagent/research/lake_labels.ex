@@ -1,18 +1,30 @@
 defmodule Chainagent.Research.LakeLabels do
   @moduledoc """
-  The labels Jev gives each new Lake item (`Chainagent.Research.Source`), the
-  settings it is asked with, and the site's daily number of questions.
+  The labels Jev gives each Lake item (`Chainagent.Research.Source`), each with
+  one reason from its own short list, the question it is asked, the settings it
+  is asked with, and the site's daily number of questions.
+
+  The question is one choice: each choice names a label and its reason together,
+  so the reason always belongs to the label, and nothing Jev writes in its own
+  words is kept. The wording is versioned (`version/0`), and each label keeps the
+  version it was asked with.
+
+  | Label | Reasons |
+  | --- | --- |
+  | Hype | `promotion`, `repetition`, `opinion` |
+  | Fact | `event`, `measurement`, `official_record` |
+  | Signal | `early_sign`, `market_move`, `stated_plan` |
 
   Jev is asked only while the server has an OpenRouter key, as for notes
-  (`Chainagent.Notes.Labels.asking?/0`); with none, a new item asks nothing and
-  shows no label. The model and the site's daily number are set in
-  `config/config.exs` under `:lake_labels`, apart from the notes' own.
+  (`Chainagent.Notes.Labels.asking?/0`); with none, an item waits and shows no
+  label. The model and the site's daily number are set in `config/config.exs`
+  under `:lake_labels`, apart from the notes' own.
 
-  Each item is one question, counted on the day it was first asked
-  (`label_asked_at`, UTC). The question is taken under a lock of the whole
-  site's (`lock/0`), in the short transaction of `Source` `:take_question` that
-  counts the day's questions (`asked_since/1`) and marks the item asked, so two
-  jobs never both take the last one (`Chainagent.Research.Source.TakeQuestion`).
+  Each question is counted on the day it was taken (`label_asked_at`, UTC). The
+  question is taken under a lock of the whole site's (`lock/0`), in the short
+  transaction of `Source` `:take_question` that counts the day's questions
+  (`asked_since/1`) and marks the item asked, so two jobs never both take the
+  last one (`Chainagent.Research.Source.TakeQuestion`).
   """
 
   require Ash.Query
@@ -20,13 +32,37 @@ defmodule Chainagent.Research.LakeLabels do
   alias Chainagent.Actors.System
   alias Chainagent.Research.Source
 
+  @version 1
+  @instructions """
+  Is this item mainly Hype (promotion, repetition, attention-seeking, little new \
+  substance), Fact (a report or measurement of something that happened) or Signal \
+  (an observable development that may point to a change ahead)? Pick the one choice \
+  naming its label and the main reason for it.\
+  """
   @choices %{
-    "hype" => "Noise, repetition or promotion.",
-    "fact" => "Something that happened or was measured.",
-    "signal" => "A sign that something is about to change."
+    "hype_promotion" => "Hype, mainly promotion of a product, a person or a cause.",
+    "hype_repetition" => "Hype, mainly repeating news already reported, with little new.",
+    "hype_opinion" => "Hype, mainly opinion or reaction without new facts.",
+    "fact_event" => "Fact: it reports an event, something that happened.",
+    "fact_measurement" => "Fact: it reports a measurement, a figure or a result.",
+    "fact_official_record" =>
+      "Fact: it is or reports an official record, such as a filing, a ruling or a statement.",
+    "signal_early_sign" => "Signal: an early, observable sign that something may change.",
+    "signal_market_move" => "Signal: a move in a market or in prices that may point to a change.",
+    "signal_stated_plan" =>
+      "Signal: someone states a plan or an intention that may change what comes next."
   }
-  @labels %{"hype" => :hype, "fact" => :fact, "signal" => :signal}
-  @instructions "Is this item Hype, Fact or Signal?"
+  @answers %{
+    "hype_promotion" => {:hype, :promotion},
+    "hype_repetition" => {:hype, :repetition},
+    "hype_opinion" => {:hype, :opinion},
+    "fact_event" => {:fact, :event},
+    "fact_measurement" => {:fact, :measurement},
+    "fact_official_record" => {:fact, :official_record},
+    "signal_early_sign" => {:signal, :early_sign},
+    "signal_market_move" => {:signal, :market_move},
+    "signal_stated_plan" => {:signal, :stated_plan}
+  }
   @lock_key :erlang.phash2({__MODULE__, :daily_questions})
 
   @doc "Whether the server can ask Jev."
@@ -37,9 +73,13 @@ defmodule Chainagent.Research.LakeLabels do
   @spec questions() :: %{String.t() => RegentJev.question()}
   def questions, do: %{"label" => %{instructions: @instructions, choices: @choices}}
 
-  @doc "The label Jev's answer names."
-  @spec label(String.t()) :: :hype | :fact | :signal
-  def label(choice), do: Map.fetch!(@labels, choice)
+  @doc "The label and the reason Jev's answer names."
+  @spec answer(String.t()) :: {:hype | :fact | :signal, atom()}
+  def answer(choice), do: Map.fetch!(@answers, choice)
+
+  @doc "The version of the question's wording, kept with each label."
+  @spec version() :: pos_integer()
+  def version, do: @version
 
   @doc "The model Jev is asked with."
   @spec model() :: String.t()

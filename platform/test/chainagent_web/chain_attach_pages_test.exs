@@ -8,7 +8,11 @@ defmodule ChainagentWeb.ChainAttachPagesTest do
   #   own public chains that have a node and are not attached to it already, or the
   #   way to start one; it attaches what was chosen and changes nothing on the chain;
   # - the reader changes the stance of their own attachment on its tile and
-  #   detaches it; nobody else is offered either.
+  #   detaches it; nobody else is offered either;
+  # - once the chain's claim changes, its attachments show under Earlier claim, not
+  #   counted, until each author presses Confirm; the chain's owner hides an
+  #   attached chain into Hidden, shown to every reader with its stance and not
+  #   counted, and shows it again; nobody else is offered Confirm or Hide.
   # test/browser/chain_attach.spec.ts walks the pages themselves.
   use ExUnit.Case, async: false
 
@@ -132,6 +136,58 @@ defmodule ChainagentWeb.ChainAttachPagesTest do
     assert has_element?(view, "#chain-attached-empty")
     assert Research.list_chain_attachments!(target.id, page: [limit: 50]).results == []
     assert revision(target.id) == at
+  end
+
+  test "a changed claim sends attachments to Earlier claim until confirmed; the owner hides and shows one",
+       %{owner: owner, owner_account: owner_account, attacher: attacher, attacher_account: attacher_account, target: target} do
+    mine = public_chain!(attacher, "The locks were repaired.")
+    {:ok, attachment} = attach(mine, target, attacher, :supports)
+    tile = "#attached-#{attachment.id}"
+
+    chain = Research.get_chain!(target.id, actor: owner)
+
+    {:ok, _edited} =
+      Research.edit_chain(chain, %{claim: "The canal reopened in May.", expected_revision: chain.revision},
+        actor: owner
+      )
+
+    {:ok, view, _html} = live(visitor(), "/chains/#{target.id}")
+    assert has_element?(view, "#chain-attached-earlier #{tile}")
+    assert has_element?(view, "#chain-attached-earlier #{tile} .rg-status", "Supports")
+    refute has_element?(view, "#chain-supporting")
+    refute has_element?(view, "#{tile}-confirm")
+
+    {:ok, owners, _html} = live(signed_in(owner_account), "/chains/#{target.id}")
+    refute has_element?(owners, "#{tile}-confirm")
+
+    {:ok, authors, _html} = live(signed_in(attacher_account), "/chains/#{target.id}")
+    refute has_element?(authors, "#{tile}-hide")
+    authors |> element("#{tile}-confirm") |> render_click()
+    assert has_element?(authors, "#chain-attached-supporting #{tile}")
+    refute has_element?(authors, "#chain-attached-earlier")
+    refute has_element?(authors, "#{tile}-confirm")
+    assert has_element?(authors, "#chain-supporting", ~r/Supporting\s*1/)
+
+    # The owner hides it: every reader finds it under Hidden, with its stance, not counted.
+    {:ok, owners, _html} = live(signed_in(owner_account), "/chains/#{target.id}")
+    owners |> element("#{tile}-hide") |> render_click()
+    assert has_element?(owners, "#chain-attached-hidden #{tile}")
+    refute has_element?(owners, "#chain-supporting")
+
+    {:ok, view, _html} = live(visitor(), "/chains/#{target.id}")
+    assert has_element?(view, "#chain-attached-hidden summary", "Hidden")
+    assert has_element?(view, "#chain-attached-hidden #{tile} .rg-status", "Supports")
+    refute has_element?(view, "#chain-supporting")
+
+    # Its author still changes and detaches it.
+    {:ok, authors, _html} = live(signed_in(attacher_account), "/chains/#{target.id}")
+    assert has_element?(authors, "#chain-attached-hidden #{tile}-stance")
+    assert has_element?(authors, "#chain-attached-hidden #{tile}-detach")
+
+    owners |> element("#{tile}-unhide") |> render_click()
+    assert has_element?(owners, "#chain-attached-supporting #{tile}")
+    refute has_element?(owners, "#chain-attached-hidden")
+    assert has_element?(owners, "#chain-supporting", ~r/Supporting\s*1/)
   end
 
   test "a reader with no public chain that has a node is shown the way to start one",

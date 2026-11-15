@@ -6,7 +6,8 @@ defmodule ChainagentWeb.YoursPageTest do
   # - Approve, Move and Remove steer a keep with one press each, and Undo puts it
   #   back, on its chain again when it was placed; approving a removed keep takes it
   #   back, so its agent may keep it for that chain again;
-  # - a keep an agent makes while the page is open shows without a reload;
+  # - a keep an agent makes while the page is open shows without a reload, and a
+  #   chain the person makes or renames while it is open is offered under Move;
   # - when each paired agent last synced, how to pair one when there is none, and
   #   a visitor is asked to sign in.
   # test/browser/yours.spec.ts walks the page itself.
@@ -22,6 +23,7 @@ defmodule ChainagentWeb.YoursPageTest do
   alias Chainagent.{Repo, Research}
 
   @endpoint ChainagentWeb.Endpoint
+  @reasons %{hype: "promotion", fact: "event", signal: "early_sign"}
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Repo, shared: true)
@@ -140,6 +142,33 @@ defmodule ChainagentWeb.YoursPageTest do
     assert counts(view).loose == "2"
   end
 
+  test "a chain made or renamed while the page is open is offered under Move without a reload", ctx do
+    view = yours(ctx.account)
+    loose = ctx.keeps.loose
+    refute view |> element("#keep-#{loose}-move") |> render() =~ "Grain prices"
+
+    made = chain!(ctx.person, %{title: "Grain prices"})
+    render(view)
+    assert has_element?(view, ~s(#keep-#{loose}-move option[value="#{made.id}"]))
+    assert view |> element("#keep-#{loose}-move") |> render() =~ "Grain prices"
+
+    made = Research.get_chain!(made.id, actor: ctx.person)
+
+    {:ok, _renamed} =
+      Research.edit_chain(made, %{title: "Wheat prices", expected_revision: made.revision},
+        actor: ctx.person
+      )
+
+    render(view)
+    assert view |> element("#keep-#{loose}-move") |> render() =~ "Wheat prices"
+
+    # Someone else's new chain is never offered.
+    {someone, _account} = person()
+    theirs = chain!(someone, %{title: "Not yours"})
+    render(view)
+    refute has_element?(view, ~s(#keep-#{loose}-move option[value="#{theirs.id}"]))
+  end
+
   test "when each agent last synced, how to pair one, and sign-in for a visitor", ctx do
     {:ok, [paired]} =
       RegentAgents.list_my_agents(actor: %RegentAgents.Person{privy_user_id: ctx.account.privy_user_id})
@@ -204,10 +233,11 @@ defmodule ChainagentWeb.YoursPageTest do
       Repo.query!(
         """
         UPDATE chainagent_app.research_sources
-        SET label = $2, label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
+        SET label = $2, label_reason = $3, label_version = 1, label_basis = 'supplied',
+            label_model = 'jev-test', labelled_at = now(), label_asked_at = now()
         WHERE id = $1
         """,
-        [Ecto.UUID.dump!(item.id), Atom.to_string(label)]
+        [Ecto.UUID.dump!(item.id), Atom.to_string(label), Map.fetch!(@reasons, label)]
       )
     end
 

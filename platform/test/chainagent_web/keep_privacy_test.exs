@@ -5,7 +5,8 @@ defmodule ChainagentWeb.KeepPrivacyTest do
   #   API or hosted tools by anyone else or their agent;
   # - is never copied into the node a keep places, and a keep changes no public
   #   figure;
-  # - is never sent to Jev, and never written to a log line at production's level;
+  # - is never sent to Jev, nor is a link only a private chain cites, and is never
+  #   written to a log line at production's level;
   # - is redacted wherever a keep is inspected.
   # Its owner reads it on Yours and through their own agent.
   # The sign-in service is stubbed as in chains_api_test.exs; Jev is `Jev` below,
@@ -21,12 +22,13 @@ defmodule ChainagentWeb.KeepPrivacyTest do
   alias Chainagent.Accounts.SessionAuthority
   alias Chainagent.Actors.System
   alias Chainagent.{Repo, Research}
+  alias Chainagent.Research.Source
 
   @endpoint ChainagentWeb.Endpoint
   @marker "QZX7731MARK"
 
   defmodule Jev do
-    # Answers every question "signal", telling the test what it was sent.
+    # Answers every question "signal_early_sign", telling the test what it was sent.
     @moduledoc false
     @behaviour Plug
 
@@ -40,7 +42,7 @@ defmodule ChainagentWeb.KeepPrivacyTest do
 
       answer = %{
         "model" => "jev-test",
-        "answers" => %{"label" => %{"choice" => "signal"}},
+        "answers" => %{"label" => %{"choice" => "signal_early_sign"}},
         "usage" => %{"input_tokens" => 1, "output_tokens" => 1, "cost" => 0.0001}
       }
 
@@ -181,19 +183,19 @@ defmodule ChainagentWeb.KeepPrivacyTest do
     assert inspect(mcp(ctx.from, ctx.agent, "keeps_mine", %{})) =~ @marker
   end
 
-  test "a reason is never sent to Jev", ctx do
+  test "a reason is never sent to Jev, nor a link only a private chain cites", ctx do
     keep_both!(ctx)
 
-    # A link only the person's private chain cites is asked about too.
+    # A link only the person's private chain cites, kept too, stays out of the Lake.
     own = source(%{title: "My own find"})
     evidence!(ctx.chain.id, ctx.person, %{sources: [own]})
-    asked = Research.get_source_by_url!(own.url, actor: ctx.person)
-    Research.agent_keep!(keep_input(asked, nil), actor: ctx.agent)
+    kept = Research.get_source_by_url!(own.url, actor: ctx.person)
+    Research.agent_keep!(keep_input(kept, nil), actor: ctx.agent)
 
-    assert %{success: 3} = Oban.drain_queue(queue: :lake_labels)
+    AshOban.Test.schedule_and_run_triggers({Source, :label})
     sent = asked_of_jev()
-    assert length(sent) == 3
-    for body <- sent, do: refute(body =~ @marker)
+    assert length(sent) == 2
+    for body <- sent, do: refute(body =~ @marker or body =~ "My own find")
   end
 
   test "a reason is never written to a log line at production's level", ctx do

@@ -150,6 +150,7 @@ config :regent_agents,
       "Ask for a source that couldn't be read to be read again, also with the sources_retry tool.",
       "Sweep what changed in the Lake and on your person's keeps, keep Lake items for your person's chains with a private reason, place them, and list them, also with the lake_changes, keeps_keep, keeps_keep_and_place, keeps_place and keeps_mine tools.",
       "Bring a link into the Lake, where anyone can read it, also with the lake_bring tool.",
+      "Keep your person's stance on a chain whose claim changed since they attached to it, and hide a chain attached to your person's chain from its page or show it again, also with the chains_confirm_stance, chains_hide_attachment and chains_unhide_attachment tools.",
       "Read your person's latest activity.",
       "Read your person's Points.",
       "Pin your person's notes, each pin paid with 1 USDC from your own wallet."

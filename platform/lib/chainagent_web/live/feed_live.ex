@@ -1,11 +1,15 @@
 defmodule ChainagentWeb.FeedLive do
   @moduledoc """
   The Feed: for a slice of time, an hour, a day or a week in UTC, the items
-  people placed on public chains then (`Chainagent.Research.Source` `:feed`), the
-  ones the most public chains placed first. Each shows Jev's label, where it came
-  from (the Stream that brought it, or a person or agent saving it), how many
-  public chains placed it in the slice and up to three of them. A private chain
-  is never counted or shown.
+  people placed on public chains then (`Chainagent.Research.Source` `:feed`),
+  ranked by how many people placed each, one person counted once however many
+  chains or agents they have, then by the most recent placement. A line under the
+  slice says so, and that the rank is not a measure of truth. Each shows Jev's
+  label (its reason opens from it), where it came from (the Stream that brought
+  it, or a person or agent saving it), how many people and how many public chains
+  placed it in the slice, and up to three of those chains. A chain made public
+  later counts from when it was published; a private chain is never counted or
+  shown.
 
   Anyone reads it, as nobody in particular. A page is read at a time, and "More"
   adds the next under the ones on screen. An item Jev labels while the page is
@@ -35,14 +39,15 @@ defmodule ChainagentWeb.FeedLive do
   def mount(socket),
     do: {:ok, assign(socket, slice: Slice.at(:day, DateTime.utc_now()), items: %Read{})}
 
-  # An item Jev labelled takes its label in place if it is on screen.
+  # An item Jev was asked about takes its label, or its state, in place if it
+  # is on screen.
   @impl true
-  def update(%{labelled: %{id: id, label: label}}, socket) do
+  def update(%{labelled: %{id: id} = labelled}, socket) do
     {shown, more} = socket.assigns.items.value || {[], nil}
 
     shown =
       Enum.map(shown, fn
-        %{item: %{id: ^id} = item} = placed -> %{placed | item: %{item | label: label}}
+        %{item: %{id: ^id} = item} = placed -> %{placed | item: Map.merge(item, labelled)}
         placed -> placed
       end)
 
@@ -94,7 +99,7 @@ defmodule ChainagentWeb.FeedLive do
     <article id="feed-page" class="account-page feed-page">
       <.page_head title="Feed">
         <:tip>
-          The links people placed on public chains, the most placed first.
+          The links people placed on public chains, ranked by how many people placed each.
         </:tip>
         <:actions>
           <ChainParts.link_button id="feed-lake" navigate={~p"/lake"}>Lake</ChainParts.link_button>
@@ -114,6 +119,10 @@ defmodule ChainagentWeb.FeedLive do
 
       <LakeLive.slice_nav id="feed-slice" slice={@slice} myself={@myself} />
 
+      <p id="feed-rule" class="feed-rule">
+        Ranked by how many people built on it. Not a measure of truth.
+      </p>
+
       <Primitives.notice :if={@items.state in [:error, :stale]} tone="error">
         The Feed couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
@@ -132,7 +141,11 @@ defmodule ChainagentWeb.FeedLive do
             <.link navigate={~p"/sources/#{placed.item.id}"} class="lake-item__title">
               {placed.item.title}
             </.link>
-            <ChainParts.lake_label id={"feed-#{placed.item.id}-label"} source={placed.item} />
+            <ChainParts.lake_label
+              id={"feed-#{placed.item.id}-label"}
+              source={placed.item}
+              states
+            />
           </div>
           <p :if={placed.item.summary} class="lake-item__summary">{placed.item.summary}</p>
           <p class="lake-item__meta">
@@ -140,8 +153,11 @@ defmodule ChainagentWeb.FeedLive do
             <span id={"feed-#{placed.item.id}-origin"} class="lake-item__origin">
               <Icons.icon name={ChainParts.origin_icon(placed.item)} />{ChainParts.origin(placed.item)}
             </span>
-            <span id={"feed-#{placed.item.id}-placements"} class="feed-item__placements">
-              Placed on <ChainParts.count value={placed.placements} one="chain" many="chains" />
+            <span id={"feed-#{placed.item.id}-people"} class="feed-item__placements">
+              <ChainParts.count value={placed.people_count} one="person" many="people" />
+            </span>
+            <span id={"feed-#{placed.item.id}-chains"}>
+              <ChainParts.count value={placed.chain_count} one="public chain" many="public chains" />
             </span>
           </p>
           <span class="chain-cited">
@@ -197,5 +213,10 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   defp placed(item, chains),
-    do: %{item: item, placements: item.placements, chains: Map.fetch!(chains, item.id)}
+    do: %{
+      item: item,
+      people_count: item.people_count,
+      chain_count: item.chain_count,
+      chains: Map.fetch!(chains, item.id)
+    }
 end

@@ -1,6 +1,6 @@
 import type {Locator, Page} from "@playwright/test"
 import {expect, onThisMachine, test} from "./support/test"
-import {watch} from "./support/person"
+import {signedIn, watch} from "./support/person"
 
 // The walk's friend attaches their public chain for this width to the person's
 // (sign_in.exs) as disputing its claim, from the Attach form under its Timeline,
@@ -106,4 +106,92 @@ test("A friend attaches their chain to a person's, changes its stance and detach
   } finally {
     await friend.close()
   }
+})
+
+// The person's weir chain for this width (sign_in.exs) has two of the friend's
+// attached: the breach disputes its claim as it first read, before the person changed
+// it, and the repairs support it, hidden by the person. A visitor finds the breach
+// under Earlier claim and the repairs in the closed Hidden group, neither counted. The
+// friend confirms the breach, which then counts as disputing; the person unhides the
+// repairs and hides the breach, and the visitor reads the groups as they are now.
+test.describe("signed in", () => {
+  test.use(signedIn)
+
+  test("An earlier claim waits for its author, and the owner hides an attached chain", async ({page, browser, baseURL, extraHTTPHeaders, hasTouch}, info) => {
+    const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
+    const width = info.project.name
+    const claim = `The weir held through both floods, ${width}.`
+    const breach = `The weir gave way in April, ${width}.`
+    const repairs = `The weir was mended in time, ${width}.`
+    const context = {baseURL, extraHTTPHeaders, viewport: page.viewportSize(), hasTouch, isMobile: hasTouch}
+    const tile = (on: Page, group: string, text: string) => on.locator(`#chain-attached-${group} .chain-tile`, {hasText: text})
+
+    const problems = watch(page)
+    await page.goto("/explore")
+    const chain = (await page.locator("#explore-chains a.chain-tile__claim", {hasText: claim}).getAttribute("href"))!
+    const open = async (to: Page) => {
+      await to.goto(chain)
+      await expect(to.locator("[data-phx-main].phx-connected")).toBeAttached()
+      await expect(to.locator("#chain-page h1")).toHaveText(claim)
+    }
+
+    const visitor = await browser.newContext({...context, storageState: {cookies: [], origins: []}})
+    const friend = await browser.newContext({...context, storageState: "test/browser/.auth/friend.json"})
+    try {
+      // Signed out: the breach under Earlier claim with its stance, the repairs in
+      // the closed Hidden group, and neither counted beside the claim.
+      const visitorOutside = await onThisMachine(visitor, baseURL!)
+      const reader = await visitor.newPage()
+      const readerProblems = watch(reader)
+      await open(reader)
+      await expect(reader.locator("#chain-attached-earlier h3")).toHaveText("Earlier claim")
+      await expect(tile(reader, "earlier", breach).locator(".rg-status")).toHaveText("Disputes")
+      await expect(reader.locator("#chain-supporting, #chain-disputing")).toHaveCount(0)
+      const hidden = reader.locator("#chain-attached-hidden")
+      await expect(hidden.locator("summary")).toHaveText("Hidden")
+      await expect(tile(reader, "hidden", repairs)).toBeHidden()
+      await press(hidden.locator("summary"))
+      await expect(tile(reader, "hidden", repairs).locator(".rg-status")).toHaveText("Supports")
+      await expect(reader.locator("#chain-attach, #chain-attached form, #chain-attached button")).toHaveCount(0)
+      await readerProblems.expect()
+
+      // The friend confirms the breach for the claim as it reads now; it counts.
+      const friendOutside = await onThisMachine(friend, baseURL!)
+      const theirs = await friend.newPage()
+      const theirProblems = watch(theirs)
+      await open(theirs)
+      await expect(theirs.locator('#chain-attached [id$="-hide"], #chain-attached [id$="-unhide"]')).toHaveCount(0)
+      await press(tile(theirs, "earlier", breach).getByRole("button", {name: "Confirm"}))
+      await expect(tile(theirs, "disputing", breach)).toBeVisible()
+      await expect(theirs.locator("#chain-attached-earlier")).toHaveCount(0)
+      await expect(theirs.locator("#chain-disputing")).toHaveText(/Disputing\s*1/)
+      await expect(tile(theirs, "disputing", breach).getByRole("button", {name: "Confirm"})).toHaveCount(0)
+      await theirProblems.expect()
+      expect(friendOutside, "the friend's requests that left the machine").toEqual([])
+
+      // The person shows the repairs again and hides the breach instead.
+      await open(page)
+      await press(page.locator("#chain-attached-hidden summary"))
+      await press(tile(page, "hidden", repairs).getByRole("button", {name: "Unhide"}))
+      await expect(tile(page, "supporting", repairs)).toBeVisible()
+      await expect(page.locator("#chain-supporting")).toHaveText(/Supporting\s*1/)
+      await press(tile(page, "disputing", breach).getByRole("button", {name: "Hide"}))
+      await expect(page.locator("#chain-attached-hidden summary")).toHaveText("Hidden")
+      await expect(page.locator("#chain-disputing")).toHaveCount(0)
+      await expect(page.locator("#chain-attached-disputing")).toHaveCount(0)
+
+      // The visitor's next read: the repairs counted, the breach hidden with its stance.
+      await open(reader)
+      await expect(reader.locator("#chain-supporting")).toHaveText(/Supporting\s*1/)
+      await expect(reader.locator("#chain-disputing")).toHaveCount(0)
+      await press(reader.locator("#chain-attached-hidden summary"))
+      await expect(tile(reader, "hidden", breach).locator(".rg-status")).toHaveText("Disputes")
+      await readerProblems.expect()
+      expect(visitorOutside, "the visitor's requests that left the machine").toEqual([])
+    } finally {
+      await visitor.close()
+      await friend.close()
+    }
+    await problems.expect()
+  })
 })

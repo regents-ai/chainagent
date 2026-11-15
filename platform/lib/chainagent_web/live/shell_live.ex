@@ -380,6 +380,15 @@ defmodule ChainagentWeb.ShellLive do
     {:noreply, socket}
   end
 
+  # The person made a chain or changed one, here or by their agent: Yours offers
+  # it under Move.
+  def handle_info(%{topic: "research:chains:" <> _}, socket) do
+    if socket.assigns.route_spec.route_id == :feed_yours,
+      do: send_update(YoursLive, id: "yours", chains_changed: true)
+
+    {:noreply, socket}
+  end
+
   # A source on screen was read, or asked to be read again: the page showing it
   # reads it again as its own reader. One still in the mailbox from a page just
   # left is dropped.
@@ -646,6 +655,7 @@ defmodule ChainagentWeb.ShellLive do
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Dms.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, RegentAgents.topic(account.privy_user_id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Keep.topic(account.id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, Chain.owner_topic(account.id))
   end
 
   defp subscribe_to_own_topics(_access_context), do: :ok

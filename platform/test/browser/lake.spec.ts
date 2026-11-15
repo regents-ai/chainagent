@@ -4,14 +4,17 @@ import {signedIn, watch} from "./support/person"
 
 // The Lake and the Feed (LakeLive, FeedLive), read by a visitor. sign_in.exs seeds
 // the Harbour Wire Stream and four items it brought: the strike (Fact), the ships
-// (Signal), the rumour (Hype) and the tide tables, not labelled yet; the friend's
+// (Signal, an early sign of change), the rumour (Hype) and the tide tables, waiting
+// for Jev; the friend's
 // public "Harbour strike" places the strike and the ships, their public "Harbour
 // queue" the ships again, and the person's private "Harbour diary" the ships too.
 // The server seeds them as it starts, so they arrived today (UTC).
 //
-// A visitor reads today's Lake, narrows it to the wire and then to Signal, and opens
-// an item's page, which shows its label and Stream. On the Feed, the ships are placed
-// on two chains, never the private one, ahead of the strike, and its chains open.
+// A visitor reads today's Lake, presses a label for its reason and what the labels
+// mean, narrows it to the wire and then to Signal, and opens an item's page, which
+// shows its label, its reason, what Jev read and its Stream. On the Feed, under the
+// rule it ranks by, the ships are placed by one person on two public chains, never
+// the private one, ahead of the strike, and its chains open.
 //
 // The walk's person brings a link of their own into the Lake, told first that it
 // publishes it, and finds it there and on its own page; a visitor is offered no Bring.
@@ -46,9 +49,20 @@ test("A visitor reads the Lake by day, Stream and label, and opens an item", asy
   await expect(ships.locator('[id$="-chains"]')).toHaveText("2 chains")
   await expect(item(items, "Dock workers strike at the north harbour").locator(".lake-label")).toHaveAttribute("data-label", "fact")
   await expect(item(items, "Harbour to close for a month, posts claim").locator(".lake-label")).toHaveAttribute("data-label", "hype")
-  await expect(item(items, "Tide tables for the week").locator(".lake-label")).toHaveCount(0)
+  const tide = item(items, "Tide tables for the week")
+  await expect(tide.locator(".lake-label")).toHaveCount(0)
+  await expect(tide.locator('[data-label-state="waiting"]')).toHaveText("Waiting")
   const shapes = await page.locator("#lake-items .lake-label svg").evaluateAll(icons => icons.map(icon => icon.innerHTML))
   expect(new Set(shapes).size).toBe(3)
+
+  // Pressing a label tells its reason and what the labels mean.
+  await press(ships.locator(".lake-label-tip button"))
+  const about = ships.locator(".rg-tip-body")
+  await expect(about).toBeVisible()
+  await expect(about).toContainText("Early sign of change.")
+  await expect(about).toContainText("Fact means it reads as a report of fact, not that it has been checked.")
+  await page.keyboard.press("Escape")
+  await expect(about).toBeHidden()
 
   // One label: only its items; the counts stay the Stream's.
   await press(page.locator("#lake-label label", {hasText: "Signal"}))
@@ -61,11 +75,14 @@ test("A visitor reads the Lake by day, Stream and label, and opens an item", asy
   await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/)
   await expect(page.locator("#source-label")).toHaveAttribute("data-label", "signal")
   await expect(page.locator("#source-label")).toHaveText("Signal")
+  await expect(page.locator("#source-label-reason")).toHaveText("Early sign of change")
+  await expect(page.locator("#source-label-basis")).toHaveText("The feed")
+  await expect(page.locator("#source-label-meaning")).toContainText("Signal is a reading, not a forecast.")
   await expect(page.locator("#source-stream")).toHaveText("Harbour Wire")
   await problems.expect()
 })
 
-test("A visitor reads the Feed: the most placed first, public chains only", async ({page, hasTouch}) => {
+test("A visitor reads the Feed: ranked by people, public chains only", async ({page, hasTouch}) => {
   const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
   const problems = watch(page)
 
@@ -76,8 +93,11 @@ test("A visitor reads the Feed: the most placed first, public chains only", asyn
   const ships = item(items, "Ships queue outside the harbour")
   const strike = item(items, "Dock workers strike at the north harbour")
 
-  await expect(ships.locator('[id$="-placements"]')).toHaveText("Placed on 2 chains")
-  await expect(strike.locator('[id$="-placements"]')).toHaveText("Placed on 1 chain")
+  await expect(page.locator("#feed-rule")).toHaveText("Ranked by how many people built on it. Not a measure of truth.")
+  await expect(ships.locator('[id$="-people"]')).toHaveText("1 person")
+  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public chains")
+  await expect(strike.locator('[id$="-people"]')).toHaveText("1 person")
+  await expect(strike.locator('[id$="-chains"]')).toHaveText("1 public chain")
   await expect(ships.locator('[id$="-origin"]')).toHaveText("Harbour Wire")
   await expect(ships.locator('.lake-label[data-label="signal"]')).toHaveText("Signal")
   await expect(ships.locator(".chain-cited a")).toHaveCount(2)
@@ -89,7 +109,7 @@ test("A visitor reads the Feed: the most placed first, public chains only", asyn
   // A week holds the day.
   await press(page.locator("#feed-size label", {hasText: "Week"}))
   await expect(page.locator("#feed-slice-name")).toContainText("–")
-  await expect(ships.locator('[id$="-placements"]')).toHaveText("Placed on 2 chains")
+  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public chains")
 
   // A chain that placed it opens.
   await press(ships.getByRole("link", {name: "Harbour queue"}))

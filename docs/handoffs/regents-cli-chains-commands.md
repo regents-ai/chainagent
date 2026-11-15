@@ -172,3 +172,32 @@ listed in `cli/commands.json`. The OpenAPI documents move to 20.3.0, additions o
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Earlier claim and Hidden
+
+A sixth note, for the commit that adds this section. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: <the full commit that adds the Earlier claim and Hidden section of docs/handoffs/regents-cli-chains-commands.md> (live: no)
+Added: chains confirm-stance <chain> <attachment>, chains hide-attachment <chain> <attachment>, chains unhide-attachment <chain> <attachment>
+Changed: lake feed - ranked by people_count, then the latest placement, answering people_count and chain_count in place of placements; chains attachments <chain> - each attachment answers claim_revision, earlier_claim and hidden, and counts leave out both; sources get <source> - every source answers label_reason, label_version, label_basis and label_state
+Removed: placements on each lake feed item
+For callers: read people_count and chain_count where placements was read
+Docs: cli/COMMANDS.md#chains-confirm-stance-chain-attachment
+```
+
+The commands are described in `cli/COMMANDS.md`, "chains confirm-stance" through "chains
+unhide-attachment", and listed in `cli/commands.json`. The OpenAPI documents move to
+21.0.0, since `placements` is gone.
+
+- The three are signed `POST` changes with two path values and stdin holding only
+  `operation_id`, as `chains detach` is. Each answers as `chains attach` does, and its
+  `next_steps` runs `chains attached-to <chain>` (confirm) or `chains attachments <chain>`
+  (hide, unhide) with `chain_id`.
+- Refusals to try: 404 `attachment_not_found` for `chains hide-attachment` with an
+  attachment to another chain than `<chain>`, and 403 `not_chain_owner` for a chain your
+  person does not own.
+
+`make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

@@ -4,8 +4,10 @@ defmodule ChainagentWeb.SourceLive do
   link out to it, the excerpt the site read from its page (or, until then, what
   its feed said of it) and whether the site could read it: Link supplied until it
   is read, Retrieved and when, or Unavailable, when and why, which a signed-in
-  reader asks to be read again. Jev's label shows beside it once given, with the
-  Stream that brought it, if one did.
+  reader asks to be read again. Jev's label shows beside it once given, with its
+  one reason, what Jev read (the page, the feed or the link as given) and what
+  the labels mean; until then it says Waiting, or Unlabelled when Jev gave none.
+  The Stream that brought it shows, if one did.
 
   Under it, every public chain citing it, as Explore's tile with the nodes that
   cite it, read as a signed-out reader reads them. The reader's own private chains
@@ -132,7 +134,7 @@ defmodule ChainagentWeb.SourceLive do
           {ChainParts.date(@shown_source.published_on)}
         </span>
         <ChainParts.source_state id="source-state" source={@shown_source} />
-        <ChainParts.lake_label id="source-label" source={@shown_source} />
+        <ChainParts.lake_label id="source-label" source={@shown_source} states reason />
       </p>
 
       <blockquote
@@ -168,6 +170,10 @@ defmodule ChainagentWeb.SourceLive do
               {ChainParts.date(DateTime.to_date(@shown_source.labelled_at))}
             </dd>
           </div>
+          <div :if={@shown_source.label}>
+            <dt>Read from</dt>
+            <dd id="source-label-basis">{ChainParts.label_basis(@shown_source.label_basis)}</dd>
+          </div>
           <div :if={@shown_source.fetch_state == :retrieved}>
             <dt>Retrieved</dt>
             <dd id="source-read-at">{ChainParts.date(DateTime.to_date(@shown_source.read_at))}</dd>
@@ -185,6 +191,9 @@ defmodule ChainagentWeb.SourceLive do
             <dd id="source-waiting">Not read yet</dd>
           </div>
         </dl>
+        <p :if={@shown_source.label} id="source-label-meaning" class="source-about__note">
+          {ChainParts.label_meaning()}
+        </p>
         <div :if={@actor && @shown_source.fetch_state == :unavailable} class="source-about__retry">
           <Primitives.button
             id="source-retry"

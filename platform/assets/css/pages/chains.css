@@ -1061,6 +1061,24 @@ a.chain-node__title:hover {
   scroll-margin-block-start: var(--space-8);
 }
 
+/* What an Earlier claim or Hidden group holds, in one quiet line under its name. */
+.chain-attached__note {
+  max-inline-size: 44rem;
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+/* Hidden closes Attached, folded until a reader opens it. */
+.chain-attached__hidden {
+  min-width: 0;
+}
+
+.chain-attached__hidden .chain-attached__note {
+  margin-block-end: var(--space-1);
+}
+
 @media (max-width: 47.99rem) {
   .chain-attach__panel {
     position: fixed;
@@ -1377,13 +1395,61 @@ a.chain-node__title:hover {
   color: var(--ash-ink);
 }
 
+/* What the Feed's order means, said once under the slice. */
+.feed-rule {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
 /* Jev's label: an icon and a word of its own, so the three tell apart without
-   their colours. */
+   their colours. The label is its own button: pressing or resting on it opens
+   its reason and what the labels mean. */
 .lake-label {
   flex: none;
   align-items: center;
   gap: calc(var(--space-1) / 2);
   white-space: nowrap;
+}
+
+.lake-label-group {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0) var(--space-1);
+  min-width: 0;
+}
+
+.lake-label-tip .rg-tip-button.rg-tip-button--figure,
+.lake-label-tip .rg-tip-button.rg-tip-button--figure:hover {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lake-label-tip .rg-tip-button.rg-tip-button--figure:focus-visible {
+  border-radius: var(--radius);
+  outline: 2px solid var(--ash-ink);
+  outline-offset: 2px;
+}
+
+/* The reason beside the label, and the words for an item with none: plain and
+   quiet, never another label. */
+.lake-label-reason,
+.lake-label-state {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  white-space: nowrap;
+}
+
+.source-about__note {
+  margin: var(--space-2) 0 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
 }
 
 /* ---- Yours ---- */

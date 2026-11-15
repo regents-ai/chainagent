@@ -268,6 +268,15 @@ defmodule ChainagentWeb.ChainsController do
   def set_stance(conn, _params), do: change(conn, &Research.agent_set_stance/2, :ok)
   def detach(conn, _params), do: change(conn, &Research.agent_detach/2, :ok)
 
+  def confirm_stance(conn, _params),
+    do: change(conn, &Research.agent_confirm_stance/2, :ok)
+
+  def hide_attachment(conn, _params),
+    do: change(conn, &Research.agent_hide_attachment/2, :ok)
+
+  def unhide_attachment(conn, _params),
+    do: change(conn, &Research.agent_unhide_attachment/2, :ok)
+
   # The path names the chain, node, citation, link or attachment; the query or
   # body the rest.
   defp read(conn, action, input) do

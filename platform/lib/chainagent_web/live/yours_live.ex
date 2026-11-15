@@ -6,8 +6,9 @@ defmodule ChainagentWeb.YoursLive do
   the slice and how many of those kept are kept, placed and loose
   (`Chainagent.Research.Lake.kept/2`); then when each paired agent last read its
   changes. The keeps come grouped by Jev's label, Hype, Fact and Signal, then
-  the ones not labelled yet, each with its title, where it came from, its private
-  reason, the agent that kept it and the chain it is on, waiting for, or Loose.
+  the ones with no label, each saying Waiting or Unlabelled, each with its title,
+  where it came from, its private reason, the agent that kept it and the chain it
+  is on, waiting for, or Loose.
 
   Each keep is steered with one press: Approve, Move to another chain or Loose,
   and Remove (`Chainagent.Research` `review_keep`, `move_keep`, `remove_keep`).
@@ -18,7 +19,9 @@ defmodule ChainagentWeb.YoursLive do
 
   A keep changed anywhere, and an item Jev labels, read the slice again as the
   shell hears it (`Chainagent.Research.Keep.topic/1`,
-  `Chainagent.Research.Source.lake_topic/0`). The feeds' words and the reasons
+  `Chainagent.Research.Source.lake_topic/0`); a chain the person makes or
+  changes, here or by their agent, reads Move's chains again
+  (`Chainagent.Research.Chain.owner_topic/1`). The feeds' words and the reasons
   are shown as text, never as markup.
   """
 
@@ -42,7 +45,7 @@ defmodule ChainagentWeb.YoursLive do
     %{value: "week", label: "Week"}
   ]
   @size_names %{"hour" => :hour, "day" => :day, "week" => :week}
-  @groups [hype: "Hype", fact: "Fact", signal: "Signal", none: "Unlabelled"]
+  @groups [hype: "Hype", fact: "Fact", signal: "Signal", none: "No label"]
   @failed "That didn’t go through. Refresh the page and try again."
 
   @impl true
@@ -67,6 +70,9 @@ defmodule ChainagentWeb.YoursLive do
   # A keep changed, or an item was labelled: the slice is read again.
   @impl true
   def update(%{changed: true}, socket), do: {:ok, read_slice(socket)}
+
+  # The person made a chain, or changed one: Move offers their chains as they read now.
+  def update(%{chains_changed: true}, socket), do: {:ok, read_chains(socket)}
 
   # The shell renders this with every update of its own, so the page is read
   # again only for a different person.
@@ -333,7 +339,7 @@ defmodule ChainagentWeb.YoursLive do
               <.link navigate={~p"/sources/#{keep.source.id}"} class="lake-item__title">
                 {keep.source.title}
               </.link>
-              <ChainParts.lake_label id={"keep-#{keep.id}-label"} source={keep.source} />
+              <ChainParts.lake_label id={"keep-#{keep.id}-label"} source={keep.source} states />
             </div>
             <p id={"keep-#{keep.id}-reason"} class="yours-item__reason">
               <Icons.icon name="lock" />
@@ -495,14 +501,19 @@ defmodule ChainagentWeb.YoursLive do
       "Last synced #{ChainParts.date(DateTime.to_date(at))}, #{Calendar.strftime(at, "%H:%M")} UTC"
 
   # The person's paired agents with when each last read its changes, and their
-  # chains for Move; read once for the person.
+  # chains for Move; read once for the person, the chains again each time the
+  # shell hears one made or changed (`Chainagent.Research.Chain.owner_topic/1`).
   defp read_people(%{assigns: %{actor: nil}} = socket),
     do: socket |> Read.clear(:agents) |> Read.clear(:chains)
 
   defp read_people(%{assigns: %{actor: actor, account: account}} = socket) do
     socket
     |> Read.now(:agents, actor, fn -> paired(account) end)
-    |> Read.now(:chains, actor, fn ->
+    |> read_chains()
+  end
+
+  defp read_chains(%{assigns: %{actor: actor}} = socket) do
+    Read.now(socket, :chains, actor, fn ->
       with {:ok, page} <-
              Research.list_chains_by_owner(actor.human_account_id,
                page: [limit: @page],

@@ -9,13 +9,14 @@ defmodule ChainagentWeb.Components.ChainParts do
   recorded it (`from_revision/2`), the same way. Each node and each link sits at
   its own anchor, `node-<id>` and `link-<id>`, after the timeline's `prefix`.
   Each source in it opens its own page, says whether the site could read it
-  (`source_state/1`) and shows Jev's label for it (`lake_label/1`).
+  (`source_state/1`) and shows Jev's label for it (`lake_label/1`): pressing or
+  resting on the label opens its reason and what the labels mean.
   """
 
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias Chainagent.Research.Graph
+  alias Chainagent.Research.{Graph, Source}
   alias ChainagentWeb.Components.Shell
   alias Phoenix.LiveView.JS
   alias Regent.{Icons, Primitives}
@@ -66,6 +67,24 @@ defmodule ChainagentWeb.Components.ChainParts do
     fact: {"Fact", "ruler", "info"},
     signal: {"Signal", "radio-tower", "warning"}
   ]
+
+  # Jev's one reason for each label (`Chainagent.Research.LakeLabels`), what it
+  # was read from, and the words for an item with no label, which is never a
+  # fourth label.
+  @label_reasons %{
+    promotion: "Promotion",
+    repetition: "Repeats earlier news",
+    opinion: "Opinion without new facts",
+    event: "Reports an event",
+    measurement: "Reports a measurement",
+    official_record: "Official record",
+    early_sign: "Early sign of change",
+    market_move: "Market move",
+    stated_plan: "Stated plan"
+  }
+  @label_bases %{page: "The page", feed: "The feed", supplied: "The link as given"}
+  @label_states %{waiting: "Waiting", unlabelled: "Unlabelled"}
+  @label_meaning "Fact means it reads as a report of fact, not that it has been checked. Signal is a reading, not a forecast."
 
   @unread_reasons %{
     not_secure: "Only secure links are read.",
@@ -291,6 +310,7 @@ defmodule ChainagentWeb.Components.ChainParts do
       <.sources
         :if={@node.kind == :evidence}
         citations={@node.citations}
+        prefix={@prefix}
         source_actions={@source_actions}
       />
       <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
@@ -347,6 +367,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   end
 
   attr :citations, :list, required: true
+  attr :prefix, :string, required: true
   attr :source_actions, :list, default: []
 
   @doc """
@@ -377,7 +398,7 @@ defmodule ChainagentWeb.Components.ChainParts do
             {date(citation.source.published_on)}
           </span>
           <.source_state source={citation.source} />
-          <.lake_label source={citation.source} />
+          <.lake_label id={"#{@prefix}citation-#{citation.id}-label"} source={citation.source} />
           <Primitives.status :if={citation.first_hand} tone="info">First-hand</Primitives.status>
           {render_slot(@source_actions, citation)}
         </li>
@@ -406,22 +427,68 @@ defmodule ChainagentWeb.Components.ChainParts do
     """
   end
 
-  attr :id, :string, default: nil
-  attr :source, :map, required: true, doc: "with its `label`"
+  attr :id, :string, required: true
+  attr :source, :map, required: true, doc: "with its `label`, `label_reason` and `label_asked_at`"
 
-  @doc "Jev's label for a Lake item, Hype, Fact or Signal, each with its own mark; none while it has none."
-  def lake_label(%{source: %{label: nil}} = assigns), do: ~H""
+  attr :states, :boolean,
+    default: false,
+    doc: "whether an item with no label says Waiting or Unlabelled, rather than nothing"
+
+  attr :reason, :boolean,
+    default: false,
+    doc: "whether the reason shows beside the label, not only once it is opened"
+
+  @doc """
+  Jev's label for a Lake item, Hype, Fact or Signal, each with its own mark.
+  Pressing or resting on it opens its reason and what the labels mean. With
+  `states`, an item with none says Waiting or Unlabelled in plain words, never as
+  a label.
+  """
+  def lake_label(%{source: %{label: nil}, states: false} = assigns), do: ~H""
+
+  def lake_label(%{source: %{label: nil}} = assigns) do
+    state = Source.label_state(assigns.source)
+    assigns = assign(assigns, state: state, word: Map.fetch!(@label_states, state))
+
+    ~H"""
+    <span id={@id} class="lake-label-state" data-label-state={@state}>{@word}</span>
+    """
+  end
 
   def lake_label(assigns) do
     {name, icon, tone} = Keyword.fetch!(@lake_labels, assigns.source.label)
-    assigns = assign(assigns, name: name, icon: icon, tone: tone)
+    why = label_reason(assigns.source.label_reason)
+    assigns = assign(assigns, name: name, icon: icon, tone: tone, why: why)
 
     ~H"""
-    <Primitives.status id={@id} class="lake-label" tone={@tone} data-label={@source.label}>
-      <Icons.icon name={@icon} />{@name}
-    </Primitives.status>
+    <span class="lake-label-group">
+      <Primitives.tip id={"#{@id}-about"} class="lake-label-tip">
+        <:figure>
+          <Primitives.status
+            id={@id}
+            class="lake-label"
+            tone={@tone}
+            data-label={@source.label}
+            data-reason={@source.label_reason}
+          >
+            <Icons.icon name={@icon} />{@name}
+          </Primitives.status>
+        </:figure>
+        <strong>{@why}.</strong> {label_meaning()}
+      </Primitives.tip>
+      <span :if={@reason} id={"#{@id}-reason"} class="lake-label-reason">{@why}</span>
+    </span>
     """
   end
+
+  @doc "Jev's reason for a label, in plain words."
+  def label_reason(reason), do: Map.fetch!(@label_reasons, reason)
+
+  @doc "What Jev read to give a label, in plain words."
+  def label_basis(basis), do: Map.fetch!(@label_bases, basis)
+
+  @doc "What the labels mean, the line shown wherever they are explained."
+  def label_meaning, do: @label_meaning
 
   @doc "The labels a reader narrows the Lake to, as `Regent.Primitives.segmented/1` options."
   def lake_label_options,

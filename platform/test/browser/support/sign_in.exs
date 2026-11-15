@@ -309,6 +309,73 @@ for width <- ["desktop", "phone"],
   )
 end
 
+# For each width, a public chain of the person's with two of the friend's attached
+# (chain_attach.spec.ts): the weir breach disputes the claim as it first read, which
+# the person has since changed, so it answers an earlier claim; the repairs support
+# the claim as it reads now, and the person hid them. Their evidence cites the canal
+# chains' links, so the walk reads no more pages before it starts than a site allows
+# in a minute (the `source_host` allowance).
+for width <- ["desktop", "phone"] do
+  public = fn as, title, claim, evidence, path ->
+    chain = Chainagent.Research.create_chain!(%{title: title, claim: claim}, as)
+
+    Chainagent.Research.add_node!(
+      chain.id,
+      %{
+        kind: :evidence,
+        title: evidence,
+        event_on: ~D[2026-04-02],
+        sources: [%{url: "https://news.example.com/walk-#{path}-#{width}", title: evidence}],
+        expected_revision: chain.revision
+      },
+      as
+    )
+
+    Chainagent.Research.publish_chain!(
+      Chainagent.Research.get_chain!(chain.id, as),
+      %{expected_revision: Chainagent.Research.get_chain!(chain.id, as).revision},
+      as
+    )
+  end
+
+  weir =
+    public.(as_person, "Weir #{width}", "The weir held through the flood, #{width}.", "Locks repaired",
+      "locks"
+    )
+
+  breach =
+    public.(as_builder, "Weir breach #{width}", "The weir gave way in April, #{width}.",
+      "Barges still moored", "barges"
+    )
+
+  repairs =
+    public.(as_builder, "Weir repairs #{width}", "The weir was mended in time, #{width}.",
+      "Barges still moored", "barges"
+    )
+
+  Chainagent.Research.attach_chain!(
+    weir.id,
+    %{attached_chain_id: breach.id, stance: :disputes},
+    as_builder
+  )
+
+  Chainagent.Research.edit_chain!(
+    Chainagent.Research.get_chain!(weir.id, as_person),
+    %{
+      claim: "The weir held through both floods, #{width}.",
+      expected_revision: Chainagent.Research.get_chain!(weir.id, as_person).revision
+    },
+    as_person
+  )
+
+  Chainagent.Research.attach_chain!(
+    weir.id,
+    %{attached_chain_id: repairs.id, stance: :supports},
+    as_builder
+  )
+  |> Chainagent.Research.hide_attachment!(%{}, as_person)
+end
+
 # A source in each state the site reads one into (sources.spec.ts), all cited by one
 # piece of evidence in a public chain of the friend's: the rain report, read like
 # the others; a ledger saved as a link only, as every link saved before the site
@@ -381,9 +448,10 @@ Chainagent.Research.add_node!(
 
 # The Lake and the Feed (lake.spec.ts) and the Streams page (streams.spec.ts): two
 # Streams, the wire collected a moment ago and the desk paused after a read that took
-# too long, and four items the wire brought, three labelled as Jev labels one and the
-# tide tables not yet. Every feed on news.example.com lists these four alone
-# (Chainagent.WalkOffline), so a Stream collected during the walk brings nothing new.
+# too long, and four items the wire brought, three labelled as Jev labels one, each
+# with its reason, and the tide tables not yet. Every feed on news.example.com lists
+# these four alone (Chainagent.WalkOffline), so a Stream collected during the walk
+# brings nothing new.
 # The friend's public "Harbour strike" places the strike and the ships, their public
 # "Harbour queue" the ships again, and the person's private "Harbour diary" the ships
 # too, which never counts.
@@ -406,7 +474,9 @@ Ash.Seed.seed!(Chainagent.Research.Stream, %{
 })
 
 lake_items =
-  for {slug, title, summary, label} <- Chainagent.WalkOffline.lake_items() do
+  for {slug, title, summary, labelled} <- Chainagent.WalkOffline.lake_items() do
+    {label, reason} = labelled || {nil, nil}
+
     Ash.Seed.seed!(Chainagent.Research.Source, %{
       url: "https://news.example.com/walk-lake-#{slug}",
       title: title,
@@ -416,6 +486,9 @@ lake_items =
       stream_id: wire.id,
       brought_at: lake_now,
       label: label,
+      label_reason: reason,
+      label_version: label && 1,
+      label_basis: label && :feed,
       label_model: label && "jev-walk",
       labelled_at: label && lake_now,
       label_asked_at: label && lake_now

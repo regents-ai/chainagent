@@ -20,10 +20,15 @@ defmodule ChainagentWeb.ChainLive do
   Under the Timeline, Attached shows the public chains attached to it
   (`Chainagent.Research.Attachment`) as tiles, grouped by whether they support
   its claim, dispute it or neither, and how many support and dispute it shows
-  beside the claim. A signed-in reader attaches one of their own public chains
-  to a public chain from there (`ChainagentWeb.ChainAttachLive`), and changes the
-  stance of their own or detaches it on its tile. Attached to shows the public
-  chains this one is attached to.
+  beside the claim. Those answering an earlier claim, before its sentence
+  changed, are listed apart under Earlier claim, each with its stance, until
+  their author confirms it; those the chain's owner hid are listed last, for
+  every reader, under Hidden, closed until opened, each with its stance. Neither
+  is counted beside the claim. A signed-in reader attaches one of their own
+  public chains to a public chain from there (`ChainagentWeb.ChainAttachLive`),
+  and on their own tile changes its stance, confirms it against a changed claim
+  or detaches it. The chain's owner hides an attached chain on its tile and
+  unhides it. Attached to shows the public chains this one is attached to.
 
   Each source opens its own page (`ChainagentWeb.SourceLive`) and says whether the
   site could read it.
@@ -153,15 +158,21 @@ defmodule ChainagentWeb.ChainLive do
     {:noreply, read_page(socket, name, shown, more)}
   end
 
-  # The reader's own attachment to this chain, with another stance or detached;
-  # the page reads it again when the shell hears of the change.
+  # The reader's own attachment to this chain with another stance, confirmed or
+  # detached, or, by the chain's owner, an attachment hidden or shown again; the
+  # page reads it again when the shell hears of the change.
   def handle_event("stance", %{"attachment" => id, "stance" => stance}, socket),
     do:
       {:noreply,
-       own_change(socket, id, &Research.set_attachment_stance(&1, %{stance: stance}, &2))}
+       attachment_change(
+         socket,
+         id,
+         &Research.set_attachment_stance(&1, %{stance: stance}, &2)
+       )}
 
-  def handle_event("detach", %{"attachment" => id}, socket),
-    do: {:noreply, own_change(socket, id, &Research.detach_chain/2)}
+  def handle_event(event, %{"attachment" => id}, socket)
+      when event in ~w(confirm detach hide unhide),
+      do: {:noreply, attachment_change(socket, id, attachment_action(event))}
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
   defp take_account(socket, account),
@@ -181,8 +192,10 @@ defmodule ChainagentWeb.ChainLive do
         groups:
           for(
             {key, title, stance} <- @stance_groups,
-            do: {key, title, Enum.filter(attached, &(&1.stance == stance))}
+            do: {key, title, Enum.filter(attached, &(counted?(&1) and &1.stance == stance))}
           ),
+        earlier_attached: Enum.filter(attached, &(not &1.hidden and &1.earlier_claim)),
+        hidden_attached: Enum.filter(attached, & &1.hidden),
         attached_shown: attached,
         more_attached: more_attached,
         attached_to_shown: attached_to,
@@ -392,12 +405,59 @@ defmodule ChainagentWeb.ChainLive do
                 attachment={attachment}
                 chain={attachment.attached_chain}
                 own?={own?(attachment, @actor)}
+                owner?={@editable?}
                 said={@said[attachment.id]}
                 myself={@myself}
               />
             </li>
           </ul>
         </div>
+        <div :if={@earlier_attached != []} id="chain-attached-earlier" class="chain-attached__group">
+          <h3>Earlier claim</h3>
+          <p class="chain-attached__note">
+            These answered the claim before it changed, so they aren’t counted until their authors confirm them.
+          </p>
+          <ul class="chain-tiles chain-tiles--row">
+            <li :for={attachment <- @earlier_attached}>
+              <.attached_tile
+                id={"attached-#{attachment.id}"}
+                attachment={attachment}
+                chain={attachment.attached_chain}
+                own?={own?(attachment, @actor)}
+                owner?={@editable?}
+                said={@said[attachment.id]}
+                myself={@myself}
+              >
+                <Primitives.status>{ChainParts.stance(attachment.stance)}</Primitives.status>
+              </.attached_tile>
+            </li>
+          </ul>
+        </div>
+        <Primitives.disclosure
+          :if={@hidden_attached != []}
+          id="chain-attached-hidden"
+          class="chain-attached__hidden"
+          summary="Hidden"
+        >
+          <p class="chain-attached__note">
+            The chain’s owner hid these. They aren’t counted.
+          </p>
+          <ul class="chain-tiles chain-tiles--row">
+            <li :for={attachment <- @hidden_attached}>
+              <.attached_tile
+                id={"attached-#{attachment.id}"}
+                attachment={attachment}
+                chain={attachment.attached_chain}
+                own?={own?(attachment, @actor)}
+                owner?={@editable?}
+                said={@said[attachment.id]}
+                myself={@myself}
+              >
+                <Primitives.status>{ChainParts.stance(attachment.stance)}</Primitives.status>
+              </.attached_tile>
+            </li>
+          </ul>
+        </Primitives.disclosure>
         <.more :if={@more_attached} list="attached" myself={@myself} />
       </section>
 
@@ -522,12 +582,19 @@ defmodule ChainagentWeb.ChainLive do
   attr :attachment, :map, required: true
   attr :chain, :map, required: true, doc: "the chain the tile shows, with its tile's fields"
   attr :own?, :boolean, default: false, doc: "whether it is the reader's own attachment"
+
+  attr :owner?, :boolean,
+    default: false,
+    doc: "whether the reader owns the chain it is attached to"
+
   attr :said, :string, default: nil, doc: "the answer to the reader's last change of it"
   attr :myself, :any, default: nil
   slot :inner_block, doc: "more of the line under its title"
 
   # A chain attached to this one, or one this one is attached to, as a tile that
-  # opens it; on the reader's own attachment, its stance to change and Detach.
+  # opens it; on the reader's own attachment, its stance to change, Confirm while
+  # it answers an earlier claim, and Detach; for the owner of the chain it is
+  # attached to, Hide, or Unhide once hidden.
   defp attached_tile(assigns) do
     ~H"""
     <ChainParts.tile id={@id} chain={@chain} href={~p"/chains/#{@chain.id}"}>
@@ -535,8 +602,9 @@ defmodule ChainagentWeb.ChainLive do
         <ChainParts.owner id={"#{@id}-owner"} person={@chain.owner_person} />
         {render_slot(@inner_block)}
       </:meta>
-      <:actions :if={@own?}>
+      <:actions :if={@own? or @owner?}>
         <form
+          :if={@own?}
           id={"#{@id}-stance"}
           class="chain-attached__stance"
           phx-change="stance"
@@ -555,6 +623,19 @@ defmodule ChainagentWeb.ChainLive do
           </div>
         </form>
         <button
+          :if={@own? and @attachment.earlier_claim}
+          id={"#{@id}-confirm"}
+          type="button"
+          class="chain-edit__quiet"
+          phx-click="confirm"
+          phx-value-attachment={@attachment.id}
+          phx-target={@myself}
+          phx-disable-with="Confirming…"
+        >
+          Confirm
+        </button>
+        <button
+          :if={@own?}
           id={"#{@id}-detach"}
           type="button"
           class="chain-edit__quiet"
@@ -564,6 +645,18 @@ defmodule ChainagentWeb.ChainLive do
           phx-disable-with="Detaching…"
         >
           Detach
+        </button>
+        <button
+          :if={@owner?}
+          id={"#{@id}-#{if @attachment.hidden, do: "unhide", else: "hide"}"}
+          type="button"
+          class="chain-edit__quiet"
+          phx-click={if @attachment.hidden, do: "unhide", else: "hide"}
+          phx-value-attachment={@attachment.id}
+          phx-target={@myself}
+          phx-disable-with={if @attachment.hidden, do: "Unhiding…", else: "Hiding…"}
+        >
+          {if @attachment.hidden, do: "Unhide", else: "Hide"}
         </button>
         <div id={"#{@id}-said"} class="rg-field-errors" aria-live="polite">
           <p :if={@said}>{@said}</p>
@@ -684,7 +777,11 @@ defmodule ChainagentWeb.ChainLive do
         {@node.referenced_chain.claim}
       </.link>
     </p>
-    <ChainParts.sources :if={@node.kind == :evidence} citations={@node.citations} />
+    <ChainParts.sources
+      :if={@node.kind == :evidence}
+      citations={@node.citations}
+      prefix="inspector-"
+    />
     <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
     <ChainParts.links node={@node} nodes={@nodes} links={@links} hidden={@hidden} />
     """
@@ -749,7 +846,11 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   defp list_page(:attached, chain_id, opts),
-    do: Research.list_chain_attachments(chain_id, [load: [attached_chain: @tile]] ++ opts)
+    do:
+      Research.list_chain_attachments(
+        chain_id,
+        [load: [:earlier_claim, attached_chain: @tile]] ++ opts
+      )
 
   defp list_page(:attached_to, chain_id, opts),
     do: Research.list_attached_to(chain_id, [load: [target_chain: @tile]] ++ opts)
@@ -757,7 +858,7 @@ defmodule ChainagentWeb.ChainLive do
   defp reader(%{assigns: %{chain_id: chain_id, actor: actor}}),
     do: {chain_id, actor && actor.human_account_id}
 
-  defp own_change(%{assigns: %{attached: attached, actor: actor}} = socket, id, change) do
+  defp attachment_change(%{assigns: %{attached: attached, actor: actor}} = socket, id, change) do
     {shown, _more} = attached.value
 
     case Enum.find(shown, &(&1.id == id)) do
@@ -771,6 +872,14 @@ defmodule ChainagentWeb.ChainLive do
 
   defp said(socket, id, {:error, _refused}),
     do: update(socket, :said, &Map.put(&1, id, @unchanged))
+
+  defp attachment_action("confirm"), do: &Research.confirm_attachment/2
+  defp attachment_action("detach"), do: &Research.detach_chain/2
+  defp attachment_action("hide"), do: &Research.hide_attachment/2
+  defp attachment_action("unhide"), do: &Research.unhide_attachment/2
+
+  # Counted beside the claim: answering it as it stands, and not hidden.
+  defp counted?(attachment), do: not attachment.hidden and not attachment.earlier_claim
 
   # The reader's own attachment, which they may change or detach.
   defp own?(_attachment, nil), do: false

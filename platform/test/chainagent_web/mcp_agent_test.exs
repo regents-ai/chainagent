@@ -158,8 +158,9 @@ defmodule ChainagentWeb.McpAgentTest do
 
     chains =
       ~w(add_evidence add_link add_point add_reference add_source attach attached_to
-         attachments create detach edit edit_node get list mine my_attachments publish
-         remove_link remove_node remove_source revisions set_stance unpublish)
+         attachments confirm_stance create detach edit edit_node get hide_attachment list
+         mine my_attachments publish remove_link remove_node remove_source revisions
+         set_stance unhide_attachment unpublish)
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
              Enum.map(chains, &("chains_" <> &1)) ++

@@ -15,7 +15,7 @@ defmodule Chainagent.Research.LakeChangesTest do
 
   alias Chainagent.{Agents, Repo, Research}
   alias Chainagent.Actors.System
-  alias Chainagent.Research.AgentRefused
+  alias Chainagent.Research.{AgentRefused, Source}
 
   defmodule Jev do
     # Answers every question "fact".
@@ -29,7 +29,7 @@ defmodule Chainagent.Research.LakeChangesTest do
     def call(conn, _opts) do
       answer = %{
         "model" => "jev-test",
-        "answers" => %{"label" => %{"choice" => "fact"}},
+        "answers" => %{"label" => %{"choice" => "fact_event"}},
         "usage" => %{"input_tokens" => 1, "output_tokens" => 1, "cost" => 0.0001}
       }
 
@@ -92,8 +92,10 @@ defmodule Chainagent.Research.LakeChangesTest do
     assert [%{keep: %{id: ^keep_id, state: :approved, reason: "Bears on the claim"}}] =
              Enum.filter(read.entries, &(&1.kind == :steered))
 
-    # Jev answers after the agent read up to them: each label is a new entry after its cursor.
-    assert %{success: 3} = Oban.drain_queue(queue: :lake_labels)
+    # Jev answers after the agent read up to them, once the links a person brought
+    # and cited are read: each label is a new entry after its cursor.
+    for item <- [brought, cited], do: read!(item)
+    AshOban.Test.schedule_and_run_triggers({Source, :label})
     late = sweep(ctx.agent, read.cursor)
 
     assert Enum.sort(kinds(late.entries)) ==
@@ -199,10 +201,13 @@ defmodule Chainagent.Research.LakeChangesTest do
 
   defp collect!(url) do
     Research.collect_source!(
-      %{url: url, title: "Port strike ends", publisher: "Harbour Post"},
+      %{url: url, title: "Port strike ends", publisher: "Harbour Post", summary: "The strike ended."},
       actor: %System{}
     )
   end
+
+  defp read!(source),
+    do: Ash.Seed.update!(source, %{fetch_state: :retrieved, read_at: DateTime.utc_now(), excerpt: "Read."})
 
   defp refused({:error, %Ash.Error.Invalid{errors: [%AgentRefused{code: code}]}}), do: code
   defp refused(other), do: other
