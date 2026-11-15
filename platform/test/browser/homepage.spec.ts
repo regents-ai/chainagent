@@ -4,15 +4,12 @@ import {signedIn, watch} from "./support/person"
 
 // The home page (HomeLive): the site's line and its ways on (Feed, New, Explore, the agent
 // guide), then the newest public chain whole, its claim, its Spine and a still picture
-// of its Graph, then the next newest as tiles, and the shared footer. The walk's
+// of its canvas, then the next newest as tiles, and the shared footer. The walk's
 // database holds the friend's public chains (sign_in.exs), so a chain always shows;
 // the page without one is checked in home_live_test.exs. These checks see it at
-// desktop and phone width, signed in and out, in either theme; press a node in the
-// picture and land on the chain's page with that node open; and, without WebGPU, see
-// the Spine alone.
-test.use({launchOptions: {args: ["--enable-unsafe-webgpu", "--enable-gpu"]}})
-
-const graph = (page: Page) => page.locator("#home-graph")
+// desktop and phone width, signed in and out, in either theme, and press a card in
+// the picture to land on the chain's page with that node open.
+const picture = (page: Page) => page.locator("#home-canvas")
 const boxOf = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate(element => element.getBoundingClientRect().toJSON() as DOMRect)
 
@@ -45,9 +42,9 @@ async function inOrder(page: Page) {
     expect(box.right, `${parts[index]} inside the screen`).toBeLessThanOrEqual(width)
     if (index > 0) expect(box.top, `${parts[index]} under ${parts[index - 1]}`).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom - 1)
   }
-  const [spine, picture] = [boxes[3]!, await boxOf(page, "#home-graph")]
-  if (width >= 1024) expect(picture.left, "the picture beside the Spine").toBeGreaterThanOrEqual(spine.right)
-  else expect(picture.top, "the picture under the Spine").toBeGreaterThanOrEqual(spine.bottom)
+  const [spine, drawn] = [boxes[3]!, await boxOf(page, "#home-canvas")]
+  if (width >= 1024) expect(drawn.left, "the picture beside the Spine").toBeGreaterThanOrEqual(spine.right)
+  else expect(drawn.top, "the picture under the Spine").toBeGreaterThanOrEqual(spine.bottom)
 }
 
 test("without scripts the page is whole: the line, its ways on, a chain and the tiles", async ({browser}) => {
@@ -89,8 +86,8 @@ for (const [who, use] of [["a visitor", {}], ["a signed-in person", signedIn]] a
         // The page follows the device's theme, as every other page does.
         const ground = await lightness(page)
         expect(colorScheme === "light" ? ground > 0.5 : ground < 0.5, `the ground's lightness, ${ground}`).toBe(true)
-        await graph(page).scrollIntoViewIfNeeded()
-        await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "true")
+        await picture(page).scrollIntoViewIfNeeded()
+        await expect(picture(page)).toHaveAttribute("data-ready", "true")
         await inOrder(page)
         await problems.expect()
       })
@@ -98,21 +95,17 @@ for (const [who, use] of [["a visitor", {}], ["a signed-in person", signedIn]] a
   })
 }
 
-test("a node pressed in the picture opens on the chain's page", async ({page, hasTouch}) => {
+test("a card pressed in the picture opens on the chain's page", async ({page, hasTouch}) => {
   const problems = watch(page)
   await open(page)
   const chain = await page.locator("#home-chain-claim a").getAttribute("href")
-  await graph(page).scrollIntoViewIfNeeded()
-  await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "true")
+  await picture(page).scrollIntoViewIfNeeded()
+  await expect(picture(page)).toHaveAttribute("data-ready", "true")
 
-  // The Spine's first node: its link on in time falls to the right, so its name sits
-  // above it, and the node stands just left of the name, level with its foot.
+  // The Spine's first node, as its card in the picture.
   const name = (await page.locator("#home-spine li a").first().textContent())!.trim()
-  const label = graph(page).locator("[data-graph-node]", {has: page.locator(".chain-graph__name", {hasText: name})}).first()
-  await expect(label).toBeVisible()
-  const box = (await label.boundingBox())!
-  const [x, y] = [box.x - 12, box.y + box.height - 4]
-  await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+  const card = picture(page).locator("a.canvas-card__link", {hasText: name}).first()
+  await (hasTouch ? card.tap() : card.click())
 
   await expect(page).toHaveURL(new RegExp(`${chain}\\?node=[0-9a-f-]{36}$`))
   await expect(page.locator("#chain-inspector-title")).toHaveText(name)
@@ -122,21 +115,9 @@ test("a node pressed in the picture opens on the chain's page", async ({page, ha
 test("the page scrolls past the picture", async ({page, hasTouch}) => {
   test.skip(!hasTouch, "a finger on the picture")
   await open(page)
-  await graph(page).scrollIntoViewIfNeeded()
-  await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "true")
-  await expect(graph(page).locator("canvas")).toHaveCSS("touch-action", "auto")
-})
-
-test("without WebGPU the Spine stands alone", async ({page}) => {
-  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", {get: () => undefined}))
-  const problems = watch(page)
-  await open(page)
-  // Brought to the screen, where the picture would start, without waiting for it to show.
-  await graph(page).evaluate(element => element.scrollIntoView({block: "center"}))
-  await expect(graph(page)).toHaveAttribute("data-chain-graph-ready", "false")
-  await expect(graph(page)).toBeHidden()
-  await expect(page.locator("#home-spine")).toBeVisible()
-  await problems.expect()
+  await picture(page).scrollIntoViewIfNeeded()
+  await expect(picture(page)).toHaveAttribute("data-ready", "true")
+  await expect(picture(page).locator(".canvas__stage")).toHaveCSS("touch-action", "auto")
 })
 
 // The count of tools agents see, in the bar, opens their list.

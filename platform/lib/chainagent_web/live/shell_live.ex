@@ -82,10 +82,12 @@ defmodule ChainagentWeb.ShellLive do
        chain: nil,
        source: nil,
        heard_sources: [],
+       heard_layers: [],
        hearing_lake?: false,
        time_zone: TimeZone.of(socket),
        node_id: nil,
        hide: nil,
+       layers: nil,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -121,7 +123,13 @@ defmodule ChainagentWeb.ShellLive do
      |> hear_chain(chain)
      |> assign(:source, source)
      |> hear_sources(sources_in(action, source, socket))
-     |> assign(node_id: params["node"], hide: params["hide"], view: Edition.view(params))
+     |> hear_chains(if(action == :chain, do: socket.assigns.heard_layers, else: []))
+     |> assign(
+       node_id: params["node"],
+       hide: params["hide"],
+       layers: params["layers"],
+       view: Edition.view(params)
+     )
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
      |> hear_lake(route_spec)
@@ -351,7 +359,21 @@ defmodule ChainagentWeb.ShellLive do
     end
   end
 
-  def handle_info(%{topic: "research:chain:" <> _}, socket), do: {:noreply, socket}
+  # A change to an attached chain the chain's page shows as a layer: the page
+  # reads its layers again.
+  def handle_info(%{topic: "research:chain:" <> id}, socket) do
+    if socket.assigns.live_action == :chain and id in socket.assigns.heard_layers,
+      do: send_update(ChainLive, id: "chain", changed: true)
+
+    {:noreply, socket}
+  end
+
+  # The chain's page names the attached chains it shows as layers each time it
+  # reads them.
+  def handle_info({:layers, chain_ids}, %{assigns: %{live_action: :chain}} = socket),
+    do: {:noreply, hear_chains(socket, chain_ids)}
+
+  def handle_info({:layers, _chain_ids}, socket), do: {:noreply, socket}
 
   # The chain page, or its editor, names the sources it shows each time it reads
   # the chain.
@@ -433,6 +455,16 @@ defmodule ChainagentWeb.ShellLive do
       send(self(), {:cites, ids})
     end
 
+    socket
+  end
+
+  @doc """
+  Tells the shell, from a chain's page, which attached chains it shows as
+  layers, so a change to one reaches the page. Only on a connected page; it
+  hands back the socket.
+  """
+  def hear_layers(socket, chain_ids) do
+    if connected?(socket), do: send(self(), {:layers, chain_ids})
     socket
   end
 
@@ -534,6 +566,7 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           view={@view}
+          layers={@layers}
           time_zone={@time_zone}
         />
 
@@ -542,6 +575,7 @@ defmodule ChainagentWeb.ShellLive do
           module={FeedLive}
           id="feed"
           view={@view}
+          layers={@layers}
           time_zone={@time_zone}
         />
 
@@ -570,6 +604,7 @@ defmodule ChainagentWeb.ShellLive do
           chain_id={@chain.id}
           node_id={@node_id}
           hide={@hide}
+          layers={@layers}
         />
 
         <.live_component
@@ -780,6 +815,18 @@ defmodule ChainagentWeb.ShellLive do
       Enum.each(heard -- wanted, &Phoenix.PubSub.unsubscribe(Chainagent.PubSub, Source.topic(&1)))
       Enum.each(wanted -- heard, &Phoenix.PubSub.subscribe(Chainagent.PubSub, Source.topic(&1)))
       assign(socket, :heard_sources, wanted)
+    else
+      socket
+    end
+  end
+
+  defp hear_chains(socket, wanted) do
+    heard = socket.assigns.heard_layers
+
+    if connected?(socket) and heard != wanted do
+      Enum.each(heard -- wanted, &Phoenix.PubSub.unsubscribe(Chainagent.PubSub, Chain.topic(&1)))
+      Enum.each(wanted -- heard, &Phoenix.PubSub.subscribe(Chainagent.PubSub, Chain.topic(&1)))
+      assign(socket, :heard_layers, wanted)
     else
       socket
     end

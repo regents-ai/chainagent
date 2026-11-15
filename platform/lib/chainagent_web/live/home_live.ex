@@ -3,8 +3,8 @@ defmodule ChainagentWeb.HomeLive do
   The home page shows what a chain is by showing one. Under the line that says
   what the site is, and the ways on (New, Explore and the agent guide), stands
   the newest public chain (`Chainagent.Research`): its claim, its Spine and a
-  still picture of its Graph (`assets/js/hooks/chain_graph.ts`), whose nodes open
-  the chain's page. The next newest follow as tiles. With no public chain yet,
+  still picture of its canvas (`ChainagentWeb.Components.Canvas`), whose cards
+  open the chain's page at that node. The next newest follow as tiles. With no public chain yet,
   one line says so beside New.
 
   Anyone reads it, as nobody in particular, once for the page. Its bar carries the
@@ -16,7 +16,8 @@ defmodule ChainagentWeb.HomeLive do
   use ChainagentWeb, :live_view
 
   alias Chainagent.Research
-  alias ChainagentWeb.Components.{AgentTools, ChainParts}
+  alias ChainagentWeb.Canvas.ChainPicture
+  alias ChainagentWeb.Components.{AgentTools, Canvas, ChainParts}
   alias ChainagentWeb.{PublicDocuments, Read}
   alias Regent.Primitives
 
@@ -146,7 +147,14 @@ defmodule ChainagentWeb.HomeLive do
               </ol>
             </section>
 
-            <.graph :if={@chain.nodes != []} chain={@chain} nodes={@nodes} />
+            <Canvas.canvas
+              :if={@chain.nodes != []}
+              id="home-canvas"
+              class="home-chain__canvas"
+              title={@chain.title}
+              picture={picture(@chain)}
+              still
+            />
           </div>
         </article>
 
@@ -174,34 +182,15 @@ defmodule ChainagentWeb.HomeLive do
     """
   end
 
-  attr :chain, :map, required: true
-  attr :nodes, :map, required: true
-
-  # The chain's Graph as a still picture at Middle, words and all, hidden from
-  # assistive tech, which reads the Spine and the chain's page instead. Pressing a
-  # node opens the chain's page with that node open. Where it cannot be drawn it
-  # is not shown (home.css).
-  defp graph(assigns) do
-    ~H"""
-    <div
-      id="home-graph"
-      class="chain-graph home-chain__graph"
-      aria-hidden="true"
-      phx-hook="ChainGraph"
-      phx-mounted={JS.ignore_attributes(["data-chain-graph-ready"])}
-      data-graph={ChainParts.graph_data(@chain, @nodes, %{})}
-      data-href={~p"/chains/#{@chain.id}"}
-    >
-      <div class="chain-graph__stage">
-        <div id="home-graph-surface" class="chain-graph__surface" phx-update="ignore">
-          <canvas class="chain-graph__canvas" data-chain-graph-canvas></canvas>
-        </div>
-        <div class="chain-graph__words">
-          <ChainParts.graph_words planes={@chain.planes} nodes={@nodes} />
-        </div>
-      </div>
-    </div>
-    """
+  # The chain's canvas as a still picture, each card opening the chain's page at
+  # that node.
+  defp picture(chain) do
+    ChainPicture.picture(chain,
+      hidden: [],
+      opened: %{},
+      attached: [],
+      select: &{:navigate, ~p"/chains/#{chain.id}?#{[node: &1]}"}
+    )
   end
 
   # The newest public chains: the first read whole, the rest as tiles.

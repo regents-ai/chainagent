@@ -12,10 +12,14 @@ defmodule ChainagentWeb.FeedLive do
   later counts from when it was published; a private chain is never counted or
   shown.
 
-  It shows as a list, or as the Edition (`ChainagentWeb.Components.Edition`):
+  It shows as a list, as the Edition (`ChainagentWeb.Components.Edition`):
   the same items in columns by Jev's label, each with the label's reason
-  beside it. The view is in the address and changes by patch, so the slice on
-  screen stays.
+  beside it, or as the Canvas (`ChainagentWeb.Canvas.FeedPicture`): the same
+  items down the page by when they were last placed, marked by Jev's label,
+  with the public chains that placed them as layers to turn on, each showing
+  where its items sit. The Canvas draws the items on screen and no more, and
+  says so while there are more to add. The view and the layers on are in the
+  address and change by patch, so the slice on screen stays.
 
   Anyone reads it, as nobody in particular. A page is read at a time, and "More"
   adds the next under the ones on screen. An item Jev labels while the page is
@@ -29,7 +33,8 @@ defmodule ChainagentWeb.FeedLive do
 
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice}
-  alias ChainagentWeb.Components.{ChainParts, Edition}
+  alias ChainagentWeb.Canvas.FeedPicture
+  alias ChainagentWeb.Components.{Canvas, ChainParts, Edition}
   alias ChainagentWeb.{LakeLive, Read}
   alias Regent.{Icons, Primitives}
 
@@ -45,7 +50,13 @@ defmodule ChainagentWeb.FeedLive do
   def mount(socket),
     do:
       {:ok,
-       assign(socket, slice: Slice.at(:day, DateTime.utc_now()), items: %Read{}, view: :list)}
+       assign(socket,
+         slice: Slice.at(:day, DateTime.utc_now()),
+         items: %Read{},
+         chains: %Read{},
+         view: :list,
+         layers: []
+       )}
 
   # An item Jev was asked about takes its label, or its state, in place if it
   # is on screen.
@@ -63,12 +74,13 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   # The shell renders this with every update of its own; the page is read once.
-  def update(%{id: id, view: view, time_zone: zone}, socket) do
-    socket = assign(socket, id: id, view: view, time_zone: zone)
+  def update(%{id: id, view: view, layers: layers, time_zone: zone}, socket) do
+    socket =
+      assign(socket, id: id, view: view, layers: Canvas.named(layers) || [], time_zone: zone)
 
     if socket.assigns.items.generation == 0,
       do: {:ok, read_slice(socket)},
-      else: {:ok, socket}
+      else: {:ok, read_chains(socket)}
   end
 
   @impl true
@@ -87,6 +99,11 @@ defmodule ChainagentWeb.FeedLive do
   def handle_event("view", %{"view" => view}, socket),
     do: {:noreply, Edition.choose(socket, view, ~p"/feed")}
 
+  def handle_event("layer", %{"layer" => key}, socket) do
+    on = Canvas.address(Canvas.toggle(socket.assigns.layers, key))
+    {:noreply, push_patch(socket, to: Edition.canvas_address(~p"/feed", on))}
+  end
+
   def handle_event("earlier", _params, socket),
     do: {:noreply, socket |> assign(:slice, Slice.previous(socket.assigns.slice)) |> read_slice()}
 
@@ -98,13 +115,18 @@ defmodule ChainagentWeb.FeedLive do
 
   def handle_event("more", _params, socket) do
     {_shown, more} = socket.assigns.items.value
-    {:noreply, read_items(socket, more)}
+    {:noreply, socket |> read_items(more) |> read_chains()}
   end
 
   @impl true
   def render(assigns) do
     {shown, more} = assigns.items.value || {[], nil}
     assigns = assign(assigns, shown: shown, more: more)
+
+    assigns =
+      if assigns.view == :canvas,
+        do: assign(assigns, canvas(assigns)),
+        else: assigns
 
     ~H"""
     <article id="feed-page" class="account-page feed-page">
@@ -235,6 +257,16 @@ defmodule ChainagentWeb.FeedLive do
         </:card>
       </Edition.columns>
 
+      <div :if={@view == :canvas and @shown != []} id="feed-canvas-area" class="feed-canvas-area">
+        <Canvas.canvas id="feed-canvas" picture={@picture}>
+          <:note :if={@more}>
+            Showing the first
+            <Primitives.figure value={Integer.to_string(length(@shown))} />. More adds the next.
+          </:note>
+        </Canvas.canvas>
+        <Canvas.layers id="feed-layers" groups={@layer_groups} myself={@myself} />
+      </div>
+
       <div :if={@more} class="chain-more">
         <Primitives.button
           id="feed-more"
@@ -253,7 +285,69 @@ defmodule ChainagentWeb.FeedLive do
 
   defp sizes, do: @sizes
 
-  defp read_slice(socket), do: socket |> Read.clear(:items) |> read_items(nil)
+  # The items on screen on the Canvas, with the public chains that placed them,
+  # those that placed the most first, as layers.
+  defp canvas(assigns) do
+    items =
+      for placed <- assigns.shown, do: %{source: placed.item, at: placed.item.last_placed_at}
+
+    placing = fn chain ->
+      for placed <- assigns.shown, chain.id in placed.item.placing_chain_ids, do: placed.item.id
+    end
+
+    chains =
+      (assigns.chains.value || [])
+      |> Enum.map(&%{chain: &1, sources: placing.(&1)})
+      |> Enum.sort_by(&{-length(&1.sources), &1.chain.title})
+      |> Enum.with_index(fn chain, index -> Map.put(chain, :index, index) end)
+
+    %{
+      picture:
+        FeedPicture.picture(
+          items,
+          Enum.filter(chains, &(&1.chain.id in assigns.layers)),
+          assigns.slice,
+          assigns.time_zone
+        ),
+      layer_groups: [
+        %{
+          key: "chains",
+          title: "Chains",
+          layers:
+            for %{chain: chain, index: index, sources: sources} <- chains do
+              look = FeedPicture.look(index)
+
+              %{
+                key: chain.id,
+                title: chain.title,
+                sub: FeedPicture.items_word(sources),
+                mark: look.mark,
+                tone: look.tone,
+                line: look.line,
+                on?: chain.id in assigns.layers
+              }
+            end
+        }
+      ]
+    }
+  end
+
+  # The public chains that placed the items on screen, read once for those
+  # items while the Canvas is on screen.
+  defp read_chains(%{assigns: %{view: :canvas, items: %Read{value: {shown, _more}}}} = socket) do
+    ids = shown |> Enum.flat_map(& &1.item.placing_chain_ids) |> Enum.uniq() |> Enum.sort()
+
+    if socket.assigns.chains.owner == ids,
+      do: socket,
+      else: Read.now(socket, :chains, ids, fn -> list_chains(ids) end)
+  end
+
+  defp read_chains(socket), do: socket
+
+  defp list_chains([]), do: {:ok, []}
+  defp list_chains(ids), do: Research.list_public_chains_listed(ids)
+
+  defp read_slice(socket), do: socket |> Read.clear(:items) |> read_items(nil) |> read_chains()
 
   # The items on screen, each with the public chains shown for it, and where the
   # next page starts, nil after the last.

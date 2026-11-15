@@ -112,22 +112,11 @@
 
 /* ---- A chain's page ---- */
 
-/* The Graph's colours, read by its picture (hooks/chain_graph.ts) as well as worn
-   here: sheets a step lighter than the page, edged firmer than the page's rules.
-   The home page's picture of a chain wears them too. */
-.chain-page,
-.home-chain {
-  --chain-graph-ground: var(--ash-ground);
-  --chain-graph-sheet: light-dark(
-    color-mix(in srgb, var(--ash-ground), white 60%),
-    color-mix(in srgb, var(--ash-ground), var(--ash-raised) 45%)
-  );
-  --chain-graph-edge: color-mix(in srgb, var(--ash-raised), var(--ash-ink) 28%);
-  --chain-graph-ink: var(--ash-ink);
-  --chain-graph-quiet: var(--ash-quiet);
-  --chain-graph-faint: color-mix(in srgb, var(--ash-quiet), var(--ash-ground) 50%);
-  --chain-graph-tile: var(--ash-raised);
-  --chain-graph-signal: var(--ash-signal);
+/* The firmer rule and the three inks the Links row draws its lines in, the
+   same lines the canvas draws between cards. */
+.chain-page {
+  --chain-edge: color-mix(in srgb, var(--ash-raised), var(--ash-ink) 28%);
+  --chain-faint: color-mix(in srgb, var(--ash-quiet), var(--ash-ground) 50%);
 }
 
 .chain-page {
@@ -197,7 +186,7 @@
 }
 
 /* ---- Links: each relation a press that turns its links off and on again,
-   wearing the line the Graph draws it with, so the row is the Graph's key too ---- */
+   wearing the line the canvas draws it with, so the row is the canvas's key too ---- */
 
 .chain-relations {
   display: flex;
@@ -219,7 +208,7 @@
   gap: var(--space-1);
   min-block-size: 2.75rem;
   padding: 0 var(--space-2);
-  border: 1px solid var(--chain-graph-edge);
+  border: 1px solid var(--chain-edge);
   border-radius: var(--radius);
   background: var(--ash-ground);
   color: var(--ash-ink);
@@ -240,168 +229,46 @@
 
 .chain-relation__line {
   inline-size: 1.5rem;
-  border-block-start: 2px solid var(--chain-graph-ink);
+  border-block-start: 2px solid var(--ash-ink);
 }
 
 .chain-relation[data-relation="supports"] .chain-relation__line {
-  border-block-start: 1px solid var(--chain-graph-quiet);
+  border-block-start: 1px solid var(--ash-quiet);
 }
 
 .chain-relation[data-relation="contradicts"] .chain-relation__line {
-  border-block-start: 2px dashed var(--chain-graph-quiet);
+  border-block-start: 2px dashed var(--ash-quiet);
 }
 
 .chain-relation[data-relation="related"] .chain-relation__line {
-  border-block-start: 1px solid var(--chain-graph-faint);
+  border-block-start: 1px solid var(--chain-faint);
 }
 
 .chain-relation[aria-pressed="false"] .chain-relation__line {
   opacity: 0.3;
 }
 
-/* ---- The Graph: the chain's planes as a picture, its words over it ---- */
+/* ---- The canvas beside its Layers, over the Timeline. Narrow, the canvas and
+   the Timeline take turns under tabs, the Timeline first; where the canvas
+   cannot be drawn, the Timeline is the page. ---- */
 
-/* Wide, the Graph stands over the Timeline; narrow, they take turns under tabs. */
 .chain-views__control {
   display: none;
 }
 
-.chain-graph__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-}
-
-/* Until the picture has drawn, a dashed box at its final size. */
-.chain-graph__stage {
-  position: relative;
-  min-width: 0;
-  block-size: clamp(20rem, 56dvh, 34rem);
-  border: 1px dashed var(--chain-graph-edge);
-  border-radius: var(--radius);
-  background: var(--chain-graph-ground);
-  overflow: hidden;
-}
-
-.chain-graph[data-chain-graph-ready="true"] .chain-graph__stage {
-  border-style: solid;
-}
-
-.chain-graph__surface,
-.chain-graph__canvas,
-.chain-graph__words {
-  position: absolute;
-  inset: 0;
-}
-
-.chain-graph__canvas {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  opacity: 0;
-  cursor: grab;
-  touch-action: none;
-  outline: none;
-}
-
-.chain-graph__canvas[data-dragging] {
-  cursor: grabbing;
-}
-
-.chain-graph__canvas:focus-visible {
-  outline: 2px solid var(--ash-ink);
-  outline-offset: -2px;
-}
-
-.chain-graph__words {
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.chain-graph[data-chain-graph-ready="true"] :is(.chain-graph__canvas, .chain-graph__words) {
-  opacity: 1;
-}
-
-/* Each word stands where the picture puts it, out of sight until it does. */
-.chain-graph__label,
-.chain-graph__plane,
-.chain-graph__tile {
-  position: absolute;
-  inset: 0 auto auto 0;
-  visibility: hidden;
-}
-
-.chain-graph__label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-inline-size: 13rem;
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
-  white-space: nowrap;
-}
-
-.chain-graph__name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ash-ink);
-  text-overflow: ellipsis;
-}
-
-.chain-graph__note,
-.chain-graph__plane,
-.chain-graph__meta {
-  color: var(--ash-quiet);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
-  font-variant-numeric: tabular-nums;
-}
-
-.chain-graph__plane {
-  white-space: nowrap;
-}
-
-.chain-graph__open {
-  min-block-size: 0;
-  padding: 0 0.375rem;
-  line-height: inherit;
-  border: 1px solid var(--chain-graph-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
-  color: var(--ash-ink);
-  font: inherit;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.chain-graph__open:active {
-  transform: scale(var(--active-scale));
-}
-
-.chain-graph__tile {
+.chain-canvas-area,
+.feed-canvas-area {
   display: grid;
-  gap: var(--space-1);
-  max-inline-size: 26rem;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.chain-graph__claim {
-  margin: 0;
-  color: var(--ash-ink);
-  font-family: var(--font-family-title);
-  font-size: var(--type-headline-size);
-  line-height: var(--type-headline-line);
-  overflow-wrap: anywhere;
-}
-
-.chain-graph__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  margin: 0;
+@media (min-width: 64rem) {
+  .chain-canvas-area:has(> .canvas-layers),
+  .feed-canvas-area {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+  }
 }
 
 @media (max-width: 47.99rem) {
@@ -409,18 +276,13 @@
     display: block;
   }
 
-  .chain-views:not(:has(> #chain-graph[data-chain-graph-ready="false"])):has(#chain-view input[value="timeline"]:checked) > #chain-graph,
-  .chain-views:not(:has(> #chain-graph[data-chain-graph-ready="false"])):has(#chain-view input[value="graph"]:checked) > #chain-timeline {
+  .chain-views:has(#chain-view input[value="timeline"]:checked) > .chain-canvas-area,
+  .chain-views:has(#chain-view input[value="canvas"]:checked) > #chain-timeline {
     display: none;
-  }
-
-  .chain-graph__stage {
-    block-size: clamp(18rem, 60dvh, 30rem);
   }
 }
 
-/* Where the picture cannot be drawn, the Timeline is the page. */
-.chain-views:has(> #chain-graph[data-chain-graph-ready="false"]) > :is(.chain-views__control, #chain-graph) {
+.chain-views:not(:has(#chain-canvas[data-ready="true"])) > :is(.chain-views__control, .chain-canvas-area) {
   display: none;
 }
 

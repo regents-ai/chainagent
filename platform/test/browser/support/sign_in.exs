@@ -208,7 +208,7 @@ Chainagent.Research.publish_chain!(
   as_builder
 )
 
-# A second public chain of the friend's, for its Graph (chain_graph.spec.ts): the
+# A second public chain of the friend's, for its canvas (canvas.spec.ts): the
 # drought chain as a chain node that led to dearer flour and then dearer bread and
 # holds that point up, one piece of evidence against it and an undated point beside it.
 bread =
@@ -277,6 +277,43 @@ Chainagent.Research.create_chain!(%{title: "Walk notes", claim: "The walk reads 
 )
 
 as_person = [actor: person]
+
+# Two public chains of the person's attached to the friend's "Bread prices", for its
+# canvas layers (canvas.spec.ts): the mills' costs support its claim and the bakers'
+# margins dispute it. Their evidence cites the bread chain's own links, so the walk
+# reads no new pages before it starts.
+for {title, claim, evidence, day, path, stance} <- [
+      {"Mill costs", "Mills paid more for grain by August.", "Grain cost the mills more",
+       ~D[2026-08-10], "flour", :supports},
+      {"Baker margins", "Bakers took the rise out of their margins.", "Bakers cut their margins",
+       ~D[2026-09-05], "bakers", :disputes}
+    ] do
+  layer = Chainagent.Research.create_chain!(%{title: title, claim: claim}, as_person)
+
+  Chainagent.Research.add_node!(
+    layer.id,
+    %{
+      kind: :evidence,
+      title: evidence,
+      event_on: day,
+      sources: [%{url: "https://news.example.com/walk-#{path}", title: evidence}],
+      expected_revision: Chainagent.Research.get_chain!(layer.id, as_person).revision
+    },
+    as_person
+  )
+
+  Chainagent.Research.publish_chain!(
+    Chainagent.Research.get_chain!(layer.id, as_person),
+    %{expected_revision: Chainagent.Research.get_chain!(layer.id, as_person).revision},
+    as_person
+  )
+
+  Chainagent.Research.attach_chain!(
+    bread.id,
+    %{attached_chain_id: layer.id, stance: stance},
+    as_person
+  )
+end
 
 # For each width, a public chain of the person's and one of the friend's, each with
 # one piece of evidence, for the friend to attach theirs to the person's, change its

@@ -32,8 +32,13 @@ defmodule ChainagentWeb.YoursLive do
   person's chains in a row above, each folding open in place to show its items
   on their dated planes, the ones placed from this slice marked New; Loose
   folds open to the slice's loose keeps. Fold hides the placed keeps, which are
-  on their chains, and a card whose keeps are all placed. The view is in the address and changes by patch, so the
-  slice on screen stays; the chain open is read again with the slice.
+  on their chains, and a card whose keeps are all placed. Or it shows as the
+  Canvas (`ChainagentWeb.Canvas.FeedPicture`): the items kept down the page by
+  when they were first kept, marked by Jev's label, with the person's chains as
+  layers to turn on, each showing where the items kept for it sit; steering
+  stays in the list and the Edition, and no reason reaches the Canvas. The view
+  and the layers on are in the address and change by patch, so the slice on
+  screen stays; the chain open is read again with the slice.
   """
 
   use ChainagentWeb, :live_component
@@ -43,7 +48,8 @@ defmodule ChainagentWeb.YoursLive do
   alias Chainagent.Actors.Human
   alias Chainagent.{Agents, Research}
   alias Chainagent.Research.{Lake, Slice}
-  alias ChainagentWeb.Components.{ChainParts, Edition}
+  alias ChainagentWeb.Canvas.FeedPicture
+  alias ChainagentWeb.Components.{Canvas, ChainParts, Edition}
   alias ChainagentWeb.{LakeLive, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
@@ -76,6 +82,7 @@ defmodule ChainagentWeb.YoursLive do
        undo: %{},
        notice: nil,
        view: :list,
+       layers: [],
        folded: false,
        open: nil,
        open_chain: %Read{}
@@ -92,7 +99,10 @@ defmodule ChainagentWeb.YoursLive do
 
   # The shell renders this with every update of its own, so the page is read
   # again only for a different person.
-  def update(%{id: id, lease: lease, account: account, view: view, time_zone: zone}, socket) do
+  def update(
+        %{id: id, lease: lease, account: account, view: view, layers: layers, time_zone: zone},
+        socket
+      ) do
     actor = account && Human.for_account(account)
 
     socket =
@@ -102,6 +112,7 @@ defmodule ChainagentWeb.YoursLive do
         account: account,
         actor: actor,
         view: view,
+        layers: Canvas.named(layers) || [],
         time_zone: zone
       )
 
@@ -135,6 +146,11 @@ defmodule ChainagentWeb.YoursLive do
 
   def handle_event("view", %{"view" => view}, socket),
     do: {:noreply, Edition.choose(socket, view, ~p"/yours")}
+
+  def handle_event("layer", %{"layer" => key}, socket) do
+    on = Canvas.address(Canvas.toggle(socket.assigns.layers, key))
+    {:noreply, push_patch(socket, to: Edition.canvas_address(~p"/yours", on))}
+  end
 
   def handle_event("fold", _params, socket),
     do: {:noreply, assign(socket, :folded, !socket.assigns.folded)}
@@ -278,6 +294,11 @@ defmodule ChainagentWeb.YoursLive do
           ),
         loose: Enum.filter(shown, &(is_nil(&1.chain_id) and &1.state != :removed))
       )
+
+    assigns =
+      if assigns.actor && assigns.view == :canvas,
+        do: assign(assigns, canvas(assigns)),
+        else: assigns
 
     ~H"""
     <article id="yours-page" class="account-page lake-page yours-page">
@@ -549,6 +570,20 @@ defmodule ChainagentWeb.YoursLive do
         </ol>
       </section>
 
+      <div
+        :if={@actor && @view == :canvas && @canvas_items?}
+        id="yours-canvas-area"
+        class="feed-canvas-area"
+      >
+        <Canvas.canvas id="yours-canvas" picture={@picture}>
+          <:note :if={@more}>
+            Showing the first
+            <Primitives.figure value={Integer.to_string(length(@shown))} />. More adds the next.
+          </:note>
+        </Canvas.canvas>
+        <Canvas.layers id="yours-layers" groups={@layer_groups} myself={@myself} />
+      </div>
+
       <div :if={@more} class="chain-more">
         <Primitives.button
           id="yours-more"
@@ -677,6 +712,58 @@ defmodule ChainagentWeb.YoursLive do
   end
 
   defp sizes, do: @sizes
+
+  # The items kept on screen on the Canvas, each once, at when it was first
+  # kept, with the person's chains as layers. No keep's reason is drawn.
+  defp canvas(assigns) do
+    kept = Enum.reject(assigns.shown, &(&1.state == :removed))
+
+    items =
+      kept
+      |> Enum.group_by(& &1.source.id)
+      |> Enum.map(fn {_id, keeps} ->
+        %{source: hd(keeps).source, at: keeps |> Enum.map(& &1.inserted_at) |> Enum.min(DateTime)}
+      end)
+
+    chains =
+      assigns.chain_list
+      |> Enum.with_index()
+      |> Enum.map(fn {chain, index} ->
+        sources = for keep <- kept, keep.chain_id == chain.id, uniq: true, do: keep.source.id
+        %{chain: chain, index: index, sources: sources}
+      end)
+
+    %{
+      canvas_items?: items != [],
+      picture:
+        FeedPicture.picture(
+          items,
+          Enum.filter(chains, &(&1.chain.id in assigns.layers)),
+          assigns.slice,
+          assigns.time_zone
+        ),
+      layer_groups: [
+        %{
+          key: "chains",
+          title: "Chains",
+          layers:
+            for %{chain: chain, index: index, sources: sources} <- chains do
+              look = FeedPicture.look(index)
+
+              %{
+                key: chain.id,
+                title: chain.title,
+                sub: FeedPicture.items_word(sources),
+                mark: look.mark,
+                tone: look.tone,
+                line: look.line,
+                on?: chain.id in assigns.layers
+              }
+            end
+        }
+      ]
+    }
+  end
 
   # The Edition's cards: one per item, in the order its first keep is on screen,
   # with a row for each of its keeps; folded, only the rows not yet on a chain.

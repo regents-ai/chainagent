@@ -110,6 +110,18 @@ Changes to Chainagent, newest first.
   for you.
 - **Cards.** In the Edition on Yours, an item kept for more than one chain is one card,
   with a row for each chain to approve, move, remove or undo on its own.
+- **Canvas.** A chain's page now draws the chain as a Canvas beside its Timeline, in
+  place of the Graph, and in every browser: each card on its date, the undated ones at
+  the foot, joined by what led to what and by what supports, contradicts or relates to
+  what. Under Layers, switch on the chains attached to it: supporting ones with a solid
+  line and a plus, disputing ones with a broken line and a minus. Those under Earlier
+  claim and Hidden start off. A chain inside it opens as a layer of its own. Drag to
+  move it, pinch or press plus and minus to zoom, and Fit to see it whole; the page's
+  address keeps the layers you chose. On a phone the Timeline comes first, with the
+  Canvas a tab away.
+- **Feed canvas.** The Feed has a third view, Canvas, after List and Edition: the
+  slice's items by time, each with its label, and the public chains that placed them
+  as layers to switch on. On Yours the layers are your own chains.
 
 ## 13 November 2026
 

@@ -61,11 +61,15 @@ defmodule ChainagentWeb.HomeLiveTest do
              "Storm"
            )
 
-    assert has_element?(view, ~s(#home-graph[data-href="/chains/#{newest.id}"]))
-    assert has_element?(view, ~s(#home-graph [data-graph-node="#{effect.id}"]), "Harbour shut")
+    cards =
+      view
+      |> element("#home-canvas")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("a.canvas-card__link")
+      |> LazyHTML.attribute("href")
 
-    graph = view |> element("#home-graph") |> render() |> attribute("#home-graph", "data-graph")
-    assert graph |> Jason.decode!() |> Map.fetch!("nodes") |> Enum.map(& &1["id"]) == [cause.id, effect.id]
+    assert cards == ["/chains/#{newest.id}?node=#{cause.id}", "/chains/#{newest.id}?node=#{effect.id}"]
 
     assert has_element?(view, ~s(#home-recent a.chain-tile__claim[href="/chains/#{older.id}"]))
     refute has_element?(view, "#home-empty")
@@ -93,9 +97,6 @@ defmodule ChainagentWeb.HomeLiveTest do
       |> LazyHTML.query(selector)
       |> LazyHTML.text()
       |> String.trim()
-
-  defp attribute(html, selector, name),
-    do: html |> LazyHTML.from_fragment() |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> hd()
 
   defp in_order?(text, words) do
     Enum.reduce_while(words, 0, fn word, from ->

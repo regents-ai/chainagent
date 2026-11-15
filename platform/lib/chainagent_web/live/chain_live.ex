@@ -1,21 +1,25 @@
 defmodule ChainagentWeb.ChainLive do
   @moduledoc """
   A chain as its reader sees it (`Chainagent.Research`): its claim as the
-  headline, its Spine as a short numbered run of steps, then its Graph and its
-  Timeline, two readings of the same planes: the dated planes in date order and
-  the undated nodes last. Each node and each link has its own anchor in the
-  Timeline. The node named by `?node=` opens in the inspector beside them, or over
-  them as a sheet on a narrow screen, and is the one marked in the Graph.
+  headline, its Spine as a short numbered run of steps, then its canvas and its
+  Timeline, two readings of the same chain. The canvas
+  (`ChainagentWeb.Components.Canvas`, laid out by
+  `ChainagentWeb.Canvas.ChainPicture`) puts each node on its date down the page,
+  joined by the chain's links; the Timeline lists the dated planes in date order
+  and the undated nodes last, each node and each link at its own anchor. The
+  node named by `?node=` opens in the inspector beside them, or over them as a
+  sheet on a narrow screen, and is the one marked on the canvas. On a narrow
+  screen the two take turns under Timeline and Canvas tabs, the Timeline first,
+  and the Timeline is the page alone where the canvas cannot be drawn. `?hide=`
+  names the relations whose links the reader turned off, in both.
 
-  The Graph is drawn on the GPU (`assets/js/hooks/chain_graph.ts`) from the
-  chain's structure in `data-graph`, with every word on it placed from this page.
-  The Timeline is its full equivalent, and the page alone where the Graph cannot be
-  drawn. On a narrow screen the two take turns under Timeline and Graph tabs.
-  `?hide=` names the relations whose links the reader turned off, in both.
-
-  A chain node shows the chain it refers to as a tile, which opens in place on the
-  revision it was pinned at, read only, in the Timeline and in the Graph at once; a
-  chain the reader may not see shows as not available and nothing of it.
+  Layers beside the canvas turn on and off, each a lane of its own: the public
+  chains attached to this one, by stance, and each chain node's chain, which also
+  opens in place in the Timeline, on the revision it was pinned at, read only; a
+  chain the reader may not see shows as not available and nothing of it. Which
+  are on is in the address, `?layers=`, the attached chains' ids and the chain
+  nodes' ids, and changes by patch; with none named, the attached chains counted
+  beside the claim are on, and those under Earlier claim and Hidden are off.
 
   Under the Timeline, Attached shows the public chains attached to it
   (`Chainagent.Research.Attachment`) as tiles, grouped by whether they support
@@ -33,8 +37,9 @@ defmodule ChainagentWeb.ChainLive do
   Each source opens its own page (`ChainagentWeb.SourceLive`) and says whether the
   site could read it.
 
-  The chain and its attachments are read as the reader for the page, and again
-  each time the shell says the chain changed (`Chainagent.Research.Chain.topic/1`),
+  The chain, its attachments and the attached chains on are read as the reader
+  for the page, and again each time the shell says the chain or one of those
+  layers changed (`Chainagent.Research.Chain.topic/1`, `ChainagentWeb.ShellLive.hear_layers/2`),
   which an attachment to it or from it does too, or that the site read one of its
   sources (`ChainagentWeb.ShellLive.cites/2`).
   """
@@ -46,8 +51,9 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Chain, Revision}
+  alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
-  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.Components.{Canvas, ChainParts}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.{Read, ShellLive}
   alias Regent.Primitives
@@ -69,12 +75,8 @@ defmodule ChainagentWeb.ChainLive do
   ]
   @unchanged "That couldn’t be changed. Try again."
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
-  @zoom_levels [
-    %{value: "far", label: "Far"},
-    %{value: "middle", label: "Middle"},
-    %{value: "near", label: "Near"}
-  ]
-  @views [%{value: "timeline", label: "Timeline"}, %{value: "graph", label: "Graph"}]
+  @views [%{value: "timeline", label: "Timeline"}, %{value: "canvas", label: "Canvas"}]
+  @layer_load [:owner_person, :links, nodes: [citations: :source]]
 
   @impl true
   def mount(socket) do
@@ -88,6 +90,8 @@ defmodule ChainagentWeb.ChainLive do
        chain: %Read{},
        attached: %Read{},
        attached_to: %Read{},
+       layer_chains: %Read{},
+       layers: nil,
        editable?: false,
        opened: %{},
        said: %{}
@@ -108,11 +112,13 @@ defmodule ChainagentWeb.ChainLive do
           account: account,
           chain_id: chain_id,
           node_id: node_id,
-          hide: hide
+          hide: hide,
+          layers: layers
         },
         socket
       ) do
     actor = account && Human.for_account(account)
+    moved? = layers != socket.assigns.layers
 
     socket =
       assign(socket,
@@ -122,21 +128,29 @@ defmodule ChainagentWeb.ChainLive do
         actor: actor,
         chain_id: chain_id,
         node_id: node_id,
-        hidden: hidden(hide)
+        hidden: hidden(hide),
+        layers: layers
       )
 
-    if socket.assigns.shown == {actor, chain_id},
-      do: {:ok, socket},
-      else: {:ok, socket |> assign(shown: {actor, chain_id}, opened: %{}) |> read()}
+    cond do
+      socket.assigns.shown != {actor, chain_id} ->
+        {:ok, socket |> assign(shown: {actor, chain_id}, opened: %{}) |> read()}
+
+      moved? ->
+        {:ok, layer(socket)}
+
+      true ->
+        {:ok, socket}
+    end
   end
 
+  # A layer turned on or off, in the address so the same layers open again.
   @impl true
-  def handle_event("open", %{"node" => node_id}, socket),
-    do:
-      {:noreply, update(socket, :opened, &Map.put(&1, node_id, open_reference(socket, node_id)))}
-
-  def handle_event("close", %{"node" => node_id}, socket),
-    do: {:noreply, update(socket, :opened, &Map.delete(&1, node_id))}
+  def handle_event("layer", %{"layer" => key}, socket) do
+    %{chain_id: chain_id, node_id: node_id, hidden: hidden} = socket.assigns
+    on = Canvas.address(Canvas.toggle(layers_on(socket.assigns), key))
+    {:noreply, push_patch(socket, to: chain_path(chain_id, node_id, hidden, on))}
+  end
 
   # A relation's links turned off or on again, in the address so they stay so.
   def handle_event("relation", %{"relation" => name}, socket) do
@@ -148,14 +162,15 @@ defmodule ChainagentWeb.ChainLive do
         do: List.delete(hidden, relation),
         else: [relation | hidden]
 
-    {:noreply, push_patch(socket, to: chain_path(chain_id, node_id, hidden))}
+    {:noreply,
+     push_patch(socket, to: chain_path(chain_id, node_id, hidden, socket.assigns.layers))}
   end
 
   # The next page of attachments, under the ones on screen.
   def handle_event("more", %{"list" => list}, socket) do
     name = Map.fetch!(%{"attached" => :attached, "attached-to" => :attached_to}, list)
     {shown, more} = Map.fetch!(socket.assigns, name).value
-    {:noreply, read_page(socket, name, shown, more)}
+    {:noreply, socket |> read_page(name, shown, more) |> layer()}
   end
 
   # The reader's own attachment to this chain with another stance, confirmed or
@@ -202,6 +217,12 @@ defmodule ChainagentWeb.ChainLive do
         more_attached_to: more_attached_to,
         attachable?: assigns.actor != nil and chain.visibility == :public,
         standing?: chain.supporting_count > 0 or chain.disputing_count > 0
+      )
+
+    assigns =
+      assign(assigns,
+        picture: picture(assigns),
+        layer_groups: layer_groups(assigns, layers_on(assigns))
       )
 
     ~H"""
@@ -266,7 +287,7 @@ defmodule ChainagentWeb.ChainLive do
         <ol :for={path <- @shown_chain.spine} class="chain-spine">
           <li :for={node_id <- path}>
             <.link
-              patch={chain_path(@shown_chain.id, node_id, @hidden)}
+              patch={chain_path(@shown_chain.id, node_id, @hidden, @layers)}
               aria-current={to_string(node_id == @node_id)}
             >
               {ChainParts.label(Map.fetch!(@nodes, node_id))}
@@ -317,15 +338,19 @@ defmodule ChainagentWeb.ChainLive do
             />
           </div>
 
-          <.graph
-            :if={@shown_chain.nodes != []}
-            chain={@shown_chain}
-            nodes={@nodes}
-            opened={@opened}
-            selected={@selected && @selected.id}
-            hidden={@hidden}
-            myself={@myself}
-          />
+          <div :if={@shown_chain.nodes != []} id="chain-canvas-area" class="chain-canvas-area">
+            <Canvas.canvas
+              id="chain-canvas"
+              picture={@picture}
+              focus={@selected && "n-#{@selected.id}"}
+            />
+            <Canvas.layers
+              :if={@layer_groups != []}
+              id="chain-layers"
+              groups={@layer_groups}
+              myself={@myself}
+            />
+          </div>
 
           <section id="chain-timeline" class="chain-section" aria-labelledby="chain-timeline-title">
             <h2 id="chain-timeline-title">Timeline</h2>
@@ -339,7 +364,7 @@ defmodule ChainagentWeb.ChainLive do
               planes={@shown_chain.planes}
               nodes={@nodes}
               links={@shown_chain.links}
-              select={&chain_path(@shown_chain.id, &1, @hidden)}
+              select={&chain_path(@shown_chain.id, &1, @hidden, @layers)}
               selected={@node_id}
               hidden={@hidden}
             >
@@ -361,7 +386,7 @@ defmodule ChainagentWeb.ChainLive do
             nodes={@nodes}
             links={@shown_chain.links}
             hidden={@hidden}
-            close={chain_path(@shown_chain.id, nil, @hidden)}
+            close={chain_path(@shown_chain.id, nil, @hidden, @layers)}
           />
         </aside>
       </div>
@@ -501,81 +526,87 @@ defmodule ChainagentWeb.ChainLive do
 
   defp modes, do: @modes
   defp views, do: @views
-  defp zoom_levels, do: @zoom_levels
 
-  attr :chain, :map, required: true
-  attr :nodes, :map, required: true
-  attr :opened, :map, required: true
-  attr :selected, :string, required: true, doc: "the id of the node open in the inspector, or nil"
-  attr :hidden, :list, required: true
-  attr :myself, :any, required: true
+  # The chain on its canvas, with the layers on.
+  defp picture(assigns) do
+    by_id = Map.new(assigns.layer_chains.value || [], &{&1.id, &1})
 
-  # The chain as a picture of its planes, drawn by the ChainGraph hook from
-  # `data-graph`, which holds no words: every word on it is placed from here, over
-  # the canvas, and hidden from assistive tech, which reads the Timeline instead.
-  # Each chain open in place is drawn inside it, with its own words.
-  defp graph(assigns) do
-    ~H"""
-    <section
-      id="chain-graph"
-      class="chain-section chain-graph"
-      aria-labelledby="chain-graph-title"
-      phx-hook="ChainGraph"
-      phx-mounted={JS.ignore_attributes(["data-chain-graph-ready"])}
-      data-graph={ChainParts.graph_data(@chain, @nodes, @opened)}
-      data-selected={@selected}
-      data-hidden={Enum.map_join(@hidden, ",", &Atom.to_string/1)}
-    >
-      <div class="chain-graph__head">
-        <h2 id="chain-graph-title">Graph</h2>
-        <div id="chain-zoom-control" phx-update="ignore">
-          <Primitives.segmented
-            id="chain-zoom"
-            label="Zoom"
-            name="chain-zoom"
-            phx-hook="MotionTravel"
-            options={zoom_levels()}
-            value="middle"
-          />
-        </div>
-      </div>
-      <div class="chain-graph__stage">
-        <div id="chain-graph-surface" class="chain-graph__surface" phx-update="ignore">
-          <canvas
-            class="chain-graph__canvas"
-            data-chain-graph-canvas
-            tabindex="0"
-            role="img"
-            aria-label="Picture of the Timeline"
-            aria-details="chain-timeline"
-            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight + - Escape"
-          ></canvas>
-        </div>
-        <div class="chain-graph__words" aria-hidden="true">
-          <div class="chain-graph__tile" data-graph-tile phx-mounted={JS.ignore_attributes(["style"])}>
-            <p class="chain-graph__claim">{@chain.claim}</p>
-            <p class="chain-graph__meta">
-              <span>{ChainParts.span(@chain.first_on, @chain.last_on)}</span>
-              <span><ChainParts.count value={@chain.source_count} one="source" many="sources" /></span>
-            </p>
-          </div>
-          <ChainParts.graph_words
-            planes={@chain.planes}
-            nodes={@nodes}
-            selected={@selected}
-            opened={@opened}
-            myself={@myself}
-          />
-          <ChainParts.graph_words
-            :for={{chain_node_id, {:ok, shape}} <- @opened}
-            group={chain_node_id}
-            planes={shape.planes}
-            nodes={shape.nodes}
-          />
-        </div>
-      </div>
-    </section>
-    """
+    attached =
+      for attachment <- in_groups(assigns),
+          layer = by_id[attachment.attached_chain_id],
+          do: {attachment, layer}
+
+    ChainPicture.picture(assigns.shown_chain,
+      hidden: assigns.hidden,
+      opened: assigns.opened,
+      attached: attached,
+      selected: assigns.node_id,
+      select: &{:patch, chain_path(assigns.shown_chain.id, &1, assigns.hidden, assigns.layers)},
+      toggle: fn node ->
+        %{
+          on?: Map.has_key?(assigns.opened, node.id),
+          event: "layer",
+          value: node.id,
+          target: assigns.myself
+        }
+      end
+    )
+  end
+
+  # The attached chains in the order Attached lists them: supporting, disputing,
+  # neither, then those under Earlier claim, then the hidden.
+  defp in_groups(assigns) do
+    Enum.flat_map(assigns.groups, &elem(&1, 2)) ++
+      assigns.earlier_attached ++ assigns.hidden_attached
+  end
+
+  # Layers: the chain nodes' chains, then the attached chains in their groups;
+  # those under Earlier claim and Hidden say they start off.
+  defp layer_groups(assigns, on) do
+    inside =
+      for node <- assigns.shown_chain.nodes, node.kind == :chain, node.referenced_chain != nil do
+        look = ChainPicture.reference_look()
+
+        Map.merge(look, %{
+          key: node.id,
+          title: ChainParts.label(node),
+          on?: node.id in on
+        })
+      end
+
+    attached = fn attachments ->
+      for attachment <- attachments do
+        chain = attachment.attached_chain
+
+        Map.merge(ChainPicture.stance_look(attachment.stance), %{
+          key: chain.id,
+          title: chain.title,
+          owner: chain.owner_person,
+          on?: chain.id in on
+        })
+      end
+    end
+
+    ([%{key: "inside", title: "Inside", layers: inside}] ++
+       for(
+         {key, title, attachments} <- assigns.groups,
+         do: %{key: key, title: title, layers: attached.(attachments)}
+       ) ++
+       [
+         %{
+           key: "earlier",
+           title: "Earlier claim",
+           note: "Off at first",
+           layers: attached.(assigns.earlier_attached)
+         },
+         %{
+           key: "hidden",
+           title: "Hidden",
+           note: "Off at first",
+           layers: attached.(assigns.hidden_attached)
+         }
+       ])
+    |> Enum.reject(&(&1.layers == []))
   end
 
   attr :id, :string, required: true
@@ -711,8 +742,8 @@ defmodule ChainagentWeb.ChainLive do
           type="button"
           variant="secondary"
           arrow={false}
-          phx-click={if @opened, do: "close", else: "open"}
-          phx-value-node={@node.id}
+          phx-click="layer"
+          phx-value-layer={@node.id}
           phx-target={@myself}
           aria-expanded={to_string(@opened != nil)}
           aria-controls={"ref-#{@node.id}"}
@@ -787,13 +818,62 @@ defmodule ChainagentWeb.ChainLive do
     """
   end
 
-  # The chain's address with the node open in the inspector, if any, and the
-  # relations turned off, if any, in the order the page lists them.
-  defp chain_path(chain_id, node_id, hidden) do
+  # The chain's address with the node open in the inspector, if any, the
+  # relations turned off, if any, in the order the page lists them, and the
+  # layers on, when the reader chose them.
+  defp chain_path(chain_id, node_id, hidden, layers) do
     hide = for {name, relation} <- relation_names(), relation in hidden, do: name
     query = Enum.reject([node: node_id, hide: Enum.join(hide, ",")], &(elem(&1, 1) in [nil, ""]))
+    query = if layers, do: query ++ [layers: layers], else: query
     ~p"/chains/#{chain_id}?#{query}"
   end
+
+  # The layers on: those the address names, or with none named, the attached
+  # chains counted beside the claim.
+  defp layers_on(%{layers: nil, attached: attached}) do
+    {shown, _more} = attached.value || {[], nil}
+    for attachment <- shown, counted?(attachment), do: attachment.attached_chain_id
+  end
+
+  defp layers_on(%{layers: layers}), do: Canvas.named(layers)
+
+  # Reads the layers on that are not read yet: each chain node's chain at its
+  # pinned revision, kept while it stays on, and the attached chains on, all in
+  # one read as the reader; only chains attached to this one count, so the
+  # address never brings in any other. The shell hears each attached chain on.
+  defp layer(%{assigns: %{chain: %Read{value: %Chain{} = chain}}} = socket) do
+    on = layers_on(socket.assigns)
+    {shown, _more} = socket.assigns.attached.value || {[], nil}
+
+    ids =
+      for attachment <- shown,
+          attachment.attached_chain_id in on,
+          do: attachment.attached_chain_id
+
+    opened =
+      for node <- chain.nodes,
+          node.kind == :chain and node.referenced_chain != nil and node.id in on,
+          into: %{},
+          do:
+            {node.id,
+             Map.get_lazy(socket.assigns.opened, node.id, fn ->
+               open_reference(socket, node.id)
+             end)}
+
+    socket
+    |> assign(:opened, opened)
+    |> Read.now(:layer_chains, {reader(socket), ids}, fn ->
+      read_layers(ids, socket.assigns.actor)
+    end)
+    |> ShellLive.hear_layers(ids)
+  end
+
+  defp layer(socket), do: socket
+
+  defp read_layers([], _actor), do: {:ok, []}
+
+  defp read_layers(ids, actor),
+    do: Research.list_public_chains_listed(ids, load: @layer_load, actor: actor)
 
   # Each relation as `?hide=` names it, in the order the page lists them.
   defp relation_names,
@@ -820,7 +900,7 @@ defmodule ChainagentWeb.ChainLive do
 
     case socket.assigns.chain.value do
       %Chain{} = chain ->
-        socket |> assign(:editable?, editable?(actor, chain)) |> ShellLive.cites(chain)
+        socket |> assign(:editable?, editable?(actor, chain)) |> ShellLive.cites(chain) |> layer()
 
       _gone ->
         assign(socket, :editable?, false)

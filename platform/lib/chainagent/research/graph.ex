@@ -57,13 +57,7 @@ defmodule Chainagent.Research.Graph do
   def spine(nodes, links),
     do: nodes |> Enum.sort_by(&order_key/1) |> Enum.map(& &1.id) |> spine_in_order(links)
 
-  @doc """
-  The spine as `spine/2` finds it, for nodes already in the chain's order, given
-  by their ids: the order a revision lists them in once they stand on their
-  planes (`ChainagentWeb.Components.ChainParts.from_revision/2`).
-  """
-  @spec spine_in_order([Ecto.UUID.t()], [map]) :: [[Ecto.UUID.t()]]
-  def spine_in_order(order, links) do
+  defp spine_in_order(order, links) do
     rank = order |> Enum.with_index() |> Map.new()
 
     led_to = for %{relation: :led_to} = link <- links, do: {link.from_node_id, link.to_node_id}

@@ -117,10 +117,12 @@ defmodule ChainagentWeb.KeepPrivacyTest do
             "/lake",
             "/feed",
             "/feed?view=edition",
+            "/feed?view=canvas",
             "/sources/#{ctx.placed.id}",
             "/sources/#{ctx.loose.id}",
             "/yours",
-            "/yours?view=edition"
+            "/yours?view=edition",
+            "/yours?view=canvas"
           ] do
         html = page(conn, path)
         refute html =~ @marker, path
@@ -184,6 +186,8 @@ defmodule ChainagentWeb.KeepPrivacyTest do
     # Its owner reads it on Yours and through their own agent.
     assert page(signed_in(ctx.account), "/yours") =~ @marker
     assert page(signed_in(ctx.account), "/yours?view=edition") =~ @marker
+    # The canvas shows no keep's reason, even to its owner.
+    refute page(signed_in(ctx.account), "/yours?view=canvas") =~ @marker
     assert inspect(mcp(ctx.from, ctx.agent, "keeps_mine", %{})) =~ @marker
   end
 

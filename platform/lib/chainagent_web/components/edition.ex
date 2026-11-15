@@ -3,8 +3,12 @@ defmodule ChainagentWeb.Components.Edition do
   The Feed's second view, the Edition (`docs/prd.md` §6): the slice's items in
   three columns by Jev's label, Hype, Fact and Signal, with the unlabelled under
   them, one card per item; on Yours, the person's chains in a row above, each folding open in place
-  to show its dated items. The view is in the page's address (`?view=edition`)
-  and changes by patch, so the slice on screen stays; it is never stored.
+  to show its dated items. The third view is the Canvas
+  (`ChainagentWeb.Components.Canvas`, laid out by
+  `ChainagentWeb.Canvas.FeedPicture`), with the chains turned on as layers. The
+  view is in the page's address (`?view=edition`, `?view=canvas` with the layers
+  on in `layers`) and changes by patch, so the slice on screen stays; it is
+  never stored.
   """
 
   use Phoenix.Component
@@ -14,12 +18,17 @@ defmodule ChainagentWeb.Components.Edition do
   alias ChainagentWeb.TimeZone
   alias Regent.{Icons, Primitives}
 
-  @views [%{value: "list", label: "List"}, %{value: "edition", label: "Edition"}]
-  @view_names %{"list" => :list, "edition" => :edition}
+  @views [
+    %{value: "list", label: "List"},
+    %{value: "edition", label: "Edition"},
+    %{value: "canvas", label: "Canvas"}
+  ]
+  @view_names %{"list" => :list, "edition" => :edition, "canvas" => :canvas}
   @columns [hype: "Hype", fact: "Fact", signal: "Signal"]
 
-  @doc "The view a page's address asks for: the Edition, or the list."
+  @doc "The view a page's address asks for: the Edition, the Canvas, or the list."
   def view(%{"view" => "edition"}), do: :edition
+  def view(%{"view" => "canvas"}), do: :canvas
   def view(_params), do: :list
 
   @doc """
@@ -34,14 +43,19 @@ defmodule ChainagentWeb.Components.Edition do
       else: Phoenix.LiveView.push_patch(socket, to: address(path, view))
   end
 
+  @doc "The Feed page at `path` on the Canvas with the layers `on`, as the address writes them."
+  def canvas_address(path, on),
+    do: path <> "?" <> URI.encode_query(view: "canvas", layers: on)
+
   defp address(path, :edition), do: path <> "?" <> URI.encode_query(view: "edition")
+  defp address(path, :canvas), do: path <> "?" <> URI.encode_query(view: "canvas")
   defp address(path, :list), do: path
 
   attr :id, :string, required: true
   attr :view, :atom, required: true
   attr :myself, :any, required: true
 
-  @doc "The one control that moves between the list and the Edition."
+  @doc "The one control that moves between the list, the Edition and the Canvas."
   def switch(assigns) do
     assigns = assign(assigns, :views, @views)
 

@@ -11511,3 +11511,34 @@ Tests only; no code changed.
 - Tests: new `platform/test/chainagent_web/jev_cost_privacy_test.exs` and
   `time_zone_test.exs`; new tests in `yours_page_test.exs`, `lake_labels_test.exs` and
   `lake_pages_test.exs`; a new step in `platform/test/browser/yours.spec.ts`.
+
+## 2026-11-14 — The canvas replaces the Graph; the Feed's third view
+
+- One canvas component (`ChainagentWeb.Components.Canvas`, `ChainagentWeb.Canvas` for
+  the layout, the `Canvas` hook in `platform/assets/js/hooks/canvas.ts` with the pure
+  view math in `platform/assets/js/canvas/view.ts`). The server places every card and
+  line; the page only moves and scales the picture with a transform. Cards are HTML
+  links in date order, lines are SVG; no WebGL and no graph library. Drag (1:1, past a
+  4px slop), wheel, arrows, pinch, ctrl or cmd with the wheel, plus and minus, Fit;
+  far, mid and near levels; reduced motion jumps.
+- A chain's page (`ChainagentWeb.Canvas.ChainPicture`): rows by event date, else the
+  earliest source's published date, else Undated; links by relation, each with its
+  own line and word; a chain node opens as a layer; the attached chains are layers
+  from Layers, the counted ones on at first and those under Earlier claim and Hidden
+  off. `?layers=` keeps the layers on; only chains attached to this one or its own
+  chain nodes count. The attached chains on are read in one
+  `Research.list_public_chains_listed/2` as the reader, and their pages heard on
+  `Chain.topic/1`. The Timeline stays and comes first on a phone and without scripts.
+- The Feed and Yours (`ChainagentWeb.Canvas.FeedPicture`): `?view=canvas` after List
+  and Edition; the slice's items as the bottom lane by time, marked by Jev's label;
+  layers are the public chains that placed them on the Feed (read as nobody), and the
+  reader's own chains on Yours. No keep's reason reaches it. It draws what the List
+  loaded and says so when there is more.
+- Removed the Graph: `platform/assets/js/chain_graph/`, the `ChainGraph` hook, its
+  script tests and `chain_graph.spec.ts`, and the graph helpers in
+  `ChainagentWeb.Components.ChainParts`; `Research.Graph.spine_in_order/1` is private.
+- Tests: new `platform/test/chainagent_web/canvas_pages_test.exs`,
+  `platform/assets/test/canvas_view.test.ts` and `platform/test/browser/canvas.spec.ts`;
+  the canvas views added to `keep_privacy_test.exs`; the home page tests read the
+  canvas. The walk's fixtures attach two of the person's public chains to "Bread
+  prices".

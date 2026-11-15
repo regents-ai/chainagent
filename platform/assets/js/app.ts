@@ -26,7 +26,7 @@ import {
 } from "./shell_state"
 import {arriveAt, installShellPanels} from "./shell_panels"
 import {AccountPicture} from "./hooks/account_picture"
-import {ChainGraph} from "./hooks/chain_graph"
+import {Canvas} from "./hooks/canvas"
 import {Datascape} from "./hooks/datascape"
 import {HolographicCard} from "./hooks/holographic_card"
 import {InfoDialog} from "./hooks/info_dialog"
@@ -311,7 +311,7 @@ const hooks = {
   ...labPageHooks,
   ...colocatedHooks,
   AccountPicture,
-  ChainGraph,
+  Canvas,
   Datascape,
   HolographicCard,
   InfoDialog,

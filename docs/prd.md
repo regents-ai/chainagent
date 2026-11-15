@@ -174,7 +174,7 @@ command-line). Every feature reaches all five together.
 | Kept items, Yours, corrections, the change stream, the agent skill | Built |
 | Privacy notice, publish preview, earlier-claim rule, hide | Built |
 | The Edition view | Built |
-| The River and Lake views | Next |
+| The River and Lake views | Lake built as the Canvas view; River next |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
 ## 9 Acceptance
