@@ -79,9 +79,10 @@ The admin also has Streams.
   the cost, and whether it was made from the page, the feed's excerpt or an agent's.
 - *Default:* Jev also picks one reason from a short fixed list, shown beside the label.
   No free-written model text is published.
-- No label is a state, not a fourth label: Waiting, or Unlabelled (nothing readable, the
-  day's budget is spent, or the model failed). Waiting items are labelled when capacity
-  returns. An answer that gave no label still records its cost, which only the admin
+- No label is a state, not a fourth label. Waiting: not asked yet, including while the
+  day's budget is spent; it is asked when capacity returns. Unlabelled: Jev was asked and
+  gave no label (nothing readable, or the model failed). Sean, 15 Nov 2026 (decision
+  23 a). An answer that gave no label still records its cost, which only the admin
   sees.
 - A daily budget set by the admin, starting at 2,000 items. Real speed and cost are
   measured on real feeds before any claim about them.
