@@ -28,6 +28,22 @@ const standing = (world: Locator) =>
     return {x: m.e, y: m.f, k: m.a}
   })
 
+// Where the picture stands once a glide has ended: the same over two frames. A
+// glide's last steps are too small for a scale check to see, and on a busy machine
+// one can still be running when the check reads it.
+const settled = async (world: Locator) => {
+  const still = () =>
+    world.evaluate(
+      element =>
+        new Promise<boolean>(resolve => {
+          const now = getComputedStyle(element).transform
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(getComputedStyle(element).transform === now)))
+        }),
+    )
+  await expect.poll(still).toBe(true)
+  return standing(world)
+}
+
 type Rect = {left: number; top: number; right: number; bottom: number}
 const rects = (where: Locator) =>
   where.evaluateAll(found =>
@@ -113,7 +129,7 @@ test("the picture follows a drag one to one, zooms about the pointer and fits cl
   await expect.poll(async () => (await standing(world)).k).toBeCloseTo(zoomed.k * 1.25, 2)
 
   const at = {x: box.x + box.width / 2, y: box.y + box.height / 2}
-  const near = await standing(world)
+  const near = await settled(world)
   const point = {x: (at.x - box.x - near.x) / near.k, y: (at.y - box.y - near.y) / near.k}
   await page.mouse.move(at.x, at.y)
   await page.keyboard.down("Control")

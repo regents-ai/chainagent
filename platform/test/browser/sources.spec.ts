@@ -77,7 +77,7 @@ test("A visitor looks a link up and follows a chain's sources to their pages", a
     await expect(page.locator("#source-state")).toHaveAttribute("data-fetch-state", "retrieved")
     await expect(page.locator("#source-excerpt")).toBeVisible()
     await expect(page.locator("#source-open")).toHaveAttribute("href", "https://news.example.com/walk-rain")
-    await expect(page.locator("#source-chains-list .chain-cited a")).toHaveText(["Ledger published", "Rain stopped"])
+    await expect(page.locator("#source-chains-list .chain-cited a")).toHaveText(["Rain stopped", "Ledger published"])
     await expect(page.locator("#source-private")).toHaveCount(0)
     await expect(page.locator("#source-page")).not.toContainText("The rain stopped in May.")
 

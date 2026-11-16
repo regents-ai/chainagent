@@ -598,6 +598,16 @@ for {as, title, claim, items, public?} <- [
       )
 end
 
+# The home page shows the newest public chain whole, its Spine included
+# (homepage.spec.ts). The chains published last above have one node each and so no
+# Spine, so the friend's "Grain prices", whose rain led to the failed harvest, is
+# made the newest as the walk starts: the home page's checks then need no other check
+# to have run first. A chain a width publishes during the walk (chains.spec.ts) has a
+# Spine too.
+Ash.Seed.update!(Chainagent.Research.get_chain!(drought.id, as_builder), %{
+  published_at: DateTime.utc_now()
+})
+
 Oban.drain_queue(queue: :source_reads)
 
 # The friend's chain citing the ledger had it read, as citing any unread link does;

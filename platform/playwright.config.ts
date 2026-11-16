@@ -1,3 +1,4 @@
+import {availableParallelism} from "node:os"
 import {defineConfig, devices} from "@playwright/test"
 
 // The browser walk (the end of mix precommit, or make check-browser alone), started
@@ -16,13 +17,18 @@ import {defineConfig, devices} from "@playwright/test"
 // not meet a cold server (test/browser/support/warm_up.ts).
 // Each run's port and database are its own, so two walks at once, from two
 // checkouts, never reach each other's server or data.
+// One browser for every two of the machine's cores, so the walk's server, its database
+// and the check's other lanes have the rest; at most twelve, past which the one server
+// is the limit (on a 16-core Mac, ash-template's walk took 80 s with twelve browsers
+// and 75 s with sixteen).
+const workers = Math.max(1, Math.min(12, Math.floor(availableParallelism() / 2)))
 const port = Number(process.env.CHAINAGENT_WALK_PORT)
 const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
   testDir: "./test/browser",
   fullyParallel: true,
-  workers: 3,
+  workers,
   forbidOnly: true,
   retries: 0,
   reporter: "line",
