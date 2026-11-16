@@ -90,13 +90,22 @@ defmodule Chainagent.Research.AttachmentsTest do
 
   describe "attaching" do
     test "puts the chain beside the target with a stance, and changes neither",
-         %{attacher: attacher, owner: owner, target: target, mine: mine, attacher_account: account} do
+         %{
+           attacher: attacher,
+           owner: owner,
+           target: target,
+           mine: mine,
+           attacher_account: account
+         } do
       shown = fn chain ->
         chain = Research.get_chain_for_display!(chain.id, actor: owner)
         {chain.revision, Enum.map(chain.nodes, & &1.id), Enum.map(chain.links, & &1.id)}
       end
 
-      history = fn chain -> length(Research.list_revisions!(chain.id, page: [limit: 50]).results) end
+      history = fn chain ->
+        length(Research.list_revisions!(chain.id, page: [limit: 50]).results)
+      end
+
       before = {shown.(target), shown.(mine), history.(target), history.(mine)}
 
       assert {:ok, attachment} = attach(mine, target, attacher, :disputes)
@@ -130,7 +139,12 @@ defmodule Chainagent.Research.AttachmentsTest do
       assert attachment.via_agent_id == agent.agent_id
     end
 
-    test "needs both chains public", %{attacher: attacher, owner: owner, target: target, mine: mine} do
+    test "needs both chains public", %{
+      attacher: attacher,
+      owner: owner,
+      target: target,
+      mine: mine
+    } do
       private = chain!(attacher)
       evidence!(private.id, attacher)
       assert refusal(attach(private, target, attacher)) == {:not_public, [private.id]}
@@ -159,7 +173,8 @@ defmodule Chainagent.Research.AttachmentsTest do
     test "is held to 50 a day on all of them", %{attacher: attacher, owner: owner, mine: mine} do
       [first, second, third, fourth] = for n <- 1..4, do: public_chain!(owner, "Claim #{n}.")
 
-      for {target, times} <- [{first, 20}, {second, 20}, {third, 10}], _ <- 1..times,
+      for {target, times} <- [{first, 20}, {second, 20}, {third, 10}],
+          _ <- 1..times,
           do: assert({:ok, _} = attach(mine, target, attacher))
 
       assert limited?(attach(mine, fourth, attacher))
@@ -220,7 +235,13 @@ defmodule Chainagent.Research.AttachmentsTest do
 
   describe "an earlier claim" do
     test "a changed claim sentence takes its attachments out of the counts until each author confirms",
-         %{attacher: attacher, attacher_account: account, owner: owner, target: target, mine: mine} do
+         %{
+           attacher: attacher,
+           attacher_account: account,
+           owner: owner,
+           target: target,
+           mine: mine
+         } do
       {other, _account} = person()
       theirs = public_chain!(other, "Fuel costs rose.")
       {:ok, attachment} = attach(mine, target, attacher, :supports)
@@ -240,10 +261,13 @@ defmodule Chainagent.Research.AttachmentsTest do
 
       # Only its author confirms it; the target's owner and anyone else may not.
       for actor <- [owner, nil] do
-        assert {:error, %Ash.Error.Forbidden{}} = Research.confirm_attachment(attachment, %{}, actor: actor)
+        assert {:error, %Ash.Error.Forbidden{}} =
+                 Research.confirm_attachment(attachment, %{}, actor: actor)
       end
 
-      assert {:ok, _confirmed} = Research.confirm_attachment(attachment, %{}, actor: paired_agent(account))
+      assert {:ok, _confirmed} =
+               Research.confirm_attachment(attachment, %{}, actor: paired_agent(account))
+
       assert seen(target).counts == {1, 0, 0}
       assert earlier(target) == [theirs.id]
 
@@ -298,11 +322,16 @@ defmodule Chainagent.Research.AttachmentsTest do
 
       # Every reader still sees it, with its stance, marked hidden; it is not counted.
       assert seen(target) == %{on: [{mine.id, :supports}], from: [], counts: {0, 0, 0}}
-      assert [%{hidden: true}] = Research.list_chain_attachments!(target.id, page: [limit: 50]).results
+
+      assert [%{hidden: true}] =
+               Research.list_chain_attachments!(target.id, page: [limit: 50]).results
+
       assert [%{hidden: true}] = Research.list_attached_to!(mine.id, page: [limit: 50]).results
 
       # Its author keeps every right, and their chain is untouched.
-      assert {:ok, attachment} = Research.set_attachment_stance(attachment, %{stance: :disputes}, actor: attacher)
+      assert {:ok, attachment} =
+               Research.set_attachment_stance(attachment, %{stance: :disputes}, actor: attacher)
+
       assert Research.get_chain!(mine.id).revision == before
       assert seen(target).counts == {0, 0, 0}
 
@@ -329,7 +358,10 @@ defmodule Chainagent.Research.AttachmentsTest do
 
       unpublish!(target, owner)
       assert seen(mine).from == []
-      assert Research.list_chain_attachments!(target.id, page: [limit: 50], actor: owner).results == []
+
+      assert Research.list_chain_attachments!(target.id, page: [limit: 50], actor: owner).results ==
+               []
+
       {:ok, _} = publish(target.id, owner)
       assert seen(target) == visible
       assert [_] = Research.list_my_attachments!(page: [limit: 50], actor: attacher).results
@@ -340,8 +372,14 @@ defmodule Chainagent.Research.AttachmentsTest do
               steps <-
                 list_of(
                   one_of([
-                    tuple({constant(:attach), integer(0..3), integer(0..3), member_of([:supports, :disputes, :none])}),
-                    tuple({constant(:stance), integer(0..3), integer(0..3), member_of([:supports, :disputes, :none])}),
+                    tuple(
+                      {constant(:attach), integer(0..3), integer(0..3),
+                       member_of([:supports, :disputes, :none])}
+                    ),
+                    tuple(
+                      {constant(:stance), integer(0..3), integer(0..3),
+                       member_of([:supports, :disputes, :none])}
+                    ),
                     tuple({constant(:detach), integer(0..3), integer(0..3)}),
                     tuple({constant(:publish), integer(0..3)}),
                     tuple({constant(:unpublish), integer(0..3)})
@@ -353,7 +391,10 @@ defmodule Chainagent.Research.AttachmentsTest do
         {one, _} = person()
         {two, _} = person()
         owners = [one, one, two, two]
-        chains = for {owner, n} <- Enum.with_index(owners), do: public_chain!(owner, "Claim #{n}.")
+
+        chains =
+          for {owner, n} <- Enum.with_index(owners), do: public_chain!(owner, "Claim #{n}.")
+
         world = %{rows: %{}, public: MapSet.new(0..3)}
 
         world = Enum.reduce(steps, world, &step(&1, &2, chains, owners))
@@ -410,7 +451,9 @@ defmodule Chainagent.Research.AttachmentsTest do
         world
 
       row ->
-        {:ok, _} = Research.set_attachment_stance(row, %{stance: stance}, actor: Enum.at(owners, a))
+        {:ok, _} =
+          Research.set_attachment_stance(row, %{stance: stance}, actor: Enum.at(owners, a))
+
         %{world | rows: Map.put(world.rows, {a, t}, stance)}
     end
   end

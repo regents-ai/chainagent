@@ -16,7 +16,6 @@ defmodule ChainagentWeb.Components.ChainParts do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias Chainagent.Research.Source
   alias ChainagentWeb.Components.Shell
   alias Regent.{Icons, Primitives}
 
@@ -44,7 +43,9 @@ defmodule ChainagentWeb.Components.ChainParts do
     last_citation: "Evidence keeps one source at least.",
     same_chain: "A chain can’t be attached to itself.",
     not_public: "Both chains must be public.",
-    empty_chain: "Add a node to your chain first."
+    empty_chain: "Add a node to your chain first.",
+    already_public: "This chain is public already.",
+    already_private: "This chain is private already."
   }
 
   # Each stance an attached chain takes on the claim, as a person chooses it.
@@ -82,7 +83,7 @@ defmodule ChainagentWeb.Components.ChainParts do
     stated_plan: "Stated plan"
   }
   @label_bases %{page: "The page", feed: "The feed", supplied: "The link as given"}
-  @label_states %{waiting: "Waiting", unlabelled: "Unlabelled"}
+  @label_states %{waiting: "Waiting", unlabelled: "Unlabelled", private: "Private"}
   @label_meaning "Fact means it reads as a report of fact, not that it has been checked. Signal is a reading, not a forecast."
 
   @unread_reasons %{
@@ -427,11 +428,11 @@ defmodule ChainagentWeb.Components.ChainParts do
   end
 
   attr :id, :string, required: true
-  attr :source, :map, required: true, doc: "with its `label`, `label_reason` and `label_asked_at`"
+  attr :source, :map, required: true, doc: "with its `label`, `label_reason` and `label_state`"
 
   attr :states, :boolean,
     default: false,
-    doc: "whether an item with no label says Waiting or Unlabelled, rather than nothing"
+    doc: "whether an item with no label says Waiting, Unlabelled or Private, rather than nothing"
 
   attr :reason, :boolean,
     default: false,
@@ -440,13 +441,15 @@ defmodule ChainagentWeb.Components.ChainParts do
   @doc """
   Jev's label for a Lake item, Hype, Fact or Signal, each with its own mark.
   Pressing or resting on it opens its reason and what the labels mean. With
-  `states`, an item with none says Waiting or Unlabelled in plain words, never as
-  a label.
+  `states`, an item with none says where it stands with Jev in plain words
+  (`Chainagent.Research.Source` `label_state`), never as a label: Waiting,
+  Unlabelled, or Private for an item outside the Lake, which Jev is never asked
+  about.
   """
   def lake_label(%{source: %{label: nil}, states: false} = assigns), do: ~H""
 
   def lake_label(%{source: %{label: nil}} = assigns) do
-    state = Source.label_state(assigns.source)
+    state = assigns.source.label_state
     assigns = assign(assigns, state: state, word: Map.fetch!(@label_states, state))
 
     ~H"""

@@ -19,7 +19,9 @@ defmodule Chainagent.Research.Node do
 
   Each add, edit and removal is one change to the chain (`Chainagent.Research`):
   it names the chain's `expected_revision` and records one revision. Removing a
-  node removes its citations and its links with it.
+  node removes its citations and its links with it. A node a keep placed takes
+  that keep with it when the person removes it, and leaves it waiting to be
+  placed again when their agent does (`KeepOff`).
   """
 
   use Ash.Resource,
@@ -31,7 +33,7 @@ defmodule Chainagent.Research.Node do
 
   alias Chainagent.Research.AgentChange
   alias Chainagent.Research.Changes.{RecordRevision, TakeTurn}
-  alias Chainagent.Research.Node.{KeepLedToForward, PinReference}
+  alias Chainagent.Research.Node.{KeepLedToForward, KeepOff, PinReference}
 
   @shown_text "Use letters, numbers and marks you can see."
 
@@ -201,6 +203,7 @@ defmodule Chainagent.Research.Node do
       require_atomic? false
       validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change KeepOff
       change TakeTurn
       change RecordRevision
     end

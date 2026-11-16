@@ -41,7 +41,10 @@ defmodule Chainagent.Research.AccessTest do
     end
   end
 
-  test "a public chain and everything in it is read by anyone", %{readers: readers, public: public} do
+  test "a public chain and everything in it is read by anyone", %{
+    readers: readers,
+    public: public
+  } do
     for {who, reader} <- readers,
         do: assert(sees(public, reader) == everything(public), "#{who} reads the public chain")
   end
@@ -94,7 +97,9 @@ defmodule Chainagent.Research.AccessTest do
     assert chain.owner_id == owner.human_account_id
 
     node = point!(chain.id, agent)
-    assert {node.added_by_id, node.via_agent_id} == {owner.human_account_id, agent.acting_agent_id}
+
+    assert {node.added_by_id, node.via_agent_id} ==
+             {owner.human_account_id, agent.acting_agent_id}
 
     assert [%{changed_by_id: changed_by, via_agent_id: via} | _] =
              Research.list_revisions!(chain.id, actor: owner).results
@@ -186,7 +191,15 @@ defmodule Chainagent.Research.AccessTest do
   end
 
   defp nothing,
-    do: %{chain: nil, display: nil, nodes: [], citations: [], links: [], revisions: 0, revision: nil}
+    do: %{
+      chain: nil,
+      display: nil,
+      nodes: [],
+      citations: [],
+      links: [],
+      revisions: 0,
+      revision: nil
+    }
 
   defp rows(query, reader), do: query |> Ash.read!(actor: reader) |> ids() |> Enum.sort()
 
@@ -210,7 +223,12 @@ defmodule Chainagent.Research.AccessTest do
       Research.remove_citation(hd(evidence.citations), %{expected_revision: at}, actor: actor),
       Research.add_link(
         chain.id,
-        %{from_node_id: point.id, to_node_id: evidence.id, relation: :related, expected_revision: at},
+        %{
+          from_node_id: point.id,
+          to_node_id: evidence.id,
+          relation: :related,
+          expected_revision: at
+        },
         actor: actor
       ),
       # The link already there is not answered to someone who may not add it.

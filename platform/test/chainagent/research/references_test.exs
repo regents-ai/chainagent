@@ -43,7 +43,10 @@ defmodule Chainagent.Research.ReferencesTest do
 
     point!(referenced.id, owner)
     assert revision(referenced.id) == 2
-    assert Research.get_chain_for_display!(chain.id, actor: owner).nodes |> hd() |> Map.get(:referenced_revision) == 1
+
+    assert Research.get_chain_for_display!(chain.id, actor: owner).nodes
+           |> hd()
+           |> Map.get(:referenced_revision) == 1
   end
 
   # Adds a reference from `chain_id` to `referenced_id`, expecting a refusal that

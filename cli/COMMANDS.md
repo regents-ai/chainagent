@@ -1,6 +1,6 @@
 # Chainagent commands
 
-Released `regents chainagent` commands in CLI 1.10.28, against
+Released `regents chainagent` commands in CLI 1.10.30, against
 https://chainagent.ai; the `chains`, `sources`, `lake` and `keeps` commands arrive in the
 next release. [commands.json](commands.json) is the same list in the form the
 command line reads; [README.md](README.md) says how a change travels. A command that is not
@@ -13,7 +13,7 @@ stdin. Check the installed command's `--help` before use.
 ## Setup
 
 ```sh
-uv tool install --python 3.14 regents-cli==1.10.28
+uv tool install --python 3.14 regents-cli==1.10.30
 regents auth login --site chainagent
 regents chainagent doctor
 ```
@@ -809,9 +809,10 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   `official_record`; `signal`: `early_sign`, `market_move`, `stated_plan`), the question's
   `label_version`, and `label_basis`, what Jev read: `page` (the page the site read), `feed`
   (the Stream's summary) or `supplied` (only the title and site the link came with). All are
-  null until Jev answers. `label_state` is `labelled`, `waiting` (not asked yet) or
-  `unlabelled` (asked, and no label came back; asked again on a later day). Only an item in
-  the Lake is asked. Each chain is as `chains list` shows one; a private chain is never
+  null until Jev answers. `label_state` is `labelled`, `waiting` (in the Lake and not
+  labelled yet, also while Jev is being asked, cannot be reached or has spent the day's
+  questions), `unlabelled` (Jev answered with no label; asked again on a later day) or
+  `private` (outside the Lake: only an item in the Lake is asked). Each chain is as `chains list` shows one; a private chain is never
   listed.
 - **Refusals:** 404 `source_not_found`; 422 `invalid_limit` or `invalid_cursor`; 503
   `chains_unavailable`.
@@ -1053,7 +1054,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   chainagent chains publish 5b2e…`
 - **Answer:** 200, as for `chains create`.
 - **Refusals:** as for `chains edit`, plus 422 `unsupported_point` or `private_reference`, with
-  `ids` naming the points or chains.
+  `ids` naming the points or chains, and 409 `already_public` when it is public already.
 
 ## chains unpublish \<chain\>
 
@@ -1063,7 +1064,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 - **Example:** `echo '{"expected_revision": 8, "operation_id": "<UUID>"}' | regents
   chainagent chains unpublish 5b2e…`
 - **Answer:** 200, as for `chains create`.
-- **Refusals:** as for `chains edit`.
+- **Refusals:** as for `chains edit`, plus 409 `already_private` when it is private already.
 
 ## chains add-evidence \<chain\>
 
@@ -1349,6 +1350,13 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
+- 2026-11-15: The setup installs CLI 1.10.30, the newest release, which carries the same
+  `regents chainagent` commands as 1.10.28.
+- 2026-11-15: `chains publish` on a chain already public is refused with 409 `already_public`,
+  and `chains unpublish` on one already private with 409 `already_private`; nothing changes.
+  A source's `label_state` answers `private` for an item outside the Lake, where it answered
+  `waiting`. The OpenAPI documents move to 23.0.0. The next regents-cli release carries it;
+  until then it is the API and the tools.
 - 2026-11-14: Sources no longer answer `label_cost`, in `sources get`, `sources find`, `lake
   list`, `lake feed` and each citation of `chains get`, nor in the browser and hosted MCP
   tools that answer sources: what Jev's answers cost is shown to the site's admins alone. The

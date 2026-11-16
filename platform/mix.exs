@@ -70,6 +70,7 @@ defmodule Chainagent.MixProject do
       {:nebulex, "~> 3.0"},
       {:nebulex_local, "~> 3.0"},
       {:ash_oban, "~> 0.10.3"},
+      {:ash_state_machine, "~> 0.3.1"},
       {:ash_ai, "~> 1.5"},
       {:igniter, "== 0.8.5", only: :dev, runtime: false},
       {:usage_rules, "~> 1.3", only: :dev, runtime: false},

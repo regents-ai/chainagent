@@ -17,11 +17,12 @@ defmodule Chainagent.Research.Source.AskJev do
   The day's question is taken first (`Chainagent.Research.Source.TakeQuestion`);
   past the day's number the job waits until midnight UTC. An answer is kept with
   its reason, the question's version, its basis, its model and when. An answer
-  Jev was billed for but that used none of the choices leaves the item
-  unlabelled until it is asked again on a later day. Every answer Jev was billed
+  Jev was billed for but that used none of the choices marks the item
+  unlabelled (`unlabelled_at`) until it is asked again on a later day. Every answer Jev was billed
   for, labelled or not, is recorded with what it cost in the label's transaction
   (`Chainagent.Research.LabelAnswer`). A request that did not get through was
-  not billed and fails the attempt, so the job tries again with backoff.
+  not billed and fails the attempt, so the job tries again with backoff; until
+  Jev answers, the item is still waiting.
   """
 
   use Ash.Resource.Change
@@ -57,12 +58,15 @@ defmodule Chainagent.Research.Source.AskJev do
           label_version: LakeLabels.version(),
           label_basis: basis,
           label_model: model,
-          labelled_at: DateTime.utc_now()
+          labelled_at: DateTime.utc_now(),
+          unlabelled_at: nil
         })
         |> record(model, cost, :labelled)
 
       {:error, %Error{usage: %{}, cost_usd: cost}} ->
-        record(changeset, LakeLabels.model(), cost, :no_label)
+        changeset
+        |> Ash.Changeset.force_change_attribute(:unlabelled_at, DateTime.utc_now())
+        |> record(LakeLabels.model(), cost, :no_label)
 
       # A server fault, so a job that runs out of attempts reaches the error page.
       {:error, error} ->

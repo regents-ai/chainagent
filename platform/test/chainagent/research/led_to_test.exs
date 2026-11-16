@@ -29,13 +29,22 @@ defmodule Chainagent.Research.LedToTest do
           ) do
       chain = chain!(owner)
       nodes = Enum.map(dates, &point!(chain.id, owner, %{event_on: &1}))
-      model = %{dates: Map.new(Enum.with_index(dates), fn {on, i} -> {i, on} end), edges: MapSet.new()}
+
+      model = %{
+        dates: Map.new(Enum.with_index(dates), fn {on, i} -> {i, on} end),
+        edges: MapSet.new()
+      }
 
       model = Enum.reduce(tries, model, &apply_try(&1, &2, chain.id, nodes, owner))
 
       shown = Research.get_chain_for_display!(chain.id, actor: owner)
       index = nodes |> Enum.with_index() |> Map.new(fn {node, i} -> {node.id, i} end)
-      edges = for %{relation: :led_to} = l <- shown.links, into: MapSet.new(), do: {index[l.from_node_id], index[l.to_node_id]}
+
+      edges =
+        for %{relation: :led_to} = l <- shown.links,
+            into: MapSet.new(),
+            do: {index[l.from_node_id], index[l.to_node_id]}
+
       on = Map.new(shown.nodes, &{index[&1.id], &1.event_on})
 
       assert edges == model.edges

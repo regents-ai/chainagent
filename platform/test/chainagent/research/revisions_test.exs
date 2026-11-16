@@ -18,7 +18,9 @@ defmodule Chainagent.Research.RevisionsTest do
     %{owner: owner}
   end
 
-  test "each accepted change records one revision with the chain as it then stood", %{owner: owner} do
+  test "each accepted change records one revision with the chain as it then stood", %{
+    owner: owner
+  } do
     chain = chain!(owner)
     assert snapshot(chain.id, 0)["chain"]["title"] == "Port strike"
 
@@ -56,7 +58,10 @@ defmodule Chainagent.Research.RevisionsTest do
     assert Research.get_revision!(chain.id, 5, actor: owner).reason == "Fixed"
 
     stored = Research.get_chain!(chain.id, actor: owner)
-    stored = Research.edit_chain!(stored, %{title: "Dock strike", expected_revision: 5}, actor: owner)
+
+    stored =
+      Research.edit_chain!(stored, %{title: "Dock strike", expected_revision: 5}, actor: owner)
+
     assert snapshot(chain.id, 6)["chain"]["title"] == "Dock strike"
 
     stored = Research.publish_chain!(stored, %{expected_revision: 6}, actor: owner)
@@ -78,7 +83,11 @@ defmodule Chainagent.Research.RevisionsTest do
     revisions = all_revisions(chain.id, owner)
     assert Enum.map(revisions, & &1.number) == Enum.to_list(11..0//-1)
     assert revision(chain.id) == 11
-    assert Enum.all?(revisions, &(&1.changed_by_id == owner.human_account_id and is_nil(&1.via_agent_id)))
+
+    assert Enum.all?(
+             revisions,
+             &(&1.changed_by_id == owner.human_account_id and is_nil(&1.via_agent_id))
+           )
   end
 
   test "a change sent against a revision the chain has moved past is a conflict and writes nothing",
@@ -93,21 +102,30 @@ defmodule Chainagent.Research.RevisionsTest do
       Research.edit_chain(stored, %{title: "Late", expected_revision: 1}, actor: owner),
       Research.publish_chain(stored, %{expected_revision: 1}, actor: owner),
       Research.unpublish_chain(stored, %{expected_revision: 1}, actor: owner),
-      Research.add_node(chain.id, %{kind: :point, title: "Late", expected_revision: 1}, actor: owner),
+      Research.add_node(chain.id, %{kind: :point, title: "Late", expected_revision: 1},
+        actor: owner
+      ),
       Research.edit_node(point, %{title: "Late", expected_revision: 1}, actor: owner),
       Research.remove_node(point, %{expected_revision: 1}, actor: owner),
       Research.add_citation(evidence.id, Map.put(source(), :expected_revision, 1), actor: owner),
       Research.remove_citation(citation, %{expected_revision: 1}, actor: owner),
       Research.add_link(
         chain.id,
-        %{from_node_id: evidence.id, to_node_id: point.id, relation: :supports, expected_revision: 1},
+        %{
+          from_node_id: evidence.id,
+          to_node_id: point.id,
+          relation: :supports,
+          expected_revision: 1
+        },
         actor: owner
       )
     ]
 
     for result <- stale do
       assert {:error, %Ash.Error.Invalid{errors: [%Conflict{} = conflict]}} = result
-      assert {conflict.chain_id, conflict.expected_revision, conflict.revision} == {chain.id, 1, 2}
+
+      assert {conflict.chain_id, conflict.expected_revision, conflict.revision} ==
+               {chain.id, 1, 2}
     end
 
     assert revision(chain.id) == 2
@@ -179,7 +197,9 @@ defmodule Chainagent.Research.RevisionsTest do
              Research.remove_citation(citation, %{expected_revision: 2}, actor: owner)
 
     assert {:error, %Ash.Error.Invalid{errors: [%Refused{code: :not_evidence}]}} =
-             Research.add_citation(point.id, Map.put(source(), :expected_revision, 2), actor: owner)
+             Research.add_citation(point.id, Map.put(source(), :expected_revision, 2),
+               actor: owner
+             )
 
     assert {:error, %Ash.Error.Invalid{errors: [%{field: :sources}]}} =
              Research.add_node(chain.id, %{kind: :evidence, title: "Bare", expected_revision: 2},

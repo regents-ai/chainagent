@@ -12,19 +12,34 @@ defmodule Chainagent.Research.Keep do
   A person keeps an item once for each chain, and once loose. `kept_by_agent`
   is the paired agent that kept it, nil when the person did.
 
+  Where it stands is its `placement`, the one definition every page, count and
+  check reads: `:removed` once the person removed it (its chain, if any, is the
+  one it was kept for), `:loose` when it is for no chain, `:waiting` when it is
+  for a chain and not on it yet, `:on` once placed. The database holds every
+  removed and every loose keep off any node.
+
   - **Keep** (`:keep`): a paired agent keeps an item it may read for one of its
     person's chains or loose. Keeping it again for the same chain answers the
     keep already there (`Once`); one the person removed is refused.
-  - **Place** (`:place`): puts the item on the keep's chain as an evidence node
-    through the chain's own add (`Chainagent.Research.Node` `:add`), dated by the
-    item's published day when known, at the chain's `expected_revision` under the
-    same rules as every change, and records the node (`Place`).
+  - **Place** (`:place`): puts a waiting keep's item on its chain as an evidence
+    node through the chain's own add (`Chainagent.Research.Node` `:add`), dated
+    by the item's published day when known, at the chain's `expected_revision`
+    under the same rules as every change, and records the node (`Place`).
   - **Steering**, the person's own: `:review` sets the review state (`:kept` or
-    `:approved`); `:remove` sets `:removed`; `:move` takes it to another of their
-    chains or loose. Removing or moving a placed keep takes its node off the
-    chain through the chain's own remove (`Unplace`); a moved keep waits to be
-    placed on its new chain. Each records an entry in the agents' change stream
+    `:approved`), and puts a removed keep back; `:remove` removes it; `:move`
+    takes a keep not removed to another of their chains or loose. Removing or
+    moving a placed keep takes its node off the chain through the chain's own
+    remove (`Unplace`); a moved keep waits to be placed on its new chain. When
+    the person removes a placed keep's node from the chain themselves, the keep
+    is removed with it (`:node_removed`, from `Chainagent.Research.Node.KeepOff`).
+    Each records an entry in the agents' change stream
     (`Chainagent.Research.LakeChange`), so the agent hears of it on its next read.
+
+  The review state's moves are declared in `state_machine`. Every change to a
+  keep first locks its row and checks the keep as it is stored, so a person's
+  remove and an agent's place sent at once land one after the other: the place
+  is refused once the keep is removed, and a remove takes off the node a place
+  just put on.
 
   A removed keep stays on record, so its agent is told and does not keep the
   item for that chain again. Only the person puts it back (`:review`).
@@ -37,10 +52,11 @@ defmodule Chainagent.Research.Keep do
     domain: Chainagent.Research,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    notifiers: [Ash.Notifier.PubSub]
+    notifiers: [Ash.Notifier.PubSub],
+    extensions: [AshStateMachine]
 
   alias Chainagent.Research.AgentChange
-  alias Chainagent.Research.Keep.{Once, OwnChain, Place, Placeable, Unplace}
+  alias Chainagent.Research.Keep.{Allowed, Once, OwnChain, Place, Unplace}
   alias Chainagent.Research.LakeChange.Note
 
   @shown_text "Use letters, numbers and marks you can see."
@@ -60,9 +76,34 @@ defmodule Chainagent.Research.Keep do
       reference(:node, on_delete: :nilify)
     end
 
+    check_constraints do
+      check_constraint(:node_id, "research_keeps_removed_off_chain",
+        check: "state <> 'removed' OR node_id IS NULL"
+      )
+
+      check_constraint(:node_id, "research_keeps_loose_off_chain",
+        check: "chain_id IS NOT NULL OR node_id IS NULL"
+      )
+    end
+
     custom_indexes do
       # A person's keeps in a slice of time (Yours) and newest first (agents).
       index([:owner_id, :inserted_at])
+      # The keep a node was placed from (`Chainagent.Research.Node.KeepOff`).
+      index([:node_id], where: "node_id IS NOT NULL")
+    end
+  end
+
+  # The review state's only moves. Every one is checked again on the locked row.
+  state_machine do
+    state_attribute :state
+    initial_states [:kept]
+    default_initial_state :kept
+
+    transitions do
+      transition :review, from: [:kept, :approved, :removed], to: [:kept, :approved]
+      transition :remove, from: [:kept, :approved], to: :removed
+      transition :node_removed, from: [:kept, :approved], to: :removed
     end
   end
 
@@ -95,6 +136,21 @@ defmodule Chainagent.Research.Keep do
     belongs_to :chain, Chainagent.Research.Chain, public?: true
     belongs_to :node, Chainagent.Research.Node, public?: true
     belongs_to :kept_by_agent, Chainagent.Agents.Agent, public?: true
+  end
+
+  calculations do
+    calculate :placement,
+              :atom,
+              expr(
+                cond do
+                  state == :removed -> :removed
+                  is_nil(chain_id) -> :loose
+                  is_nil(node_id) -> :waiting
+                  true -> :on
+                end
+              ),
+              constraints: [one_of: [:removed, :loose, :waiting, :on]],
+              public?: true
   end
 
   identities do
@@ -147,31 +203,48 @@ defmodule Chainagent.Research.Keep do
       accept []
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
       require_atomic? false
+      change get_and_lock_for_update()
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
-      validate Placeable
+      validate {Allowed, placements: [:waiting]}, before_action?: true
       change Place
     end
 
     update :review do
       argument :state, :atom, allow_nil?: false, constraints: [one_of: [:kept, :approved]]
       require_atomic? false
-      change set_attribute(:state, arg(:state))
+      change get_and_lock_for_update()
+      change transition_state(arg(:state), recheck?: true)
       change {Note, kind: :steered}
     end
 
     update :remove do
       accept []
       require_atomic? false
+      change get_and_lock_for_update()
+      change transition_state(:removed, recheck?: true)
       change Unplace
-      change set_attribute(:state, :removed)
       change {Note, kind: :steered}
     end
 
     update :move do
       accept [:chain_id]
       require_atomic? false
+      change get_and_lock_for_update()
+      validate {Allowed, placements: [:loose, :waiting, :on]}, before_action?: true
       validate OwnChain
       change Unplace
+      change {Note, kind: :steered}
+    end
+
+    # The person removed the node this keep placed, in the chain's editor: the
+    # keep is removed with it, as a correction its agent hears of. Only
+    # `Chainagent.Research.Node.KeepOff` calls it, inside that node's remove.
+    update :node_removed do
+      accept []
+      require_atomic? false
+      change get_and_lock_for_update()
+      change transition_state(:removed, recheck?: true)
+      change set_attribute(:node_id, nil)
       change {Note, kind: :steered}
     end
 
@@ -271,7 +344,7 @@ defmodule Chainagent.Research.Keep do
     end
 
     # Steering is the person's own.
-    policy action([:review, :remove, :move]) do
+    policy action([:review, :remove, :move, :node_removed]) do
       authorize_if actor_attribute_equals(:role, :human)
     end
 

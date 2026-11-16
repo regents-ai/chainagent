@@ -249,8 +249,9 @@ publisher and summary or excerpt: one that entered the Lake later, arrived while
 no Jev key, or had no label back is picked up then, at most once a day, and a link a person
 brought waits for its page to be read first. The whole site asks at most
 `daily_questions` (2,000) a day, apart from the notes' own; past that an item waits for
-the next day (UTC). With no Jev key nothing is asked. An item shows Waiting until it is
-asked and Unlabelled when no label came back; its reason shows on its page and on a press
+the next day (UTC). With no Jev key nothing is asked. An item in the Lake shows Waiting
+until Jev labels it, also while it is asked or Jev cannot be reached, Unlabelled once Jev
+answered with no label, and an item outside the Lake shows Private, as Jev is never asked; its reason shows on its page and on a press
 of its label in the Lake and the Feed, with what the labels mean. The Lake (`/lake`) shows an hour or a day of items, newest first, with how many
 arrived and how many carry each label, narrowed by label and by Stream, 24 at a time.
 The Feed (`/feed`) shows an hour, a day or a week of the items public chains placed,

@@ -12,10 +12,15 @@ defmodule Chainagent.Research.Chain do
   (`CurrentRevision`); a change to its content does so through `:advance`
   (`Chainagent.Research.Changes.TakeTurn`).
 
-  Publishing makes it public, which needs every point held up and every
-  referenced chain public (`PublishRules`). Unpublishing returns it to private,
-  always; a chain referring to it then finds it unavailable. `published_at` is
-  when it was made public, and nil while it is private.
+  Its visibility has two states and two moves, declared in `state_machine`:
+  `:publish` takes a private chain public, and `:unpublish` takes a public one
+  back to private. Any other move is refused in the chain's own `UPDATE`, so a
+  second publish of a public chain changes nothing and records nothing
+  (`Chainagent.Research.Refused` `already_public`, `already_private`).
+  Publishing needs every point held up and every referenced chain public
+  (`PublishRules`). Unpublishing always succeeds on a public chain; a chain
+  referring to it then finds it unavailable. `published_at` is when it was last
+  made public, and nil while it is private.
 
   `claim_revision` is the revision its claim sentence was last set at: a change
   of the claim moves it, and no other edit does, so an attachment answering an
@@ -30,7 +35,8 @@ defmodule Chainagent.Research.Chain do
     domain: Chainagent.Research,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    notifiers: [Ash.Notifier.PubSub]
+    notifiers: [Ash.Notifier.PubSub],
+    extensions: [AshStateMachine]
 
   alias Chainagent.Research.{AgentChange, AgentRead}
   alias Chainagent.Research.Chain.{CurrentRevision, Owner, Planes, PublishRules, Spine}
@@ -61,6 +67,19 @@ defmodule Chainagent.Research.Chain do
     custom_indexes do
       index([:owner_id, :updated_at])
       index([:published_at], where: "visibility = 'public'")
+    end
+  end
+
+  # The only moves its visibility makes. Each is checked against the stored
+  # state inside the chain's `UPDATE` (`always_atomic?`), never the caller's copy.
+  state_machine do
+    state_attribute :visibility
+    initial_states [:private]
+    default_initial_state :private
+
+    transitions do
+      transition :publish, from: :private, to: :public
+      transition :unpublish, from: :public, to: :private
     end
   end
 
@@ -284,12 +303,8 @@ defmodule Chainagent.Research.Chain do
       validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
       validate CurrentRevision
       change atomic_update(:revision, expr(revision + 1))
-      change set_attribute(:visibility, :public)
-
-      change atomic_update(
-               :published_at,
-               expr(if is_nil(published_at), do: now(), else: published_at)
-             )
+      change transition_state(:public), always_atomic?: true
+      change atomic_update(:published_at, expr(now()))
 
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change PublishRules
@@ -305,7 +320,7 @@ defmodule Chainagent.Research.Chain do
       validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
       validate CurrentRevision
       change atomic_update(:revision, expr(revision + 1))
-      change set_attribute(:visibility, :private)
+      change transition_state(:private), always_atomic?: true
       change set_attribute(:published_at, nil)
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change RecordRevision

@@ -157,7 +157,7 @@ defmodule ChainagentWeb.Components.Edition do
   keeps are for it, and Loose last; pressing one folds it open under the row.
   """
   def chain_row(assigns) do
-    kept = Enum.reject(assigns.keeps, &(&1.state == :removed))
+    kept = Enum.reject(assigns.keeps, &(&1.placement == :removed))
     by_chain = Enum.frequencies_by(kept, & &1.chain_id)
     assigns = assign(assigns, by_chain: by_chain)
 

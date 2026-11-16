@@ -631,7 +631,7 @@ defmodule ChainagentWeb.ChainLive do
   defp attachment_groups(attached) do
     for(
       {key, title, stance} <- @stance_groups,
-      do: {key, title, Enum.filter(attached, &(counted?(&1) and &1.stance == stance))}
+      do: {key, title, Enum.filter(attached, &(&1.counted and &1.stance == stance))}
     ) ++
       [
         {"earlier", "Earlier claim",
@@ -924,7 +924,7 @@ defmodule ChainagentWeb.ChainLive do
   # chains counted beside the claim.
   defp layers_on(%{layers: nil, attached: attached}) do
     {shown, _more} = attached.value || {[], nil}
-    for attachment <- shown, counted?(attachment), do: attachment.attached_chain_id
+    for attachment <- shown, attachment.counted, do: attachment.attached_chain_id
   end
 
   defp layers_on(%{layers: layers}), do: Canvas.named(layers)
@@ -1045,7 +1045,7 @@ defmodule ChainagentWeb.ChainLive do
     do:
       Research.list_chain_attachments(
         chain_id,
-        [load: [:earlier_claim, attached_chain: @tile]] ++ opts
+        [load: [:earlier_claim, :counted, attached_chain: @tile]] ++ opts
       )
 
   defp list_page(:attached_to, chain_id, opts),
@@ -1073,9 +1073,6 @@ defmodule ChainagentWeb.ChainLive do
   defp attachment_action("detach"), do: &Research.detach_chain/2
   defp attachment_action("hide"), do: &Research.hide_attachment/2
   defp attachment_action("unhide"), do: &Research.unhide_attachment/2
-
-  # Counted beside the claim: answering it as it stands, and not hidden.
-  defp counted?(attachment), do: not attachment.hidden and not attachment.earlier_claim
 
   # The reader's own attachment, which they may change or detach.
   defp own?(_attachment, nil), do: false

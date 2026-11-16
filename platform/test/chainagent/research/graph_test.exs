@@ -63,9 +63,14 @@ defmodule Chainagent.Research.GraphTest do
     dates
     |> Enum.with_index()
     |> Enum.map(fn {on, index} ->
-      %{id: Ecto.UUID.generate(), event_on: on, inserted_at: DateTime.add(start, index, :microsecond)}
+      %{
+        id: Ecto.UUID.generate(),
+        event_on: on,
+        inserted_at: DateTime.add(start, index, :microsecond)
+      }
     end)
   end
 
-  defp link(from, to, relation), do: %{from_node_id: from.id, to_node_id: to.id, relation: relation}
+  defp link(from, to, relation),
+    do: %{from_node_id: from.id, to_node_id: to.id, relation: relation}
 end

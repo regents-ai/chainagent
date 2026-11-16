@@ -7,7 +7,7 @@ defmodule ChainagentWeb.YoursLive do
   the slice and how many of those kept are kept, placed and loose
   (`Chainagent.Research.Lake.kept/2`); then when each paired agent last read its
   changes. The keeps come grouped by Jev's label, Hype, Fact and Signal, then
-  the ones with no label, each saying Waiting or Unlabelled, each with its title,
+  the ones with no label, each saying Waiting, Unlabelled or Private, each with its title,
   where it came from, its private reason, the agent that kept it and the chain it
   is on, waiting for, or Loose.
 
@@ -278,14 +278,14 @@ defmodule ChainagentWeb.YoursLive do
   defp done({:ok, _keep}), do: :ok
   defp done(error), do: error
 
-  defp placed?(keep), do: keep.node_id != nil
+  defp placed?(keep), do: keep.placement == :on
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(id), do: id
 
   # The keep on screen with this id, read again as the person.
   defp keep(socket, id) do
-    case Research.get_keep(id, actor: socket.assigns.actor) do
+    case Research.get_keep(id, load: [:placement], actor: socket.assigns.actor) do
       {:ok, nil} -> {:error, :gone}
       found -> found
     end
@@ -306,15 +306,8 @@ defmodule ChainagentWeb.YoursLive do
         chain_list: assigns.chains.value || [],
         edition:
           Edition.by_label(items(shown, assigns.folded), & &1.source.label, &(&1.rows != [])),
-        placed:
-          for(
-            %{node_id: id, state: state} <- shown,
-            id,
-            state != :removed,
-            into: MapSet.new(),
-            do: id
-          ),
-        loose: Enum.filter(shown, &(is_nil(&1.chain_id) and &1.state != :removed))
+        placed: for(%{node_id: id, placement: :on} <- shown, into: MapSet.new(), do: id),
+        loose: Enum.filter(shown, &(&1.placement == :loose))
       )
 
     assigns = assign(assigns, view_assigns(assigns))
@@ -785,23 +778,24 @@ defmodule ChainagentWeb.YoursLive do
 
   attr :keep, :map, required: true
 
-  # Where a keep is: on its chain once placed, waiting for it until then, or Loose;
-  # a removed one names the chain it was for.
-  defp placement(%{keep: %{chain: nil}} = assigns), do: ~H"Loose"
-
-  defp placement(%{keep: %{state: :removed}} = assigns) do
+  # Where a keep is (`Chainagent.Research.Keep` `placement`): on its chain once
+  # placed, waiting for it until then, or Loose; a removed one names the chain it
+  # was for.
+  defp placement(%{keep: %{placement: :removed, chain: %{}}} = assigns) do
     ~H"""
     For <.link navigate={~p"/chains/#{@keep.chain.id}"}>{@keep.chain.title}</.link>
     """
   end
 
-  defp placement(%{keep: %{node_id: nil}} = assigns) do
+  defp placement(%{keep: %{chain: nil}} = assigns), do: ~H"Loose"
+
+  defp placement(%{keep: %{placement: :waiting}} = assigns) do
     ~H"""
     Waiting for <.link navigate={~p"/chains/#{@keep.chain.id}"}>{@keep.chain.title}</.link>
     """
   end
 
-  defp placement(assigns) do
+  defp placement(%{keep: %{placement: :on}} = assigns) do
     ~H"""
     On
     <.link navigate={~p"/chains/#{@keep.chain.id}?#{[node: @keep.node_id]}"}>
@@ -823,7 +817,7 @@ defmodule ChainagentWeb.YoursLive do
   defp canvas(assigns) do
     items =
       assigns.shown
-      |> Enum.reject(&(&1.state == :removed))
+      |> Enum.reject(&(&1.placement == :removed))
       |> Enum.group_by(& &1.source.id)
       |> Enum.map(fn {_id, keeps} ->
         %{source: hd(keeps).source, at: keeps |> Enum.map(& &1.inserted_at) |> Enum.min(DateTime)}
@@ -854,7 +848,7 @@ defmodule ChainagentWeb.YoursLive do
           places:
             for(
               %{chain: %{id: id} = chain} = keep <- keeps,
-              keep.state != :removed,
+              keep.placement != :removed,
               Map.has_key?(tones, id),
               uniq: true,
               do: place(keep, chain, tones[id])
@@ -865,10 +859,10 @@ defmodule ChainagentWeb.YoursLive do
     %{river_rows: rows, river_chains: chains}
   end
 
-  defp place(%{node_id: nil}, chain, tone),
+  defp place(%{placement: :waiting}, chain, tone),
     do: %{chain: chain, tone: tone, waiting?: true, href: ~p"/chains/#{chain.id}"}
 
-  defp place(%{node_id: node}, chain, tone),
+  defp place(%{placement: :on, node_id: node}, chain, tone),
     do: %{
       chain: chain,
       tone: tone,
@@ -879,8 +873,8 @@ defmodule ChainagentWeb.YoursLive do
   # A row's marking: Removed when every keep is, Loose when one is on no chain.
   defp mark(keeps) do
     cond do
-      Enum.all?(keeps, &(&1.state == :removed)) -> "Removed"
-      Enum.any?(keeps, &(is_nil(&1.chain_id) and &1.state != :removed)) -> "Loose"
+      Enum.all?(keeps, &(&1.placement == :removed)) -> "Removed"
+      Enum.any?(keeps, &(&1.placement == :loose)) -> "Loose"
       true -> nil
     end
   end
@@ -889,7 +883,7 @@ defmodule ChainagentWeb.YoursLive do
   # colours, those the address names on, or with none named, the first few.
   defp chains(assigns) do
     {shown, _more} = assigns.keeps.value || {[], nil}
-    kept = Enum.reject(shown, &(&1.state == :removed))
+    kept = Enum.reject(shown, &(&1.placement == :removed))
 
     (assigns.chains.value || [])
     |> Enum.map(fn chain ->
@@ -912,7 +906,11 @@ defmodule ChainagentWeb.YoursLive do
 
     for %{source: source} <- Enum.uniq_by(keeps, & &1.source.id) do
       rows = Map.fetch!(by_source, source.id)
-      %{source: source, rows: if(folded, do: Enum.filter(rows, &is_nil(&1.node_id)), else: rows)}
+
+      %{
+        source: source,
+        rows: if(folded, do: Enum.reject(rows, &(&1.placement == :on)), else: rows)
+      }
     end
   end
 
@@ -1008,7 +1006,7 @@ defmodule ChainagentWeb.YoursLive do
       with {:ok, page} <-
              Research.list_keeps_in_slice(slice.starts_at, slice.ends_at,
                page: page,
-               load: [:chain, :kept_by_agent, source: [:stream]],
+               load: [:placement, :chain, :kept_by_agent, source: [:stream]],
                actor: actor
              ) do
         more = if page.more?, do: List.last(page.results).__metadata__.keyset

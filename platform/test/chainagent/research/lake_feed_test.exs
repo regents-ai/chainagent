@@ -62,12 +62,17 @@ defmodule Chainagent.Research.LakeFeedTest do
     assert {:ok, %{items: facts}} = Research.read_lake(%{label: :fact})
     assert ids(facts) == [wheat.id, strike.id]
 
-    assert {:ok, %{items: from_harbour, counts: counts}} = Research.read_lake(%{stream: harbour.id})
+    assert {:ok, %{items: from_harbour, counts: counts}} =
+             Research.read_lake(%{stream: harbour.id})
+
     assert ids(from_harbour) == [ships.id, strike.id]
     assert counts == %{arrived: 2, hype: 0, fact: 1, signal: 1}
 
     earlier = DateTime.add(page.slice.starts_at, -1, :second)
-    assert {:ok, %{items: before, counts: %{arrived: 1, hype: 1}}} = Research.read_lake(%{at: earlier})
+
+    assert {:ok, %{items: before, counts: %{arrived: 1, hype: 1}}} =
+             Research.read_lake(%{at: earlier})
+
     assert ids(before) == [old.id]
 
     # A day holds the hour before too, unless that hour was yesterday.
@@ -139,14 +144,18 @@ defmodule Chainagent.Research.LakeFeedTest do
 
     # The secret link is cited on private chains alone, so it is not in the Lake.
     assert {:ok, %{items: lake}} = Research.read_lake(%{})
-    assert Enum.map(lake, & &1.url) |> Enum.sort() == Enum.sort([strike.url, ships.url, wheat.url])
+
+    assert Enum.map(lake, & &1.url) |> Enum.sort() ==
+             Enum.sort([strike.url, ships.url, wheat.url])
 
     # A week holds the day; the slice before holds none of it.
     assert {:ok, %{items: [_, _, _]}} = Research.read_feed(%{slice: :week})
     yesterday = DateTime.add(DateTime.utc_now(), -1, :day)
     assert {:ok, %{items: []}} = Research.read_feed(%{at: yesterday})
 
-    assert {:ok, %{items: [_one], pagination: %{has_more: true} = more}} = Research.read_feed(%{limit: 1})
+    assert {:ok, %{items: [_one], pagination: %{has_more: true} = more}} =
+             Research.read_feed(%{limit: 1})
+
     assert {:ok, %{items: [next]}} = Research.read_feed(%{limit: 1, after: more.next_cursor})
     assert next.item.url == hd(tied).item.url
   end
@@ -173,6 +182,7 @@ defmodule Chainagent.Research.LakeFeedTest do
     item = item!("labelled", stream!("Harbour"), :signal)
 
     assert {:ok, %{source: source}} = Research.read_source(%{source: item.id})
+
     assert {source.label, source.label_reason, source.label_basis, source.label_state} ==
              {:signal, :early_sign, :feed, :labelled}
 

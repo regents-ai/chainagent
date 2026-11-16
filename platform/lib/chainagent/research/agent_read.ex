@@ -59,8 +59,10 @@ defmodule Chainagent.Research.AgentRead do
   `published_at` for an item a Stream brought, and Jev's `label` (`hype`, `fact`
   or `signal`) with its one `label_reason`, the question's `label_version`, what
   it was read from (`label_basis`: `page`, `feed` or `supplied`), `label_model`
-  and `labelled_at`; `label_state` is `labelled`, `waiting` until Jev is asked,
-  or `unlabelled` when no label came back (`Chainagent.Research.Source`).
+  and `labelled_at`; `label_state` is `labelled`, `unlabelled` once Jev answered
+  with no label, `waiting` for an item in the Lake until Jev labels it, or
+  `private` for one outside the Lake, which Jev is never asked about
+  (`Chainagent.Research.Source` `label_state`).
 
   A source is read only while it is in the Lake, or is the reader's own: one a
   chain of their person's cites, or one their person kept
@@ -436,7 +438,7 @@ defmodule Chainagent.Research.AgentRead do
       label_basis: source.label_basis,
       label_model: source.label_model,
       labelled_at: source.labelled_at,
-      label_state: Source.label_state(source)
+      label_state: source.label_state
     }
   end
 

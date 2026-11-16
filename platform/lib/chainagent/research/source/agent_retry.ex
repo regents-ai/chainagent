@@ -14,6 +14,7 @@ defmodule Chainagent.Research.Source.AgentRetry do
   use Ash.Resource.Actions.Implementation
 
   alias Ash.Error.Changes.InvalidAttribute
+  alias AshStateMachine.Errors.NoMatchingTransition
   alias Chainagent.Actors.Agent
   alias Chainagent.Research
   alias Chainagent.Research.{AgentRead, AgentRefused, Source}
@@ -21,7 +22,7 @@ defmodule Chainagent.Research.Source.AgentRetry do
   @impl true
   def run(input, _opts, %{actor: %Agent{pairing: :active} = actor}) do
     with {:ok, %Source{} = source} <- Research.get_source(input.arguments.source, actor: actor),
-         {:ok, source} <- Research.retry_source(source, actor: actor) do
+         {:ok, source} <- Research.retry_source(source, actor: actor, load: [:label_state]) do
       {:ok, %{source: AgentRead.source(source)}}
     else
       {:ok, nil} -> refuse("source_not_found")
@@ -41,13 +42,14 @@ defmodule Chainagent.Research.Source.AgentRetry do
     end
   end
 
-  # The allowance's refusal carries the seconds left; the state's does not.
+  # A source that is not unavailable has no move back to link supplied; the
+  # allowance's refusal carries the seconds left.
   defp invalid(errors) do
-    %InvalidAttribute{vars: vars} = Enum.find(errors, &is_struct(&1, InvalidAttribute))
-
-    case vars[:retry_after] do
-      nil -> AgentRefused.exception(code: "source_not_unavailable")
-      seconds -> AgentRefused.exception(code: "too_many_requests", retry_after: seconds)
+    if Enum.any?(errors, &is_struct(&1, NoMatchingTransition)) do
+      AgentRefused.exception(code: "source_not_unavailable")
+    else
+      %InvalidAttribute{vars: vars} = Enum.find(errors, &is_struct(&1, InvalidAttribute))
+      AgentRefused.exception(code: "too_many_requests", retry_after: vars[:retry_after])
     end
   end
 

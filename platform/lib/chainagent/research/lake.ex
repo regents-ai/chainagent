@@ -60,11 +60,11 @@ defmodule Chainagent.Research.Lake do
       |> Ash.Query.for_read(:in_slice, %{since: slice.starts_at, until: slice.ends_at},
         actor: actor
       )
-      |> Ash.Query.filter(state != :removed)
+      |> Ash.Query.filter(placement != :removed)
 
     with {:ok, count} <- Ash.count(kept, actor: actor),
-         {:ok, placed} <- Ash.count(Ash.Query.filter(kept, not is_nil(node_id)), actor: actor),
-         {:ok, loose} <- Ash.count(Ash.Query.filter(kept, is_nil(chain_id)), actor: actor),
+         {:ok, placed} <- Ash.count(Ash.Query.filter(kept, placement == :on), actor: actor),
+         {:ok, loose} <- Ash.count(Ash.Query.filter(kept, placement == :loose), actor: actor),
          do: {:ok, %{kept: count, placed: placed, loose: loose}}
   end
 

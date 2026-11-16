@@ -21,7 +21,9 @@ defmodule Chainagent.Research.Source do
   The site reads a link's page once (`Chainagent.Research.SourcePage`), in a job
   queued in the transaction that saves it when a person or agent first cites or
   saves it (`Chainagent.Research.Source.ReadOnce`); an item a Stream brings waits
-  unread until then. `fetch_state` says how that went:
+  unread until then. `fetch_state` says how that went, and its moves are
+  declared in `state_machine`: a read takes a link supplied to retrieved or
+  unavailable, and asking again takes an unavailable one back to link supplied:
 
   - `:link_supplied`: not read yet. Its title, publisher and date are what the
     first person to supply it said, and it is cited all the same.
@@ -33,8 +35,10 @@ defmodule Chainagent.Research.Source do
     `not_secure` (only secure links are read), `private_address`, `not_found`,
     `refused`, `site_error`, `timed_out`, `unreachable`, `not_a_page`,
     `too_large`, `too_many_redirects` or `unreadable`. A failure another try may
-    change (`timed_out`, `unreachable`, `site_error`, a 429 `refused`) is tried
-    again by the job, three tries in all, before it is recorded. A signed-in
+    change (`timed_out`, `unreachable`, `site_error`, a 429 `refused`) fails the
+    try, and the job tries again, three tries in all; when the last one fails,
+    for that or any other reason, the job records the source unavailable
+    (`:read_failed`), so every source ends read or unavailable. A signed-in
     person, or an agent they paired, asks for it to be read again (`:retry`).
 
   Reads are held to allowances (`Chainagent.Limits`): `source`, the new links a
@@ -48,10 +52,18 @@ defmodule Chainagent.Research.Source do
   `label_reason` from that label's short list, the question's `label_version`,
   what it was read from (`label_basis`: `:page`, `:feed` or `:supplied`),
   `label_model` and `labelled_at`. What each answer cost is kept apart, for the
-  admins alone (`Chainagent.Research.LabelAnswer`). With no key, or past the
-  day's questions until the next day, an item waits; one asked with no label
-  back is asked again on a later day. `label_asked_at` is when its question was last taken, the day's
-  count, and `label_state/1` says which of these it is.
+  admins alone (`Chainagent.Research.LabelAnswer`). `askable` is the one rule
+  for an item Jev may be asked about: in the Lake, with no label, and with words
+  to read. With no key, or past the day's questions until the next day, an item
+  waits; one Jev answered with no label (`unlabelled_at`, when it last did) is
+  asked again on a later day. `label_asked_at` is when its question was last
+  taken, the day's count.
+
+  `label_state` is the one definition of where an item stands with Jev, loaded
+  on every read: `:labelled`; `:unlabelled` once Jev answered with no label;
+  `:waiting` for an item in the Lake not labelled yet, while it is asked, while
+  Jev cannot be reached and while the day's questions are spent; `:private` for
+  an item outside the Lake, which Jev is never asked about.
 
   `:lake` reads the items that arrived in a slice of time, newest first,
   optionally of one label or Stream; `:feed` the items placed on public chains in
@@ -71,7 +83,7 @@ defmodule Chainagent.Research.Source do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshOban]
+    extensions: [AshOban, AshStateMachine]
 
   @shown_text "Use letters, numbers and marks you can see."
   @reasons [
@@ -108,6 +120,11 @@ defmodule Chainagent.Research.Source do
 
       # A label comes with its reason, the question's version, what it was made
       # from, its model and its time, and only for an item asked.
+      # Only an item asked and not labelled is unlabelled.
+      check_constraint(:unlabelled_at, "research_sources_unlabelled",
+        check: "unlabelled_at IS NULL OR (label IS NULL AND label_asked_at IS NOT NULL)"
+      )
+
       check_constraint(:label, "research_sources_label",
         check: """
         (label IS NULL AND label_reason IS NULL AND label_version IS NULL
@@ -172,12 +189,26 @@ defmodule Chainagent.Research.Source do
     attribute :label_model, :string, public?: true, constraints: [max_length: 200]
     attribute :labelled_at, :utc_datetime_usec, public?: true
     attribute :label_asked_at, :utc_datetime_usec
+    attribute :unlabelled_at, :utc_datetime_usec, public?: true
 
     # When a Stream, a person or an agent first brought it to the Lake; nil for a
     # link only ever cited.
     attribute :brought_at, :utc_datetime_usec, public?: true
 
     create_timestamp :inserted_at, public?: true
+  end
+
+  # A link read once (`fetch_state`): its only moves.
+  state_machine do
+    state_attribute :fetch_state
+    initial_states [:link_supplied]
+    default_initial_state :link_supplied
+
+    transitions do
+      transition :retrieve, from: :link_supplied, to: [:retrieved, :unavailable]
+      transition :read_failed, from: :link_supplied, to: :unavailable
+      transition :retry, from: :unavailable, to: :link_supplied
+    end
   end
 
   identities do
@@ -208,6 +239,33 @@ defmodule Chainagent.Research.Source do
                 not is_nil(brought_at) or
                   exists(citations, node.chain.visibility == :public)
               ),
+              public?: true
+
+    # Jev may be asked about it: in the Lake and not labelled, with words to
+    # read. A link a person or agent cited or brought waits for the read that was
+    # queued with it, so Jev reads its page (or what was supplied, if the page
+    # couldn't be read); one a Stream brought is asked with its feed's words, as
+    # its page is read only once someone cites it.
+    calculate :askable,
+              :boolean,
+              expr(
+                in_lake and is_nil(label) and
+                  (fetch_state != :link_supplied or not is_nil(summary) or
+                     not is_nil(stream_id))
+              )
+
+    # Where the item stands with Jev; never a fourth label.
+    calculate :label_state,
+              :atom,
+              expr(
+                cond do
+                  not is_nil(label) -> :labelled
+                  not is_nil(unlabelled_at) -> :unlabelled
+                  in_lake -> :waiting
+                  true -> :private
+                end
+              ),
+              constraints: [one_of: [:labelled, :unlabelled, :waiting, :private]],
               public?: true
 
     # The Feed's numbers for the slice from `since` to `until`: the people who
@@ -290,6 +348,11 @@ defmodule Chainagent.Research.Source do
       argument :since, :utc_datetime_usec, allow_nil?: false
       argument :until, :utc_datetime_usec, allow_nil?: false
     end
+  end
+
+  # Every read answers where each item stands with Jev.
+  preparations do
+    prepare build(load: [:label_state])
   end
 
   actions do
@@ -409,6 +472,8 @@ defmodule Chainagent.Research.Source do
 
     # A link already here but not yet brought, brought to the Lake now
     # (`Chainagent.Research.Source.Bring`, its one caller).
+    # Only one not brought yet is: of two brought at once, the second changes
+    # nothing (`Ash.Error.Changes.StaleRecord`) and writes no second arrival.
     update :mark_brought do
       accept []
       require_atomic? false
@@ -424,19 +489,11 @@ defmodule Chainagent.Research.Source do
       change {Chainagent.Research.LakeChange.Note, kind: :labelled}
     end
 
-    # The items in the Lake Jev may be asked about now: not labelled, and not
-    # asked yet today; none while the server has no Jev key. A link a person or
-    # agent cited or brought waits for the read that was queued with it, so Jev
-    # reads its page (or what was supplied, if the page couldn't be read); one a
-    # Stream brought is asked with its feed's words, as its page is read only once
-    # someone cites it. The label's scheduler reads it, newest first.
+    # The items Jev may be asked about now (`askable`), not asked yet today;
+    # none while the server has no Jev key. The label's scheduler reads it,
+    # newest first.
     read :awaiting_label do
-      filter expr(
-               in_lake and is_nil(label) and
-                 (fetch_state != :link_supplied or not is_nil(summary) or
-                    not is_nil(stream_id))
-             )
-
+      filter expr(askable)
       prepare Chainagent.Research.Source.AskableToday
       pagination keyset?: true, required?: false
     end
@@ -455,13 +512,21 @@ defmodule Chainagent.Research.Source do
       change Chainagent.Research.Source.Retrieve
     end
 
+    # The job's last try at the page failed: recorded unavailable, for the
+    # reason that try gave, else `unreadable` (`Chainagent.Research.Source.Retrieve`).
+    update :read_failed do
+      accept []
+      argument :error, :term
+      require_atomic? false
+      change transition_state(:unavailable)
+      change Chainagent.Research.Source.ReadFailed
+    end
+
     # An unavailable source, read again.
     update :retry do
       require_atomic? false
-
-      validate attribute_equals(:fetch_state, :unavailable),
-        message: "Only a source that couldn’t be read is read again."
-
+      # Checked on the stored row, so two asks at once queue one read.
+      change transition_state(:link_supplied), always_atomic?: true
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
 
       change {Chainagent.Limits.LimitWrites,
@@ -469,7 +534,6 @@ defmodule Chainagent.Research.Source do
               field: :fetch_state,
               message: "That is as many links as a day allows reading again. Try again tomorrow."}
 
-      change set_attribute(:fetch_state, :link_supplied)
       change set_attribute(:unavailable_reason, nil)
       change set_attribute(:read_at, nil)
       change run_oban_trigger(:retrieve)
@@ -602,10 +666,12 @@ defmodule Chainagent.Research.Source do
     triggers do
       # Each new source, and each one asked for again, queues its own job, so
       # there is no sweep. One job a source at a time; a job whose source has
-      # since been read ends unrun.
+      # since been read ends unrun. When the last try fails, whatever failed,
+      # the source is recorded unavailable (`:read_failed`).
       trigger :retrieve do
         action :retrieve
         where expr(fetch_state == :link_supplied)
+        on_error :read_failed
         queue :source_reads
         max_attempts 3
         log_errors? false
@@ -624,7 +690,7 @@ defmodule Chainagent.Research.Source do
         action :label
         read_action :awaiting_label
         worker_read_action :read
-        where expr(is_nil(label) and in_lake)
+        where expr(askable)
         sort inserted_at: :desc
         record_limit 100
         # A model call, so it waits in the Lake's own model queue, never with notes.
@@ -691,6 +757,7 @@ defmodule Chainagent.Research.Source do
     broadcast_type :broadcast
 
     publish :retrieve, ["source", :id], transform: &state/1
+    publish :read_failed, ["source", :id], transform: &state/1
     publish :retry, ["source", :id], transform: &state/1
     publish :label, ["source", :id], transform: &state/1
 
@@ -703,19 +770,12 @@ defmodule Chainagent.Research.Source do
   @doc "The topic every item's new label is told on."
   def lake_topic, do: "research:lake"
 
-  @doc """
-  Jev's state for the item: `:labelled`, `:waiting` until it is asked, or
-  `:unlabelled` when it was asked and no label came back (it is asked again on a
-  later day). Never a fourth label.
-  """
-  @spec label_state(t()) :: :labelled | :waiting | :unlabelled
-  def label_state(%__MODULE__{label: label}) when not is_nil(label), do: :labelled
-  def label_state(%__MODULE__{label_asked_at: nil}), do: :waiting
-  def label_state(%__MODULE__{}), do: :unlabelled
-
   @doc false
-  def lake_label(%{data: source}),
-    do: Map.take(source, [:id, :label, :label_reason, :label_asked_at])
+  def lake_label(%{data: source}) do
+    source
+    |> Map.take([:id, :label, :label_reason])
+    |> Map.put(:label_state, Ash.calculate!(source, :label_state, reuse_values?: true))
+  end
 
   @doc false
   def state(%{data: source}),

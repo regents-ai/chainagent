@@ -7,7 +7,7 @@ defmodule Chainagent.Research.Source.TakeQuestion do
 
   An item already asked today keeps its question, so a retry after Jev failed to
   answer counts once. Past the day's number (`LakeLabels.daily_questions/0`,
-  UTC), nothing is written and the job waits until the next day starts
+  from `LakeLabels.today/0`), nothing is written and the job waits until the next day starts
   (`AshOban.Errors.SnoozeJob`).
   """
 
@@ -20,20 +20,19 @@ defmodule Chainagent.Research.Source.TakeQuestion do
   def change(changeset, _opts, _context) do
     Ash.Changeset.before_action(changeset, fn changeset ->
       :ok = LakeLabels.lock()
-      now = DateTime.utc_now()
-      today = DateTime.new!(DateTime.to_date(now), ~T[00:00:00])
+      today = LakeLabels.today()
       asked_at = changeset.data.label_asked_at
 
       cond do
         asked_at && DateTime.compare(asked_at, today) != :lt ->
           changeset
 
-        LakeLabels.asked_since(today) >= LakeLabels.daily_questions() ->
-          seconds = DateTime.diff(DateTime.add(today, 1, :day), now) + 1
+        LakeLabels.asked_today() >= LakeLabels.daily_questions() ->
+          seconds = DateTime.diff(DateTime.add(today, 1, :day), DateTime.utc_now()) + 1
           Ash.Changeset.add_error(changeset, SnoozeJob.exception(snooze_for: seconds))
 
         true ->
-          Ash.Changeset.force_change_attribute(changeset, :label_asked_at, now)
+          Ash.Changeset.force_change_attribute(changeset, :label_asked_at, DateTime.utc_now())
       end
     end)
   end

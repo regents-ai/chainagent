@@ -160,6 +160,15 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert %{"revision" => 7} =
              send!(from, agent, :post, "/api/v1/chains/#{chain}/publish", %{expected_revision: 6})
 
+    # Publishing it again changes nothing.
+    again =
+      signed(from, agent, :post, "/api/v1/chains/#{chain}/publish", %{
+        expected_revision: 7,
+        operation_id: Ecto.UUID.generate()
+      })
+
+    assert {again.status, json(again)["error"]["code"]} == {409, "already_public"}
+
     shown = signed(from, agent, :get, "/api/v1/chains/#{chain}")
     assert shown.status == 200
 
@@ -206,6 +215,14 @@ defmodule ChainagentWeb.ChainsApiTest do
              send!(from, agent, :post, "/api/v1/chains/#{chain}/unpublish", %{
                expected_revision: 7
              })
+
+    again =
+      signed(from, agent, :post, "/api/v1/chains/#{chain}/unpublish", %{
+        expected_revision: 8,
+        operation_id: Ecto.UUID.generate()
+      })
+
+    assert {again.status, json(again)["error"]["code"]} == {409, "already_private"}
 
     assert %{"revision" => 9} =
              send!(
@@ -716,8 +733,17 @@ defmodule ChainagentWeb.ChainsApiTest do
     evidence!(target.id, owner)
     {:ok, _public} = publish(target.id, owner)
 
-    %{"id" => own} = send!(from, stranger, :post, "/api/v1/chains", %{title: "Doubt", claim: "Prices fell."})
-    send!(from, stranger, :post, "/api/v1/chains/#{own}/evidence", evidence_input("Prices fell", 0))
+    %{"id" => own} =
+      send!(from, stranger, :post, "/api/v1/chains", %{title: "Doubt", claim: "Prices fell."})
+
+    send!(
+      from,
+      stranger,
+      :post,
+      "/api/v1/chains/#{own}/evidence",
+      evidence_input("Prices fell", 0)
+    )
+
     send!(from, stranger, :post, "/api/v1/chains/#{own}/publish", %{expected_revision: 1})
 
     %{"id" => id} =
@@ -733,9 +759,9 @@ defmodule ChainagentWeb.ChainsApiTest do
     chain = Research.get_chain!(target.id, actor: owner)
 
     {:ok, _edited} =
-      Research.edit_chain(chain, %{claim: "Prices rose sharply.", expected_revision: chain.revision},
-        actor: owner
-      )
+      Research.edit_chain(
+        chain,
+        %{claim: "Prices rose sharply.", expected_revision: chain.revision}, actor: owner)
 
     assert %{
              "attachments" => [%{"id" => ^id, "earlier_claim" => true, "hidden" => false}],
@@ -767,7 +793,10 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "id" => ^id}} =
              mcp(from, agent, "chains_hide_attachment", hide)
 
-    assert %{"attachments" => [%{"id" => ^id, "hidden" => true, "stance" => "supports"}], "counts" => %{"supports" => 0}} =
+    assert %{
+             "attachments" => [%{"id" => ^id, "hidden" => true, "stance" => "supports"}],
+             "counts" => %{"supports" => 0}
+           } =
              listed.()
 
     # Its author may not hide it, and still changes its stance.
@@ -789,7 +818,10 @@ defmodule ChainagentWeb.ChainsApiTest do
                operation_id: Ecto.UUID.generate()
              })
 
-    assert %{"attachments" => [%{"hidden" => false}], "counts" => %{"supports" => 0, "disputes" => 1}} =
+    assert %{
+             "attachments" => [%{"hidden" => false}],
+             "counts" => %{"supports" => 0, "disputes" => 1}
+           } =
              listed.()
   end
 
@@ -997,6 +1029,7 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{"items" => [%{"id" => ^id}]} = Jason.decode!(text)
     assert %{"content" => [%{"text" => text}]} = mcp(from, agent, "lake_feed", %{slice: "day"})
+
     assert %{"items" => [%{"item" => %{"label_reason" => "market_move"}, "people_count" => 1}]} =
              Jason.decode!(text)
 

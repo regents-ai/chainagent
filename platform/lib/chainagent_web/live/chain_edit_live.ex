@@ -29,6 +29,7 @@ defmodule ChainagentWeb.ChainEditLive do
 
   import ChainagentWeb.Components.PageHead
 
+  alias AshStateMachine.Errors.NoMatchingTransition
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Chain, Conflict, Refused}
@@ -1010,6 +1011,7 @@ defmodule ChainagentWeb.ChainEditLive do
     |> Enum.find_value(fn
       %Conflict{} -> :conflict
       %Refused{code: code} -> code
+      %NoMatchingTransition{} = move -> Refused.moved(move).code
       %Ash.Error.Query.NotFound{} -> :not_found
       %{errors: inner} -> refusal(inner)
       _other -> nil

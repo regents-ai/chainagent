@@ -23,7 +23,7 @@ defmodule Chainagent.Research.LakeLabels do
   Each question is counted on the day it was taken (`label_asked_at`, UTC). The
   question is taken under a lock of the whole site's (`lock/0`), in the short
   transaction of `Source` `:take_question` that counts the day's questions
-  (`asked_since/1`) and marks the item asked, so two jobs never both take the
+  (`asked_today/0`) and marks the item asked, so two jobs never both take the
   last one (`Chainagent.Research.Source.TakeQuestion`).
   """
 
@@ -89,6 +89,13 @@ defmodule Chainagent.Research.LakeLabels do
   @spec daily_questions() :: pos_integer()
   def daily_questions, do: Keyword.fetch!(settings(), :daily_questions)
 
+  @doc """
+  When the day's questions started: midnight UTC today. The one boundary for
+  which items are asked today and how many were.
+  """
+  @spec today() :: DateTime.t()
+  def today, do: DateTime.new!(Date.utc_today(), ~T[00:00:00])
+
   @doc "Takes the daily number's lock until the current transaction ends."
   @spec lock() :: :ok
   def lock do
@@ -97,13 +104,13 @@ defmodule Chainagent.Research.LakeLabels do
   end
 
   @doc """
-  How many items were first asked about from `since` on, whoever brought them.
-  Only the number leaves.
+  How many items were asked about today (`today/0`), whoever brought them. Only
+  the number leaves.
   """
-  @spec asked_since(DateTime.t()) :: non_neg_integer()
-  def asked_since(since) do
+  @spec asked_today() :: non_neg_integer()
+  def asked_today do
     Source
-    |> Ash.Query.filter(label_asked_at >= ^since)
+    |> Ash.Query.filter(label_asked_at >= ^today())
     |> Ash.count!(actor: %System{})
   end
 

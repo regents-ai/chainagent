@@ -6,15 +6,19 @@ defmodule Chainagent.Research.Source.Retrieve do
 
   The site reading is held to the `source_host` allowance (`Chainagent.Limits`):
   past it, the job waits out the rest of the minute and tries then. A failure
-  another try may change fails the attempt, so the job tries again with backoff;
-  on its last attempt the failure is recorded instead, so every source ends read
-  or unavailable.
+  another try may change fails the attempt (`Chainagent.Research.Source.ReadAgain`),
+  so the job tries again with backoff; when its last attempt fails, the job
+  records the source unavailable (`Chainagent.Research.Source.ReadFailed`).
+
+  Each outcome is a move the source's lifecycle declares
+  (`Chainagent.Research.Source` `state_machine`).
   """
 
   use Ash.Resource.Change
 
   alias AshOban.Errors.SnoozeJob
   alias Chainagent.Limits
+  alias Chainagent.Research.Source.ReadAgain
   alias Chainagent.Research.SourcePage
 
   @impl true
@@ -35,8 +39,9 @@ defmodule Chainagent.Research.Source.Retrieve do
   defp record(changeset, {:ok, page}) do
     source = changeset.data
 
-    Ash.Changeset.force_change_attributes(changeset, %{
-      fetch_state: :retrieved,
+    changeset
+    |> AshStateMachine.transition_state(:retrieved)
+    |> Ash.Changeset.force_change_attributes(%{
       read_at: DateTime.utc_now(),
       title: page.title || source.title,
       publisher: page.publisher || source.publisher,
@@ -45,17 +50,13 @@ defmodule Chainagent.Research.Source.Retrieve do
     })
   end
 
-  defp record(changeset, {:again, reason}) do
-    %Oban.Job{attempt: attempt, max_attempts: max_attempts} = changeset.context.ash_oban.job
-
-    if attempt < max_attempts,
-      do: Ash.Changeset.add_error(changeset, "The page could not be read: #{reason}"),
-      else: record(changeset, {:unavailable, reason})
-  end
+  defp record(changeset, {:again, reason}),
+    do: Ash.Changeset.add_error(changeset, ReadAgain.exception(reason: reason))
 
   defp record(changeset, {:unavailable, reason}) do
-    Ash.Changeset.force_change_attributes(changeset, %{
-      fetch_state: :unavailable,
+    changeset
+    |> AshStateMachine.transition_state(:unavailable)
+    |> Ash.Changeset.force_change_attributes(%{
       unavailable_reason: reason,
       read_at: DateTime.utc_now()
     })

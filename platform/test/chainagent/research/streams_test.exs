@@ -116,7 +116,9 @@ defmodule Chainagent.Research.StreamsTest do
     defp answer(%URI{path: "/json"}, _url, _opts), do: ok("application/feed+json", @json)
     defp answer(%URI{path: "/many"}, _url, _opts), do: ok("application/rss+xml", many(60))
     defp answer(%URI{path: "/long"}, _url, _opts), do: ok("application/rss+xml", long())
-    defp answer(%URI{path: "/gone"}, _url, _opts), do: {:ok, %{status: 404, headers: [], body: ""}}
+
+    defp answer(%URI{path: "/gone"}, _url, _opts),
+      do: {:ok, %{status: 404, headers: [], body: ""}}
 
     defp answer(%URI{path: "/broken"}, _url, _opts),
       do: ok("application/rss+xml", "<rss version=\"2.0\"><channel><item><title>Half")
@@ -125,7 +127,8 @@ defmodule Chainagent.Research.StreamsTest do
       do: ok("text/html", "<!doctype html><html><body>Hello</body></html>")
 
     defp answer(%URI{path: "/old-json"}, _url, _opts),
-      do: ok("application/json", JSON.encode!(%{"items" => [%{"url" => "https://a.example.com/"}]}))
+      do:
+        ok("application/json", JSON.encode!(%{"items" => [%{"url" => "https://a.example.com/"}]}))
 
     defp answer(%URI{path: "/entities"}, _url, _opts) do
       ok("application/rss+xml", """
@@ -243,7 +246,10 @@ defmodule Chainagent.Research.StreamsTest do
     test "a broken feed, a page, JSON that is no feed and declared entities are refused" do
       assert StreamFeed.read("https://bad.example.com/broken", 50) == {:unavailable, :unreadable}
       assert StreamFeed.read("https://bad.example.com/page", 50) == {:unavailable, :not_a_feed}
-      assert StreamFeed.read("https://bad.example.com/old-json", 50) == {:unavailable, :not_a_feed}
+
+      assert StreamFeed.read("https://bad.example.com/old-json", 50) ==
+               {:unavailable, :not_a_feed}
+
       assert {:unavailable, _refused} = StreamFeed.read("https://bad.example.com/entities", 50)
       assert StreamFeed.parse("", "https://bad.example.com/", 50) == {:unavailable, :not_a_feed}
     end
@@ -251,19 +257,31 @@ defmodule Chainagent.Research.StreamsTest do
 
   test "collecting saves each entry once as an unread Lake item, kept with the Stream that first brought it",
        %{admin: admin} do
-    harbour = Research.add_stream!(%{name: "Harbour", url: "https://harbour.example.com/rss"}, actor: admin)
-    again = Research.add_stream!(%{name: "Harbour again", url: "https://harbour.example.com/rss?copy=1"}, actor: admin)
+    harbour =
+      Research.add_stream!(%{name: "Harbour", url: "https://harbour.example.com/rss"},
+        actor: admin
+      )
+
+    again =
+      Research.add_stream!(
+        %{name: "Harbour again", url: "https://harbour.example.com/rss?copy=1"}, actor: admin)
 
     collect()
 
-    items = Source |> Ash.read!(actor: %System{}) |> Enum.filter(&(&1.stream_id in [harbour.id, again.id]))
+    items =
+      Source
+      |> Ash.read!(actor: %System{})
+      |> Enum.filter(&(&1.stream_id in [harbour.id, again.id]))
+
     assert length(items) == 2
     assert Enum.uniq(Enum.map(items, & &1.stream_id)) |> length() == 1
 
     strike = Research.get_source_by_url!("https://harbour.example.com/strike")
 
-    assert {strike.fetch_state, strike.title, strike.publisher, strike.summary, strike.published_on} ==
-             {:link_supplied, "Port strike ends", "Harbour Post", "The strike ended at noon.", ~D[2026-05-02]}
+    assert {strike.fetch_state, strike.title, strike.publisher, strike.summary,
+            strike.published_on} ==
+             {:link_supplied, "Port strike ends", "Harbour Post", "The strike ended at noon.",
+              ~D[2026-05-02]}
 
     # Not read on arrival.
     assert [] = all_enqueued(worker: Retrieve)
@@ -278,15 +296,24 @@ defmodule Chainagent.Research.StreamsTest do
     collect()
     past_interval([harbour, again])
     collect()
-    assert Source |> Ash.read!(actor: %System{}) |> Enum.count(&(&1.stream_id in [harbour.id, again.id])) == 2
+
+    assert Source
+           |> Ash.read!(actor: %System{})
+           |> Enum.count(&(&1.stream_id in [harbour.id, again.id])) == 2
   end
 
   test "a failing Stream records why and never holds up the others", %{admin: admin} do
-    gone = Research.add_stream!(%{name: "Gone", url: "https://gone.example.com/gone"}, actor: admin)
-    broken = Research.add_stream!(%{name: "Broken", url: "https://bad.example.com/broken"}, actor: admin)
+    gone =
+      Research.add_stream!(%{name: "Gone", url: "https://gone.example.com/gone"}, actor: admin)
+
+    broken =
+      Research.add_stream!(%{name: "Broken", url: "https://bad.example.com/broken"}, actor: admin)
+
     private = Research.add_stream!(%{name: "Inside", url: "https://127.0.0.1/rss"}, actor: admin)
     named = Research.add_stream!(%{name: "Named", url: "https://localhost/rss"}, actor: admin)
-    good = Research.add_stream!(%{name: "Grain", url: "https://grain.example.com/rdf"}, actor: admin)
+
+    good =
+      Research.add_stream!(%{name: "Grain", url: "https://grain.example.com/rdf"}, actor: admin)
 
     collect()
 
@@ -318,7 +345,9 @@ defmodule Chainagent.Research.StreamsTest do
     assert String.length(entry.summary) <= 1_000
     assert String.ends_with?(entry.summary, "…")
 
-    many = Research.add_stream!(%{name: "Many", url: "https://many.example.com/many"}, actor: admin)
+    many =
+      Research.add_stream!(%{name: "Many", url: "https://many.example.com/many"}, actor: admin)
+
     collect()
     assert Ash.get!(Stream, many.id, load: :item_count, actor: admin).item_count == 50
   end
@@ -333,23 +362,35 @@ defmodule Chainagent.Research.StreamsTest do
     # The day's new links all spent: citing an item already here still works.
     for _ <- 1..limit(:source), do: Limits.spend(:source, {:human, account.id})
 
-    evidence!(chain.id, someone, %{sources: [source(%{url: "https://harbour.example.com/strike?utm_medium=x"})]})
+    evidence!(chain.id, someone, %{
+      sources: [source(%{url: "https://harbour.example.com/strike?utm_medium=x"})]
+    })
 
     strike = Research.get_source_by_url!("https://harbour.example.com/strike")
     assert [%{args: %{"primary_key" => %{"id" => id}}}] = all_enqueued(worker: Retrieve)
     assert id == strike.id
 
     # Saved again while it waits: still one read.
-    Research.find_or_create_source!(%{url: "https://harbour.example.com/strike", title: "Strike"}, actor: someone)
+    Research.find_or_create_source!(%{url: "https://harbour.example.com/strike", title: "Strike"},
+      actor: someone
+    )
+
     assert [_one] = all_enqueued(worker: Retrieve)
 
     # Saved directly, another item is queued too.
-    Research.find_or_create_source!(%{url: "https://harbour.example.com/ships", title: "Ships"}, actor: someone)
+    Research.find_or_create_source!(%{url: "https://harbour.example.com/ships", title: "Ships"},
+      actor: someone
+    )
+
     assert length(all_enqueued(worker: Retrieve)) == 2
 
     # Once read, citing it again reads nothing more.
     assert %{success: 2} = Oban.drain_queue(queue: :source_reads)
-    Research.find_or_create_source!(%{url: "https://harbour.example.com/strike", title: "Strike"}, actor: someone)
+
+    Research.find_or_create_source!(%{url: "https://harbour.example.com/strike", title: "Strike"},
+      actor: someone
+    )
+
     assert [] = all_enqueued(worker: Retrieve)
   end
 
@@ -369,7 +410,9 @@ defmodule Chainagent.Research.StreamsTest do
     assert {:error, %Ash.Error.Invalid{}} = Research.add_stream(attrs, actor: admin)
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Research.add_stream(%{name: "Plain", url: "http://harbour.example.com/rss"}, actor: admin)
+             Research.add_stream(%{name: "Plain", url: "http://harbour.example.com/rss"},
+               actor: admin
+             )
 
     paused = Research.pause_stream!(stream, actor: admin)
     assert paused.state == :paused

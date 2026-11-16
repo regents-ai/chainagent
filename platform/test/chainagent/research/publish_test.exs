@@ -2,10 +2,13 @@ defmodule Chainagent.Research.PublishTest do
   # Invariant: a chain is published only when every point is held up by a
   # `supports` link from evidence or a chain, and every chain it refers to is
   # public; a refused publish writes nothing. Unpublishing is always allowed.
+  # A chain moves only from private to public and back: publishing a public
+  # chain, or unpublishing a private one, is refused and writes nothing.
   use ExUnit.Case, async: false
 
   import Chainagent.ResearchFixtures
 
+  alias AshStateMachine.Errors.NoMatchingTransition
   alias Chainagent.Research
   alias Chainagent.Research.Refused
 
@@ -61,6 +64,29 @@ defmodule Chainagent.Research.PublishTest do
              Research.unpublish_chain(stored, %{expected_revision: stored.revision}, actor: owner)
 
     assert revision == stored.revision + 1
+  end
+
+  test "a public chain is not published again, nor a private one unpublished", %{owner: owner} do
+    chain = published_chain!(owner)
+    published = Research.get_chain!(chain.id, actor: owner)
+
+    assert {:error, %Ash.Error.Invalid{errors: [%NoMatchingTransition{target: "public"}]}} =
+             Research.publish_chain(published, %{expected_revision: published.revision},
+               actor: owner
+             )
+
+    assert Research.get_chain!(chain.id, actor: owner) == published
+    assert Research.get_revision!(chain.id, published.revision + 1, actor: owner) == nil
+
+    {:ok, private} =
+      Research.unpublish_chain(published, %{expected_revision: published.revision}, actor: owner)
+
+    assert {:error, %Ash.Error.Invalid{errors: [%NoMatchingTransition{target: "private"}]}} =
+             Research.unpublish_chain(private, %{expected_revision: private.revision},
+               actor: owner
+             )
+
+    assert Research.get_chain!(chain.id, actor: owner).revision == private.revision
   end
 
   test "a chain needs its claim", %{owner: owner} do

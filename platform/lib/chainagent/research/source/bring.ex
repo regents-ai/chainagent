@@ -24,7 +24,7 @@ defmodule Chainagent.Research.Source.Bring do
       with {:ok, source} <-
              Ash.create(Source, %{url: url, title: title}, action: :find_or_create, actor: actor),
            {:ok, source} <- mark(source, actor),
-           do: source
+           do: Ash.load!(source, :label_state, actor: actor)
     end)
   end
 

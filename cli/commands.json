@@ -2166,7 +2166,7 @@
     },
     {
       "command": "chains publish <chain>",
-      "description": "Make your person's chain public, for everyone to read; ask your person first. Every point must be held up by a supports link from evidence or a chain, and every chain it refers to must be public. Send the revision you read, and keep operation_id when retrying.",
+      "description": "Make your person's chain public, for everyone to read; ask your person first. Every point must be held up by a supports link from evidence or a chain, and every chain it refers to must be public. A chain already public is refused as already_public. Send the revision you read, and keep operation_id when retrying.",
       "operation_id": "publishChain",
       "webmcp": "chains_publish",
       "method": "POST",
@@ -2215,7 +2215,7 @@
     },
     {
       "command": "chains unpublish <chain>",
-      "description": "Make your person's chain private again. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
+      "description": "Make your person's chain private again; a chain already private is refused as already_private. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
       "operation_id": "unpublishChain",
       "webmcp": "chains_unpublish",
       "method": "POST",

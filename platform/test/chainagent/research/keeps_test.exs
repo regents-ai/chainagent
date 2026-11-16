@@ -7,9 +7,10 @@ defmodule Chainagent.Research.KeepsTest do
 
   import Chainagent.ResearchFixtures
 
+  alias AshStateMachine.Errors.NoMatchingTransition
   alias Chainagent.Actors.System
   alias Chainagent.Research
-  alias Chainagent.Research.AgentRefused
+  alias Chainagent.Research.{AgentRefused, Refused}
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Chainagent.Repo, shared: true)
@@ -24,7 +25,8 @@ defmodule Chainagent.Research.KeepsTest do
 
   describe "keeping and placing" do
     test "an agent keeps an item for its person's chain and places it there", ctx do
-      assert {:ok, %{outcome: "accepted", id: keep_id, chain_id: chain_id, revision: 0, node_id: nil}} =
+      assert {:ok,
+              %{outcome: "accepted", id: keep_id, chain_id: chain_id, revision: 0, node_id: nil}} =
                keep(ctx.agent, ctx.item, ctx.chain)
 
       assert chain_id == ctx.chain.id
@@ -57,7 +59,9 @@ defmodule Chainagent.Research.KeepsTest do
                Research.agent_keep_and_place(input, actor: ctx.agent)
 
       assert node_id
-      assert Research.agent_keep_and_place(input, actor: ctx.agent) == {:ok, %{first | outcome: "duplicate"}}
+
+      assert Research.agent_keep_and_place(input, actor: ctx.agent) ==
+               {:ok, %{first | outcome: "duplicate"}}
 
       # The same item for the same chain under a new key answers the placed keep.
       assert {:ok, %{outcome: "duplicate", id: same, node_id: ^node_id, revision: 1}} =
@@ -70,13 +74,16 @@ defmodule Chainagent.Research.KeepsTest do
 
       # Another input under the same key is refused.
       assert {:error, %Ash.Error.Invalid{errors: [%AgentRefused{code: "idempotency_conflict"}]}} =
-               Research.agent_keep_and_place(%{input | reason: "Something else"}, actor: ctx.agent)
+               Research.agent_keep_and_place(%{input | reason: "Something else"},
+                 actor: ctx.agent
+               )
     end
 
     test "a stale revision keeps and places nothing", ctx do
       point!(ctx.chain.id, ctx.person)
 
-      assert {:error, %Ash.Error.Invalid{errors: [%AgentRefused{code: "revision_conflict", revision: 1}]}} =
+      assert {:error,
+              %Ash.Error.Invalid{errors: [%AgentRefused{code: "revision_conflict", revision: 1}]}} =
                Research.agent_keep_and_place(
                  %{
                    source: ctx.item.id,
@@ -88,7 +95,8 @@ defmodule Chainagent.Research.KeepsTest do
                  actor: ctx.agent
                )
 
-      assert {:ok, %{results: []}} = Research.list_my_keeps(%{}, page: [limit: 5], actor: ctx.person)
+      assert {:ok, %{results: []}} =
+               Research.list_my_keeps(%{}, page: [limit: 5], actor: ctx.person)
     end
 
     test "a loose keep has no chain to be placed on", ctx do
@@ -157,7 +165,12 @@ defmodule Chainagent.Research.KeepsTest do
       assert Research.get_node(ctx.keep.node_id, actor: ctx.person) == {:ok, nil}
 
       {:ok, restored} = Research.review_keep(removed, :kept, actor: ctx.person)
-      {:ok, restored} = Research.place_keep(restored, %{expected_revision: revision(ctx.chain.id)}, actor: ctx.person)
+
+      {:ok, restored} =
+        Research.place_keep(restored, %{expected_revision: revision(ctx.chain.id)},
+          actor: ctx.person
+        )
+
       assert restored.state == :kept
       assert restored.node_id
     end
@@ -182,7 +195,11 @@ defmodule Chainagent.Research.KeepsTest do
 
       assert refused(
                Research.agent_place_keep(
-                 %{keep: ctx.keep.id, expected_revision: revision(ctx.chain.id), operation_id: Ecto.UUID.generate()},
+                 %{
+                   keep: ctx.keep.id,
+                   expected_revision: revision(ctx.chain.id),
+                   operation_id: Ecto.UUID.generate()
+                 },
                  actor: ctx.agent
                )
              ) == "keep_removed"
@@ -192,15 +209,88 @@ defmodule Chainagent.Research.KeepsTest do
       assert {:ok, %{outcome: "accepted"}} = keep(ctx.agent, ctx.item, other)
     end
 
+    test "a removed keep is not removed again or moved; Approve takes it back", ctx do
+      {:ok, removed} = Research.remove_keep(ctx.keep, actor: ctx.person)
+
+      assert {:error, %Ash.Error.Invalid{errors: [%NoMatchingTransition{old_state: :removed}]}} =
+               Research.remove_keep(removed, actor: ctx.person)
+
+      other = chain!(ctx.person, %{title: "Shipping", claim: "Shipping slowed."})
+
+      assert {:error, %Ash.Error.Invalid{errors: [%Refused{code: :keep_removed}]}} =
+               Research.move_keep(removed, other.id, actor: ctx.person)
+
+      {:ok, approved} = Research.review_keep(removed, :approved, actor: ctx.person)
+
+      assert {approved.state, approved.chain_id, approved.node_id} ==
+               {:approved, ctx.chain.id, nil}
+    end
+
+    test "a person removing the placed node in the editor removes its keep", ctx do
+      node = Research.get_node!(ctx.keep.node_id, actor: ctx.person)
+
+      :ok =
+        Research.remove_node!(node, %{expected_revision: revision(ctx.chain.id)},
+          actor: ctx.person
+        )
+
+      keep = Research.get_keep!(ctx.keep.id, actor: ctx.person, load: [:placement])
+      assert {keep.state, keep.node_id, keep.placement} == {:removed, nil, :removed}
+
+      # The agent never places it again on its own.
+      assert refused(
+               Research.agent_place_keep(
+                 %{
+                   keep: keep.id,
+                   expected_revision: revision(ctx.chain.id),
+                   operation_id: Ecto.UUID.generate()
+                 },
+                 actor: ctx.agent
+               )
+             ) == "keep_removed"
+    end
+
+    test "the agent removing the node it placed leaves its keep waiting", ctx do
+      assert {:ok, %{outcome: "accepted"}} =
+               Research.agent_remove_node(
+                 %{
+                   chain: ctx.chain.id,
+                   node: ctx.keep.node_id,
+                   expected_revision: revision(ctx.chain.id),
+                   operation_id: Ecto.UUID.generate()
+                 },
+                 actor: ctx.agent
+               )
+
+      keep = Research.get_keep!(ctx.keep.id, actor: ctx.person, load: [:placement])
+      assert {keep.state, keep.node_id, keep.placement} == {:kept, nil, :waiting}
+
+      assert {:ok, %{node_id: node_id}} =
+               Research.agent_place_keep(
+                 %{
+                   keep: keep.id,
+                   expected_revision: revision(ctx.chain.id),
+                   operation_id: Ecto.UUID.generate()
+                 },
+                 actor: ctx.agent
+               )
+
+      assert node_id
+    end
+
     test "only the person steers: their agent cannot", ctx do
       assert {:error, %Ash.Error.Forbidden{}} = Research.remove_keep(ctx.keep, actor: ctx.agent)
-      assert {:error, %Ash.Error.Forbidden{}} = Research.review_keep(ctx.keep, :approved, actor: ctx.agent)
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Research.review_keep(ctx.keep, :approved, actor: ctx.agent)
     end
 
     test "a keep moves only to its owner's own chain", ctx do
       {stranger, _account} = person()
       theirs = chain!(stranger)
-      assert {:error, %Ash.Error.Invalid{}} = Research.move_keep(ctx.keep, theirs.id, actor: ctx.person)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Research.move_keep(ctx.keep, theirs.id, actor: ctx.person)
     end
   end
 

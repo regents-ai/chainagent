@@ -58,7 +58,9 @@ defmodule Chainagent.Research.LakeLabelsTest do
   end
 
   setup do
-    jev = start_supervised!({Bandit, plug: {Jev, self()}, ip: :loopback, port: 0, startup_log: false})
+    jev =
+      start_supervised!({Bandit, plug: {Jev, self()}, ip: :loopback, port: 0, startup_log: false})
+
     {:ok, {_ip, port}} = ThousandIsland.listener_info(jev)
 
     restore(:regent_jev, :endpoint, "http://127.0.0.1:#{port}/")
@@ -76,7 +78,7 @@ defmodule Chainagent.Research.LakeLabelsTest do
 
     test "is asked once, with only its title, publisher and excerpt, and keeps its label and reason" do
       item = collect!("https://harbour.example.com/strike")
-      assert Source.label_state(item) == :waiting
+      assert get(item).label_state == :waiting
       spent = day_cost()
 
       sweep()
@@ -100,7 +102,7 @@ defmodule Chainagent.Research.LakeLabelsTest do
       assert item.label_version == LakeLabels.version()
       assert Decimal.equal?(Decimal.sub(day_cost(), spent), "0.0001")
       assert item.labelled_at
-      assert Source.label_state(item) == :labelled
+      assert item.label_state == :labelled
 
       # Brought again, swept again or run again: never asked twice.
       collect!("https://harbour.example.com/strike")
@@ -128,16 +130,25 @@ defmodule Chainagent.Research.LakeLabelsTest do
     test "only a Lake item is asked about, and one that enters the Lake later is asked then" do
       {someone, _account} = person()
       chain = chain!(someone)
-      evidence!(chain.id, someone, %{sources: [%{url: "https://harbour.example.com/own", title: "My find"}]})
+
+      evidence!(chain.id, someone, %{
+        sources: [%{url: "https://harbour.example.com/own", title: "My find"}]
+      })
+
       saved = Research.get_source_by_url!("https://harbour.example.com/own", actor: someone)
 
       # On a private chain alone it stays out of the Lake, and Jev never hears of it.
       sweep()
       refute_received {:jev, _asked}
-      assert Source.label_state(get(saved)) == :waiting
+      assert get(saved).label_state == :private
 
       # Read, then published: it is in the Lake, and the next sweep asks.
-      Ash.Seed.update!(saved, %{fetch_state: :unavailable, read_at: DateTime.utc_now(), unavailable_reason: :not_found})
+      Ash.Seed.update!(saved, %{
+        fetch_state: :unavailable,
+        read_at: DateTime.utc_now(),
+        unavailable_reason: :not_found
+      })
+
       {:ok, _published} = publish(chain.id, someone)
       sweep()
 
@@ -166,12 +177,23 @@ defmodule Chainagent.Research.LakeLabelsTest do
       sweep()
       assert_received {:jev, %{"state" => %{"excerpt" => "The ships sailed."}}}
 
-      stream = Ash.Seed.seed!(Chainagent.Research.Stream, %{name: "Wire", url: "https://wire.example.com/feed"})
+      stream =
+        Ash.Seed.seed!(Chainagent.Research.Stream, %{
+          name: "Wire",
+          url: "https://wire.example.com/feed"
+        })
+
       wired = collect!("https://harbour.example.com/wired", %{summary: nil, stream_id: stream.id})
       sweep()
 
       assert_received {:jev, %{"state" => state}}
-      assert state == %{"title" => "Port strike ends", "publisher" => "Harbour Post", "excerpt" => nil}
+
+      assert state == %{
+               "title" => "Port strike ends",
+               "publisher" => "Harbour Post",
+               "excerpt" => nil
+             }
+
       assert get(wired).label_basis == :supplied
     end
 
@@ -183,7 +205,7 @@ defmodule Chainagent.Research.LakeLabelsTest do
       refute_received {:jev, _asked}
       item = get(item)
       assert {item.label, item.label_asked_at} == {nil, nil}
-      assert Source.label_state(item) == :waiting
+      assert item.label_state == :waiting
 
       Application.put_env(:regent_jev, :api_key, "test-key")
       sweep()
@@ -207,7 +229,7 @@ defmodule Chainagent.Research.LakeLabelsTest do
       assert DateTime.compare(waiting.scheduled_at, tomorrow) != :lt
       waiting_id = waiting.args["primary_key"]["id"]
       assert Map.fetch!(labels, waiting_id) == nil
-      assert Source.label_state(get(%{id: waiting_id})) == :waiting
+      assert get(%{id: waiting_id}).label_state == :waiting
 
       # A later sweep queues it no second time.
       sweep()
@@ -229,7 +251,7 @@ defmodule Chainagent.Research.LakeLabelsTest do
       assert {item.label, item.label_reason} == {nil, nil}
       assert Decimal.equal?(Decimal.sub(day_cost(), spent), "0.0001")
       assert item.label_asked_at
-      assert Source.label_state(item) == :unlabelled
+      assert item.label_state == :unlabelled
 
       # Not again the same day.
       sweep()
@@ -238,6 +260,24 @@ defmodule Chainagent.Research.LakeLabelsTest do
       yesterday()
       sweep()
       assert_received {:jev, _asked}
+    end
+
+    test "an item whose question is out, or that Jev could not be reached about, is Waiting" do
+      item = collect!("https://harbour.example.com/" <> Ecto.UUID.generate())
+
+      # Its question taken, its answer not back yet.
+      {:ok, asked} = Research.take_label_question(get(item), actor: %System{})
+      assert asked.label_asked_at
+      assert get(item).label_state == :waiting
+
+      unreached = collect!("https://harbour.example.com/" <> Ecto.UUID.generate())
+      restore(:regent_jev, :endpoint, "http://127.0.0.1:1/")
+      sweep()
+
+      refute_received {:jev, _asked}
+      unreached = get(unreached)
+      assert unreached.label_asked_at
+      assert {unreached.label, unreached.label_state} == {nil, :waiting}
     end
   end
 
@@ -256,7 +296,10 @@ defmodule Chainagent.Research.LakeLabelsTest do
       assert length(jobs) == 5
 
       jobs
-      |> Task.async_stream(&Label.perform(%{&1 | attempt: 1}), max_concurrency: 3, timeout: 30_000)
+      |> Task.async_stream(&Label.perform(%{&1 | attempt: 1}),
+        max_concurrency: 3,
+        timeout: 30_000
+      )
       |> Enum.each(fn {:ok, _result} -> :ok end)
 
       ids = Enum.map(items, & &1.id)
@@ -307,7 +350,9 @@ defmodule Chainagent.Research.LakeLabelsTest do
     Source
     |> Ash.Query.filter(label_asked_at >= ^today)
     |> Ash.read!(actor: %System{})
-    |> Enum.each(&Ash.Seed.update!(&1, %{label_asked_at: DateTime.add(&1.label_asked_at, -1, :day)}))
+    |> Enum.each(
+      &Ash.Seed.update!(&1, %{label_asked_at: DateTime.add(&1.label_asked_at, -1, :day)})
+    )
   end
 
   defp cap(daily) do

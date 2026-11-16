@@ -20,7 +20,7 @@ defmodule Chainagent.Research.Keep.Once do
         {:ok, nil} ->
           changeset
 
-        {:ok, %{state: :removed} = removed} ->
+        {:ok, %{placement: :removed} = removed} ->
           Ash.Changeset.add_error(
             changeset,
             Refused.exception(code: :keep_removed, ids: [removed.id])
@@ -43,7 +43,11 @@ defmodule Chainagent.Research.Keep.Once do
   defp same(changeset) do
     owner = Ash.Changeset.get_attribute(changeset, :owner_id)
     source = Ash.Changeset.get_attribute(changeset, :source_id)
-    query = Ash.Query.filter(changeset.resource, owner_id == ^owner and source_id == ^source)
+
+    query =
+      changeset.resource
+      |> Ash.Query.filter(owner_id == ^owner and source_id == ^source)
+      |> Ash.Query.load(:placement)
 
     case Ash.Changeset.get_attribute(changeset, :chain_id) do
       nil -> Ash.Query.filter(query, is_nil(chain_id))

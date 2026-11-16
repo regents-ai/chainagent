@@ -30,6 +30,7 @@ defmodule Chainagent.Research.SourcesTest do
           {"https://news.example.com/strike?id=7&UTM_medium=y", paired_agent(account)}
         ] do
       again = Research.find_or_create_source!(%{url: spelling, title: "Other"}, actor: actor)
+
       assert {again.id, again.url, again.title, again.publisher} ==
                {first.id, "https://news.example.com/strike?id=7", "Strike", "Example"}
     end

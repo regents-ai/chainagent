@@ -24,7 +24,11 @@ defmodule Chainagent.Research.AgentReplayTest do
     check all(steps <- list_of(step(), min_length: 1, max_length: 10), max_runs: 25) do
       {:ok, %{outcome: "accepted", chain_id: chain}} =
         Research.agent_create_chain(
-          %{title: "Port strike", claim: "The strike raised prices.", operation_id: Ecto.UUID.generate()},
+          %{
+            title: "Port strike",
+            claim: "The strike raised prices.",
+            operation_id: Ecto.UUID.generate()
+          },
           actor: agent
         )
 
@@ -45,7 +49,10 @@ defmodule Chainagent.Research.AgentReplayTest do
       constant(:edit_chain),
       tuple({constant(:edit_node), integer(0..9)}),
       tuple({constant(:add_source), integer(0..9)}),
-      tuple({constant(:link), integer(0..9), integer(0..9), member_of(~w(led_to supports contradicts related))}),
+      tuple(
+        {constant(:link), integer(0..9), integer(0..9),
+         member_of(~w(led_to supports contradicts related))}
+      ),
       tuple({constant(:remove_node), integer(0..9)})
     ])
   end
@@ -70,25 +77,39 @@ defmodule Chainagent.Research.AgentReplayTest do
   end
 
   defp call(:point, base, _nodes),
-    do: {&Research.agent_add_point/2, Map.merge(base, %{title: "Prices rose", event_on: ~D[2026-03-10]})}
+    do:
+      {&Research.agent_add_point/2,
+       Map.merge(base, %{title: "Prices rose", event_on: ~D[2026-03-10]})}
 
   defp call(:evidence, base, _nodes),
-    do: {&Research.agent_add_evidence/2, Map.merge(base, %{title: "The strike began", sources: [source()]})}
+    do:
+      {&Research.agent_add_evidence/2,
+       Map.merge(base, %{title: "The strike began", sources: [source()]})}
 
   defp call(:edit_chain, base, _nodes),
-    do: {&Research.agent_edit_chain/2, Map.put(base, :description, "Edited " <> Ecto.UUID.generate())}
+    do:
+      {&Research.agent_edit_chain/2,
+       Map.put(base, :description, "Edited " <> Ecto.UUID.generate())}
 
   defp call(_step, _base, []), do: nil
 
   defp call({:edit_node, i}, base, nodes),
-    do: {&Research.agent_edit_node/2, Map.merge(base, %{node: pick(nodes, i).id, comment: "Seen again"})}
+    do:
+      {&Research.agent_edit_node/2,
+       Map.merge(base, %{node: pick(nodes, i).id, comment: "Seen again"})}
 
   defp call({:add_source, i}, base, nodes),
-    do: {&Research.agent_add_source/2, Map.merge(base, %{node: pick(nodes, i).id, url: source().url, title: "Another report"})}
+    do:
+      {&Research.agent_add_source/2,
+       Map.merge(base, %{node: pick(nodes, i).id, url: source().url, title: "Another report"})}
 
   defp call({:link, i, j, relation}, base, nodes) do
     {&Research.agent_add_link/2,
-     Map.merge(base, %{from_node_id: pick(nodes, i).id, to_node_id: pick(nodes, j).id, relation: relation})}
+     Map.merge(base, %{
+       from_node_id: pick(nodes, i).id,
+       to_node_id: pick(nodes, j).id,
+       relation: relation
+     })}
   end
 
   defp call({:remove_node, i}, base, nodes),

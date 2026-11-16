@@ -22,8 +22,15 @@ defmodule Chainagent.Research.AgentOperationRaceTest do
       {_owner, account} = person()
       agent = paired_agent(account)
 
-      create = %{title: "Port strike", claim: "The strike raised prices.", operation_id: Ecto.UUID.generate()}
-      %{chain_id: chain} = created = one_change(&Research.agent_create_chain/2, create, calls, agent)
+      create = %{
+        title: "Port strike",
+        claim: "The strike raised prices.",
+        operation_id: Ecto.UUID.generate()
+      }
+
+      %{chain_id: chain} =
+        created = one_change(&Research.agent_create_chain/2, create, calls, agent)
+
       assert created.revision == 0
 
       evidence = %{

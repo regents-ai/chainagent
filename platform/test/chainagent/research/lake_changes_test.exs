@@ -74,7 +74,12 @@ defmodule Chainagent.Research.LakeChangesTest do
       )
 
     {:ok, %{id: keep_id}} = keep(ctx.agent, streamed, ctx.chain)
-    {:ok, _} = Research.review_keep(Research.get_keep!(keep_id, actor: ctx.person), :approved, actor: ctx.person)
+
+    {:ok, _} =
+      Research.review_keep(Research.get_keep!(keep_id, actor: ctx.person), :approved,
+        actor: ctx.person
+      )
+
     cited = source()
     evidence!(ctx.chain.id, ctx.person, %{sources: [cited]})
     {:ok, _} = publish(ctx.chain.id, ctx.person)
@@ -140,12 +145,16 @@ defmodule Chainagent.Research.LakeChangesTest do
     {:ok, %{id: keep_id}} = keep(ctx.agent, item, ctx.chain)
     second = paired_agent(ctx.account)
     start = sweep(second, nil).cursor
-    {:ok, removed} = Research.remove_keep(Research.get_keep!(keep_id, actor: ctx.person), actor: ctx.person)
+
+    {:ok, removed} =
+      Research.remove_keep(Research.get_keep!(keep_id, actor: ctx.person), actor: ctx.person)
+
     {:ok, _} = Research.review_keep(removed, :kept, actor: ctx.person)
 
     # Both entries name the keep as it is now, put back.
     for agent <- [ctx.agent, second] do
       steered = Enum.filter(sweep(agent, start).entries, &(&1.kind == :steered))
+
       assert [%{keep: %{id: ^keep_id, state: :kept}}, %{keep: %{id: ^keep_id, state: :kept}}] =
                steered
     end
@@ -201,13 +210,23 @@ defmodule Chainagent.Research.LakeChangesTest do
 
   defp collect!(url) do
     Research.collect_source!(
-      %{url: url, title: "Port strike ends", publisher: "Harbour Post", summary: "The strike ended."},
+      %{
+        url: url,
+        title: "Port strike ends",
+        publisher: "Harbour Post",
+        summary: "The strike ended."
+      },
       actor: %System{}
     )
   end
 
   defp read!(source),
-    do: Ash.Seed.update!(source, %{fetch_state: :retrieved, read_at: DateTime.utc_now(), excerpt: "Read."})
+    do:
+      Ash.Seed.update!(source, %{
+        fetch_state: :retrieved,
+        read_at: DateTime.utc_now(),
+        excerpt: "Read."
+      })
 
   defp refused({:error, %Ash.Error.Invalid{errors: [%AgentRefused{code: code}]}}), do: code
   defp refused(other), do: other

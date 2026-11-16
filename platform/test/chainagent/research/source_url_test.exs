@@ -91,7 +91,9 @@ defmodule Chainagent.Research.SourceUrlTest do
       params =
         tracking
         |> Enum.zip(positions)
-        |> Enum.reduce(link.params, fn {param, at}, params -> List.insert_at(params, at, param) end)
+        |> Enum.reduce(link.params, fn {param, at}, params ->
+          List.insert_at(params, at, param)
+        end)
 
       query =
         case {params, empties?} do
@@ -124,10 +126,14 @@ defmodule Chainagent.Research.SourceUrlTest do
   end
 
   defp tracking_key do
-    gen all(name <- member_of(~w(source medium campaign)), prefix <- member_of(~w(utm_ UTM_ Utm_))) do
+    gen all(
+          name <- member_of(~w(source medium campaign)),
+          prefix <- member_of(~w(utm_ UTM_ Utm_))
+        ) do
       prefix <> name
     end
   end
 
-  defp join_params(params), do: Enum.map_join(params, "&", fn {key, value} -> "#{key}=#{value}" end)
+  defp join_params(params),
+    do: Enum.map_join(params, "&", fn {key, value} -> "#{key}=#{value}" end)
 end

@@ -11602,3 +11602,40 @@ Tests only; no code changed.
   `platform/test/chainagent_web/keep_privacy_test.exs`,
   `platform/test/chainagent_web/yours_page_test.exs`,
   `platform/test/browser/river.spec.ts` (the four-view switch at 375 wide).
+
+## 2026-11-15 — Lifecycles declared: chains, keeps, Jev's label, the page read
+
+- `ash_state_machine` 0.3.1 declares the stored moves. `Chain` visibility: `:publish`
+  private to public, `:unpublish` public to private, checked in the update itself; any
+  other move answers `already_public` or `already_private` (409 on the API, the same code
+  in the browser and hosted tools, a line in the editor). The dead branch keeping
+  `published_at` is gone. OpenAPI 23.0.0.
+- `Keep`: `:review`, `:remove` and the new `:node_removed` are transitions taken after
+  `get_and_lock_for_update`; `:place` and `:move` lock the keep too, then the chain, in
+  that order everywhere, so an agent's place and a person's remove no longer interleave.
+  `:move` refuses a removed keep (`keep_removed`). `Keep.Placeable` becomes the
+  validation `Keep.Allowed`. One calculation, `placement` (`:loose`, `:waiting`, `:on`,
+  `:removed`), is read by Yours, the Lake, the Edition, the River, the Canvas,
+  `Keep.Once` and the agent changes.
+- A person removing a placed node in the editor removes its keep (`Node.KeepOff`), as a
+  correction handed to the agent; Approve takes it back. An agent removing a node leaves
+  its keep Waiting.
+- `Source.label_state` is one calculation: `labelled`, `unlabelled` (Jev was asked and
+  gave no label, `unlabelled_at`), `waiting` (in the Lake, not yet answered, including an
+  item in flight or while Jev cannot be reached) and the new `private` (outside the
+  Lake). `askable` is the one rule for "may be asked now", used by the trigger,
+  `awaiting_label` and `:take_question`; `LakeLabels.today/0` is the one day boundary.
+- The page read's AshOban trigger uses `on_error :read_failed`: the last failed attempt
+  records `unavailable` with its reason. `fetch_state` is a state machine (`retrieve`,
+  `read_failed`, `retry`).
+- Two Brings of one link at once already wrote one "arrived" entry: `:find_or_create`'s
+  upsert locks the item's row for the rest of Bring's transaction, so the second waits
+  and finds it brought. Unchanged; a test now holds it. The chain page reads
+  `Attachment.counted` instead of a copy.
+- Migration `20261116024604_lifecycles_declared`: checks that a removed or loose keep is
+  on no node (violating rows have their node record cleared first), an index on
+  `research_keeps.node_id`, and `research_sources.unlabelled_at`, filled from each item's
+  latest no-label answer.
+- The setup and guides install regents-cli 1.10.30 (commit `4a781568`), the newest
+  release, which changes nothing for this site; `REGENTS_CLI_REV` and
+  `capabilities.json` follow.

@@ -6,7 +6,8 @@ defmodule ChainagentWeb.SourceLive do
   is read, Retrieved and when, or Unavailable, when and why, which a signed-in
   reader asks to be read again. Jev's label shows beside it once given, with its
   one reason, what Jev read (the page, the feed or the link as given) and what
-  the labels mean; until then it says Waiting, or Unlabelled when Jev gave none.
+  the labels mean; until then it says Waiting, Unlabelled when Jev gave none, or
+  Private for an item outside the Lake, which Jev is never asked about.
   The Stream that brought it shows, if one did.
 
   Under it, every public chain citing it, as Explore's tile with the nodes that
@@ -85,7 +86,7 @@ defmodule ChainagentWeb.SourceLive do
         _params,
         %{assigns: %{source: %Read{value: %Source{} = source}}} = socket
       ) do
-    case Research.retry_source(source, actor: socket.assigns.actor) do
+    case Research.retry_source(source, load: [:label_state], actor: socket.assigns.actor) do
       {:ok, source} ->
         {:noreply, assign(socket, source: %{socket.assigns.source | value: source}, said: nil)}
 

@@ -2,6 +2,18 @@
 
 Changes to Chainagent, newest first.
 
+## 15 November 2026
+
+- **Publishing.** Publishing a chain that is already public, or making private one that
+  already is, now says so and changes nothing.
+- **Private items.** An item seen only on your private chains or in your own keeps shows
+  Private, not Waiting. Waiting means Jev has yet to answer; Unlabelled means Jev was
+  asked and gave no label.
+- **Removing from a chain.** Removing an item your agent placed, in the chain editor,
+  removes it from your keeps too, and your agent hears of it. Approve brings it back.
+- **Unreadable pages.** A page that still cannot be read after the last try shows
+  Unavailable, with the reason, and Read again stays open to you.
+
 ## 14 November 2026
 
 - **River.** The Feed has a fourth view. Your items run down the left, newest first,

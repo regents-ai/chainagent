@@ -40,12 +40,14 @@ defmodule Chainagent.Research.AgentChange do
   `invalid_change`. An item to keep the agent may not read is
   `source_not_found`, a keep that is not its person's `keep_not_found`, one its
   person removed `keep_removed`, and a keep for no chain or already placed
-  `keep_loose` or `keep_placed`.
+  `keep_loose` or `keep_placed`. Publishing a chain already public is
+  `already_public`, and unpublishing one already private `already_private`.
   """
 
   use Ash.Resource.Actions.Implementation
 
   alias Ash.Error.Changes.InvalidAttribute
+  alias AshStateMachine.Errors.NoMatchingTransition
   alias Chainagent.Actors.{Agent, System}
   alias Chainagent.Agents
   alias Chainagent.Agents.Operation
@@ -158,8 +160,9 @@ defmodule Chainagent.Research.AgentChange do
   # The chain the change is to, as the agent reads it, and its person's: a
   # placing's is its keep's.
   defp chain_of(:place, %{keep: id}, actor) do
-    case found(Research.get_keep(id, actor: actor), "keep_not_found") do
-      {:ok, %Keep{chain_id: nil}} -> refuse("keep_loose")
+    case found(Research.get_keep(id, actor: actor, load: [:placement]), "keep_not_found") do
+      {:ok, %Keep{placement: :removed}} -> refuse("keep_removed")
+      {:ok, %Keep{placement: :loose}} -> refuse("keep_loose")
       {:ok, %Keep{chain_id: chain_id}} -> chain(:place, chain_id, actor)
       error -> error
     end
@@ -292,7 +295,7 @@ defmodule Chainagent.Research.AgentChange do
   # A keep already placed answers as it is; any other is placed now.
   defp change(:keep_and_place, chain, args, actor) do
     with {:ok, keep} <- keep(chain, args, actor) do
-      if keep.node_id, do: {:ok, keep}, else: place(keep, args, actor)
+      if keep.placement == :on, do: {:ok, keep}, else: place(keep, args, actor)
     end
   end
 
@@ -308,7 +311,8 @@ defmodule Chainagent.Research.AgentChange do
          do:
            Research.keep_item(
              %{source_id: source.id, chain_id: chain && chain.id, reason: args.reason},
-             actor: actor
+             actor: actor,
+             load: [:placement]
            )
   end
 
@@ -387,6 +391,9 @@ defmodule Chainagent.Research.AgentChange do
 
       rule = Enum.find(errors, &is_struct(&1, Refused)) ->
         AgentRefused.exception(code: Atom.to_string(rule.code), ids: rule.ids)
+
+      move = Enum.find(errors, &is_struct(&1, NoMatchingTransition)) ->
+        AgentRefused.exception(code: Atom.to_string(Refused.moved(move).code))
 
       seconds =
           Enum.find_value(errors, &(is_struct(&1, InvalidAttribute) && &1.vars[:retry_after])) ->
