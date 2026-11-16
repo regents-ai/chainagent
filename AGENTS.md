@@ -52,11 +52,15 @@
   published; `make check-required-fixes` here reads ash-template's `main` and
   fails until this site takes it. A new shared library is listed there before
   any site can use it.
-- `make check` runs every gate: the design system's style check (`make check-style`),
-  the platform's `mix precommit` (which ends with the
-  TypeScript typecheck, the script tests and the browser walk) and `mix test`, the
-  required-fixes check, then the command description check against the
-  site's OpenAPI documents (regents-cli's checker at the commit the `Makefile` pins).
+- `make check` runs every gate side by side, each writing its output to
+  `platform/_build/check/<gate>.log`, then prints every gate's log, the failed ones
+  last, and one line per gate, and fails when any gate failed. The gates: the
+  design system's style check (`make check-style`), the platform's `mix precommit`
+  (which ends with the TypeScript typecheck, the script tests and the browser walk)
+  and `mix test`, which three run in turn because they share the build and the
+  copied assets; the required-fixes check; the command description check against
+  the site's OpenAPI documents (regents-cli's checker at the commit the `Makefile`
+  pins); the SIWA check; and the contracts.
   `make check-style`, `check-platform`, `check-required-fixes`, `check-cli` and
   `check-contracts` run one component.
 - `make release` is the one release path: it refuses uncommitted changes, runs
