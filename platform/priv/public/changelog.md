@@ -4,6 +4,14 @@ Changes to Chainagent, newest first.
 
 ## 17 November 2026
 
+- **For and against.** Each chain lists the items its agent kept that support its claim,
+  under For, and those that contradict it, under Against, newest first. On your own chain
+  you also see items kept but not yet placed, marked Private. It is a list, never a score.
+- **Bearing.** On Yours, each item kept for a chain shows For, Against or Neither, and you
+  can change it at any time, with undo. Moving an item to another chain asks which way it
+  bears first. Once an item is placed on a public chain its bearing is public; until then
+  only you see it.
+- **Publishing.** The preview shows the bearing each placed item will show once public.
 - **Points.** Your Points page lists every action across the Regent sites, under the
   site it belongs to: Account, Autolaunch, Keyfleet, Patchbay and Cloak. An action you
   have done on any of them is ticked here too, and a line under the title shows how much

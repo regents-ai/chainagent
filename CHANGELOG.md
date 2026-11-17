@@ -11686,3 +11686,35 @@ Tests only; no code changed.
   `REGENTS_CLI_REV` and `capabilities.json` follow. It changes nothing this site documents:
   it signs a body of no bytes as no body, which the new SIWA library accepts, and its
   command changes are Keyfleet's.
+
+## 2026-11-17 — Bearing, and trading in the agent guide
+
+- Decision 24 a. A keep for a chain carries its bearing on the chain's claim, `supports`,
+  `contradicts` or `neither`; a loose keep has none. `Research.Keep` holds the pairing in
+  two validations and the database check `research_keeps_bearing_for_chain`. Migration
+  `20261117225957_bearing` adds the column, gives every keep already kept for a chain
+  `neither` (no row is removed), the check and an index on chain, bearing and kept time,
+  each direction waiting at most five seconds for the lock.
+- Privacy: the bearing of an item placed on a public chain is public, through the new read
+  `:bearing_on`, whose field policies hide the keep's reason, state and agent; every other
+  bearing, and every reason, stays its owner's. `get_keep` stays owner-only. Nothing about
+  bearings is sent to Jev.
+- Agents: `keeps_keep` takes `bearing` with a chain and refuses it without;
+  `keeps_keep_and_place` needs it. Keep answers and keeps carry `bearing`; a repeat answers
+  the stored one, so the person's correction wins. New read `chains_bearings`
+  (`POST /api/v1/chains/{chain}/bearings`, `listChainBearings`, signed); `chains_get`
+  answers `for` and `against`, five each. A person's change of bearing is a `steered`
+  entry in `lake_changes`.
+- People: the chain page lists For and Against, newest kept first, five each with More, each
+  row the item, Jev's label, the publisher and the day kept; the owner also sees their items
+  not placed yet, marked Private. Yours has a Bearing control on each keep for a chain, with
+  undo, and moving a keep to another chain asks its bearing first. The publish preview shows
+  each placed item's bearing.
+- OpenAPI 25.0.0; the tool list, capabilities, hosted tools, `cli/commands.json`,
+  `cli/COMMANDS.md` (still not in a regents-cli release), `/docs`, `/agents.md` and
+  `docs/agent-parity.md` say so. The Claude connector stays off.
+- Decision 25 a. `/skill.md` has a Trading part: read the chain and its for and against
+  first, send the bearing honestly, take Jev's label as a first cut, never send positions,
+  sizes, orders or profit, and Chainagent holds nothing and advises nothing.
+- `docs/prd.md` section 8 marks both Built.
+

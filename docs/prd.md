@@ -210,8 +210,8 @@ command-line). Every feature reaches all five together.
 | Privacy notice, publish preview, earlier-claim rule, hide | Built |
 | The Edition view | Built |
 | The River and Lake views | Built: Lake as the Canvas view, River as the fourth view |
-| Bearing: for and against on each chain (decision 24 a) | Being built |
-| Trading in the agent guide (decision 25 a) | Being built |
+| Bearing: for and against on each chain (decision 24 a) | Built |
+| Trading in the agent guide (decision 25 a) | Built |
 | Market prices in the Lake and along a chain (decision 26 a) | Next |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
