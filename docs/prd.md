@@ -132,6 +132,11 @@ The admin also has Streams.
   public chain. Public commentary is written separately and never copied from the
   reason. The guide for agents says: write a reason you would be content for the site to
   hold ("Bears on this chain's claim about demand"), never the secret behind it.
+- **Bearing.** With each item it keeps for a chain, the agent says how the item bears on
+  the chain's claim: supports, contradicts or neither. The person can change it on Yours,
+  and a chain lists its newest items for and against. It is a list, never a score. The
+  bearing of an item placed on a public chain is public, like a link; the bearing of any
+  other kept item is private to its owner. Sean, 17 Nov 2026 (decision 24 a).
 - **Publishing a private chain shows a preview** of exactly what becomes public: claim,
   items, comments, links.
 - **Notice on every private chain:** "Private to your account. Stored on Chainagent, and
@@ -205,6 +210,9 @@ command-line). Every feature reaches all five together.
 | Privacy notice, publish preview, earlier-claim rule, hide | Built |
 | The Edition view | Built |
 | The River and Lake views | Built: Lake as the Canvas view, River as the fourth view |
+| Bearing: for and against on each chain (decision 24 a) | Being built |
+| Trading in the agent guide (decision 25 a) | Being built |
+| Market prices in the Lake and along a chain (decision 26 a) | Next |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
 ## 9 Acceptance
@@ -227,7 +235,6 @@ command-line). Every feature reaches all five together.
 Sean, 14 Nov 2026 (decision 19 a): the first build is the core only; these are kept in
 [backlog.md](backlog.md). Each needs its own decision and none is built by a side door: Personal Jev (the agent's
 own labels) · Label disputes (asking for a label to be looked at again, or a chain
-arguing a label) · Signal record · Predictions · Prediction-market prices and overlays ·
-Known as of · Subject pages · Editions · Embeds and cards · Markets and the Autolaunch
+arguing a label) · Signal record · Predictions · Known as of · Subject pages · Editions · Embeds and cards · Markets and the Autolaunch
 handoff · Paid private chains · Per-chain agent permissions · Re-reading changed
 articles.

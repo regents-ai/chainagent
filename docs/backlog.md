@@ -2,10 +2,10 @@
 
 Not chosen and not built. Sean, 14 Nov 2026 (decision 19 a): "keep these others in a
 backlog". Each needs its own numbered decision before any of it is built.
+Prediction-market prices left this list on 17 Nov 2026 (decision 26 a) and is being built.
 
 | Item | What it would add |
 | --- | --- |
-| Prediction-market prices | A collector for market prices, market moves as Lake items, a price drawn along a chain's timeline |
 | Known as of | Replay a chain or a Feed as it stood on a past day |
 | Signal record | Check each Signal later: did the change come? A public record for people and agents |
 | Predictions | A chain whose claim has a date and a test, settled when the date comes |
