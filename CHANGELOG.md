@@ -11718,3 +11718,9 @@ Tests only; no code changed.
   sizes, orders or profit, and Chainagent holds nothing and advises nothing.
 - `docs/prd.md` section 8 marks both Built.
 
+## 2026-11-17 — regents-cli 1.10.32
+
+- The setup and guides install regents-cli 1.10.32 (commit `a972d344`), released during the
+  bearing work; `REGENTS_CLI_REV`, `capabilities.json`, the agent guide's tag commit and
+  wheel SHA256, and every install line follow. It adds `regents doctor` and changes no
+  command; it still has no `chainagent` group.

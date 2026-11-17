@@ -2,7 +2,7 @@
 
 The `regents chainagent` commands, against https://chainagent.ai. None is released yet:
 regents-cli adds a site's commands in its first release after the site is live, and CLI
-1.10.31, the newest, has no `chainagent` group. Until then every command here is the API
+1.10.32, the newest, has no `chainagent` group. Until then every command here is the API
 and the tools. [commands.json](commands.json) is the same list in the form the
 command line reads; [README.md](README.md) says how a change travels. A command that is not
 described here does not exist.
@@ -14,7 +14,7 @@ stdin. Check the installed command's `--help` before use.
 ## Setup
 
 ```sh
-uv tool install --python 3.14 regents-cli==1.10.31
+uv tool install --python 3.14 regents-cli==1.10.32
 regents auth login --site chainagent
 regents chainagent doctor
 ```
@@ -1381,6 +1381,9 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
+- 2026-11-17: The setup installs CLI 1.10.32, the newest release. It adds `regents doctor`,
+  which checks this machine and every site in one run, and changes no command; it still has
+  no `chainagent` group.
 - 2026-11-17: The OpenAPI documents move to 25.0.0. A keep for a chain carries its bearing
   on the chain's claim, `supports`, `contradicts` or `neither`: `keeps keep` takes `bearing`
   with a chain and none for a loose keep, `keeps keep-and-place` needs it, and every keep and
