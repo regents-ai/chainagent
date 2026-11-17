@@ -929,6 +929,89 @@ a.chain-node__title:hover {
   scroll-margin-block-start: var(--space-8);
 }
 
+/* For and Against: the chain's newest items each way, side by side on a wide
+   screen and one after the other on a phone. Two lists, never a tally. */
+.chain-bearings {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (min-width: 48rem) {
+  .chain-bearings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.chain-bearing__items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-bearing__item {
+  display: grid;
+  gap: var(--space-0);
+  min-width: 0;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--ash-raised);
+}
+
+.chain-bearing__item:last-child {
+  border-block-end: 1px solid var(--ash-raised);
+}
+
+.chain-bearing__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.chain-bearing__title {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  color: var(--ash-ink);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.chain-bearing__title:hover {
+  text-decoration: underline;
+}
+
+.chain-bearing__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0) var(--space-2);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.chain-bearing__meta .rg-icon {
+  margin-inline-end: calc(var(--space-1) / 2);
+}
+
+.chain-bearing__empty {
+  margin: 0;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--ash-raised);
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
 /* What an Earlier claim or Hidden group holds, in one quiet line under its name. */
 .chain-attached__note {
   max-inline-size: 44rem;
@@ -1412,6 +1495,42 @@ a.chain-node__title:hover {
 
 .yours-item__move {
   display: contents;
+}
+
+/* The keep's bearing on its chain's claim, one press to change. */
+.yours-item__bearing {
+  display: flex;
+  min-width: 0;
+}
+
+/* Moving to another chain: its bearing there, asked in one row before it moves. */
+.yours-item__moving {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-raised);
+  border-radius: var(--radius);
+}
+
+.yours-item__ask {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.yours-item__ask strong {
+  color: var(--ash-ink);
+  font-weight: inherit;
+}
+
+.yours-item__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .yours-item__chain {

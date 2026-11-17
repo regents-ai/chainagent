@@ -9,8 +9,8 @@ import {signedIn, watch} from "./support/person"
 //
 // The person opens Yours, the Feed's first view for them, and reads the day's counts
 // and the keeps under their labels, each with its private reason, who kept it and
-// where it is. They approve the rumour, move a keep to Loose and remove the rumour,
-// putting each back with Undo; the removed tide tables stay listed
+// where it is. They approve the rumour, mark it For the plan's claim, move a keep to
+// Loose and remove the rumour, putting each back with Undo; the removed tide tables stay listed
 // to be taken back. A chain they make in another tab is offered under Move at once,
 // without a reload. The switch turns the page into the Edition, the day kept: the
 // items in columns by label, one card each with a row per chain, steered as in the list, the chain folding open in place
@@ -71,6 +71,15 @@ test.describe("signed in", () => {
     await expect(rumour.locator('[id$="-state"]')).toHaveText("Approved")
     await press(rumour.locator('[id$="-undo"]'))
     await expect(rumour).toHaveAttribute("data-state", "kept")
+    await expect(rumour.locator('[id$="-undo"]')).toHaveCount(0)
+
+    // Its bearing on the plan's claim, Against as the agent kept it: For, and Undo.
+    const bearing = (value: string) => rumour.locator(`[id$="-bearing"] input[value="${value}"]`)
+    await expect(bearing("contradicts")).toBeChecked()
+    await press(rumour.locator('[id$="-bearing"] label', {hasText: "For"}))
+    await expect(bearing("supports")).toBeChecked()
+    await press(rumour.locator('[id$="-undo"]'))
+    await expect(bearing("contradicts")).toBeChecked()
     await expect(rumour.locator('[id$="-undo"]')).toHaveCount(0)
 
     // Moved to Loose, and Undo puts it back where it was: the strike, placed, on the

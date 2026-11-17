@@ -25,7 +25,15 @@ defmodule ChainagentWeb.ChainLive do
   beside the claim are on, and the rest are off. `?full=1` has the canvas fill
   the window.
 
-  Under the Timeline, Attached shows the public chains attached to it
+  Under the Timeline, For and Against list the chain's newest items that
+  support and that contradict its claim, as its owner's agent judged them and
+  its owner corrected them (`Chainagent.Research.Keep` `:bearing_on`), each with
+  Jev's label, its publisher and when it was kept, five at a time with More for
+  the rest: those placed on it while it is public for every reader, and for its
+  owner those kept for it and not placed yet too, marked Private. A list, never
+  a score: nothing counts or weighs one side against the other.
+
+  Then Attached shows the public chains attached to it
   (`Chainagent.Research.Attachment`) as tiles, grouped by whether they support
   its claim, dispute it or neither, and how many support and dispute it shows
   beside the claim. Those answering an earlier claim, before its sentence
@@ -60,7 +68,7 @@ defmodule ChainagentWeb.ChainLive do
   alias ChainagentWeb.Components.{Canvas, ChainParts}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.{Read, ShellLive}
-  alias Regent.Primitives
+  alias Regent.{Icons, Primitives}
 
   @load [
     :owner_person,
@@ -72,6 +80,12 @@ defmodule ChainagentWeb.ChainLive do
   ]
   @tile [:first_on, :last_on, :source_count, :owner_person]
   @page 50
+  # Items each of For and Against shows at a time.
+  @bearings 5
+  @bearing_lists [
+    {"for", "For", :supporting},
+    {"against", "Against", :contradicting}
+  ]
   @stance_groups [
     {"supporting", "Supporting", :supports},
     {"disputing", "Disputing", :disputes},
@@ -95,6 +109,8 @@ defmodule ChainagentWeb.ChainLive do
        chain: %Read{},
        attached: %Read{},
        attached_to: %Read{},
+       supporting: %Read{},
+       contradicting: %Read{},
        layer_chains: %Read{},
        lake: %Read{},
        layers: nil,
@@ -181,7 +197,17 @@ defmodule ChainagentWeb.ChainLive do
 
   # The next page of attachments, under the ones on screen.
   def handle_event("more", %{"list" => list}, socket) do
-    name = Map.fetch!(%{"attached" => :attached, "attached-to" => :attached_to}, list)
+    name =
+      Map.fetch!(
+        %{
+          "attached" => :attached,
+          "attached-to" => :attached_to,
+          "for" => :supporting,
+          "against" => :contradicting
+        },
+        list
+      )
+
     {shown, more} = Map.fetch!(socket.assigns, name).value
     {:noreply, socket |> read_page(name, shown, more) |> layer()}
   end
@@ -228,6 +254,8 @@ defmodule ChainagentWeb.ChainLive do
         attached_to_shown: attached_to,
         more_attached_to: more_attached_to,
         attachable?: assigns.actor != nil and chain.visibility == :public,
+        bearing_reads:
+          for({key, title, name} <- @bearing_lists, do: {key, title, Map.fetch!(assigns, name)}),
         standing?: chain.supporting_count > 0 or chain.disputing_count > 0
       )
 
@@ -414,6 +442,22 @@ defmodule ChainagentWeb.ChainLive do
         </aside>
       </div>
 
+      <div id="chain-bearings" class="chain-bearings">
+        <section
+          :for={{key, title, read} <- @bearing_reads}
+          id={"chain-#{key}"}
+          class="chain-section chain-bearing"
+          aria-labelledby={"chain-#{key}-title"}
+        >
+          <h2 id={"chain-#{key}-title"}>{title}</h2>
+          <Primitives.notice :if={read.state in [:error, :stale]} tone="error">
+            These items couldn’t be loaded. Refresh the page to try again.
+          </Primitives.notice>
+          <.bearing_items id={"chain-#{key}"} read={read} empty={empty_words(key, @editable?)} />
+          <.more :if={next_page(read)} list={key} myself={@myself} />
+        </section>
+      </div>
+
       <section
         :if={@attachable? or @attached_shown != []}
         id="chain-attached"
@@ -548,6 +592,22 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   defp modes, do: @modes
+
+  # What an empty For or Against says: to the chain's owner, how items get
+  # there; to everyone else, that none are placed.
+  defp empty_words("for", true), do: "Your agent hasn’t kept anything that supports this claim."
+
+  defp empty_words("against", true),
+    do: "Your agent hasn’t kept anything that contradicts this claim."
+
+  defp empty_words("for", false), do: "Nothing placed on this chain supports its claim yet."
+
+  defp empty_words("against", false),
+    do: "Nothing placed on this chain contradicts its claim yet."
+
+  # Where the next page of a list starts, nil after the last or while it loads.
+  defp next_page(%Read{value: {_shown, more}}), do: more
+  defp next_page(_read), do: nil
   defp views, do: @views
 
   defp lake_most, do: @lake_most
@@ -777,7 +837,50 @@ defmodule ChainagentWeb.ChainLive do
     """
   end
 
-  attr :list, :string, required: true, doc: "attached or attached-to"
+  attr :id, :string, required: true
+
+  attr :read, Read,
+    required: true,
+    doc: "the list's keeps on screen and where the next page starts"
+
+  attr :empty, :string, required: true, doc: "what the list says while it has none"
+
+  # For's or Against's items, newest kept first: each item's label, title,
+  # publisher and when it was kept, and Private on one its owner kept for the
+  # chain and has not placed, which only they see.
+  defp bearing_items(%{read: %Read{value: {[], _more}}} = assigns) do
+    ~H"""
+    <p id={"#{@id}-empty"} class="chain-bearing__empty">{@empty}</p>
+    """
+  end
+
+  defp bearing_items(%{read: %Read{value: {_keeps, _more}}} = assigns) do
+    ~H"""
+    <ol id={"#{@id}-items"} class="chain-bearing__items">
+      <li :for={keep <- elem(@read.value, 0)} id={"bearing-#{keep.id}"} class="chain-bearing__item">
+        <div class="chain-bearing__head">
+          <.link navigate={~p"/sources/#{keep.source.id}"} class="chain-bearing__title">
+            {keep.source.title}
+          </.link>
+          <ChainParts.lake_label id={"bearing-#{keep.id}-label"} source={keep.source} states />
+        </div>
+        <p class="chain-bearing__meta">
+          <span>{ChainParts.publisher(keep.source)}</span>
+          <time datetime={DateTime.to_iso8601(keep.inserted_at)}>
+            Kept {ChainParts.date(DateTime.to_date(keep.inserted_at))}
+          </time>
+          <Primitives.status :if={is_nil(keep.node_id)} id={"bearing-#{keep.id}-private"}>
+            <Icons.icon name="lock" />Private
+          </Primitives.status>
+        </p>
+      </li>
+    </ol>
+    """
+  end
+
+  defp bearing_items(assigns), do: ~H""
+
+  attr :list, :string, required: true, doc: "attached, attached-to, for or against"
   attr :myself, :any, required: true
 
   defp more(assigns) do
@@ -1012,6 +1115,8 @@ defmodule ChainagentWeb.ChainLive do
       end)
       |> read_page(:attached, [], nil)
       |> read_page(:attached_to, [], nil)
+      |> read_page(:supporting, [], nil)
+      |> read_page(:contradicting, [], nil)
       |> assign(:said, %{})
 
     case socket.assigns.chain.value do
@@ -1023,7 +1128,8 @@ defmodule ChainagentWeb.ChainLive do
     end
   end
 
-  # The attachments to the chain (`:attached`), or from it (`:attached_to`), on
+  # The attachments to the chain (`:attached`), or from it (`:attached_to`), or
+  # its keeps for (`:supporting`) or against (`:contradicting`) its claim, on
   # screen, and where the next page starts, nil after the last.
   defp read_page(
          %{assigns: %{chain_id: chain_id, actor: actor}} = socket,
@@ -1031,7 +1137,8 @@ defmodule ChainagentWeb.ChainLive do
          shown,
          after_keyset
        ) do
-    page = if after_keyset, do: [limit: @page, after: after_keyset], else: [limit: @page]
+    limit = if name in [:supporting, :contradicting], do: @bearings, else: @page
+    page = if after_keyset, do: [limit: limit, after: after_keyset], else: [limit: limit]
 
     Read.now(socket, name, reader(socket), fn ->
       with {:ok, page} <- list_page(name, chain_id, page: page, actor: actor) do
@@ -1050,6 +1157,12 @@ defmodule ChainagentWeb.ChainLive do
 
   defp list_page(:attached_to, chain_id, opts),
     do: Research.list_attached_to(chain_id, [load: [target_chain: @tile]] ++ opts)
+
+  defp list_page(:supporting, chain_id, opts),
+    do: Research.list_bearings(chain_id, :supports, [load: [:source]] ++ opts)
+
+  defp list_page(:contradicting, chain_id, opts),
+    do: Research.list_bearings(chain_id, :contradicts, [load: [:source]] ++ opts)
 
   defp reader(%{assigns: %{chain_id: chain_id, actor: actor}}),
     do: {chain_id, actor && actor.human_account_id}

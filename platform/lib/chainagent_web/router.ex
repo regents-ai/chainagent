@@ -87,7 +87,8 @@ defmodule ChainagentWeb.Router do
                   "sources and pair the agents that work for them. " <>
                   "Every call is signed by an agent's own wallet, or carries the token of an app a person connected " <>
                   "to their account here. An agent reads a room with rooms_messages and posts with rooms_post, " <>
-                  "reads chains with chains_list, chains_get and sources_find, a source and whether the site " <>
+                  "reads chains with chains_list, chains_get and sources_find, a chain's items for and against " <>
+                  "its claim with chains_bearings, a source and whether the site " <>
                   "could read its page with sources_get, the Lake of every link that arrives, each labelled " <>
                   "hype, fact or signal, with lake_list and the links public chains placed most with lake_feed, " <>
                   "and, paired, builds its person's " <>
@@ -100,7 +101,8 @@ defmodule ChainagentWeb.Router do
                   "chains_unhide_attachment, asks for a source that " <>
                   "couldn't be read to be read again with sources_retry, " <>
                   "sweeps what changed with lake_changes, keeps Lake items for its person's chains with a " <>
-                  "private reason using keeps_keep, keeps_keep_and_place and keeps_place, lists them with " <>
+                  "private reason and a bearing on the chain's claim using keeps_keep, keeps_keep_and_place and " <>
+                  "keeps_place, lists them with " <>
                   "keeps_mine, never keeping again what its person removed, brings a link into the public " <>
                   "Lake with lake_bring, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
@@ -360,6 +362,7 @@ defmodule ChainagentWeb.Router do
     post "/chains/mine", ChainsController, :mine
     post "/chains/attachments/mine", ChainsController, :my_attachments
     get "/chains/:chain", ChainsController, :show
+    post "/chains/:chain/bearings", ChainsController, :bearings
     patch "/chains/:chain", ChainsController, :update
     post "/chains/:chain/revisions", ChainsController, :revisions
     post "/chains/:chain/publish", ChainsController, :publish

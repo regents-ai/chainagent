@@ -19,9 +19,10 @@ defmodule ChainagentWeb.ChainEditLive do
 
   A private chain says it is private to the person, and Publish first shows
   exactly what becomes public, read from the chain as it is now: its claim, title
-  and description, each node with its comment and sources, its links, the chains
-  used in it and its earlier revisions; and that the person's keeps and their
-  reasons stay private. Publish there publishes it at the revision shown, and
+  and description, each node with its comment and sources, and, on each one the
+  person's agent placed, its bearing on the claim (For, Against or Neither),
+  its links, the chains used in it and its earlier revisions; and that the
+  keeps' reasons, and items kept and not placed, stay private. Publish there publishes it at the revision shown, and
   Cancel puts the preview away.
   """
 
@@ -838,6 +839,9 @@ defmodule ChainagentWeb.ChainEditLive do
             <ol :if={@ordered != []} class="chain-preview__items">
               <li :for={node <- @ordered} id={"chain-preview-node-#{node.id}"}>
                 <span class="chain-preview__item">{ChainParts.label(node)}</span>
+                <Primitives.status :if={node.keep} id={"chain-preview-bearing-#{node.id}"}>
+                  {ChainParts.bearing(node.keep.bearing)}
+                </Primitives.status>
                 <span :if={node.comment} class="chain-preview__comment">{node.comment}</span>
                 <ul :if={node.citations != []} class="chain-preview__sources">
                   <li :for={citation <- node.citations}>
@@ -877,9 +881,13 @@ defmodule ChainagentWeb.ChainEditLive do
           <dt>History</dt>
           <dd>Each earlier revision, with anything since removed.</dd>
         </div>
+        <div :if={Enum.any?(@ordered, & &1.keep)} id="chain-preview-bearings">
+          <dt>Bearings</dt>
+          <dd>For, Against or Neither on each item your agent placed, as marked above.</dd>
+        </div>
         <div id="chain-preview-private">
           <dt>Private</dt>
-          <dd>Your keeps and their reasons stay private.</dd>
+          <dd>Your keeps’ reasons, and items kept but not placed, stay private.</dd>
         </div>
       </dl>
       <fieldset class="chain-form__actions">
@@ -1041,7 +1049,7 @@ defmodule ChainagentWeb.ChainEditLive do
   defp reload(%{assigns: %{actor: actor, chain_id: id}} = socket) do
     socket =
       Read.now(socket, :chain, {id, actor.human_account_id}, fn ->
-        Research.get_chain_for_display(id, actor: actor)
+        Research.get_chain_for_display(id, actor: actor, load: [nodes: [:keep]])
       end)
 
     case socket.assigns.chain.value do

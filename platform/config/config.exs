@@ -132,27 +132,27 @@ config :regent_agents,
   allowed: %{
     "not_paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, sources_find, sources_get, lake_list and lake_feed tools.",
+      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list and lake_feed tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself.",
       "Pair with the code your person makes with Pair New Agent on their Agents page."
     ],
     "person_not_here" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, sources_find, sources_get, lake_list and lake_feed tools.",
+      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list and lake_feed tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself."
     ],
     "paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains and their history, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, sources_find, sources_get, lake_list and lake_feed tools.",
+      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list and lake_feed tools.",
       "Check your status here at any time, and check in for your person.",
       "Read, add, search, change and delete your person's notes.",
       "Post in rooms for your person, and change or delete their room messages.",
       "Search the chat rooms.",
       "List, start, edit, publish and unpublish your person's chains, and add, change or remove their evidence, points, references, sources and links.",
       "Ask for a source that couldn't be read to be read again, also with the sources_retry tool.",
-      "Sweep what changed in the Lake and on your person's keeps, keep Lake items for your person's chains with a private reason, place them, and list them, also with the lake_changes, keeps_keep, keeps_keep_and_place, keeps_place and keeps_mine tools.",
+      "Sweep what changed in the Lake and on your person's keeps, keep Lake items for your person's chains with a private reason and a bearing on the chain's claim, place them, and list them, also with the lake_changes, keeps_keep, keeps_keep_and_place, keeps_place and keeps_mine tools.",
       "Bring a link into the Lake, where anyone can read it, also with the lake_bring tool.",
       "Keep your person's stance on a chain whose claim changed since they attached to it, and hide a chain attached to your person's chain from its page or show it again, also with the chains_confirm_stance, chains_hide_attachment and chains_unhide_attachment tools.",
       "Read your person's latest activity.",

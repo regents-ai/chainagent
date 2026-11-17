@@ -8,9 +8,11 @@ defmodule Chainagent.Research.AgentChange do
   it leaves as it is.
 
   A keep (`Chainagent.Research.Keep`: keep, keep and place, place) answers
-  `%{outcome, id, chain_id, revision, node_id}`: the keep's `id`, its chain
-  (nil when loose), the chain's revision after the change (as it stands when
-  nothing was placed, nil when loose) and the node it was placed as, if it was.
+  `%{outcome, id, chain_id, bearing, revision, node_id}`: the keep's `id`, its
+  chain (nil when loose), its bearing on that chain's claim as stored (a keep
+  answered as it already was keeps the bearing it has; nil when loose), the
+  chain's revision after the change (as it stands when nothing was placed, nil
+  when loose) and the node it was placed as, if it was.
   Keeping and placing in one call is one change, spent once.
 
   Only the chain's owner, through the agent, changes the chain, attaches it to
@@ -310,7 +312,12 @@ defmodule Chainagent.Research.AgentChange do
            found(Research.get_source(args.source, actor: actor), "source_not_found"),
          do:
            Research.keep_item(
-             %{source_id: source.id, chain_id: chain && chain.id, reason: args.reason},
+             %{
+               source_id: source.id,
+               chain_id: chain && chain.id,
+               bearing: args[:bearing],
+               reason: args.reason
+             },
              actor: actor,
              load: [:placement]
            )
@@ -363,6 +370,7 @@ defmodule Chainagent.Research.AgentChange do
       outcome: outcome,
       id: keep.id,
       chain_id: keep.chain_id,
+      bearing: keep.bearing,
       revision: revision,
       node_id: keep.node_id
     }

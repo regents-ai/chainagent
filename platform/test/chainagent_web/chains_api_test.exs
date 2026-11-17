@@ -1085,11 +1085,12 @@ defmodule ChainagentWeb.ChainsApiTest do
     keep = %{
       source: item,
       chain: chain.id,
+      bearing: "contradicts",
       reason: "Bears on the claim",
       operation_id: Ecto.UUID.generate()
     }
 
-    assert %{"outcome" => "accepted", "id" => keep_id, "node_id" => nil} =
+    assert %{"outcome" => "accepted", "id" => keep_id, "bearing" => "contradicts", "node_id" => nil} =
              send!(from, agent, :post, "/api/v1/keeps", keep)
 
     place = %{expected_revision: 0, operation_id: Ecto.UUID.generate()}
@@ -1123,12 +1124,14 @@ defmodule ChainagentWeb.ChainsApiTest do
              mcp(from, agent, "keeps_keep_and_place", %{
                source: other.id,
                chain: chain.id,
+               bearing: "supports",
                reason: "Bears on the claim",
                expected_revision: 1,
                operation_id: Ecto.UUID.generate()
              })
 
-    assert %{"outcome" => "accepted", "revision" => 2, "node_id" => _} = Jason.decode!(text)
+    assert %{"outcome" => "accepted", "bearing" => "supports", "revision" => 2, "node_id" => _} =
+             Jason.decode!(text)
 
     assert %{"content" => [%{"text" => text}]} =
              mcp(from, agent, "keeps_keep", %{
@@ -1137,7 +1140,8 @@ defmodule ChainagentWeb.ChainsApiTest do
                operation_id: Ecto.UUID.generate()
              })
 
-    assert %{"outcome" => "accepted", "id" => loose, "chain_id" => nil} = Jason.decode!(text)
+    assert %{"outcome" => "accepted", "id" => loose, "chain_id" => nil, "bearing" => nil} =
+             Jason.decode!(text)
 
     assert %{"isError" => true, "content" => [%{"text" => text}]} =
              mcp(from, agent, "keeps_place", %{
@@ -1204,6 +1208,7 @@ defmodule ChainagentWeb.ChainsApiTest do
     assert refused(
              signed(from, stranger, :post, "/api/v1/chains/#{chain.id}/keeps", %{
                source: item,
+               bearing: "supports",
                reason: "Bears on the claim",
                expected_revision: 2,
                operation_id: Ecto.UUID.generate()
@@ -1214,6 +1219,84 @@ defmodule ChainagentWeb.ChainsApiTest do
              read!(from, stranger, :post, "/api/v1/lake/changes", %{})["entries"],
              &(&1["kind"] == "steered")
            )
+  end
+
+  test "a chain's items for and against, through either door, public only once placed on a public chain",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    chain = chain!(owner)
+    [placed, waiting, loose] = for title <- ~w(Placed Waiting Loose), do: lake_item!(title)
+
+    assert %{"bearing" => "supports", "node_id" => node} =
+             send!(from, agent, :post, "/api/v1/chains/#{chain.id}/keeps", %{
+               source: placed.id,
+               bearing: "supports",
+               reason: "Bears on the claim",
+               expected_revision: 0
+             })
+
+    assert %{"bearing" => "contradicts", "node_id" => nil} =
+             send!(from, agent, :post, "/api/v1/keeps", %{
+               source: waiting.id,
+               chain: chain.id,
+               bearing: "contradicts",
+               reason: "Cuts against the claim"
+             })
+
+    # A keep for a chain needs its bearing; a loose keep takes none.
+    for body <- [
+          %{source: loose.id, chain: chain.id, reason: "Bears on the claim"},
+          %{source: loose.id, bearing: "supports", reason: "Bears on the claim"}
+        ] do
+      assert refused(
+               signed(from, agent, :post, "/api/v1/keeps", Map.put(body, :operation_id, Ecto.UUID.generate()))
+             ) == {422, "invalid_change"}
+    end
+
+    bearings = "/api/v1/chains/#{chain.id}/bearings"
+
+    # Its person's agent reads both, the one not placed yet with no node.
+    assert %{"bearing" => "supports", "items" => [%{"item" => %{"id" => placed_id}, "node_id" => ^node}]} =
+             read!(from, agent, :post, bearings, %{bearing: "supports"})
+
+    assert placed_id == placed.id
+
+    assert %{"items" => [%{"item" => %{"id" => waiting_id}, "node_id" => nil}]} =
+             read!(from, agent, :post, bearings, %{bearing: "contradicts"})
+
+    assert waiting_id == waiting.id
+
+    assert %{"chain" => %{"for" => %{"items" => [_]}, "against" => %{"items" => [_]}}} =
+             read!(from, agent, :get, "/api/v1/chains/#{chain.id}", nil)
+
+    assert %{"content" => [%{"text" => text}]} =
+             mcp(from, agent, "chains_bearings", %{chain: chain.id, bearing: "contradicts"})
+
+    assert %{"items" => [%{"node_id" => nil}]} = Jason.decode!(text)
+
+    assert refused(signed(from, agent, :post, bearings, %{bearing: "neither"})) ==
+             {422, "invalid_bearing"}
+
+    # Another person's agent reads nothing of a private chain.
+    assert refused(signed(from, stranger, :post, bearings, %{bearing: "supports"})) ==
+             {404, "chain_not_found"}
+
+    # Once public, the placed item is read with its bearing; the one waiting stays private.
+    {:ok, _} = publish(chain.id, owner)
+
+    assert %{"items" => [%{"node_id" => ^node}]} =
+             read!(from, stranger, :post, bearings, %{bearing: "supports"})
+
+    assert %{"items" => []} = read!(from, stranger, :post, bearings, %{bearing: "contradicts"})
+
+    assert %{"chain" => %{"for" => %{"items" => [_]}, "against" => %{"items" => []}}} =
+             read!(from, stranger, :get, "/api/v1/chains/#{chain.id}", nil)
+  end
+
+  defp lake_item!(title) do
+    Research.collect_source!(
+      %{url: "https://news.example.com/" <> Ecto.UUID.generate(), title: title},
+      actor: %Chainagent.Actors.System{}
+    )
   end
 
   defp evidence_input(title, revision) do

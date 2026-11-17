@@ -50,6 +50,7 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   # Each stance an attached chain takes on the claim, as a person chooses it.
   @stances [supports: "Supports", disputes: "Disputes", none: "Neither"]
+  @bearings [supports: "For", contradicts: "Against", neither: "Neither"]
 
   # Whether the site could read a source's page (`Chainagent.Research.Source`),
   # its tone, and why not in plain words.
@@ -106,6 +107,10 @@ defmodule ChainagentWeb.Components.ChainParts do
   @doc "The stances an attachment takes, as `Regent.Primitives.segmented/1` options."
   def stances,
     do: for({stance, label} <- @stances, do: %{value: Atom.to_string(stance), label: label})
+
+  @doc "The bearings a keep for a chain takes, as `Regent.Primitives.segmented/1` options."
+  def bearings,
+    do: for({bearing, label} <- @bearings, do: %{value: Atom.to_string(bearing), label: label})
 
   attr :id, :string, required: true
   attr :chain, :map, required: true, doc: "with `first_on`, `last_on` and `source_count` loaded"
@@ -604,6 +609,9 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   @doc "A stance in a person's words: Supports, Disputes or Neither."
   def stance(stance), do: Keyword.fetch!(@stances, stance)
+
+  @doc "A keep's bearing on its chain's claim in a person's words: For, Against or Neither."
+  def bearing(bearing), do: Keyword.fetch!(@bearings, bearing)
 
   def kind(kind), do: Map.fetch!(@kinds, kind)
   def leaving(relation), do: elem(Map.fetch!(@relation_words, relation), 0)

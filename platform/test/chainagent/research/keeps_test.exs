@@ -50,6 +50,7 @@ defmodule Chainagent.Research.KeepsTest do
       input = %{
         source: ctx.item.id,
         chain: ctx.chain.id,
+        bearing: :supports,
         reason: "Bears on the claim about prices",
         expected_revision: 0,
         operation_id: Ecto.UUID.generate()
@@ -88,6 +89,7 @@ defmodule Chainagent.Research.KeepsTest do
                  %{
                    source: ctx.item.id,
                    chain: ctx.chain.id,
+                   bearing: :supports,
                    reason: "Bears on the claim",
                    expected_revision: 0,
                    operation_id: Ecto.UUID.generate()
@@ -122,6 +124,7 @@ defmodule Chainagent.Research.KeepsTest do
           %{
             source: ctx.item.id,
             chain: ctx.chain.id,
+            bearing: :supports,
             reason: "Bears on the claim",
             expected_revision: 0,
             operation_id: Ecto.UUID.generate()
@@ -141,21 +144,21 @@ defmodule Chainagent.Research.KeepsTest do
 
     test "moving a placed keep takes its node off the old chain; it waits for the new one", ctx do
       other = chain!(ctx.person, %{title: "Shipping", claim: "Shipping slowed."})
-      {:ok, moved} = Research.move_keep(ctx.keep, other.id, actor: ctx.person)
+      {:ok, moved} = Research.move_keep(ctx.keep, other.id, :neither, actor: ctx.person)
 
       assert {moved.chain_id, moved.node_id, moved.state} == {other.id, nil, :kept}
       assert Research.get_node(ctx.keep.node_id, actor: ctx.person) == {:ok, nil}
       assert revision(ctx.chain.id) == 2
 
       # Undo: back to the old chain, placed again.
-      {:ok, back} = Research.move_keep(moved, ctx.chain.id, actor: ctx.person)
+      {:ok, back} = Research.move_keep(moved, ctx.chain.id, :supports, actor: ctx.person)
       {:ok, back} = Research.place_keep(back, %{expected_revision: 2}, actor: ctx.person)
       assert back.chain_id == ctx.chain.id
       assert {:ok, %{chain_id: chain_id}} = Research.get_node(back.node_id, actor: ctx.person)
       assert chain_id == ctx.chain.id
 
       # Loose.
-      {:ok, loose} = Research.move_keep(back, nil, actor: ctx.person)
+      {:ok, loose} = Research.move_keep(back, nil, nil, actor: ctx.person)
       assert {loose.chain_id, loose.node_id} == {nil, nil}
     end
 
@@ -185,6 +188,7 @@ defmodule Chainagent.Research.KeepsTest do
                  %{
                    source: ctx.item.id,
                    chain: ctx.chain.id,
+                   bearing: :supports,
                    reason: "Bears on the claim",
                    expected_revision: revision(ctx.chain.id),
                    operation_id: Ecto.UUID.generate()
@@ -218,7 +222,7 @@ defmodule Chainagent.Research.KeepsTest do
       other = chain!(ctx.person, %{title: "Shipping", claim: "Shipping slowed."})
 
       assert {:error, %Ash.Error.Invalid{errors: [%Refused{code: :keep_removed}]}} =
-               Research.move_keep(removed, other.id, actor: ctx.person)
+               Research.move_keep(removed, other.id, :neither, actor: ctx.person)
 
       {:ok, approved} = Research.review_keep(removed, :approved, actor: ctx.person)
 
@@ -290,7 +294,75 @@ defmodule Chainagent.Research.KeepsTest do
       theirs = chain!(stranger)
 
       assert {:error, %Ash.Error.Invalid{}} =
-               Research.move_keep(ctx.keep, theirs.id, actor: ctx.person)
+               Research.move_keep(ctx.keep, theirs.id, :neither, actor: ctx.person)
+    end
+  end
+
+  describe "bearing" do
+    test "a keep for a chain has one, a loose keep none, and the database holds it", ctx do
+      assert {:ok, %{outcome: "accepted", id: id, bearing: :contradicts}} =
+               keep(ctx.agent, ctx.item, ctx.chain)
+
+      assert {:ok, %{bearing: nil}} = keep(ctx.agent, ctx.item, nil)
+
+      assert refused(
+               Research.agent_keep(
+                 %{
+                   source: ctx.item.id,
+                   chain: ctx.chain.id,
+                   reason: "Bears on the claim",
+                   operation_id: Ecto.UUID.generate()
+                 },
+                 actor: ctx.agent
+               )
+             ) == "invalid_change"
+
+      assert refused(
+               Research.agent_keep(
+                 %{
+                   source: collect!(~D[2026-11-03]).id,
+                   bearing: :supports,
+                   reason: "Bears on the claim",
+                   operation_id: Ecto.UUID.generate()
+                 },
+                 actor: ctx.agent
+               )
+             ) == "invalid_change"
+
+      assert {:error, %Postgrex.Error{postgres: %{constraint: "research_keeps_bearing_for_chain"}}} =
+               Chainagent.Repo.query(
+                 "UPDATE chainagent_app.research_keeps SET bearing = NULL WHERE id = $1",
+                 [Ecto.UUID.dump!(id)]
+               )
+    end
+
+    test "the person's bearing stands: the agent keeping it again answers it", ctx do
+      {:ok, %{id: id}} = keep(ctx.agent, ctx.item, ctx.chain)
+      keep = Research.get_keep!(id, actor: ctx.person)
+
+      {:ok, steered} = Research.set_keep_bearing(keep, :supports, actor: ctx.person)
+      assert steered.bearing == :supports
+
+      assert {:ok, %{outcome: "duplicate", id: ^id, bearing: :supports}} =
+               keep(ctx.agent, ctx.item, ctx.chain)
+
+      assert {:ok, %{keeps: [%{id: ^id, bearing: :supports}]}} =
+               Research.my_keeps(%{}, actor: ctx.agent)
+
+      # Only the person sets it, on a keep for a chain that is not removed.
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Research.set_keep_bearing(steered, :neither, actor: ctx.agent)
+
+      {:ok, removed} = Research.remove_keep(steered, actor: ctx.person)
+
+      assert {:error, %Ash.Error.Invalid{errors: [%Refused{code: :keep_removed}]}} =
+               Research.set_keep_bearing(removed, :neither, actor: ctx.person)
+
+      {:ok, %{id: loose_id}} = keep(ctx.agent, collect!(~D[2026-11-03]), nil)
+      loose = Research.get_keep!(loose_id, actor: ctx.person)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Research.set_keep_bearing(loose, :supports, actor: ctx.person)
     end
   end
 
@@ -340,6 +412,7 @@ defmodule Chainagent.Research.KeepsTest do
       %{
         source: item.id,
         chain: chain && chain.id,
+        bearing: chain && :contradicts,
         reason: "Bears on the claim",
         operation_id: Ecto.UUID.generate()
       }

@@ -5,8 +5,9 @@ defmodule ChainagentWeb.ChainsController do
   read to be read again (`{"source"}`, 200); an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
   them as its person can on the chain's page, and attaches its person's public
-  chains to other public chains, keeps Lake items for its person's chains, places
-  them, lists its person's keeps, sweeps the change stream and brings links into
+  chains to other public chains, reads a chain's items for and against its claim,
+  keeps Lake items for its person's chains with their bearing, places them, lists
+  its person's keeps, sweeps the change stream and brings links into
   the Lake. Anyone reads the chains attached to a public chain, and the chains it
   is attached to.
 
@@ -135,6 +136,7 @@ defmodule ChainagentWeb.ChainsController do
     "keep_placed" =>
       {409, "That keep is already placed; nothing changed.",
        "List your person's keeps with POST /api/v1/keeps/mine: node_id names the node it is on."},
+    "invalid_bearing" => {422, "bearing must be supports or contradicts.", "Send one of those."},
     "invalid_state" =>
       {422, "state must be kept, approved or removed.",
        "Send one of those, or none for every keep."},
@@ -160,7 +162,8 @@ defmodule ChainagentWeb.ChainsController do
     at: "invalid_at",
     label: "invalid_label",
     stream: "invalid_stream",
-    state: "invalid_state"
+    state: "invalid_state",
+    bearing: "invalid_bearing"
   }
 
   # A change's path fields: an id that is not one is not found.
@@ -245,6 +248,7 @@ defmodule ChainagentWeb.ChainsController do
 
   def mine(conn, _params), do: read(conn, &Research.my_chains/2, conn.body_params)
   def show(conn, _params), do: read(conn, &Research.read_chain/2, %{})
+  def bearings(conn, _params), do: read(conn, &Research.chain_bearings/2, conn.body_params)
   def revisions(conn, _params), do: read(conn, &Research.chain_revisions/2, conn.body_params)
 
   def create(conn, _params), do: change(conn, &Research.agent_create_chain/2, :created)

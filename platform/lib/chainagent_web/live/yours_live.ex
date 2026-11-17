@@ -11,11 +11,14 @@ defmodule ChainagentWeb.YoursLive do
   where it came from, its private reason, the agent that kept it and the chain it
   is on, waiting for, or Loose.
 
-  Each keep is steered with one press: Approve, Move to another chain or Loose,
-  and Remove (`Chainagent.Research` `review_keep`, `move_keep`, `remove_keep`).
-  Each offers Undo while the page is open, which does the opposite: back to the
-  state before, and back on the chain it was placed on, placed again at the
-  chain's revision now. A removed keep stays listed as Removed, and Approve
+  Each keep is steered with one press: Approve, its bearing on its chain's
+  claim (For, Against or Neither), Move to another chain or Loose, and Remove
+  (`Chainagent.Research` `review_keep`, `set_keep_bearing`, `move_keep`,
+  `remove_keep`). Moving to another chain asks its bearing on that chain's claim
+  first, one press of For, Against or Neither, or Cancel; Loose takes none. Each
+  offers Undo while the page is open, which does the opposite: back to the state
+  or bearing before, and back on the chain it was placed on, with the bearing it
+  had, placed again at the chain's revision now. A removed keep stays listed as Removed, and Approve
   takes it back.
 
   A keep changed anywhere, and an item Jev labels, read the slice again as the
@@ -87,6 +90,7 @@ defmodule ChainagentWeb.YoursLive do
        agents: %Read{},
        chains: %Read{},
        undo: %{},
+       moving: %{},
        notice: nil,
        view: :list,
        layers: nil,
@@ -138,7 +142,7 @@ defmodule ChainagentWeb.YoursLive do
       else:
         {:ok,
          socket
-         |> assign(shown: actor, undo: %{}, notice: nil, folded: false, open: nil)
+         |> assign(shown: actor, undo: %{}, moving: %{}, notice: nil, folded: false, open: nil)
          |> read_people()
          |> read_slice()
          |> read_open()}
@@ -211,12 +215,35 @@ defmodule ChainagentWeb.YoursLive do
     end)
   end
 
-  def handle_event("move", %{"keep" => id, "chain" => chain}, socket) do
+  def handle_event("bearing", %{"keep" => id, "bearing" => bearing}, socket) do
     steer(socket, id, fn keep, actor ->
-      with {:ok, _moved} <- Research.move_keep(keep, blank_to_nil(chain), actor: actor),
-           do: {:ok, {:move, keep.chain_id, placed?(keep)}}
+      with {:ok, _set} <- Research.set_keep_bearing(keep, bearing, actor: actor),
+           do: {:ok, {:bearing, keep.bearing}}
     end)
   end
+
+  # Loose moves at once; another chain first asks the keep's bearing on its
+  # claim, and moves with the one pressed.
+  def handle_event("move", %{"keep" => id, "chain" => chain, "bearing" => bearing}, socket),
+    do: move(socket, id, chain, bearing)
+
+  def handle_event("move", %{"keep" => id, "chain" => ""}, socket),
+    do: move(socket, id, nil, nil)
+
+  def handle_event("move", %{"keep" => id, "chain" => chain}, socket) do
+    {shown, _more} = socket.assigns.keeps.value || {[], nil}
+
+    moving =
+      case Enum.find(shown, &(&1.id == id)) do
+        %{chain_id: ^chain} -> Map.delete(socket.assigns.moving, id)
+        _elsewhere -> Map.put(socket.assigns.moving, id, chain)
+      end
+
+    {:noreply, assign(socket, :moving, moving)}
+  end
+
+  def handle_event("cancel_move", %{"id" => id}, socket),
+    do: {:noreply, update(socket, :moving, &Map.delete(&1, id))}
 
   def handle_event("remove", %{"id" => id}, socket) do
     steer(socket, id, fn keep, actor ->
@@ -235,8 +262,17 @@ defmodule ChainagentWeb.YoursLive do
     end
   end
 
+  defp move(socket, id, chain, bearing) do
+    steer(socket, id, fn keep, actor ->
+      with {:ok, _moved} <- Research.move_keep(keep, chain, bearing, actor: actor),
+           do: {:ok, {:move, keep.chain_id, keep.bearing, placed?(keep)}}
+    end)
+  end
+
   # One press on a keep: the change, and its opposite kept for Undo.
   defp steer(socket, id, change) do
+    socket = update(socket, :moving, &Map.delete(&1, id))
+
     with {:ok, keep} <- keep(socket, id),
          {:ok, inverse} <- change.(keep, socket.assigns.actor) do
       {:noreply,
@@ -257,13 +293,16 @@ defmodule ChainagentWeb.YoursLive do
 
   defp undo(:remove_again, keep, actor), do: done(Research.remove_keep(keep, actor: actor))
 
+  defp undo({:bearing, bearing}, keep, actor),
+    do: done(Research.set_keep_bearing(keep, bearing, actor: actor))
+
   defp undo({:restore, state, placed?}, keep, actor) do
     with {:ok, keep} <- Research.review_keep(keep, state, actor: actor),
          do: place_again(keep, placed?, actor)
   end
 
-  defp undo({:move, chain_id, placed?}, keep, actor) do
-    with {:ok, keep} <- Research.move_keep(keep, chain_id, actor: actor),
+  defp undo({:move, chain_id, bearing, placed?}, keep, actor) do
+    with {:ok, keep} <- Research.move_keep(keep, chain_id, bearing, actor: actor),
          do: place_again(keep, placed?, actor)
   end
 
@@ -279,9 +318,6 @@ defmodule ChainagentWeb.YoursLive do
   defp done(error), do: error
 
   defp placed?(keep), do: keep.placement == :on
-
-  defp blank_to_nil(""), do: nil
-  defp blank_to_nil(id), do: id
 
   # The keep on screen with this id, read again as the person.
   defp keep(socket, id) do
@@ -529,7 +565,13 @@ defmodule ChainagentWeb.YoursLive do
                     <Icons.icon name="bot" />{kept_by(keep, @names)}
                   </span>
                 </p>
-                <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+                <.steering
+                  keep={keep}
+                  chains={@chain_list}
+                  undo={@undo}
+                  moving={@moving[keep.id]}
+                  myself={@myself}
+                />
               </li>
             </ul>
           </li>
@@ -577,7 +619,13 @@ defmodule ChainagentWeb.YoursLive do
               </span>
               <.keep_state keep={keep} />
             </p>
-            <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+            <.steering
+              keep={keep}
+              chains={@chain_list}
+              undo={@undo}
+              moving={@moving[keep.id]}
+              myself={@myself}
+            />
           </li>
         </ol>
       </section>
@@ -662,7 +710,13 @@ defmodule ChainagentWeb.YoursLive do
                   <Icons.icon name="bot" />{kept_by(keep, @names)}
                 </span>
               </p>
-              <.steering keep={keep} chains={@chain_list} undo={@undo} myself={@myself} />
+              <.steering
+                keep={keep}
+                chains={@chain_list}
+                undo={@undo}
+                moving={@moving[keep.id]}
+                myself={@myself}
+              />
             </li>
           </ul>
         </:row>
@@ -709,11 +763,81 @@ defmodule ChainagentWeb.YoursLive do
   attr :keep, :map, required: true
   attr :chains, :list, required: true
   attr :undo, :map, required: true
+
+  attr :moving, :string,
+    default: nil,
+    doc: "the chain it is being moved to, until its bearing there"
+
   attr :myself, :any, required: true
 
-  # Approve, the chain it moves to, Remove, and Undo while the page is open.
+  # Its bearing on its chain's claim, Approve, the chain it moves to, asking its
+  # bearing there before it moves, Remove, and Undo while the page is open.
   defp steering(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :moving_to,
+        assigns.moving && Enum.find(assigns.chains, &(&1.id == assigns.moving))
+      )
+
     ~H"""
+    <form
+      :if={@keep.chain_id != nil and @keep.state != :removed and is_nil(@moving)}
+      id={"keep-#{@keep.id}-bearing"}
+      class="yours-item__bearing"
+      phx-change="bearing"
+      phx-target={@myself}
+    >
+      <input type="hidden" name="keep" value={@keep.id} />
+      <div id={"keep-#{@keep.id}-bearing-#{@keep.bearing}"} phx-update="ignore">
+        <Primitives.segmented
+          id={"keep-#{@keep.id}-bearing-control"}
+          label="Bearing"
+          name="bearing"
+          phx-hook="MotionTravel"
+          options={ChainParts.bearings()}
+          value={Atom.to_string(@keep.bearing)}
+        />
+      </div>
+    </form>
+    <div
+      :if={@moving_to}
+      id={"keep-#{@keep.id}-moving"}
+      class="yours-item__moving"
+      role="group"
+      aria-labelledby={"keep-#{@keep.id}-moving-title"}
+    >
+      <p id={"keep-#{@keep.id}-moving-title"} class="yours-item__ask">
+        Bearing on <strong>{@moving_to.title}</strong>
+      </p>
+      <div class="yours-item__choices">
+        <Primitives.button
+          :for={%{value: value, label: label} <- ChainParts.bearings()}
+          id={"keep-#{@keep.id}-move-#{value}"}
+          type="button"
+          variant="secondary"
+          arrow={false}
+          phx-click="move"
+          phx-value-keep={@keep.id}
+          phx-value-chain={@moving_to.id}
+          phx-value-bearing={value}
+          phx-target={@myself}
+        >
+          {label}
+        </Primitives.button>
+        <Primitives.button
+          id={"keep-#{@keep.id}-move-cancel"}
+          type="button"
+          variant="quiet"
+          arrow={false}
+          phx-click="cancel_move"
+          phx-value-id={@keep.id}
+          phx-target={@myself}
+        >
+          Cancel
+        </Primitives.button>
+      </div>
+    </div>
     <div class="yours-item__actions">
       <Primitives.button
         :if={@keep.state != :approved}
@@ -737,11 +861,11 @@ defmodule ChainagentWeb.YoursLive do
         <input type="hidden" name="keep" value={@keep.id} />
         <span class="rg-pill-select yours-item__chain">
           <select id={"keep-#{@keep.id}-chain"} name="chain" aria-label="Chain">
-            <option value="" selected={is_nil(@keep.chain_id)}>Loose</option>
+            <option value="" selected={is_nil(@moving || @keep.chain_id)}>Loose</option>
             <option
               :for={chain <- choices(@keep, @chains)}
               value={chain.id}
-              selected={@keep.chain_id == chain.id}
+              selected={(@moving || @keep.chain_id) == chain.id}
             >
               {chain.title}
             </option>

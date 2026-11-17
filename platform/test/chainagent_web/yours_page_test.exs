@@ -45,6 +45,7 @@ defmodule ChainagentWeb.YoursPageTest do
         %{
           source: item!(:hype).id,
           chain: chain.id,
+          bearing: :supports,
           reason: "Bears on the claim",
           expected_revision: 0,
           operation_id: Ecto.UUID.generate()
@@ -104,22 +105,38 @@ defmodule ChainagentWeb.YoursPageTest do
     assert has_element?(view, ~s(#keep-#{waiting}[data-state="kept"]))
     refute has_element?(view, "#keep-#{waiting}-undo")
 
-    # Move a placed keep to another chain: its node comes off and it waits there.
+    # Change a keep's bearing, and undo.
+    view |> form("#keep-#{waiting}-bearing", %{bearing: "contradicts"}) |> render_change()
+    assert keep!(ctx, waiting).bearing == :contradicts
+    view |> element("#keep-#{waiting}-undo") |> render_click()
+    assert keep!(ctx, waiting).bearing == :neither
+
+    # Moving to another chain first asks the bearing there, and Cancel moves nothing.
     move(view, placed, other.id)
-    assert %{chain_id: chain_id, node_id: nil} = keep!(ctx, placed)
+    assert has_element?(view, "#keep-#{placed}-moving")
+    refute has_element?(view, "#keep-#{placed}-bearing")
+    view |> element("#keep-#{placed}-move-cancel") |> render_click()
+    refute has_element?(view, "#keep-#{placed}-moving")
+    assert keep!(ctx, placed).chain_id == ctx.chain.id
+
+    # Moved with a bearing: its node comes off and it waits there.
+    move(view, placed, other.id)
+    view |> element("#keep-#{placed}-move-contradicts") |> render_click()
+    assert %{chain_id: chain_id, bearing: :contradicts, node_id: nil} = keep!(ctx, placed)
     assert chain_id == other.id
     assert Research.get_node(ctx.node_id, actor: ctx.person) == {:ok, nil}
     assert has_element?(view, ~s(#keep-#{placed}-place a[href="/chains/#{other.id}"]))
 
-    # Undo: back on its first chain, placed again.
+    # Undo: back on its first chain with its first bearing, placed again.
     view |> element("#keep-#{placed}-undo") |> render_click()
-    assert %{chain_id: chain_id, node_id: node_id} = keep!(ctx, placed)
+    assert %{chain_id: chain_id, bearing: :supports, node_id: node_id} = keep!(ctx, placed)
     assert chain_id == ctx.chain.id
     assert {:ok, %{chain_id: ^chain_id}} = Research.get_node(node_id, actor: ctx.person)
 
     # Move to Loose, and back.
     move(view, waiting, "")
-    assert %{chain_id: nil} = keep!(ctx, waiting)
+    assert %{chain_id: nil, bearing: nil} = keep!(ctx, waiting)
+    refute has_element?(view, "#keep-#{waiting}-bearing")
     refute has_element?(view, "#keep-#{waiting}-place a")
     view |> element("#keep-#{waiting}-undo") |> render_click()
     assert keep!(ctx, waiting).chain_id == ctx.chain.id
@@ -363,6 +380,7 @@ defmodule ChainagentWeb.YoursPageTest do
       %{
         source: item.id,
         chain: chain && chain.id,
+        bearing: chain && :neither,
         reason: "Bears on the claim",
         operation_id: Ecto.UUID.generate()
       }

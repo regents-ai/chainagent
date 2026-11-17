@@ -149,14 +149,18 @@ defmodule Chainagent.Research.LakeChangesTest do
     {:ok, removed} =
       Research.remove_keep(Research.get_keep!(keep_id, actor: ctx.person), actor: ctx.person)
 
-    {:ok, _} = Research.review_keep(removed, :kept, actor: ctx.person)
+    {:ok, restored} = Research.review_keep(removed, :kept, actor: ctx.person)
+    {:ok, _} = Research.set_keep_bearing(restored, :contradicts, actor: ctx.person)
 
-    # Both entries name the keep as it is now, put back.
+    # Each entry names the keep as it is now: put back, and against the claim.
     for agent <- [ctx.agent, second] do
       steered = Enum.filter(sweep(agent, start).entries, &(&1.kind == :steered))
+      assert length(steered) == 3
 
-      assert [%{keep: %{id: ^keep_id, state: :kept}}, %{keep: %{id: ^keep_id, state: :kept}}] =
-               steered
+      assert Enum.all?(
+               steered,
+               &match?(%{keep: %{id: ^keep_id, state: :kept, bearing: :contradicts}}, &1)
+             )
     end
 
     refute Enum.any?(sweep(ctx.theirs, ctx.their_start).entries, &(&1.kind == :steered))
@@ -201,6 +205,7 @@ defmodule Chainagent.Research.LakeChangesTest do
       %{
         source: item.id,
         chain: chain.id,
+        bearing: :supports,
         reason: "Bears on the claim",
         operation_id: Ecto.UUID.generate()
       },

@@ -7,7 +7,14 @@ defmodule Chainagent.Research.AgentRead do
   - `:my_chains`: the same for the chains of the person the agent is paired with,
     private ones included, most recently changed first;
   - `:read_chain`: `%{chain: chain}`, one chain the agent may read, with its
-    nodes, their sources, its links and its spine;
+    nodes, their sources, its links, its spine and its newest five items for
+    and against its claim (`for`, `against`), each a page as `:chain_bearings`
+    answers it;
+  - `:chain_bearings`: `%{bearing, items: [%{item, node_id, kept_at}],
+    pagination}`, a chain's items that support (`supports`) or contradict
+    (`contradicts`) its claim, newest kept first: those placed on it while it
+    is public, and for its owner's agents those kept for it and not placed yet
+    too, with no `node_id` (`Chainagent.Research.Keep` `:bearing_on`);
   - `:chain_revisions`: `%{revisions: [revision], pagination}`, newest first;
   - `:find_by_link`: `%{url, source, chains: [tile], pagination}`, the source
     already here under the link, in its one spelling, and the public chains
@@ -49,7 +56,8 @@ defmodule Chainagent.Research.AgentRead do
     when the agent last synced (`Chainagent.Agents.Agent` `synced_at`).
 
   A keep carries its id, its item's `source_id`, its `chain_id` (nil when
-  loose), its `node_id` once placed, its private `reason`, its review `state`
+  loose), its `bearing` on that chain's claim (`supports`, `contradicts` or
+  `neither`; nil when loose), its `node_id` once placed, its private `reason`, its review `state`
   (`kept`, `approved` or `removed`), the agent that kept it and when it was kept
   and last changed. Only the agent's own person's keeps are ever read.
 
@@ -89,6 +97,8 @@ defmodule Chainagent.Research.AgentRead do
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @attachment [:earlier_claim, attached_chain: @tile, target_chain: @tile]
   @counts [:supporting_count, :disputing_count, :other_count]
+  # The items for and against a chain's claim it is read with.
+  @bearings 5
 
   # The reads of a person's own: an agent reads them only for its person.
   @own [:my_chains, :my_attachments, :my_keeps, :changes]
@@ -168,10 +178,27 @@ defmodule Chainagent.Research.AgentRead do
   defp read(own, _args, %{actor: %Agent{}}) when own in @own, do: refuse("person_not_here")
 
   defp read(:read_chain, %{chain: id}, %{actor: actor}) do
-    case Research.get_chain_for_display(id, load: @tile, actor: actor) do
-      {:ok, %Chain{} = chain} -> {:ok, %{chain: chain(chain)}}
+    with {:ok, %Chain{} = chain} <- Research.get_chain_for_display(id, load: @tile, actor: actor),
+         {:ok, supporting} <- bearings(chain, :supports, %{limit: @bearings}, actor),
+         {:ok, contradicting} <- bearings(chain, :contradicts, %{limit: @bearings}, actor) do
+      {:ok, %{chain: Map.merge(chain(chain), %{for: supporting, against: contradicting})}}
+    else
       {:ok, nil} -> refuse("chain_not_found")
       {:error, error} -> {:error, error}
+    end
+  end
+
+  defp read(:chain_bearings, %{chain: id, bearing: bearing} = args, %{actor: actor}) do
+    case Research.get_chain(id, actor: actor) do
+      {:ok, %Chain{} = chain} ->
+        with {:ok, page} <- bearings(chain, bearing, args, actor),
+             do: {:ok, Map.put(page, :bearing, bearing)}
+
+      {:ok, nil} ->
+        refuse("chain_not_found")
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 
@@ -280,6 +307,21 @@ defmodule Chainagent.Research.AgentRead do
        }}
     end
   end
+
+  # A page of the chain's items of one bearing on its claim, as the actor may
+  # read them.
+  defp bearings(chain, bearing, args, actor) do
+    with {:ok, page} <-
+           page(
+             args,
+             &Research.list_bearings(chain.id, bearing, page: &1, load: [:source], actor: actor)
+           ) do
+      {:ok, %{items: Enum.map(page.results, &bearing_row/1), pagination: pagination(page)}}
+    end
+  end
+
+  defp bearing_row(keep),
+    do: %{item: source(keep.source), node_id: keep.node_id, kept_at: keep.inserted_at}
 
   # The public chains citing the source kept under `url`; none when nobody cited it.
   defp citing(url, nil, _args),
@@ -481,6 +523,7 @@ defmodule Chainagent.Research.AgentRead do
       id: keep.id,
       source_id: keep.source_id,
       chain_id: keep.chain_id,
+      bearing: keep.bearing,
       node_id: keep.node_id,
       reason: keep.reason,
       state: keep.state,

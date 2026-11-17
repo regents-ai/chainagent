@@ -667,18 +667,25 @@ for width <- ["Desktop", "Phone"] do
     )
 
   Chainagent.Research.agent_keep_and_place!(
-    kept.(strike_item, "The strike is why the harbour shut", %{chain: plan.id, expected_revision: 0}),
+    kept.(strike_item, "The strike is why the harbour shut", %{
+      chain: plan.id,
+      bearing: :contradicts,
+      expected_revision: 0
+    }),
     as_agent
   )
 
   Chainagent.Research.agent_keep!(
-    kept.(rumour_item, "A rumour that it stays shut, unconfirmed", %{chain: plan.id}),
+    kept.(rumour_item, "A rumour that it stays shut, unconfirmed", %{
+      chain: plan.id,
+      bearing: :contradicts
+    }),
     as_agent
   )
 
   %{id: removed} =
     Chainagent.Research.agent_keep!(
-      kept.(tide_item, "Tides set when ships can come in", %{chain: plan.id}),
+      kept.(tide_item, "Tides set when ships can come in", %{chain: plan.id, bearing: :neither}),
       as_agent
     )
 

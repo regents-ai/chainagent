@@ -121,6 +121,9 @@ defmodule Chainagent.Research.Node do
       public? true
       sort inserted_at: :asc, id: :asc
     end
+
+    # The keep it was placed from, read under the keep's own rules: its owner's.
+    has_one :keep, Chainagent.Research.Keep, destination_attribute: :node_id
   end
 
   actions do

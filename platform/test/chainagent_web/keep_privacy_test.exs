@@ -10,6 +10,10 @@ defmodule ChainagentWeb.KeepPrivacyTest do
   #   written to a log line at production's level;
   # - is redacted wherever a keep is inspected.
   # Its owner reads it on Yours and through their own agent.
+  # A keep's bearing is public only once its item is placed on a public chain:
+  # no visitor, other person or their agent learns the bearing of an item kept
+  # but not placed, or placed on a private chain, on any page, read or tool, and
+  # no bearing is ever sent to Jev.
   # The sign-in service is stubbed as in chains_api_test.exs; Jev is `Jev` below,
   # a local server; no test calls the real one.
   use ExUnit.Case, async: false
@@ -250,6 +254,9 @@ defmodule ChainagentWeb.KeepPrivacyTest do
         other = chain!(ctx.person, %{title: "Shipping", claim: "Shipping slowed."})
         {:ok, view, _html} = live(signed_in(ctx.account), "/yours")
         view |> form("#keep-#{id}-move", %{chain: other.id}) |> render_change()
+        view |> element("#keep-#{id}-move-contradicts") |> render_click()
+        view |> form("#keep-#{id}-bearing", %{bearing: "neither"}) |> render_change()
+        view |> element("#keep-#{id}-undo") |> render_click()
         refute has_element?(view, "#yours-notice")
 
         Oban.drain_queue(queue: :lake_labels)
@@ -260,6 +267,100 @@ defmodule ChainagentWeb.KeepPrivacyTest do
     for surface <- ["agent_http", "mcp", "page"], do: assert(log =~ "surface=#{surface}")
     assert log =~ "action keep.agent_keep"
     refute log =~ @marker
+  end
+
+  test "a bearing is public only once its item is placed on a public chain, and never sent to Jev",
+       ctx do
+    keep_both!(ctx)
+    waiting = collect!("Freight rates climb")
+    Research.agent_keep!(keep_input(waiting, ctx.chain, "contradicts"), actor: ctx.agent)
+
+    hidden = chain!(ctx.person, %{title: "Hidden", claim: "Rents fell."})
+    elsewhere = collect!("Rents slide")
+
+    Research.agent_keep_and_place!(
+      elsewhere |> keep_input(hidden, "contradicts") |> Map.put(:expected_revision, 0),
+      actor: ctx.agent
+    )
+
+    # The publish preview shows the bearing each placed item will show.
+    {:ok, %{keeps: keeps}} = Research.my_keeps(%{}, actor: ctx.agent)
+    [%{node_id: node_id}] = Enum.filter(keeps, &(&1.node_id && &1.chain_id == ctx.chain.id))
+    {:ok, editor, _html} = live(signed_in(ctx.account), "/app/chains/#{ctx.chain.id}/edit")
+    editor |> element("#chain-publish") |> render_click()
+    assert has_element?(editor, "#chain-preview-bearing-#{node_id}", "For")
+    assert has_element?(editor, "#chain-preview-bearings")
+    refute render(editor) =~ waiting.title
+
+    {:ok, _public} = publish(ctx.chain.id, ctx.person)
+
+    # A visitor and another person see the placed item under For, and nothing under Against.
+    for conn <- [visitor(), signed_in(ctx.stranger_account)] do
+      html = page(conn, "/chains/#{ctx.chain.id}")
+      assert html =~ ctx.placed.title
+      refute html =~ waiting.title
+      {:ok, view, _html} = live(conn, "/chains/#{ctx.chain.id}")
+      assert has_element?(view, "#chain-for", ctx.placed.title)
+      assert has_element?(view, "#chain-against-empty")
+    end
+
+    # Its owner sees the waiting one too, marked Private.
+    {:ok, view, _html} = live(signed_in(ctx.account), "/chains/#{ctx.chain.id}")
+    assert has_element?(view, "#chain-against", waiting.title)
+    assert has_element?(view, "#chain-against", "Private")
+
+    # Another person's agent, through both doors.
+    bearings = "/api/v1/chains/#{ctx.chain.id}/bearings"
+    assert json(signed(ctx.from, ctx.theirs, :post, bearings, %{bearing: "contradicts"}))["items"] == []
+    assert [_] = json(signed(ctx.from, ctx.theirs, :post, bearings, %{bearing: "supports"}))["items"]
+
+    assert %{"chain" => %{"against" => %{"items" => []}}} =
+             json(signed(ctx.from, ctx.theirs, :get, "/api/v1/chains/#{ctx.chain.id}", nil))
+
+    assert signed(ctx.from, ctx.theirs, :post, "/api/v1/chains/#{hidden.id}/bearings", %{
+             bearing: "contradicts"
+           }).status == 404
+
+    assert %{"content" => [%{"text" => text}]} =
+             mcp(ctx.from, ctx.theirs, "chains_bearings", %{
+               chain: ctx.chain.id,
+               bearing: "contradicts"
+             })
+
+    assert Jason.decode!(text)["items"] == []
+
+    for {method, path, body} <- [
+          {:post, "/api/v1/keeps/mine", %{}},
+          {:post, "/api/v1/lake/changes", %{}}
+        ] do
+      refute signed(ctx.from, ctx.theirs, method, path, body).resp_body =~ "contradicts", path
+    end
+
+    for path <- ["/api/v1/lake?slice=day", "/api/v1/lake/feed?slice=day", "/api/v1/chains"] do
+      refute public(ctx.from, path).resp_body =~ ~r/"bearing"|contradicts/, path
+    end
+
+    # The domain lists another person a placed keep's bearing and item, and nothing else of it.
+    assert {:ok, %{results: [listed]}} =
+             Research.list_bearings(ctx.chain.id, :supports, page: [limit: 5], actor: ctx.stranger)
+
+    assert listed.bearing == :supports
+    assert %Ash.ForbiddenField{} = listed.reason
+    assert %Ash.ForbiddenField{} = listed.state
+
+    for actor <- [ctx.stranger, nil] do
+      assert {:ok, %{results: []}} =
+               Research.list_bearings(ctx.chain.id, :contradicts, page: [limit: 5], actor: actor)
+
+      assert {:ok, %{results: []}} =
+               Research.list_bearings(hidden.id, :contradicts, page: [limit: 5], actor: actor)
+    end
+
+    # Jev is asked about each Lake item, and hears no bearing.
+    AshOban.Test.schedule_and_run_triggers({Source, :label})
+    sent = asked_of_jev()
+    assert sent != []
+    for body <- sent, do: refute(body =~ ~r/bearing|supports|contradicts/i)
   end
 
   # The loose keep, then the placed one through the other door.
@@ -278,10 +379,11 @@ defmodule ChainagentWeb.KeepPrivacyTest do
     assert node_id
   end
 
-  defp keep_input(item, chain) do
+  defp keep_input(item, chain, bearing \\ "supports") do
     %{
       source: item.id,
       chain: chain && chain.id,
+      bearing: chain && bearing,
       reason: "#{@marker} bears on the claim that prices rose",
       operation_id: Ecto.UUID.generate()
     }

@@ -4,10 +4,18 @@ defmodule Chainagent.Research.Keep do
   (loose), with a one-line `reason`: shown on screen as Kept, on the person's
   Yours page (`ChainagentWeb.YoursLive`).
 
-  A keep is always its owner's alone, whatever its chain's visibility: only they
-  and the agents they paired read it. Its reason is never shown to anyone else,
-  never copied into a node, never counted, never sent to Jev and never logged
-  (the attribute is sensitive, so it is redacted wherever a keep is inspected).
+  A keep for a chain carries its `bearing` on the chain's claim: `:supports`,
+  `:contradicts` or `:neither`, as the agent judged it and the person may
+  correct it. A loose keep has none; the database holds that pairing.
+
+  A keep is its owner's: only they and the agents they paired read it, with one
+  exception. A keep placed on a public chain is listed with its bearing, like the
+  node it placed (`:bearing_on`), and nothing else of it: its reason, review
+  state and agent stay its owner's (field policies). Its reason is never shown to
+  anyone else, never copied into a node, never counted, never sent to Jev and
+  never logged (the attribute is sensitive, so it is redacted wherever a keep is
+  inspected). The bearing of any other keep, loose, waiting or on a private
+  chain, is its owner's alone too.
 
   A person keeps an item once for each chain, and once loose. `kept_by_agent`
   is the paired agent that kept it, nil when the person did.
@@ -27,7 +35,9 @@ defmodule Chainagent.Research.Keep do
     under the same rules as every change, and records the node (`Place`).
   - **Steering**, the person's own: `:review` sets the review state (`:kept` or
     `:approved`), and puts a removed keep back; `:remove` removes it; `:move`
-    takes a keep not removed to another of their chains or loose. Removing or
+    takes a keep not removed to another of their chains, with its bearing there,
+    or loose, with none; `:set_bearing` corrects the bearing of a keep for a
+    chain. Removing or
     moving a placed keep takes its node off the chain through the chain's own
     remove (`Unplace`); a moved keep waits to be placed on its new chain. When
     the person removes a placed keep's node from the chain themselves, the keep
@@ -62,6 +72,7 @@ defmodule Chainagent.Research.Keep do
   @shown_text "Use letters, numbers and marks you can see."
   @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
   @expected_input "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+  @bearing_input "How the item bears on the chain's claim: supports, contradicts or neither. Judge it honestly; contradicts is as useful as supports. Public once the item is placed on a public chain, private to your person until then."
   @reason_input "Why you kept it, one line of up to 300 characters, private to your person. Write what you would be content for the site to hold, never the secret behind it."
 
   postgres do
@@ -84,6 +95,10 @@ defmodule Chainagent.Research.Keep do
       check_constraint(:node_id, "research_keeps_loose_off_chain",
         check: "chain_id IS NOT NULL OR node_id IS NULL"
       )
+
+      check_constraint(:bearing, "research_keeps_bearing_for_chain",
+        check: "(chain_id IS NULL) = (bearing IS NULL)"
+      )
     end
 
     custom_indexes do
@@ -91,6 +106,8 @@ defmodule Chainagent.Research.Keep do
       index([:owner_id, :inserted_at])
       # The keep a node was placed from (`Chainagent.Research.Node.KeepOff`).
       index([:node_id], where: "node_id IS NOT NULL")
+      # A chain's keeps of one bearing, newest first (`:bearing_on`).
+      index([:chain_id, :bearing, :inserted_at])
     end
   end
 
@@ -123,6 +140,10 @@ defmodule Chainagent.Research.Keep do
       public?: true,
       constraints: [one_of: [:kept, :approved, :removed]]
 
+    attribute :bearing, :atom,
+      public?: true,
+      constraints: [one_of: [:supports, :contradicts, :neither]]
+
     timestamps(public?: true)
   end
 
@@ -151,6 +172,12 @@ defmodule Chainagent.Research.Keep do
               ),
               constraints: [one_of: [:removed, :loose, :waiting, :on]],
               public?: true
+  end
+
+  # A keep for a chain has a bearing on its claim; a loose keep has none.
+  validations do
+    validate present(:bearing), where: [present(:chain_id)], message: "is needed for a chain"
+    validate absent(:bearing), where: [absent(:chain_id)], message: "is only for a chain"
   end
 
   identities do
@@ -189,8 +216,23 @@ defmodule Chainagent.Research.Keep do
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
+    # A chain's keeps of one bearing on its claim, newest kept first: those
+    # placed while the chain is public for everyone, and every one not removed
+    # for its owner.
+    read :bearing_on do
+      argument :chain_id, :uuid, allow_nil?: false
+
+      argument :bearing, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:supports, :contradicts]]
+
+      filter expr(chain_id == ^arg(:chain_id) and bearing == ^arg(:bearing) and state != :removed)
+      prepare build(sort: [inserted_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
+    end
+
     create :keep do
-      accept [:source_id, :chain_id, :reason]
+      accept [:source_id, :chain_id, :bearing, :reason]
       validate match(:reason, RegentFormat.Name.pattern()), message: @shown_text
       change set_attribute(:owner_id, actor(:human_account_id))
       change set_attribute(:kept_by_agent_id, actor(:acting_agent_id))
@@ -227,12 +269,21 @@ defmodule Chainagent.Research.Keep do
     end
 
     update :move do
-      accept [:chain_id]
+      accept [:chain_id, :bearing]
       require_atomic? false
       change get_and_lock_for_update()
       validate {Allowed, placements: [:loose, :waiting, :on]}, before_action?: true
       validate OwnChain
       change Unplace
+      change {Note, kind: :steered}
+    end
+
+    update :set_bearing do
+      accept [:bearing]
+      require_attributes [:bearing]
+      require_atomic? false
+      change get_and_lock_for_update()
+      validate {Allowed, placements: [:waiting, :on]}, before_action?: true
       change {Note, kind: :steered}
     end
 
@@ -258,6 +309,10 @@ defmodule Chainagent.Research.Keep do
         description:
           "Your person's chain you keep it for, as chains_mine gives it; leave it out to keep it loose."
 
+      argument :bearing, :atom,
+        constraints: [one_of: [:supports, :contradicts, :neither]],
+        description: @bearing_input <> " Needed with a chain; leave it out for a loose keep."
+
       argument :reason, :string,
         allow_nil?: false,
         constraints: [max_length: 300],
@@ -276,6 +331,11 @@ defmodule Chainagent.Research.Keep do
         allow_nil?: false,
         description:
           "Your person's chain you keep it for and place it on, as chains_mine gives it."
+
+      argument :bearing, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:supports, :contradicts, :neither]],
+        description: @bearing_input
 
       argument :reason, :string,
         allow_nil?: false,
@@ -321,15 +381,49 @@ defmodule Chainagent.Research.Keep do
 
       run {Chainagent.Research.AgentRead, read: :my_keeps}
     end
+
+    action :chain_bearings, :map do
+      argument :chain, :uuid,
+        allow_nil?: false,
+        description: "The chain's id, as chains_list, chains_mine or chains_get gives it."
+
+      argument :bearing, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:supports, :contradicts]],
+        description: "The items that support the chain's claim, or those that contradict it."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 50],
+        description: "Items a page, 1 to 50; 50 when left out."
+
+      argument :after, :string,
+        constraints: [max_length: 2048],
+        description:
+          "The previous page's pagination.next_cursor, or for and against's in chains_get, for more."
+
+      run {Chainagent.Research.AgentRead, read: :chain_bearings}
+    end
   end
 
   policies do
-    # A keep is its owner's alone: they and the agents they paired read it.
-    policy action_type(:read) do
+    # A keep is its owner's: they and the agents they paired read it.
+    policy action([:read, :in_slice, :mine]) do
       authorize_if expr(owner_id == ^actor(:human_account_id))
     end
 
-    policy action([:agent_keep, :agent_keep_and_place, :agent_place, :my_keeps]) do
+    # A chain's bearings list, besides, the keeps placed on it while it is public.
+    policy action(:bearing_on) do
+      authorize_if expr(owner_id == ^actor(:human_account_id))
+      authorize_if expr(not is_nil(node_id) and exists(chain, visibility == :public))
+    end
+
+    policy action([
+             :agent_keep,
+             :agent_keep_and_place,
+             :agent_place,
+             :my_keeps,
+             :chain_bearings
+           ]) do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
@@ -344,12 +438,26 @@ defmodule Chainagent.Research.Keep do
     end
 
     # Steering is the person's own.
-    policy action([:review, :remove, :move, :node_removed]) do
+    policy action([:review, :remove, :move, :set_bearing, :node_removed]) do
       authorize_if actor_attribute_equals(:role, :human)
     end
 
     policy action_type([:create, :update]) do
       authorize_if expr(owner_id == ^actor(:human_account_id))
+    end
+  end
+
+  # Of a keep listed on a public chain, only the bearing shows besides its item
+  # and node; every other field stays its owner's. Every other read is the
+  # owner's alone already.
+  field_policies do
+    field_policy [:reason, :state, :placement, :kept_by_agent_id, :updated_at],
+                 action(:bearing_on) do
+      authorize_if expr(owner_id == ^actor(:human_account_id))
+    end
+
+    field_policy :* do
+      authorize_if always()
     end
   end
 

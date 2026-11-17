@@ -145,6 +145,7 @@ defmodule Chainagent.Research.ConcurrencyTest do
         %{
           source: source.id,
           chain: chain.id,
+          bearing: :supports,
           reason: "Bears on the claim",
           operation_id: Ecto.UUID.generate()
         },
