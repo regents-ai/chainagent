@@ -11679,3 +11679,10 @@ Tests only; no code changed.
 - The OpenAPI documents move to 24.0.0: `GET /api/v1/account/points` answers `to_do` as one
   group per site, `{"site", "actions"}`. `cli/COMMANDS.md`, `commands.json`, `/docs`,
   `/agents.md` and the points notes say so.
+
+## 2026-11-17 — regents-cli 1.10.31
+
+- The setup and guides install regents-cli 1.10.31 (commit `2e8b98c7`), the newest release;
+  `REGENTS_CLI_REV` and `capabilities.json` follow. It changes nothing this site documents:
+  it signs a body of no bytes as no body, which the new SIWA library accepts, and its
+  command changes are Keyfleet's.

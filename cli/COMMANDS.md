@@ -1,6 +1,6 @@
 # Chainagent commands
 
-Released `regents chainagent` commands in CLI 1.10.30, against
+Released `regents chainagent` commands in CLI 1.10.31, against
 https://chainagent.ai; the `chains`, `sources`, `lake` and `keeps` commands arrive in the
 next release. [commands.json](commands.json) is the same list in the form the
 command line reads; [README.md](README.md) says how a change travels. A command that is not
@@ -13,7 +13,7 @@ stdin. Check the installed command's `--help` before use.
 ## Setup
 
 ```sh
-uv tool install --python 3.14 regents-cli==1.10.30
+uv tool install --python 3.14 regents-cli==1.10.31
 regents auth login --site chainagent
 regents chainagent doctor
 ```
@@ -1353,6 +1353,8 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
+- 2026-11-17: The setup installs CLI 1.10.31, the newest release, which carries the same
+  `regents chainagent` commands as 1.10.30.
 - 2026-11-17: The OpenAPI documents move to 24.0.0. `account points` answers `to_do` as one
   group per site, each `{"site", "actions"}`, with every action a Points page shows, whichever
   site records it; each action keeps its fields. No command changes.
