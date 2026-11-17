@@ -11639,3 +11639,11 @@ Tests only; no code changed.
 - The setup and guides install regents-cli 1.10.30 (commit `4a781568`), the newest
   release, which changes nothing for this site; `REGENTS_CLI_REV` and
   `capabilities.json` follow.
+
+## 2026-11-17 — Security updates for plug and bandit
+
+- plug 1.20.3 to 1.20.4, for CVE-2026-120287 (GHSA-qj4r-jh2r-rw3f, medium): an upload's
+  size limit did not count the framing around each part.
+- bandit 1.14.1 to 1.15.0, for GHSA-j9wq-h5xx-5qx5 (medium).
+- telemetry 1.4.2 to 1.4.3 came with plug. phoenix 1.8.16 and plug_crypto 2.2.1 were
+  already the newest.
