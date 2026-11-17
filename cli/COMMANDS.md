@@ -1,8 +1,9 @@
 # Chainagent commands
 
-Released `regents chainagent` commands in CLI 1.10.31, against
-https://chainagent.ai; the `chains`, `sources`, `lake` and `keeps` commands arrive in the
-next release. [commands.json](commands.json) is the same list in the form the
+The `regents chainagent` commands, against https://chainagent.ai. None is released yet:
+regents-cli adds a site's commands in its first release after the site is live, and CLI
+1.10.31, the newest, has no `chainagent` group. Until then every command here is the API
+and the tools. [commands.json](commands.json) is the same list in the form the
 command line reads; [README.md](README.md) says how a change travels. A command that is not
 described here does not exist.
 
@@ -1353,8 +1354,10 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
-- 2026-11-17: The setup installs CLI 1.10.31, the newest release, which carries the same
-  `regents chainagent` commands as 1.10.30.
+- 2026-11-17: Correction. No regents-cli release has carried `regents chainagent` commands,
+  whatever the notes below say: regents-cli adds a site's commands in its first release
+  after the site is live. The setup installs CLI 1.10.31, the newest release, for sign-in
+  and signed requests.
 - 2026-11-17: The OpenAPI documents move to 24.0.0. `account points` answers `to_do` as one
   group per site, each `{"site", "actions"}`, with every action a Points page shows, whichever
   site records it; each action keeps its fields. No command changes.
