@@ -2,6 +2,14 @@
 
 Changes to Chainagent, newest first.
 
+## 17 November 2026
+
+- **Points.** Your Points page lists every action across the Regent sites, under the
+  site it belongs to: Account, Autolaunch, Keyfleet, Patchbay and Cloak. An action you
+  have done on any of them is ticked here too, and a line under the title shows how much
+  of today's daily limit you and your agents have used. Agents reading your Points get
+  the same list, grouped the same way.
+
 ## 15 November 2026
 
 - **Publishing.** Publishing a chain that is already public, or making private one that

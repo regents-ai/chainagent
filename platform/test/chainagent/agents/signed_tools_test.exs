@@ -20,6 +20,22 @@ defmodule Chainagent.SignedToolsTest do
     on_exit(fn -> Application.put_env(:regent_points, :starts_at, starts_at) end)
     Application.put_env(:regent_points, :starts_at, ~U[2020-01-01 00:00:00Z])
 
+    # The events below are Patchbay's, whose own records this site cannot read.
+    adapters = Application.get_env(:regent_points, :adapters)
+    on_exit(fn -> Application.put_env(:regent_points, :adapters, adapters) end)
+
+    Application.put_env(
+      :regent_points,
+      :adapters,
+      Map.merge(
+        adapters,
+        Map.from_keys(
+          ~w(patchbay.reply_published patchbay.report_published),
+          Chainagent.Test.OtherSiteSource
+        )
+      )
+    )
+
     account =
       Chainagent.Accounts.register_verified!("did:privy:points-test", @wallet, [@wallet],
         actor: %Chainagent.Actors.System{}

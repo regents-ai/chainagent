@@ -11647,3 +11647,35 @@ Tests only; no code changed.
 - bandit 1.14.1 to 1.15.0, for GHSA-j9wq-h5xx-5qx5 (medium).
 - telemetry 1.4.2 to 1.4.3 came with plug. phoenix 1.8.16 and plug_crypto 2.2.1 were
   already the newest.
+
+## 2026-11-17 — elixir-utils main: Points by site, shorter Connect page
+
+- The elixir-utils pin moves from `f2138718` to `f7b3a810`, elixir-utils main and the commit
+  ash-template pins, which carries the newest SIWA library change (`e40068b3`). What it asked of
+  this site, done as the template did it:
+  - Points: before an award is written, the shared library asks the rule's source again
+    (`verify/1`). This site's own sources already answer it; tests that settle another
+    site's events give that rule a stand-in source (`Chainagent.Test.OtherSiteSource`). The
+    summary's `done` now lists every listed rule as `%{times, here}`, and
+    `template.first_agent_note` is hidden from every Points page while it still earns. The
+    Points page and `account points` group every listed action by its site (Account,
+    Autolaunch, Keyfleet, Patchbay, Cloak), a one-time action earned on any site is done,
+    and the daily limit moves to its own line under the title (`PointsEntries.daily_limit/1`).
+    No rule this site awards changes its Points.
+  - OAuth (the Claude connector, still off here): `client_assertion` joins Phoenix's
+    filtered parameters, a published identity may sign its token requests
+    (`private_key_jwt`), and the Connect page takes the library's shorter shape:
+    `permission` and the agent permission are `{lead, detail}` rows and `never` says the
+    connection never signs with the person's wallets or moves money, true of every tool the
+    two permissions reach. `permission_description` and `consent_note` are gone. The
+    connector test signs a stand-in app's token requests; the browser walk uses Allow and
+    "Returns to".
+  - Payments: the shared migration `20261112180000_receipts_paid_with_default` gives
+    `regent_payments.receipts.paid_with` a database default of `usdc`. It changes no
+    existing row. The shared database has carried it since 15 Nov; locally
+    `mix chainagent.setup_local_auth` applies it.
+  - Nothing else in the move needs this site: the Credits package it removes was never
+    used here, and agent-owned accounts are not on elixir-utils main.
+- The OpenAPI documents move to 24.0.0: `GET /api/v1/account/points` answers `to_do` as one
+  group per site, `{"site", "actions"}`. `cli/COMMANDS.md`, `commands.json`, `/docs`,
+  `/agents.md` and the points notes say so.
