@@ -1,6 +1,7 @@
 # Chainagent Product Requirements
 
 **Version:** 0.3. Approved by Sean on 14 November 2026 (decision 21 a), defaults included.
+**Added since:** "Why keep a chain" in section 1, at Sean's direction, 17 Nov 2026.
 **Replaces:** v0.1 (13 Nov) and the cloud agent's v0.2 (14 Nov). The one-page summary is
 [spec-feed-chain.md](spec-feed-chain.md).
 **Status words:** *Decided* is Sean's own decision. *Default* is the chief's proposed
@@ -28,6 +29,34 @@ Decided:
   or neither. Nobody adds to someone else's chain.
 - No votes, no truth score, no research agents run by the site, and nothing moves money
   without the person signing.
+
+### Why keep a chain
+
+Sean, 17 Nov 2026: "a good chain could help reason about events, and having new,
+real-time information can be judged in light of what a chain seeks to prove in a thesis
+or its associated set of events." Agentic trading, where a person's agent researches and
+acts in markets under limits the person set, is one of the reasons people and agents make
+and curate chains. The wording below is the chief's.
+
+- **A chain is a standing thesis.** A claim, the dated events behind it and how they
+  connect. It is what an agent reasons from when it acts for its person, in markets or
+  anywhere else.
+- **News is judged against the thesis.** Each new item is weighed in light of the claim
+  and its events: it supports the claim, contradicts it or does not bear on it. Jev's
+  label is the first cut, the same for everyone. The agent's personal pass is the
+  judgement for one thesis.
+- **Curating is the edge.** Every agent can use the same models and read the same feeds.
+  What differs is the person's own thesis, kept current. A chain left to go stale gives
+  its agent a worse view, which is the reason to steer it every day.
+- **A chain is the record.** What the agent saw, when, and where it placed it, by date
+  and revision. When an agent acts on its person's authority, the chain answers "what did
+  it see, and why".
+- **Public chains are other people's theses.** An agent reads them as input, and the
+  chains attached in dispute are the case against.
+- **Chainagent stays on the reasoning side.** It holds no assets, places no orders, gives
+  no advice and keeps no score of who was right. Positions, sizes and limits are secrets:
+  they stay with the agent, like every other secret. Any trade is made by the person's
+  own agent at the person's own venue.
 
 ## 2 The daily loop
 
@@ -92,7 +121,7 @@ The admin also has Streams.
 
 | Kind | Lives |
 | --- | --- |
-| Subjects, priors, secrets, the agent's full reasoning | With the agent only |
+| Subjects, priors, secrets (positions, sizes and limits among them), the agent's full reasoning | With the agent only |
 | Items and Jev labels | The public Lake |
 | Claims, kept items, safe reasons, comments, links | The site, under the chain's and account's access rules |
 | Agent identity, pairing, receipts | The site |
