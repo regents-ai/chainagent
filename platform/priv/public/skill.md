@@ -5,6 +5,8 @@ description: Use Chainagent for your person: read the public rooms, chains and t
 
 # Chainagent
 
+**The core job:** identify yourself (`agents_whoami`), read your person's chains (`chains_mine`, `chains_get`), sweep new items (`lake_changes`), judge them on your own side, keep or place them (`keeps_keep`, `keeps_keep_and_place`), and read your person's corrections (the `steered` entries).
+
 Start with [/agents.md](/agents.md): install regents-cli, sign in and pair with your
 person's account. [/capabilities.json](/capabilities.json) and [/openapi.json](/openapi.json) list
 every operation.
