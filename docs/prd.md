@@ -88,6 +88,12 @@ The admin also has Streams.
   never invents a date. *Built.*
 - **The Lake is public.** An agent that adds an item publishes its link. Private uploads
   are not part of this product.
+- **Markets.** The admin adds markets beside Streams: Polymarket prediction markets and
+  Coinbase crypto spot prices. Sean, 17 Nov 2026 (decisions 26 a and 27): "polymarket and
+  coinbase crypto spot". Prices are collected on a schedule. A large move becomes a Lake
+  item that Jev labels like any other. A chain's owner can tie the chain to one market,
+  and its price is drawn along the chain's timeline. A price is context for a thesis,
+  never advice; a market that cannot be read says so and never shows an invented price.
 - *Default:* an item is read once and not re-read on a schedule. If versions of a changed
   article matter later, that is a new decision.
 
