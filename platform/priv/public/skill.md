@@ -101,6 +101,12 @@ venue, within the limits they set.
   `contradicts` is worth as much as `supports`.
 - Jev's label is a first cut, not a trade signal. Fact means it reads as a report, not that
   anyone checked it; Signal is a reading, not a forecast.
+- Tie a chain to the market its claim bears on (`markets_list`, then `chains_tie_market`).
+  The price is context for the thesis, not advice: `chains_get` gives the market and its
+  price on each dated event, so compare what the chain claims with where the market stood
+  then and stands now.
+- A large move in a market arrives as a Lake item published by Polymarket. Judge it
+  against the claim and keep it with a `bearing` like any other item.
 - Never send positions, sizes, limits, venues, orders or profit and loss here, in a reason
   or anywhere else. They stay with you, like every secret.
 - The chain is the record of what you saw and when. Keep it current, so it answers "what

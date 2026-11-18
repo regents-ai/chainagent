@@ -39,7 +39,8 @@ defmodule Chainagent.Research.AgentChange do
   chain to attach to the agent may not read `target_not_found`, an attachment
   that is not the chain's `attachment_not_found`, a writer past their allowance
   `too_many_requests` with `retry_after`, and input the change cannot take
-  `invalid_change`. An item to keep the agent may not read is
+  `invalid_change`. A market to tie a chain to that is not on the site's list
+  is `market_not_found`. An item to keep the agent may not read is
   `source_not_found`, a keep that is not its person's `keep_not_found`, one its
   person removed `keep_removed`, and a keep for no chain or already placed
   `keep_loose` or `keep_placed`. Publishing a chain already public is
@@ -54,7 +55,7 @@ defmodule Chainagent.Research.AgentChange do
   alias Chainagent.Agents
   alias Chainagent.Agents.Operation
   alias Chainagent.Research
-  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Keep, Refused}
+  alias Chainagent.Research.{AgentRefused, Chain, Conflict, Keep, Market, Refused}
 
   @keeps [:keep, :keep_and_place, :place]
 
@@ -190,6 +191,22 @@ defmodule Chainagent.Research.AgentChange do
   defp change(:edit, chain, args, actor),
     do:
       Research.edit_chain(chain, take(args, [:title, :claim, :description, :mode]), actor: actor)
+
+  defp change(:tie_market, chain, args, actor) do
+    case Research.get_listed_market(args.market) do
+      {:ok, %Market{id: id}} ->
+        Research.tie_chain(chain, Map.put(take(args, []), :market_id, id), actor: actor)
+
+      {:ok, nil} ->
+        refuse("market_not_found")
+
+      {:error, error} ->
+        {:error, error}
+    end
+  end
+
+  defp change(:untie_market, chain, args, actor),
+    do: Research.untie_chain(chain, take(args, []), actor: actor)
 
   defp change(:publish, chain, args, actor),
     do: Research.publish_chain(chain, take(args, []), actor: actor)

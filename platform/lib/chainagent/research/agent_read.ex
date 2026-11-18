@@ -46,6 +46,11 @@ defmodule Chainagent.Research.AgentRead do
   - `:my_attachments`: the same for the attachments of the agent's person;
   - `:my_keeps`: `%{keeps: [keep], pagination}`, the keeps of the agent's
     person, newest first, optionally of one review `state`, each with its item;
+  - `:markets`: `%{markets: [market]}`, every market a chain may be tied to, by
+    name;
+  - `:market`: `%{market, prices: [%{hour, price}]}`, one market and its hourly
+    prices over the UTC days from `from` to `to` (the 30 days to today when left
+    out, at most 90), oldest first;
   - `:changes`: `%{entries: [entry], pagination}`, the change stream
     (`Chainagent.Research.LakeChange`) after the cursor given, oldest first, up
     to 50 a page: each entry's `cursor`, `kind` (`arrived`, `labelled` or
@@ -60,6 +65,16 @@ defmodule Chainagent.Research.AgentRead do
   `neither`; nil when loose), its `node_id` once placed, its private `reason`, its review `state`
   (`kept`, `approved` or `removed`), the agent that kept it and when it was kept
   and last changed. Only the agent's own person's keeps are ever read.
+
+  A market carries its `venue` (`polymarket`), its question (`name`), its `url`
+  at the venue, the `outcome` whose price it follows, its `unit` (`percent`:
+  the probability the venue gives that outcome, 0 to 100), its `state`
+  (`active`, `paused`, `ended` or `removed`), when it ends (`ends_at`), its
+  `latest_price` (a decimal string) and the hour it stood then (`latest_hour`).
+  A chain read carries the market it is tied to (`market`, or nil) and each
+  dated node the market's last price that day (`market_price`: `%{price,
+  hour}`, or nil). A price is the venue's, read hourly: context for a claim,
+  never advice.
 
   A source carries whether the site has read its page (`fetch_state`:
   `link_supplied`, `retrieved` or `unavailable`), when (`read_at`), why not
@@ -92,13 +107,27 @@ defmodule Chainagent.Research.AgentRead do
 
   alias Chainagent.Actors.Agent
   alias Chainagent.{Agents, Research}
-  alias Chainagent.Research.{AgentRefused, Chain, Lake, Slice, Source, SourceUrl}
+
+  alias Chainagent.Research.{
+    AgentRefused,
+    Chain,
+    Lake,
+    Market,
+    MarketPrice,
+    Slice,
+    Source,
+    SourceUrl
+  }
 
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @attachment [:earlier_claim, attached_chain: @tile, target_chain: @tile]
   @counts [:supporting_count, :disputing_count, :other_count]
   # The items for and against a chain's claim it is read with.
   @bearings 5
+  @market [:latest_price, :latest_hour]
+  # The days of a market's prices one read spans, at most and when left out.
+  @most_days 90
+  @default_days 30
 
   # The reads of a person's own: an agent reads them only for its person.
   @own [:my_chains, :my_attachments, :my_keeps, :changes]
@@ -178,12 +207,35 @@ defmodule Chainagent.Research.AgentRead do
   defp read(own, _args, %{actor: %Agent{}}) when own in @own, do: refuse("person_not_here")
 
   defp read(:read_chain, %{chain: id}, %{actor: actor}) do
-    with {:ok, %Chain{} = chain} <- Research.get_chain_for_display(id, load: @tile, actor: actor),
+    with {:ok, %Chain{} = chain} <-
+           Research.get_chain_for_display(id, load: @tile ++ [market: @market], actor: actor),
+         {:ok, closes} <- closes(chain),
          {:ok, supporting} <- bearings(chain, :supports, %{limit: @bearings}, actor),
          {:ok, contradicting} <- bearings(chain, :contradicts, %{limit: @bearings}, actor) do
-      {:ok, %{chain: Map.merge(chain(chain), %{for: supporting, against: contradicting})}}
+      {:ok, %{chain: Map.merge(chain(chain, closes), %{for: supporting, against: contradicting})}}
     else
       {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp read(:markets, _args, _context) do
+    with {:ok, markets} <- Research.list_markets(),
+         do: {:ok, %{markets: Enum.map(markets, &market/1)}}
+  end
+
+  defp read(:market, %{market: id} = args, _context) do
+    with {:ok, {from, to}} <- days(args),
+         {:ok, %Market{} = market} <- Research.get_market(id, load: @market),
+         {:ok, prices} <-
+           Research.list_market_prices(
+             market.id,
+             DateTime.new!(from, ~T[00:00:00]),
+             DateTime.new!(Date.add(to, 1), ~T[00:00:00])
+           ) do
+      {:ok, %{market: market(market), prices: Enum.map(prices, &price/1)}}
+    else
+      {:ok, nil} -> refuse("market_not_found")
       {:error, error} -> {:error, error}
     end
   end
@@ -412,19 +464,39 @@ defmodule Chainagent.Research.AgentRead do
 
   defp person(person), do: Map.take(person, [:name, :wallet, :ens_name, :picture])
 
-  defp chain(chain) do
+  defp chain(chain, closes) do
     chain
     |> tile()
     |> Map.merge(%{
       description: chain.description,
       inserted_at: chain.inserted_at,
-      nodes: Enum.map(chain.nodes, &node_row/1),
+      market: chain.market && market(chain.market),
+      nodes: Enum.map(chain.nodes, &node_row(&1, closes)),
       links: Enum.map(chain.links, &link_row/1),
       spine: chain.spine
     })
   end
 
-  defp node_row(node) do
+  # The tied market's last price on each day a node is dated.
+  defp closes(%Chain{market: nil}), do: {:ok, %{}}
+
+  defp closes(%Chain{market: market, nodes: nodes}) do
+    days = for %{event_on: %Date{} = day} <- nodes, uniq: true, do: day
+    MarketPrice.on_days(market.id, days)
+  end
+
+  # The days a market read spans: `to` today and `from` the 30 days to it when
+  # left out, in order and at most 90 days.
+  defp days(args) do
+    to = args[:to] || Date.utc_today()
+    from = args[:from] || Date.add(to, 1 - @default_days)
+
+    if Date.compare(from, to) != :gt and Date.diff(to, from) < @most_days,
+      do: {:ok, {from, to}},
+      else: refuse("invalid_range")
+  end
+
+  defp node_row(node, closes) do
     %{
       id: node.id,
       kind: node.kind,
@@ -436,9 +508,28 @@ defmodule Chainagent.Research.AgentRead do
       referenced_chain_id: node.referenced_chain_id,
       referenced_revision: node.referenced_revision,
       referenced_chain: node.referenced_chain && referenced(node.referenced_chain),
+      market_price: node.event_on && closes[node.event_on] && price(closes[node.event_on]),
       citations: Enum.map(node.citations, &citation/1)
     }
   end
+
+  @doc "A market as every agent surface answers it."
+  def market(market) do
+    %{
+      id: market.id,
+      venue: market.venue,
+      name: market.name,
+      url: market.url,
+      outcome: market.outcome,
+      unit: market.unit,
+      state: market.state,
+      ends_at: market.ends_at,
+      latest_price: market.latest_price,
+      latest_hour: market.latest_hour
+    }
+  end
+
+  defp price(price), do: %{hour: price.hour, price: price.price}
 
   defp referenced(chain) do
     %{
@@ -474,6 +565,7 @@ defmodule Chainagent.Research.AgentRead do
       excerpt: source.excerpt,
       summary: source.summary,
       published_at: source.published_at,
+      market_id: source.market_id,
       label: source.label,
       label_reason: source.label_reason,
       label_version: source.label_version,

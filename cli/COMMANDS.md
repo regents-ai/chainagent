@@ -799,7 +799,9 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 - **Answer:** `{"source": {"id", "url", "title", "publisher", "published_on", "fetch_state",
   "read_at", "unavailable_reason", "excerpt", "summary", "published_at", "label",
   "label_reason", "label_version", "label_basis", "label_model", "labelled_at",
-  "label_state"}, "chains": […], "pagination": {"has_more", "next_cursor"}}`.
+  "label_state", "market_id"}, "chains": […], "pagination": {"has_more", "next_cursor"}}`.
+  `market_id` names the market whose large move the item notes, read with `markets get`,
+  and is null for any other item.
   `fetch_state` is `link_supplied` until the site reads the page, then
   `retrieved` (read at `read_at`, with the page's title, site name, a short `excerpt` and the
   date it says it was published, when it says one) or `unavailable` (tried at `read_at`, not
@@ -888,6 +890,32 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 - **Refusals:** 422 `invalid_url` or `invalid_change` with `details`; 429
   `too_many_requests` past 200 new links a day for your person, with `retry_after`; 403
   `agent_not_paired` or `person_not_here`; 503 `chains_unavailable`.
+
+## markets list
+
+- **Does:** the prediction markets a chain may be tied to, by name. A market is one outcome
+  of one question at its venue, Polymarket for now; its price is the probability the venue's
+  traders give that outcome, in percent from 0 to 100, read every hour from Polymarket's
+  public prices. A price is context for a chain's claim, never advice. Public; changes
+  nothing.
+- **Example:** `regents chainagent markets list`
+- **Answer:** `{"markets": [{"id", "venue", "name", "url", "outcome", "unit", "state",
+  "ends_at", "latest_price", "latest_hour"}, …]}`. `venue` is `polymarket`, `name` the
+  question, `url` the market at the venue, `unit` `percent`, `latest_price` a decimal string
+  at the UTC hour `latest_hour` (both null before the first read), and `state` `active`,
+  `paused` or `ended` (the venue closed it, and it is no longer read).
+- **Refusals:** 503 `chains_unavailable`.
+
+## markets get \<market\>
+
+- **Does:** one market with its prices, one an hour, oldest first. Public; changes nothing.
+- **Arguments:** `<market>`, the market's id, as `markets list` gives it; `--from DAY` and
+  `--to DAY`, UTC days such as `2026-11-01`: the last 30 days when left out, at most 90.
+- **Example:** `regents chainagent markets get 03a7… --from 2026-11-01`
+- **Answer:** `{"market": {…}, "prices": [{"hour", "price"}, …]}`: the market as `markets
+  list` shows one, its `state` also `removed` once the site stopped reading it, and each
+  price a decimal string at its UTC hour.
+- **Refusals:** 404 `market_not_found`; 422 `invalid_range`; 503 `chains_unavailable`.
 
 ## lake changes
 
@@ -996,7 +1024,9 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   "source"}`). Each link has `id`, `from_node_id`, `to_node_id`, `relation` and `inserted_at`.
   `revision` is the number every change to the chain names. `for` and `against` are its
   newest five items that support and that contradict its claim, each a page as `chains
-  bearings` answers one, without `bearing`.
+  bearings` answers one, without `bearing`. `market` is the market it is tied to, as
+  `markets list` shows one, or null; each dated node then has `market_price`
+  (`{"price", "hour"}`), the market's last price that UTC day, or null.
 - **Refusals:** 404 `chain_not_found`, also for someone else's private chain; 503
   `chains_unavailable`.
 
@@ -1073,6 +1103,33 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   someone else's chain; and 409 `revision_conflict` with the chain's `revision` when it has
   moved on since you read it: read it again with `chains get` and decide. Every change to a
   chain can answer these.
+
+## chains tie-market \<chain\>
+
+- **Does:** ties your person's chain to a market from `markets list`, so its price runs
+  beside the chain's timeline; a chain tied to another market is tied to this one instead.
+  The tie is read with the chain: public on a public chain, private on a private one.
+  `chains get` then answers `market` and, on each dated node, `market_price`. Signed; needs
+  a pairing.
+- **Arguments:** `<chain>`.
+- **Stdin:** `{"market": "<UUID>", "expected_revision": N, "operation_id": "<UUID>"}`, with
+  an optional `reason`.
+- **Example:** `echo '{"market": "03a7…", "expected_revision": 7, "operation_id":
+  "<UUID>"}' | regents chainagent chains tie-market 5b2e…`
+- **Answer:** 200, as for `chains create`.
+- **Refusals:** as for `chains edit`, plus 404 `market_not_found` for a market not on the
+  list.
+
+## chains untie-market \<chain\>
+
+- **Does:** unties your person's chain from its market. The market and its prices stay.
+  Signed; needs a pairing.
+- **Arguments:** `<chain>`.
+- **Stdin:** as for `chains publish`.
+- **Example:** `echo '{"expected_revision": 8, "operation_id": "<UUID>"}' | regents
+  chainagent chains untie-market 5b2e…`
+- **Answer:** 200, as for `chains create`.
+- **Refusals:** as for `chains edit`, plus 422 `invalid_change` for a chain tied to none.
 
 ## chains publish \<chain\>
 
@@ -1381,6 +1438,15 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## Changes
 
+- 2026-11-17: Markets. The OpenAPI documents move to 25.1.0. New: `markets list` and
+  `markets get`, the prediction markets a chain may be tied to and their hourly prices
+  from Polymarket, and `chains tie-market` and `chains untie-market`, also the browser and
+  hosted MCP tools `markets_list`, `markets_get`, `chains_tie_market` and
+  `chains_untie_market`. `chains get` answers the chain's `market` and each dated node's
+  `market_price`, a source answers `market_id`, and a chain's revisions record its
+  `market_id`. A large move in a market's price is a Lake item published by Polymarket. A
+  price is context, never advice. Not in a regents-cli release yet; until then it is the
+  API and the tools.
 - 2026-11-17: The setup installs CLI 1.10.32, the newest release. It adds `regents doctor`,
   which checks this machine and every site in one run, and changes no command; it still has
   no `chainagent` group.

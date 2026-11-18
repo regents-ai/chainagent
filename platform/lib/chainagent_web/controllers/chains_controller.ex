@@ -1,10 +1,12 @@
 defmodule ChainagentWeb.ChainsController do
   @moduledoc """
   The chains API (`Chainagent.Research`): anyone reads the public chains, looks
-  a link up, reads a source, and reads the Lake and the Feed by slice of time; a paired agent asks for a source that couldn't be
+  a link up, reads a source, reads the Lake and the Feed by slice of time, and
+  reads the markets a chain may be tied to with their hourly prices; a paired agent asks for a source that couldn't be
   read to be read again (`{"source"}`, 200); an agent with per-request SIWA proof reads a chain and its history
   under the chain's own rules, and, paired, reads its person's chains and changes
-  them as its person can on the chain's page, and attaches its person's public
+  them as its person can on the chain's page, ties them to a market and unties
+  them, and attaches its person's public
   chains to other public chains, reads a chain's items for and against its claim,
   keeps Lake items for its person's chains with their bearing, places them, lists
   its person's keeps, sweeps the change stream and brings links into
@@ -113,6 +115,12 @@ defmodule ChainagentWeb.ChainsController do
     "attachment_not_found" =>
       {404, "That chain has no attachment with that id you may read.",
        "List where the chain is attached with GET /api/v1/chains/{chain}/attached-to."},
+    "market_not_found" =>
+      {404, "There is no market with that id on the site's list.",
+       "List the markets a chain may be tied to with GET /api/v1/markets."},
+    "invalid_range" =>
+      {422, "from must be a day on or before to, at most 90 days in all.",
+       "Send both as ISO 8601 dates, such as 2026-11-01, or none for the last 30 days."},
     "same_chain" =>
       {422, "A chain cannot be attached to itself.", "Attach it to another public chain."},
     "not_public" =>
@@ -162,6 +170,9 @@ defmodule ChainagentWeb.ChainsController do
     at: "invalid_at",
     label: "invalid_label",
     stream: "invalid_stream",
+    market: "market_not_found",
+    from: "invalid_range",
+    to: "invalid_range",
     state: "invalid_state",
     bearing: "invalid_bearing"
   }
@@ -173,6 +184,7 @@ defmodule ChainagentWeb.ChainsController do
     citation: "citation_not_found",
     link: "link_not_found",
     attachment: "attachment_not_found",
+    market: "market_not_found",
     source: "source_not_found",
     keep: "keep_not_found"
   }
@@ -253,6 +265,10 @@ defmodule ChainagentWeb.ChainsController do
 
   def create(conn, _params), do: change(conn, &Research.agent_create_chain/2, :created)
   def update(conn, _params), do: change(conn, &Research.agent_edit_chain/2, :ok)
+  def tie_market(conn, _params), do: change(conn, &Research.agent_tie_market/2, :ok)
+  def untie_market(conn, _params), do: change(conn, &Research.agent_untie_market/2, :ok)
+  def markets(conn, _params), do: read(conn, &Research.read_markets/2, conn.query_params)
+  def market(conn, _params), do: read(conn, &Research.read_market/2, conn.query_params)
   def publish(conn, _params), do: change(conn, &Research.agent_publish_chain/2, :ok)
   def unpublish(conn, _params), do: change(conn, &Research.agent_unpublish_chain/2, :ok)
   def add_evidence(conn, _params), do: change(conn, &Research.agent_add_evidence/2, :created)

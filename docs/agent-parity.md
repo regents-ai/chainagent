@@ -95,6 +95,10 @@ identity tools behind its switch.
 | Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | `chains_get` | `chains_get` | `chains_get`, once paired (G11) | `chains get <chain>` | no | G13 |
 | Chains: read a chain's history | `/chains/:id` | `chains_revisions` | `chains_revisions` | `chains_revisions`, once paired (G11) | `chains revisions <chain>` | no | G13 |
 | Chains: read a chain's items for and against its claim | `/chains/:id` | `chains_bearings` | `chains_bearings` | `chains_bearings`, once paired (G11) | `chains bearings <chain>` | no | G13 |
+| Markets: list those a chain may be tied to, with each one's latest price | — | `markets_list` | `markets_list` | `markets_list`, once paired (G11) | `markets list` | no | G13 |
+| Markets: read one with its hourly prices over a span of days, its large moves and the public chains tied to it | `/markets/:id`, `/markets/:id/:day` | `markets_get` | `markets_get` | `markets_get`, once paired (G11) | `markets get <market>` | no | G13 |
+| Chains: tie one to a market, or tie it to another | `/app/chains/:id/edit` | `chains_tie_market` | `chains_tie_market` | `chains_tie_market`, once paired (G11) | `chains tie-market <chain>` | no | G13 |
+| Chains: untie one from its market | `/app/chains/:id/edit` | `chains_untie_market` | `chains_untie_market` | `chains_untie_market`, once paired (G11) | `chains untie-market <chain>` | no | G13 |
 | Chains: list your own | `/app/chains` | `chains_mine` | `chains_mine` | `chains_mine`, once paired (G11) | `chains mine` | no | G13 |
 | Chains: start one | `/app/chains` | `chains_create` | `chains_create` | `chains_create`, once paired (G11) | `chains create` | no | G13 |
 | Chains: edit title, claim, description and mode | `/app/chains/:id/edit` | `chains_edit` | `chains_edit` | `chains_edit`, once paired (G11) | `chains edit <chain>` | no | G13 |

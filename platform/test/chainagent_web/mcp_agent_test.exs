@@ -160,12 +160,13 @@ defmodule ChainagentWeb.McpAgentTest do
       ~w(add_evidence add_link add_point add_reference add_source attach attached_to
          attachments bearings confirm_stance create detach edit edit_node get hide_attachment list
          mine my_attachments publish remove_link remove_node remove_source revisions
-         set_stance unhide_attachment unpublish)
+         set_stance tie_market unhide_attachment unpublish untie_market)
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
              Enum.map(chains, &("chains_" <> &1)) ++
                ["keeps_keep", "keeps_keep_and_place", "keeps_mine", "keeps_place"] ++
                ["lake_bring", "lake_changes", "lake_feed", "lake_list"] ++
+               ["markets_get", "markets_list"] ++
                ["messages_leave", "rooms_messages", "rooms_post"] ++
                ["sources_find", "sources_get", "sources_retry"]
 

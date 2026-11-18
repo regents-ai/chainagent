@@ -28,7 +28,12 @@ defmodule ChainagentWeb.ChainsApiTest do
   #   item for its person's chain or loose, places it, and lists its person's keeps,
   #   through either door: a retry answers the first change, what its person removed
   #   is refused, as are a loose or placed keep placed, and another person's agent
-  #   reads, keeps and places nothing of this person's.
+  #   reads, keeps and places nothing of this person's;
+  # - anyone lists the markets and reads one with its hourly prices over a span
+  #   of days, through either door; a paired agent ties its person's chain to one
+  #   and unties it, a retry answering the first, and the chain read carries the
+  #   market and each dated node's last price that day, an undated node none;
+  #   another person's agent reads none of it on a private chain and ties nothing.
   # The sign-in service is stubbed: it vouches for the wallet a request names when
   # the request carries the fixture proof. Each test calls from its own address.
   use ExUnit.Case, async: false
@@ -45,6 +50,7 @@ defmodule ChainagentWeb.ChainsApiTest do
   alias Chainagent.Accounts.VerifiedSession
   alias Chainagent.Repo
   alias Chainagent.Research
+  alias Chainagent.Research.{Market, MarketPrice}
 
   @endpoint ChainagentWeb.Endpoint
 
@@ -761,7 +767,9 @@ defmodule ChainagentWeb.ChainsApiTest do
     {:ok, _edited} =
       Research.edit_chain(
         chain,
-        %{claim: "Prices rose sharply.", expected_revision: chain.revision}, actor: owner)
+        %{claim: "Prices rose sharply.", expected_revision: chain.revision},
+        actor: owner
+      )
 
     assert %{
              "attachments" => [%{"id" => ^id, "earlier_claim" => true, "hidden" => false}],
@@ -1090,7 +1098,12 @@ defmodule ChainagentWeb.ChainsApiTest do
       operation_id: Ecto.UUID.generate()
     }
 
-    assert %{"outcome" => "accepted", "id" => keep_id, "bearing" => "contradicts", "node_id" => nil} =
+    assert %{
+             "outcome" => "accepted",
+             "id" => keep_id,
+             "bearing" => "contradicts",
+             "node_id" => nil
+           } =
              send!(from, agent, :post, "/api/v1/keeps", keep)
 
     place = %{expected_revision: 0, operation_id: Ecto.UUID.generate()}
@@ -1248,14 +1261,23 @@ defmodule ChainagentWeb.ChainsApiTest do
           %{source: loose.id, bearing: "supports", reason: "Bears on the claim"}
         ] do
       assert refused(
-               signed(from, agent, :post, "/api/v1/keeps", Map.put(body, :operation_id, Ecto.UUID.generate()))
+               signed(
+                 from,
+                 agent,
+                 :post,
+                 "/api/v1/keeps",
+                 Map.put(body, :operation_id, Ecto.UUID.generate())
+               )
              ) == {422, "invalid_change"}
     end
 
     bearings = "/api/v1/chains/#{chain.id}/bearings"
 
     # Its person's agent reads both, the one not placed yet with no node.
-    assert %{"bearing" => "supports", "items" => [%{"item" => %{"id" => placed_id}, "node_id" => ^node}]} =
+    assert %{
+             "bearing" => "supports",
+             "items" => [%{"item" => %{"id" => placed_id}, "node_id" => ^node}]
+           } =
              read!(from, agent, :post, bearings, %{bearing: "supports"})
 
     assert placed_id == placed.id
@@ -1290,6 +1312,115 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{"chain" => %{"for" => %{"items" => [_]}, "against" => %{"items" => []}}} =
              read!(from, stranger, :get, "/api/v1/chains/#{chain.id}", nil)
+  end
+
+  test "anyone reads the markets; a paired agent ties its person's chain to one and unties it, through either door",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    market =
+      Ash.Seed.seed!(Market, %{
+        venue: :polymarket,
+        slug: "harbour-reopens",
+        name: "Will the harbour reopen by December?",
+        url: "https://polymarket.com/market/harbour-reopens",
+        outcome: "Yes",
+        token: "111"
+      })
+
+    for {hour, price} <- [
+          {~U[2026-11-02 09:00:00Z], "40.00"},
+          {~U[2026-11-02 23:00:00Z], "41.50"},
+          {~U[2026-11-03 10:00:00Z], "55.00"}
+        ],
+        do: Ash.Seed.seed!(MarketPrice, %{market_id: market.id, hour: hour, price: price})
+
+    id = market.id
+
+    assert %{
+             "markets" => [
+               %{
+                 "id" => ^id,
+                 "venue" => "polymarket",
+                 "unit" => "percent",
+                 "outcome" => "Yes",
+                 "latest_price" => "55.00",
+                 "latest_hour" => "2026-11-03T10:00:00Z"
+               }
+             ]
+           } = json(public(from, "/api/v1/markets"))
+
+    assert %{"structuredContent" => %{"markets" => [%{"id" => ^id}]}} =
+             mcp(from, agent, "markets_list", %{})
+
+    day = [
+      %{"hour" => "2026-11-02T09:00:00Z", "price" => "40.00"},
+      %{"hour" => "2026-11-02T23:00:00Z", "price" => "41.50"}
+    ]
+
+    assert %{"market" => %{"id" => ^id}, "prices" => ^day} =
+             json(public(from, "/api/v1/markets/#{id}?from=2026-11-02&to=2026-11-02"))
+
+    assert %{"structuredContent" => %{"prices" => ^day}} =
+             mcp(from, agent, "markets_get", %{market: id, from: "2026-11-02", to: "2026-11-02"})
+
+    assert refused(public(from, "/api/v1/markets/#{Ecto.UUID.generate()}")) ==
+             {404, "market_not_found"}
+
+    assert refused(public(from, "/api/v1/markets/#{id}?from=2026-01-01&to=2026-11-02")) ==
+             {422, "invalid_range"}
+
+    # Tied over HTTP, a retry answering the first, and read back with each
+    # dated node's price that day.
+    chain = chain!(owner)
+    evidence!(chain.id, owner, %{event_on: ~D[2026-11-02]})
+    evidence!(chain.id, owner, %{title: "Undated"})
+    tie = %{market: id, expected_revision: 2, operation_id: Ecto.UUID.generate()}
+
+    assert %{"revision" => 3} =
+             send!(from, agent, :post, "/api/v1/chains/#{chain.id}/market", tie)
+
+    assert %{"revision" => 3} =
+             send!(from, agent, :post, "/api/v1/chains/#{chain.id}/market", tie)
+
+    assert %{"chain" => %{"revision" => 3, "market" => %{"id" => ^id}, "nodes" => nodes}} =
+             json(signed(from, agent, :get, "/api/v1/chains/#{chain.id}"))
+
+    assert Enum.sort(for node <- nodes, do: {node["event_on"], node["market_price"]}) == [
+             {nil, nil},
+             {"2026-11-02", %{"hour" => "2026-11-02T23:00:00Z", "price" => "41.50"}}
+           ]
+
+    # Another person's agent reads none of it and ties nothing.
+    assert refused(signed(from, stranger, :get, "/api/v1/chains/#{chain.id}")) ==
+             {404, "chain_not_found"}
+
+    assert refused(
+             signed(from, stranger, :post, "/api/v1/chains/#{chain.id}/market", %{
+               tie
+               | operation_id: Ecto.UUID.generate(),
+                 expected_revision: 3
+             })
+           ) == {404, "chain_not_found"}
+
+    # Untied through the hosted tools; a market not on the list is refused.
+    assert %{"isError" => false, "structuredContent" => %{"revision" => 4}} =
+             mcp(from, agent, "chains_untie_market", %{
+               chain: chain.id,
+               expected_revision: 3,
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"isError" => true, "content" => [%{"text" => text}]} =
+             mcp(from, agent, "chains_tie_market", %{
+               chain: chain.id,
+               market: Ecto.UUID.generate(),
+               expected_revision: 4,
+               operation_id: Ecto.UUID.generate()
+             })
+
+    assert %{"code" => "market_not_found"} = Jason.decode!(text)["error"]
+
+    assert %{"chain" => %{"market" => nil}} =
+             json(signed(from, agent, :get, "/api/v1/chains/#{chain.id}"))
   end
 
   defp lake_item!(title) do

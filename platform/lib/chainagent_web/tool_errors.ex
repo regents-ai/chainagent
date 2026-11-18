@@ -21,7 +21,8 @@ defmodule ChainagentWeb.ToolErrors do
   with the same `details`, a chain read's `chain_not_found`, `source_not_found`,
   `invalid_url`, `invalid_limit`, `invalid_cursor` or `invalid_input`, a Lake or
   Feed read's `invalid_slice`, `invalid_at`, `invalid_label` or `invalid_stream`,
-  a keeps read's `invalid_state`, a bearings read's `invalid_bearing`, a chain
+  a keeps read's `invalid_state`, a bearings read's `invalid_bearing`, a market
+  read's `market_not_found` or `invalid_range`, a chain
   change's `invalid_change` with the same `details` (or the `*_not_found` of an id
   that is not one), a pairing's `invalid_request` in the library's words
   (`RegentMCPAgents.pairing_input_refusal/0`), and another identity tool's
@@ -47,11 +48,15 @@ defmodule ChainagentWeb.ToolErrors do
     :my_attachments,
     :my_keeps,
     :chain_bearings,
+    :read_markets,
+    :read_market,
     :changes
   ]
   @chain_changes [
     :agent_create,
     :agent_edit,
+    :agent_tie_market,
+    :agent_untie_market,
     :agent_publish,
     :agent_unpublish,
     :agent_add_evidence,

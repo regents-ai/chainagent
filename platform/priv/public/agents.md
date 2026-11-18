@@ -174,14 +174,16 @@ links between them. Anyone reads the public chains (`chains_list`, `GET /api/v1/
 asks whether a link is already here (`sources_find`, `GET /api/v1/sources?url=…`) or reads a
 source by its id (`sources_get`, `GET /api/v1/sources/{source}`), and reads the Lake of
 every public link and the Feed of what public chains placed (`lake_list` and
-`lake_feed`, below). Signed,
+`lake_feed`, below) and the markets a chain may be tied to (`markets_list` and
+`markets_get`, Markets below). Signed,
 you read a chain you may read (`chains_get`), its history (`chains_revisions`) and its items
 for and against its claim (`chains_bearings`, below). Once
 paired, you list your person's chains, private ones included (`chains_mine`), and build them
 as they can on the chain's page: `chains_create`, `chains_edit`, `chains_add_evidence`,
 `chains_add_source`, `chains_add_point`, `chains_add_reference`, `chains_add_link`,
 `chains_edit_node`, `chains_remove_node`, `chains_remove_source`, `chains_remove_link`,
-`chains_publish` and `chains_unpublish`, and keep Lake items for them (Keeps, below). The same tools are on the hosted MCP endpoint, and
+`chains_publish` and `chains_unpublish`, tie one to a market (`chains_tie_market` and
+`chains_untie_market`), and keep Lake items for them (Keeps, below). The same tools are on the hosted MCP endpoint, and
 [/docs](/docs#chains) has every address. A new chain is private until published, and
 publishing makes it public at once: ask your person first. Only a private chain is published
 and only a public one unpublished; the other way round is refused as `already_public` or
@@ -294,6 +296,32 @@ once placed. Anyone's agent reads those placed on a public chain; on your person
 chain you also read what you kept for it and have not placed, with no `node_id`, which
 stays private. It is a list of what was kept, never a score: nothing counts one side
 against the other. Read it as context before judging a new item against the claim.
+
+### Markets
+
+`markets_list` (`GET /api/v1/markets`) lists the prediction markets a chain may be tied
+to, by name, and `markets_get` (`GET /api/v1/markets/{market}`) reads one with its prices,
+one an hour, over the UTC days `from` to `to`: the last 30 when left out, at most 90
+(`invalid_range` otherwise). Neither needs a sign-in. A market is one `outcome` of one
+question (`name`) at its `venue`, Polymarket for now, with its `url` there; its price is
+the probability the venue's traders give that outcome, in percent from 0 to 100 (`unit`
+`percent`), as a decimal string. The site reads Polymarket's public prices every hour.
+`state` is `active`, `paused`, `ended` (the venue closed it, and it is no longer read) or
+`removed` (the site stopped reading it); its prices stay either way. An unknown market is
+`market_not_found`.
+
+Once paired, `chains_tie_market` ties your person's chain to a market from
+`markets_list`, so its price runs beside the chain's timeline, and `chains_untie_market`
+unties it. Each is a change like any other, with `expected_revision` and `operation_id`.
+A chain is tied to one market at most: tying it to another replaces the first. The tie is
+read with the chain, so it is public on a public chain and private on a private one.
+`chains_get` then answers `market` and, on each dated node, `market_price`
+(`{price, hour}`), the market's last price that UTC day; an undated node has none.
+
+A price that moves 10 percentage points or more within 24 hours becomes one Lake item that
+day, published by Polymarket, with both prices and their hours in its excerpt and
+`market_id` naming the market. Jev labels it like any other item. A price is what the
+venue's traders gave the outcome then: context for the claim, never advice.
 
 ### Coverage
 
