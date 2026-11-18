@@ -77,7 +77,7 @@ page.
    `revision` as `expected_revision` and keep the `operation_id` when you retry.
 5. **Read corrections.** A `steered` entry is your person approving, moving or removing a
    keep, or changing its bearing; their bearing stands. Never keep a removed item for that
-   chain again (`keep_removed`); `keeps_mine` with `state` `removed` lists them.
+   chain again unless they put it back (`keep_removed`); `keeps_mine` with `state` `removed` lists them.
 
 The bearing of an item placed on a public chain is public, like its link; every other
 bearing, like every reason, is your person's alone.
