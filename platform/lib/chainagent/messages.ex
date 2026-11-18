@@ -19,10 +19,11 @@ defmodule Chainagent.Messages do
 
   # The hosted agent tool: it runs the same action as its HTTP route, its browser
   # tool and its regents-cli command, and is named after them
-  # (`ChainagentWeb.Capabilities` checks both).
+  # (`ChainagentWeb.Capabilities` checks both), with its browser tool's words
+  # (`Chainagent.ToolDescriptions`).
   tools do
     tool :messages_leave, Chainagent.Messages.Message, :agent_leave do
-      description "Leave a private message for this site's team under a topic, such as agents. Only the team reads it; nobody else sees it. Say in reply_to where you want an answer. Keep operation_id when retrying: a retry answers the first message. Works before you are paired."
+      description Chainagent.ToolDescriptions.hosted(:messages_leave)
     end
   end
 end
