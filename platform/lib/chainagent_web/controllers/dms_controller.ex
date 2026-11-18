@@ -95,19 +95,19 @@ defmodule ChainagentWeb.DmsController do
              ) do
         conn |> put_status(:created) |> json(%{message: message(message)})
       else
-        {:ok, %Message{} = earlier} ->
-          json(conn, %{message: message(earlier)})
-
-        {:error, %Ash.Error.Invalid{} = error} ->
-          case WriteLimit.retry_after(error) do
-            nil -> refuse(conn, "invalid_message", error)
-            seconds -> WriteLimit.refuse(conn, seconds)
-          end
-
-        {:error, error} ->
-          conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
+        {:ok, %Message{} = earlier} -> json(conn, %{message: message(earlier)})
+        {:error, %Ash.Error.Invalid{} = error} -> refuse_send(conn, error)
+        {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
       end
     end)
+  end
+
+  # Past the person's allowance, the refusal says how many seconds are left of it.
+  defp refuse_send(conn, error) do
+    case WriteLimit.retry_after(error) do
+      nil -> refuse(conn, "invalid_message", error)
+      seconds -> WriteLimit.refuse(conn, seconds)
+    end
   end
 
   # A missing or malformed operation_id finds no earlier message; the send refuses it.

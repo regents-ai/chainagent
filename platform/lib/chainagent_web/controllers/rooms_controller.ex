@@ -337,19 +337,19 @@ defmodule ChainagentWeb.RoomsController do
 
     with_any_message(conn, slug, id, fn conn, message ->
       case Rooms.report_message(message.id, conn.body_params["reason"], actor: actor) do
-        {:ok, report} ->
-          json(conn, %{report: Report.public(report)})
-
-        {:error, %Ash.Error.Invalid{} = error} ->
-          case WriteLimit.retry_after(error) do
-            nil -> refuse(conn, "invalid_report", error)
-            seconds -> WriteLimit.refuse(conn, seconds)
-          end
-
-        {:error, error} ->
-          conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
+        {:ok, report} -> json(conn, %{report: Report.public(report)})
+        {:error, %Ash.Error.Invalid{} = error} -> refuse_report(conn, error)
+        {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
       end
     end)
+  end
+
+  # Past the person's allowance, the refusal says how many seconds are left of it.
+  defp refuse_report(conn, error) do
+    case WriteLimit.retry_after(error) do
+      nil -> refuse(conn, "invalid_report", error)
+      seconds -> WriteLimit.refuse(conn, seconds)
+    end
   end
 
   defp take_back(nil, _actor, _context), do: :ok

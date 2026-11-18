@@ -92,20 +92,18 @@ defmodule ChainagentWeb.ChatController do
            ) do
       conn |> put_status(:created) |> json(%{message: message(message)})
     else
-      {:ok, %Message{} = earlier} ->
-        json(conn, %{message: message(earlier)})
+      {:ok, %Message{} = earlier} -> json(conn, %{message: message(earlier)})
+      {:error, %Ash.Error.Invalid{} = error} -> refuse_send(conn, error)
+      {:error, %Ash.Error.Forbidden{}} -> refuse(conn, "agent_not_paired")
+      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
+    end
+  end
 
-      {:error, %Ash.Error.Invalid{} = error} ->
-        case WriteLimit.retry_after(error) do
-          nil -> refuse(conn, "invalid_message", error)
-          seconds -> WriteLimit.refuse(conn, seconds)
-        end
-
-      {:error, %Ash.Error.Forbidden{}} ->
-        refuse(conn, "agent_not_paired")
-
-      {:error, error} ->
-        conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
+  # Past the person's allowance, the refusal says how many seconds are left of it.
+  defp refuse_send(conn, error) do
+    case WriteLimit.retry_after(error) do
+      nil -> refuse(conn, "invalid_message", error)
+      seconds -> WriteLimit.refuse(conn, seconds)
     end
   end
 

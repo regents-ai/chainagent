@@ -71,17 +71,17 @@ defmodule ChainagentWeb.PollsController do
            ) do
       conn |> put_status(:created) |> json(%{poll: present(poll)})
     else
-      {:ok, %Poll{} = earlier} ->
-        json(conn, %{poll: present(earlier)})
+      {:ok, %Poll{} = earlier} -> json(conn, %{poll: present(earlier)})
+      {:error, %Ash.Error.Invalid{} = error} -> refuse_start(conn, error)
+      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("polls_unavailable")
+    end
+  end
 
-      {:error, %Ash.Error.Invalid{} = error} ->
-        case WriteLimit.retry_after(error) do
-          nil -> refuse(conn, "invalid_poll", error)
-          seconds -> WriteLimit.refuse(conn, seconds)
-        end
-
-      {:error, error} ->
-        conn |> UnexpectedFailure.log(error) |> refuse("polls_unavailable")
+  # Past the person's allowance, the refusal says how many seconds are left of it.
+  defp refuse_start(conn, error) do
+    case WriteLimit.retry_after(error) do
+      nil -> refuse(conn, "invalid_poll", error)
+      seconds -> WriteLimit.refuse(conn, seconds)
     end
   end
 
