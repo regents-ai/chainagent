@@ -2,7 +2,9 @@ defmodule Chainagent.Research.OutsideRead do
   @moduledoc """
   One read of a page on another website, the way the site reads every link it is
   given: a source's page (`Chainagent.Research.SourcePage`) and a Stream's feed
-  (`Chainagent.Research.StreamFeed`).
+  (`Chainagent.Research.StreamFeed`), as the site, naming itself in the user
+  agent; and a market venue's public API (`Chainagent.Research.Polymarket`),
+  with no user agent at all, so the venue is told nothing of the site.
 
   Every request goes through `RegentHttp.Public`, the safe outbound client every
   Regent site shares: secure (https) links only, every address the host resolves
@@ -28,18 +30,21 @@ defmodule Chainagent.Research.OutsideRead do
   @type reason :: atom()
   @type answer :: %{type: String.t() | nil, body: binary()}
 
-  @doc "Reads `url`, following its redirects, asking for the media types in `accept`."
-  @spec get(String.t(), String.t()) ::
+  @doc """
+  Reads `url`, following its redirects, asking for the media types in `accept`,
+  as the site (`:site`) or with no user agent (`:unnamed`).
+  """
+  @spec get(String.t(), String.t(), :site | :unnamed) ::
           {:ok, answer()} | {:unavailable, reason()} | {:again, reason()}
-  def get(url, accept),
-    do: get(url, accept, @redirects, System.monotonic_time(:millisecond) + @total_ms)
+  def get(url, accept, as \\ :site),
+    do: get(url, {accept, as}, @redirects, System.monotonic_time(:millisecond) + @total_ms)
 
-  defp get(url, accept, redirects, deadline) do
+  defp get(url, ask, redirects, deadline) do
     with :ok <- readable(URI.parse(url)),
          {:ok, timeout} <- left(deadline) do
       url
-      |> RegentHttp.Public.get(max_bytes: @max_bytes, timeout: timeout, headers: headers(accept))
-      |> answer(url, accept, redirects, deadline)
+      |> RegentHttp.Public.get(max_bytes: @max_bytes, timeout: timeout, headers: headers(ask))
+      |> answer(url, ask, redirects, deadline)
     end
   end
 
@@ -64,53 +69,51 @@ defmodule Chainagent.Research.OutsideRead do
     end
   end
 
-  defp headers(accept) do
-    [
-      {"accept", accept},
-      {"user-agent", "Chainagent (+#{ChainagentWeb.Endpoint.url()})"}
-    ]
-  end
+  defp headers({accept, :site}),
+    do: [{"accept", accept}, {"user-agent", "Chainagent (+#{ChainagentWeb.Endpoint.url()})"}]
 
-  defp answer({:ok, %{status: status} = response}, url, accept, redirects, deadline)
+  defp headers({accept, :unnamed}), do: [{"accept", accept}]
+
+  defp answer({:ok, %{status: status} = response}, url, ask, redirects, deadline)
        when status in 300..399 do
     case List.keyfind(response.headers, "location", 0) do
       {_location, _to} when redirects == 0 -> {:unavailable, :too_many_redirects}
-      {_location, to} -> get(URI.to_string(URI.merge(url, to)), accept, redirects - 1, deadline)
+      {_location, to} -> get(URI.to_string(URI.merge(url, to)), ask, redirects - 1, deadline)
       nil -> {:unavailable, :site_error}
     end
   end
 
-  defp answer({:ok, %{status: status} = response}, _url, _accept, _redirects, _deadline)
+  defp answer({:ok, %{status: status} = response}, _url, _ask, _redirects, _deadline)
        when status in 200..299,
        do: {:ok, %{type: media_type(response.headers), body: response.body}}
 
-  defp answer({:ok, %{status: status}}, _url, _accept, _redirects, _deadline)
+  defp answer({:ok, %{status: status}}, _url, _ask, _redirects, _deadline)
        when status in [404, 410],
        do: {:unavailable, :not_found}
 
-  defp answer({:ok, %{status: 429}}, _url, _accept, _redirects, _deadline), do: {:again, :refused}
+  defp answer({:ok, %{status: 429}}, _url, _ask, _redirects, _deadline), do: {:again, :refused}
 
-  defp answer({:ok, %{status: status}}, _url, _accept, _redirects, _deadline)
+  defp answer({:ok, %{status: status}}, _url, _ask, _redirects, _deadline)
        when status in 400..499,
        do: {:unavailable, :refused}
 
-  defp answer({:ok, %{status: _status}}, _url, _accept, _redirects, _deadline),
+  defp answer({:ok, %{status: _status}}, _url, _ask, _redirects, _deadline),
     do: {:again, :site_error}
 
-  defp answer({:error, :too_large}, _url, _accept, _redirects, _deadline),
+  defp answer({:error, :too_large}, _url, _ask, _redirects, _deadline),
     do: {:unavailable, :too_large}
 
-  defp answer({:error, :timeout}, _url, _accept, _redirects, _deadline), do: {:again, :timed_out}
+  defp answer({:error, :timeout}, _url, _ask, _redirects, _deadline), do: {:again, :timed_out}
 
-  defp answer({:error, :non_public_address}, _url, _accept, _redirects, _deadline),
+  defp answer({:error, :non_public_address}, _url, _ask, _redirects, _deadline),
     do: {:unavailable, :private_address}
 
   # A host the safe client will not call, or a certificate it does not trust.
-  defp answer({:error, reason}, _url, _accept, _redirects, _deadline)
+  defp answer({:error, reason}, _url, _ask, _redirects, _deadline)
        when reason in [:invalid_url, :tls_error],
        do: {:unavailable, :unreachable}
 
-  defp answer({:error, _no_connection}, _url, _accept, _redirects, _deadline),
+  defp answer({:error, _no_connection}, _url, _ask, _redirects, _deadline),
     do: {:again, :unreachable}
 
   defp media_type(headers) do

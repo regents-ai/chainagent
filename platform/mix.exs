@@ -239,7 +239,9 @@ defmodule Chainagent.MixProject do
         # two generic actions (AgentChange and AgentRead), LakeChange's one (AgentRead), and
         # Source's two Bring actions (Bring for people, AgentBring for agents).
         # Jev's answers add one: the Research domain's new resource, LabelAnswer.
-        "xref graph --label compile-connected --fail-above 73",
+        # Markets add three: the Research domain's two new resources (Market and MarketPrice),
+        # and Market's generic reads (AgentRead).
+        "xref graph --label compile-connected --fail-above 76",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

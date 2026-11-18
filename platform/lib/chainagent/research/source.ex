@@ -9,7 +9,10 @@ defmodule Chainagent.Research.Source do
   Lake (`:bring`, `Chainagent.Research.Source.Bring`), or an entry of a feed the
   site collects (`:collect`, from `Chainagent.Research.Stream`), with the feed's
   title, `summary` (the entry's text, up to 1,000 characters), `published_at`,
-  publisher and the Stream that first brought it (`stream_id`).
+  publisher and the Stream that first brought it (`stream_id`); or a market's
+  large move (`:market_move`, from `Chainagent.Research.Market.Move`), with the
+  market it moved (`market_id`), written retrieved: its words are the prices the
+  site read, and its link the market's own page here for that day.
 
   The Lake is public, and a source is in it (`in_lake`, the one rule every page
   and agent read keeps, through the read policy below) only while a Stream or a
@@ -143,6 +146,8 @@ defmodule Chainagent.Research.Source do
       index([:label, :inserted_at])
       index([:stream_id, :inserted_at])
       index([:label_asked_at])
+      # A market's large moves, newest first.
+      index([:market_id, :inserted_at], where: "market_id IS NOT NULL")
     end
   end
 
@@ -198,10 +203,11 @@ defmodule Chainagent.Research.Source do
     create_timestamp :inserted_at, public?: true
   end
 
-  # A link read once (`fetch_state`): its only moves.
+  # A link read once (`fetch_state`): its only moves. A market's move starts
+  # retrieved, as the site wrote it from the prices it read.
   state_machine do
     state_attribute :fetch_state
-    initial_states [:link_supplied]
+    initial_states [:link_supplied, :retrieved]
     default_initial_state :link_supplied
 
     transitions do
@@ -217,6 +223,7 @@ defmodule Chainagent.Research.Source do
 
   relationships do
     belongs_to :stream, Chainagent.Research.Stream, public?: true, attribute_public?: true
+    belongs_to :market, Chainagent.Research.Market, public?: true, attribute_public?: true
     has_many :citations, Chainagent.Research.Citation
     has_many :keeps, Chainagent.Research.Keep
   end
@@ -468,6 +475,43 @@ defmodule Chainagent.Research.Source do
 
       change set_attribute(:brought_at, &DateTime.utc_now/0)
       change {Chainagent.Research.LakeChange.Note, kind: :arrived}
+    end
+
+    # A market's large move, saved as the system (`Chainagent.Research.Market.Move`):
+    # in the Lake and retrieved at once, as its words are what the site read.
+    create :market_move do
+      accept [
+        :url,
+        :title,
+        :publisher,
+        :excerpt,
+        :published_at,
+        :published_on,
+        :read_at,
+        :market_id
+      ]
+
+      require_attributes [
+        :publisher,
+        :excerpt,
+        :published_at,
+        :published_on,
+        :read_at,
+        :market_id
+      ]
+
+      validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
+      change transition_state(:retrieved)
+      change set_attribute(:brought_at, &DateTime.utc_now/0)
+      change {Chainagent.Research.LakeChange.Note, kind: :arrived}
+    end
+
+    # The Lake items a market's moves made, newest first.
+    read :market_moves do
+      argument :market_id, :uuid, allow_nil?: false
+      filter expr(market_id == ^arg(:market_id))
+      prepare build(sort: [inserted_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 20, max_page_size: 50
     end
 
     # A link already here but not yet brought, brought to the Lake now
@@ -737,7 +781,7 @@ defmodule Chainagent.Research.Source do
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
 
-    policy action([:collect, :take_question]) do
+    policy action([:collect, :market_move, :take_question]) do
       authorize_if actor_attribute_equals(:role, :system)
     end
 

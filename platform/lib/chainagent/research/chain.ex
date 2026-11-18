@@ -22,6 +22,12 @@ defmodule Chainagent.Research.Chain do
   referring to it then finds it unavailable. `published_at` is when it was last
   made public, and nil while it is private.
 
+  A chain may be tied to one market from the site's list (`market_id`,
+  `Chainagent.Research.Market`), whose price then runs beside its timeline:
+  `:tie` ties it, or ties it to another, and `:untie` unties it, each a change
+  of the chain that moves its revision. The tie is read with the chain, so it
+  is public on a public chain and private on a private one.
+
   `claim_revision` is the revision its claim sentence was last set at: a change
   of the claim moves it, and no other edit does, so an attachment answering an
   earlier claim shows as one (`Chainagent.Research.Attachment`).
@@ -67,6 +73,8 @@ defmodule Chainagent.Research.Chain do
     custom_indexes do
       index([:owner_id, :updated_at])
       index([:published_at], where: "visibility = 'public'")
+      # The public chains tied to a market, newest published first.
+      index([:market_id, :published_at], where: "visibility = 'public'")
     end
   end
 
@@ -115,6 +123,9 @@ defmodule Chainagent.Research.Chain do
       attribute_type :integer
       allow_nil? false
     end
+
+    # The market whose price runs beside its timeline, if it is tied to one.
+    belongs_to :market, Chainagent.Research.Market, public?: true, attribute_public?: true
 
     # Nodes and links in the order they were added, as a revision's snapshot lists them.
     has_many :nodes, Chainagent.Research.Node do
@@ -326,6 +337,45 @@ defmodule Chainagent.Research.Chain do
       change RecordRevision
     end
 
+    # Ties the chain to a market from the site's list, or to another in place of
+    # the one it is tied to.
+    update :tie do
+      accept []
+      argument :market_id, :uuid, allow_nil?: false
+      argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      argument :reason, :string, constraints: [max_length: 500]
+      require_atomic? false
+      validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
+      validate CurrentRevision
+      validate Chainagent.Research.Chain.ListedMarket
+      change atomic_update(:revision, expr(revision + 1))
+      change set_attribute(:market_id, arg(:market_id))
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change RecordRevision
+    end
+
+    update :untie do
+      accept []
+      argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      argument :reason, :string, constraints: [max_length: 500]
+      require_atomic? false
+      validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
+      validate present(:market_id), message: "This chain has no market."
+      validate CurrentRevision
+      change atomic_update(:revision, expr(revision + 1))
+      change set_attribute(:market_id, nil)
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change RecordRevision
+    end
+
+    # The public chains tied to the market, most recently published first.
+    read :tied_to_market do
+      argument :market_id, :uuid, allow_nil?: false
+      filter expr(visibility == :public and market_id == ^arg(:market_id))
+      prepare build(sort: [published_at: :desc, id: :desc])
+      pagination keyset?: true, required?: true, default_limit: 20, max_page_size: 50
+    end
+
     # Moves the revision on for a change to the chain's content, which records the
     # revision itself once its own rows are written
     # (`Chainagent.Research.Changes.TakeTurn`). Not for any other caller.
@@ -408,6 +458,37 @@ defmodule Chainagent.Research.Chain do
       run {AgentChange, change: :edit}
     end
 
+    action :agent_tie_market, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :market, :uuid,
+        allow_nil?: false,
+        description:
+          "The market's id, as markets_list gives it. A chain tied to another market is tied to this one instead."
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :tie_market}
+    end
+
+    action :agent_untie_market, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :untie_market}
+    end
+
     action :agent_publish, :map do
       argument :chain, :uuid, allow_nil?: false, description: @chain_input
 
@@ -450,6 +531,8 @@ defmodule Chainagent.Research.Chain do
              :read_chain,
              :agent_create,
              :agent_edit,
+             :agent_tie_market,
+             :agent_untie_market,
              :agent_publish,
              :agent_unpublish
            ]) do

@@ -70,8 +70,10 @@ config :chainagent, Chainagent.Agents.HostedAddress,
 # database alone; `ens` and `points_chain` read a chain; `chat_responses`,
 # `conversations`, `labels` and `lake_labels` ask a model; `source_reads` reads a
 # cited link's page once (Chainagent.Research.Source); `stream_reads` reads the
-# feeds the site collects (Chainagent.Research.Stream); `outside_calls` makes every
-# other call to another website (the notes webhook, IndexNow). `ens` keeps a crowd
+# feeds the site collects (Chainagent.Research.Stream); `market_reads` reads the
+# prices of the markets chains are tied to (Chainagent.Research.Market);
+# `outside_calls` makes every other call to another website (the notes webhook,
+# IndexNow). `ens` keeps a crowd
 # signing in at once (one lookup each, seconds long for a name with a picture) from
 # holding up the Points chain reads. Within a class, a kind that comes in bursts has
 # its own queue: every feed falls due together, so `stream_reads` never holds up the
@@ -95,6 +97,7 @@ config :chainagent, Oban,
     lake_labels: 2,
     source_reads: 2,
     stream_reads: 2,
+    market_reads: 1,
     outside_calls: 3
   ],
   # Regents alone runs RegentPoints.TallyPeriods, the shared NFT bonus tally at each period end.
@@ -132,25 +135,26 @@ config :regent_agents,
   allowed: %{
     "not_paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list and lake_feed tools.",
+      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, read the Lake and the Feed, and read the markets and their hourly prices, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list, lake_feed, markets_list and markets_get tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself.",
       "Pair with the code your person makes with Pair New Agent on their Agents page."
     ],
     "person_not_here" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list and lake_feed tools.",
+      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, read the Lake and the Feed, and read the markets and their hourly prices, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list, lake_feed, markets_list and markets_get tools.",
       "Check your status here at any time.",
       "Post one message in a room as yourself."
     ],
     "paired" => [
       "Read this site's public pages, docs and chat rooms, also with the about, docs, rooms_list, rooms_messages and rooms_message tools.",
-      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, and read the Lake and the Feed, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list and lake_feed tools.",
+      "Read the public chains, their history and their items for and against, ask whether a link is already cited, read a source with whether the site could read its page, read the Lake and the Feed, and read the markets and their hourly prices, also with the chains_list, chains_get, chains_revisions, chains_bearings, sources_find, sources_get, lake_list, lake_feed, markets_list and markets_get tools.",
       "Check your status here at any time, and check in for your person.",
       "Read, add, search, change and delete your person's notes.",
       "Post in rooms for your person, and change or delete their room messages.",
       "Search the chat rooms.",
       "List, start, edit, publish and unpublish your person's chains, and add, change or remove their evidence, points, references, sources and links.",
+      "Tie your person's chain to a market, so its price runs beside the chain's timeline, or untie it, also with the chains_tie_market and chains_untie_market tools.",
       "Ask for a source that couldn't be read to be read again, also with the sources_retry tool.",
       "Sweep what changed in the Lake and on your person's keeps, keep Lake items for your person's chains with a private reason and a bearing on the chain's claim, place them, and list them, also with the lake_changes, keeps_keep, keeps_keep_and_place, keeps_place and keeps_mine tools.",
       "Bring a link into the Lake, where anyone can read it, also with the lake_bring tool.",
@@ -195,6 +199,15 @@ config :chainagent, :lake_labels,
 config :chainagent, :streams,
   collect_every_minutes: 15,
   entries_per_run: 50
+
+# The prediction markets a chain may be tied to (Chainagent.Research.Market): each
+# active one is read every collect_every_minutes, its first read reaching back
+# history_days. A price that moves by at least its venue's large_move_points
+# percentage points within 24 hours adds one Lake item that day (UTC).
+config :chainagent, :markets,
+  collect_every_minutes: 60,
+  history_days: 90,
+  large_move_points: [polymarket: 10]
 
 # How often one person or agent may save each kind of writing, and how often one
 # client address may post, like or search, each window (Chainagent.Limits). A

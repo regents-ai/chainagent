@@ -4,7 +4,7 @@ defmodule Chainagent.Research.Revision.Snapshot do
   recorded: `number` is the chain's revision, and `snapshot` is
 
       %{
-        "chain" => %{"title", "claim", "description", "mode", "visibility"},
+        "chain" => %{"title", "claim", "description", "mode", "visibility", "market_id"},
         "nodes" => [%{"id", "kind", "title", "comment", "event_on",
                       "referenced_chain_id", "referenced_revision"}],
         "citations" => [%{"id", "node_id", "source_id", "url", "first_hand"}],
@@ -45,7 +45,8 @@ defmodule Chainagent.Research.Revision.Snapshot do
         "claim" => chain.claim,
         "description" => chain.description,
         "mode" => to_string(chain.mode),
-        "visibility" => to_string(chain.visibility)
+        "visibility" => to_string(chain.visibility),
+        "market_id" => chain.market_id
       },
       "nodes" => Enum.map(nodes, &node_entry/1),
       "citations" =>
