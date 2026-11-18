@@ -640,16 +640,103 @@ defmodule Chainagent.SignedToolsTest do
     assert_waits(request(:post, "/api/v1/rooms/general/messages/#{message.id}/like", "{}"))
   end
 
-  defp spend_all(allowance, writer) do
-    limit = Application.fetch_env!(:chainagent, :limits)[allowance][:limit]
-    for _ <- 1..limit, do: :ok = Chainagent.Limits.spend(allowance, writer)
+  test "every other write past the person's allowance answers the same 429, and writes nothing" do
+    # Invariant: a DM, a chat message, a note made or changed, a poll, a room, a
+    # report and a link brought past the person's allowance each answer 429
+    # too_many_requests with the seconds left of that allowance in Retry-After,
+    # the post's answer.
+    {account, _person, _paired} = paired_person("did:privy:allowances-test")
+    writer = {:human, account.id}
+
+    other =
+      Chainagent.Accounts.register_verified!("did:privy:allowances-other", @other, [@other],
+        actor: %Chainagent.Actors.System{}
+      )
+      |> Chainagent.Actors.Human.for_account()
+
+    said =
+      Rooms.post_message!(%{room: "general", body: "Write to me"},
+        actor: other,
+        context: %{client_key: "other"}
+      )
+
+    opened = request(:post, "/api/v1/dms", Jason.encode!(%{message_id: said.id}))
+    conversation = Jason.decode!(opened.resp_body)["conversation"]["id"]
+
+    note = Jason.encode!(%{title: "Kept", operation_id: Ecto.UUID.generate()})
+
+    assert %{"id" => note_id} =
+             Jason.decode!(request(:post, "/api/v1/notes", note).resp_body)["note"]
+
+    spend_all(:dm, writer)
+    dm = Jason.encode!(%{body: "Hi", operation_id: Ecto.UUID.generate()})
+    assert_waits(request(:post, "/api/v1/dms/#{conversation}/messages", dm), 3600)
+
+    spend_all(:chat_message, writer)
+    chat = Jason.encode!(%{text: "Hi", operation_id: Ecto.UUID.generate()})
+    assert_waits(request(:post, "/api/v1/chat/messages", chat), 60)
+
+    spend_all(:note, writer)
+    another = Jason.encode!(%{title: "Another", operation_id: Ecto.UUID.generate()})
+    assert_waits(request(:post, "/api/v1/notes", another), 60)
+    assert_waits(request(:patch, "/api/v1/notes/#{note_id}", ~s({"title": "Changed"})), 60)
+
+    spend_all(:poll, writer)
+
+    poll =
+      Jason.encode!(%{
+        question: "Which?",
+        choices: ["A", "B"],
+        minutes: 15,
+        operation_id: Ecto.UUID.generate()
+      })
+
+    assert_waits(request(:post, "/api/v1/polls", poll), 86_400)
+
+    spend_all(:room, writer)
+    room = Jason.encode!(%{name: "allowance-room", topic: "Too many"})
+    assert_waits(request(:post, "/api/v1/rooms", room), 86_400)
+
+    spend_all(:report, writer)
+
+    report =
+      request(:post, "/api/v1/rooms/general/messages/#{said.id}/report", ~s({"reason": "spam"}))
+
+    assert_waits(report, 3600)
+
+    spend_all(:source, writer)
+    bring = Jason.encode!(%{url: "https://example.com/allowance", title: "Too many"})
+    assert_waits(request(:post, "/api/v1/lake/bring", bring), 86_400)
+
+    assert Jason.decode!(request(:post, "/api/v1/dms/#{conversation}/history", "{}").resp_body)[
+             "messages"
+           ] == []
+
+    assert Jason.decode!(request(:get, "/api/v1/chat").resp_body)["conversations"] == []
+
+    titles =
+      for note <- Jason.decode!(request(:post, "/api/v1/notes/list", "{}").resp_body)["notes"],
+          do: note["title"]
+
+    assert titles == ["Kept"]
+    assert Jason.decode!(request(:get, "/api/v1/polls", nil, false).resp_body)["polls"] == []
   end
 
-  defp assert_waits(refused) do
+  # Spends what is left of the writer's allowance.
+  defp spend_all(allowance, writer) do
+    Stream.repeatedly(fn -> Chainagent.Limits.spend(allowance, writer) end)
+    |> Enum.find(&(&1 == :limited))
+  end
+
+  # The answer the room post gives, waiting no longer than the allowance's window.
+  defp assert_waits(refused, window \\ 60) do
     assert refused.status == 429, refused.resp_body
-    assert error_code(refused) == "too_many_requests"
+
+    assert %{"code" => "too_many_requests", "message" => "Too Many Requests"} =
+             Jason.decode!(refused.resp_body)["error"]
+
     assert [seconds] = get_resp_header(refused, "retry-after")
-    assert String.to_integer(seconds) in 1..60
+    assert String.to_integer(seconds) in 1..window
   end
 
   test "an agent's report is its person's one report of someone else's message, never their own" do

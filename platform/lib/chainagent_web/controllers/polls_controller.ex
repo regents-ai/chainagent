@@ -15,7 +15,7 @@ defmodule ChainagentWeb.PollsController do
   alias Chainagent.Actors.Agent
   alias Chainagent.Polls
   alias Chainagent.Polls.Poll
-  alias ChainagentWeb.FormErrors
+  alias ChainagentWeb.{FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -28,7 +28,7 @@ defmodule ChainagentWeb.PollsController do
       {404, "There is no poll with that id.", "List the polls with GET /api/v1/polls."},
     "invalid_poll" =>
       {422, "The poll could not be started.",
-       "details says why. Send {\"question\": \"…\", \"choices\": [\"…\", \"…\"], \"minutes\": 15, \"operation_id\": \"<uuid>\"}: a question of 1 to 200 characters, 2 to 10 different choices of 1 to 100 characters, 1 to 60 minutes, and a UUID you keep when retrying. A person starts 3 polls a day."},
+       "details says why. Send {\"question\": \"…\", \"choices\": [\"…\", \"…\"], \"minutes\": 15, \"operation_id\": \"<uuid>\"}: a question of 1 to 200 characters, 2 to 10 different choices of 1 to 100 characters, 1 to 60 minutes, and a UUID you keep when retrying."},
     "invalid_vote" =>
       {422, "The vote could not be counted.",
        "details says why. Send {\"choice\": \"…\"} with one of the poll's choices, exactly as listed, while it is open. A person votes once in each poll, and a vote can't be changed."},
@@ -71,9 +71,17 @@ defmodule ChainagentWeb.PollsController do
            ) do
       conn |> put_status(:created) |> json(%{poll: present(poll)})
     else
-      {:ok, %Poll{} = earlier} -> json(conn, %{poll: present(earlier)})
-      {:error, %Ash.Error.Invalid{} = error} -> refuse(conn, "invalid_poll", error)
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("polls_unavailable")
+      {:ok, %Poll{} = earlier} ->
+        json(conn, %{poll: present(earlier)})
+
+      {:error, %Ash.Error.Invalid{} = error} ->
+        case WriteLimit.retry_after(error) do
+          nil -> refuse(conn, "invalid_poll", error)
+          seconds -> WriteLimit.refuse(conn, seconds)
+        end
+
+      {:error, error} ->
+        conn |> UnexpectedFailure.log(error) |> refuse("polls_unavailable")
     end
   end
 

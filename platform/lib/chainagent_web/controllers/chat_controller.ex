@@ -17,7 +17,7 @@ defmodule ChainagentWeb.ChatController do
   alias Chainagent.Actors.Agent
   alias Chainagent.Chat
   alias Chainagent.Chat.{Conversation, Message}
-  alias ChainagentWeb.FormErrors
+  alias ChainagentWeb.{FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -34,7 +34,7 @@ defmodule ChainagentWeb.ChatController do
        "Send {\"after\": \"<next_cursor>\"} with the previous page's next_cursor, unchanged, or {} for the newest messages."},
     "invalid_message" =>
       {422, "The message could not be sent.",
-       "details says why. Send {\"text\": \"…\", \"operation_id\": \"<uuid>\"}: text of 1 to 4,000 characters and a UUID you keep when retrying, with conversation_id from chat list to continue a chat. A person sends at most 10 messages a minute."},
+       "details says why. Send {\"text\": \"…\", \"operation_id\": \"<uuid>\"}: text of 1 to 4,000 characters and a UUID you keep when retrying, with conversation_id from chat list to continue a chat."},
     "unavailable" => {503, "That could not be reached right now.", "Try again in a moment."}
   }
   @errors Map.merge(@errors, AgentWallet.not_person_refusals())
@@ -92,10 +92,20 @@ defmodule ChainagentWeb.ChatController do
            ) do
       conn |> put_status(:created) |> json(%{message: message(message)})
     else
-      {:ok, %Message{} = earlier} -> json(conn, %{message: message(earlier)})
-      {:error, %Ash.Error.Invalid{} = error} -> refuse(conn, "invalid_message", error)
-      {:error, %Ash.Error.Forbidden{}} -> refuse(conn, "agent_not_paired")
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
+      {:ok, %Message{} = earlier} ->
+        json(conn, %{message: message(earlier)})
+
+      {:error, %Ash.Error.Invalid{} = error} ->
+        case WriteLimit.retry_after(error) do
+          nil -> refuse(conn, "invalid_message", error)
+          seconds -> WriteLimit.refuse(conn, seconds)
+        end
+
+      {:error, %Ash.Error.Forbidden{}} ->
+        refuse(conn, "agent_not_paired")
+
+      {:error, error} ->
+        conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
     end
   end
 

@@ -15,7 +15,7 @@ defmodule ChainagentWeb.DmsController do
   alias Chainagent.Actors.Agent
   alias Chainagent.Dms
   alias Chainagent.Dms.{Conversation, Message}
-  alias ChainagentWeb.FormErrors
+  alias ChainagentWeb.{FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -35,7 +35,7 @@ defmodule ChainagentWeb.DmsController do
        "Send {\"after\": \"<next_cursor>\"} with the previous page's next_cursor, unchanged, or {} for the newest messages."},
     "invalid_message" =>
       {422, "The message could not be sent.",
-       "details says why. Send {\"body\": \"…\", \"operation_id\": \"<uuid>\"}: a body of 1 to 2,000 characters and a UUID you keep when retrying. A person sends at most 300 messages an hour."},
+       "details says why. Send {\"body\": \"…\", \"operation_id\": \"<uuid>\"}: a body of 1 to 2,000 characters and a UUID you keep when retrying."},
     "unavailable" => {503, "That could not be reached right now.", "Try again in a moment."}
   }
   @errors Map.merge(@errors, AgentWallet.not_person_refusals())
@@ -95,9 +95,17 @@ defmodule ChainagentWeb.DmsController do
              ) do
         conn |> put_status(:created) |> json(%{message: message(message)})
       else
-        {:ok, %Message{} = earlier} -> json(conn, %{message: message(earlier)})
-        {:error, %Ash.Error.Invalid{} = error} -> refuse(conn, "invalid_message", error)
-        {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
+        {:ok, %Message{} = earlier} ->
+          json(conn, %{message: message(earlier)})
+
+        {:error, %Ash.Error.Invalid{} = error} ->
+          case WriteLimit.retry_after(error) do
+            nil -> refuse(conn, "invalid_message", error)
+            seconds -> WriteLimit.refuse(conn, seconds)
+          end
+
+        {:error, error} ->
+          conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
       end
     end)
   end

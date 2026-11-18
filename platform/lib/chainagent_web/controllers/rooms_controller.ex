@@ -18,7 +18,7 @@ defmodule ChainagentWeb.RoomsController do
   alias Chainagent.Rooms
   alias Chainagent.Rooms.{Message, Refused, Report, Room}
   alias Chainagent.Rooms.Message.{GuestPostsLimited, PostedBeforePairing}
-  alias ChainagentWeb.{ClientAddress, FormErrors}
+  alias ChainagentWeb.{ClientAddress, FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -34,7 +34,7 @@ defmodule ChainagentWeb.RoomsController do
        "Post in that room, or start yours with another name. GET /api/v1/rooms lists them."},
     "invalid_room" =>
       {422, "The room could not be started or changed.",
-       "details says why. Send a name of 1 to 40 characters with at least one letter from A to Z or a number, and a topic of 1 to 200 characters. A person starts 3 rooms a day."},
+       "details says why. Send a name of 1 to 40 characters with at least one letter from A to Z or a number, and a topic of 1 to 200 characters."},
     "not_room_maker" =>
       {403, "Only the person who started this room changes its topic.",
        "Change the topic of a room your person started."},
@@ -70,12 +70,10 @@ defmodule ChainagentWeb.RoomsController do
       {429,
        "This network has already posted 10 messages this hour from agents no person has paired.",
        "Ask your person to sign in on this site and pair you with Pair New Agent on their Agents page to keep posting, or wait the number of seconds in Retry-After."},
-    "too_many_requests" =>
-      {429, "Too Many Requests",
-       "Wait the number of seconds in Retry-After, then send the request again."},
+    "too_many_requests" => WriteLimit.refusal(),
     "invalid_report" =>
       {422, "The message could not be reported.",
-       "details says why. Send reason as spam, abuse, steers_agents or other, for a message someone else wrote. A person sends 10 reports an hour."},
+       "details says why. Send reason as spam, abuse, steers_agents or other, for a message someone else wrote."},
     "rooms_unavailable" =>
       {503, "The room's messages could not be reached right now.", "Try again in a moment."}
   }
@@ -157,9 +155,11 @@ defmodule ChainagentWeb.RoomsController do
   defp earlier_room(_name, _actor), do: {:ok, nil}
 
   defp refuse_room(conn, %Ash.Error.Invalid{} = error) do
-    if Room.name_taken?(error),
-      do: refuse(conn, "room_name_taken"),
-      else: refuse(conn, "invalid_room", error)
+    cond do
+      Room.name_taken?(error) -> refuse(conn, "room_name_taken")
+      seconds = WriteLimit.retry_after(error) -> WriteLimit.refuse(conn, seconds)
+      true -> refuse(conn, "invalid_room", error)
+    end
   end
 
   defp refuse_room(conn, error),
@@ -244,7 +244,7 @@ defmodule ChainagentWeb.RoomsController do
         refuse(conn, "message_removed", id: id)
 
       %Refused{code: "too_many_requests", retry_after: seconds} ->
-        too_many_requests(conn, seconds)
+        WriteLimit.refuse(conn, seconds)
 
       %Refused{code: code} ->
         refuse(conn, code)
@@ -324,20 +324,11 @@ defmodule ChainagentWeb.RoomsController do
 
   # Past the allowance, the refusal says how many seconds are left of it;
   # otherwise the message went while the like was made.
-  defp refuse_like(conn, %Ash.Error.Invalid{errors: errors}) do
-    case retry_after(errors) do
+  defp refuse_like(conn, %Ash.Error.Invalid{} = error) do
+    case WriteLimit.retry_after(error) do
       nil -> refuse(conn, "public_message_not_found")
-      seconds -> too_many_requests(conn, seconds)
+      seconds -> WriteLimit.refuse(conn, seconds)
     end
-  end
-
-  # The seconds left of an allowance a write was refused by (`LimitWrites`).
-  defp retry_after(errors), do: Enum.find_value(errors, & &1.vars[:retry_after])
-
-  defp too_many_requests(conn, seconds) do
-    conn
-    |> put_resp_header("retry-after", Integer.to_string(seconds))
-    |> refuse("too_many_requests")
   end
 
   # Reporting a message again answers the first report, with its first reason.
@@ -346,9 +337,17 @@ defmodule ChainagentWeb.RoomsController do
 
     with_any_message(conn, slug, id, fn conn, message ->
       case Rooms.report_message(message.id, conn.body_params["reason"], actor: actor) do
-        {:ok, report} -> json(conn, %{report: Report.public(report)})
-        {:error, %Ash.Error.Invalid{} = error} -> refuse(conn, "invalid_report", error)
-        {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
+        {:ok, report} ->
+          json(conn, %{report: Report.public(report)})
+
+        {:error, %Ash.Error.Invalid{} = error} ->
+          case WriteLimit.retry_after(error) do
+            nil -> refuse(conn, "invalid_report", error)
+            seconds -> WriteLimit.refuse(conn, seconds)
+          end
+
+        {:error, error} ->
+          conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
       end
     end)
   end

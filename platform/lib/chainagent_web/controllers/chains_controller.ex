@@ -28,7 +28,7 @@ defmodule ChainagentWeb.ChainsController do
 
   alias Chainagent.Research
   alias Chainagent.Research.AgentRefused
-  alias ChainagentWeb.FormErrors
+  alias ChainagentWeb.{FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -151,9 +151,7 @@ defmodule ChainagentWeb.ChainsController do
     "source_not_unavailable" =>
       {409, "Only a source that couldn’t be read is read again; nothing changed.",
        "Read it with GET /api/v1/sources/{source}: fetch_state says whether the site has read its page yet."},
-    "too_many_requests" =>
-      {429, "That is as many as a day allows this person, on this chain or on all of them.",
-       "Try again after retry_after seconds."},
+    "too_many_requests" => WriteLimit.refusal(),
     "chains_unavailable" =>
       {503, "The chains could not be reached right now.", "Try again in a moment."}
   }
@@ -321,8 +319,10 @@ defmodule ChainagentWeb.ChainsController do
   end
 
   defp refuse_error(conn, kind, %Ash.Error.Invalid{} = error) do
-    {code, extra} = refused(kind, error)
-    refuse(conn, code, extra)
+    case refused(kind, error) do
+      {"too_many_requests", %{retry_after: seconds}} -> WriteLimit.refuse(conn, seconds)
+      {code, extra} -> refuse(conn, code, extra)
+    end
   end
 
   defp refuse_error(conn, _kind, error),
@@ -332,13 +332,7 @@ defmodule ChainagentWeb.ChainsController do
     {status, message, hint} = refusal(code)
 
     conn
-    |> retry_after(extra)
     |> put_status(status)
     |> json(%{error: Map.merge(%{code: code, message: message, hint: hint}, extra)})
   end
-
-  defp retry_after(conn, %{retry_after: seconds}),
-    do: put_resp_header(conn, "retry-after", Integer.to_string(seconds))
-
-  defp retry_after(conn, _extra), do: conn
 end

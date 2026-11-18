@@ -11,7 +11,7 @@ defmodule ChainagentWeb.NotesController do
 
   alias Chainagent.Notes
   alias Chainagent.Notes.Note
-  alias ChainagentWeb.{FormErrors, NotesJSON}
+  alias ChainagentWeb.{FormErrors, NotesJSON, WriteLimit}
   alias ChainagentWeb.Plugs.PersonOrAgent
   alias RegentHttp.UnexpectedFailure
 
@@ -136,7 +136,13 @@ defmodule ChainagentWeb.NotesController do
     end
   end
 
-  defp refuse_change(conn, %Ash.Error.Invalid{} = error), do: refuse(conn, "invalid_note", error)
+  # Past the person's allowance, the refusal says how many seconds are left of it.
+  defp refuse_change(conn, %Ash.Error.Invalid{} = error) do
+    case WriteLimit.retry_after(error) do
+      nil -> refuse(conn, "invalid_note", error)
+      seconds -> WriteLimit.refuse(conn, seconds)
+    end
+  end
 
   defp refuse_change(conn, error),
     do: conn |> UnexpectedFailure.log(error) |> refuse("notes_unavailable")

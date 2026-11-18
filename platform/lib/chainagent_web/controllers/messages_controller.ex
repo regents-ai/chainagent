@@ -10,7 +10,7 @@ defmodule ChainagentWeb.MessagesController do
 
   alias Chainagent.Messages
   alias Chainagent.Messages.Refused
-  alias ChainagentWeb.{ClientAddress, FormErrors}
+  alias ChainagentWeb.{ClientAddress, FormErrors, WriteLimit}
   alias RegentHttp.UnexpectedFailure
 
   # Every refusal answers {"error": {"code", "message", "hint"}}, the shape of the
@@ -22,9 +22,7 @@ defmodule ChainagentWeb.MessagesController do
     "idempotency_conflict" =>
       {409, "This operation_id was already used for another message.",
        "Send a new UUID as operation_id for a new message. Keep an operation_id only to retry the same message."},
-    "too_many_requests" =>
-      {429, "Too Many Requests",
-       "Wait the number of seconds in Retry-After, then send the request again."},
+    "too_many_requests" => WriteLimit.refusal(),
     "messages_unavailable" =>
       {503, "The message could not be left right now.", "Try again in a moment."}
   }
@@ -53,9 +51,7 @@ defmodule ChainagentWeb.MessagesController do
       {:error, %Ash.Error.Invalid{errors: errors} = error} ->
         case Enum.find(errors, &is_struct(&1, Refused)) do
           %Refused{code: "too_many_requests", retry_after: seconds} ->
-            conn
-            |> put_resp_header("retry-after", Integer.to_string(seconds))
-            |> refuse("too_many_requests")
+            WriteLimit.refuse(conn, seconds)
 
           %Refused{code: code} ->
             refuse(conn, code)
