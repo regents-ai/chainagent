@@ -11724,3 +11724,46 @@ Tests only; no code changed.
   bearing work; `REGENTS_CLI_REV`, `capabilities.json`, the agent guide's tag commit and
   wheel SHA256, and every install line follow. It adds `regents doctor` and changes no
   command; it still has no `chainagent` group.
+
+## 2026-11-17 — Markets, with Polymarket
+
+- Decision 26 a, with Polymarket alone (decision 27). Coinbase's market data terms do not
+  allow public display without its written consent, so crypto spot prices wait for a
+  source the site may show; nothing calls Coinbase.
+- `Research.Market`: one outcome of one Polymarket market, its price the probability the
+  venue gives it, in percent (0 to 100, Decimal to two places). The venue is a closed list
+  of one. A site admin adds one from a link or slug under Markets on the Streams page,
+  which looks it up at Polymarket's public Gamma API and keeps its question, link, outcome,
+  token and end; pauses, resumes and removes it. A closed market is refused at add and
+  ends once a read finds it closed. Removing sets a state and deletes nothing; the same
+  market may be listed again.
+- Collection: AshOban sweeps every minute and gives each active market last read an hour
+  ago its own job (queue `market_reads`, one try, unique). The job reads Polymarket's
+  public price history outside any transaction through the safe outside read, 90 days back
+  the first time in 14-day windows, and keeps one row a market an hour
+  (`research_market_prices`, unique on market and hour, so a repeat writes nothing new). A
+  failed read writes no price and records why.
+- Large moves: a price that moved 10 percentage points or more within 24 hours
+  (`large_move_points`, shown to the admin) adds one retrieved Lake item that UTC day,
+  published by Polymarket, its excerpt both prices and hours, dated when the move was
+  seen, its link the market's day page here (`/markets/:id/:day`). It reaches Jev and
+  `lake_changes` like any other item; Polymarket's own page is never fetched.
+- Chains: an owner or their paired agent ties a chain to one market, or unties it
+  (`:tie`, `:untie`), each a revision. The tie is read with the chain. The chain page shows
+  the market, a price line heading the Timeline, each dated day's price beside it and a
+  quiet price track on the Canvas; the publish preview lists the market. The public market
+  page `/markets/:id` shows the price by hour, its moves and the public chains tied to it.
+- Agents: `markets_list`, `markets_get`, `chains_tie_market` and `chains_untie_market`
+  (`GET /api/v1/markets`, `GET /api/v1/markets/{market}`, `POST
+  /api/v1/chains/{chain}/market`, `…/market/untie`); `chains_get` answers `market` and each
+  dated node's `market_price`, sources `market_id`, and revision snapshots `market_id`.
+  OpenAPI 25.1.0; the tool list, capabilities, hosted tools, `cli/commands.json`,
+  `cli/COMMANDS.md` (still not in a regents-cli release), `/docs`, `/agents.md`,
+  `/skill.md`'s Trading part and `docs/agent-parity.md` say so. The Claude connector stays
+  off.
+- Migration `20261118033239_markets` adds the two tables and a `market_id` column on
+  chains and on sources, each empty for every existing row, and their indexes, each
+  direction waiting at most five seconds for a lock. No row is removed.
+- The market's day page showed nothing on a day with no move; it now says so.
+- `docs/prd.md` section 3 notes the Coinbase terms, and section 8 marks Markets Built with
+  Polymarket.

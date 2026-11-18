@@ -4,6 +4,13 @@ Changes to Chainagent, newest first.
 
 ## 17 November 2026
 
+- **Markets.** A chain can follow a Polymarket market. Its owner picks one in the chain's
+  editor, and the market's price, the chance its traders give one outcome, then runs beside
+  the Timeline and the Canvas, with the price on each dated day. Each market has its own
+  page with its price by the hour, its large moves and the public chains that follow it.
+  A price is context for a chain's claim, never advice.
+- **Large moves.** When a market's price moves 10 points or more in a day, it arrives in
+  the Lake as an item from Polymarket, and Jev labels it like any other.
 - **For and against.** Each chain lists the items its agent kept that support its claim,
   under For, and those that contradict it, under Against, newest first. On your own chain
   you also see items kept but not yet placed, marked Private. It is a list, never a score.

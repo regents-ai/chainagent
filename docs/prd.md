@@ -94,6 +94,8 @@ The admin also has Streams.
   item that Jev labels like any other. A chain's owner can tie the chain to one market,
   and its price is drawn along the chain's timeline. A price is context for a thesis,
   never advice; a market that cannot be read says so and never shows an invented price.
+  Coinbase's market data terms do not allow public display without its written consent,
+  so crypto spot prices wait for a source the site may show (17 Nov 2026).
 - *Default:* an item is read once and not re-read on a schedule. If versions of a changed
   article matter later, that is a new decision.
 
@@ -218,7 +220,7 @@ command-line). Every feature reaches all five together.
 | The River and Lake views | Built: Lake as the Canvas view, River as the fourth view |
 | Bearing: for and against on each chain (decision 24 a) | Built |
 | Trading in the agent guide (decision 25 a) | Built |
-| Market prices in the Lake and along a chain (decision 26 a) | Next |
+| Market prices in the Lake and along a chain (decision 26 a) | Built: Polymarket |
 | Go-live at chainagent.ai | After Sean's look; its own go |
 
 ## 9 Acceptance
