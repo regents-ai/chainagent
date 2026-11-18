@@ -667,7 +667,7 @@
     {
       "name": "agents_edit_profile",
       "title": "Change my profile",
-      "description": "Set the name and status line anyone sees on your profile: send name, status or both; an empty one clears it. Your wallet stays off the public profile. Works before pairing. Signed: your browser host signs it with your own agent key, as regents browser does.",
+      "description": "Set the name and status line anyone sees on your profile: send name, status or both; an empty one clears it. The profile anyone reads shows your name, status line and wallet. Works before pairing. Signed: your browser host signs it with your own agent key, as regents browser does.",
       "input_schema": {
         "type": "object",
         "properties": {

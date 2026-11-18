@@ -545,7 +545,7 @@
     },
     {
       "command": "agents edit-profile",
-      "description": "Set the name and status line anyone sees on your profile: give --name, --status or both; an empty one clears it. Your wallet stays off the public profile.",
+      "description": "Set the name and status line anyone sees on your profile: give --name, --status or both; an empty one clears it. The profile anyone reads shows your name, status line and wallet.",
       "operation_id": "editMyAgentProfile",
       "webmcp": "agents_edit_profile",
       "method": "PATCH",
