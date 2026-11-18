@@ -276,6 +276,85 @@ Chainagent.Research.create_chain!(%{title: "Walk notes", claim: "The walk reads 
   actor: person
 )
 
+# A Polymarket market the friend's "Harbour reopening" chain is tied to, for the
+# market's pages and its price beside a chain (markets.spec.ts): its Yes price every
+# three hours for 45 days, up 15 points in the last day, so the move is a Lake item
+# from Polymarket. It was read a moment ago, so the walk's server does not read it
+# again, and Chainagent.WalkOffline would answer if it did. The chain is published
+# before the person's chains, so the home page's newest chain stays theirs.
+now = DateTime.utc_now()
+today = DateTime.to_date(now)
+on_the_hour = %{DateTime.truncate(now, :second) | minute: 0, second: 0}
+
+harbour_market =
+  Ash.Seed.seed!(Chainagent.Research.Market, %{
+    venue: :polymarket,
+    slug: "walk-harbour",
+    name: "Will the north harbour reopen by December 31?",
+    url: Chainagent.Research.Polymarket.url("walk-harbour"),
+    outcome: "Yes",
+    token: "walk-harbour-yes",
+    ends_at: ~U[2026-12-31 12:00:00.000000Z],
+    checked_at: now,
+    collected_at: now
+  })
+
+%Ash.BulkResult{status: :success} =
+  for step <- 0..(45 * 8) do
+    price = if step <= 8, do: 58.5 - step * 15 / 8, else: 40 + 3.5 * :math.sin(step / 9)
+
+    %{
+      market_id: harbour_market.id,
+      hour: DateTime.add(on_the_hour, -3 * step, :hour),
+      price: price |> Decimal.from_float() |> Decimal.round(2)
+    }
+  end
+  |> Chainagent.Research.record_market_prices(
+    actor: %Chainagent.Actors.System{},
+    bulk_options: [return_errors?: true, stop_on_error?: true]
+  )
+
+harbour =
+  Chainagent.Research.create_chain!(
+    %{title: "Harbour reopening", claim: "The north harbour reopens before the year ends."},
+    as_builder
+  )
+
+# Its links are ones the seed already cites, so the seed reads no more of
+# news.example.com than its allowance a minute (sources.spec's Harbour ledger
+# stays unread).
+for {title, days, path} <- [
+      {"Cranes repaired", -20, "harvest"},
+      {"Dredging finished", -6, "flour"},
+      {"Pilots hired", nil, "bakers"}
+    ] do
+  Chainagent.Research.add_node!(
+    harbour.id,
+    %{
+      kind: :evidence,
+      title: title,
+      event_on: days && Date.add(today, days),
+      sources: [%{url: "https://news.example.com/walk-#{path}", title: title}],
+      expected_revision: at.(harbour.id)
+    },
+    as_builder
+  )
+end
+
+Chainagent.Research.tie_chain!(
+  Chainagent.Research.get_chain!(harbour.id, as_builder),
+  %{market_id: harbour_market.id, expected_revision: at.(harbour.id)},
+  as_builder
+)
+
+Chainagent.Research.publish_chain!(
+  Chainagent.Research.get_chain!(harbour.id, as_builder),
+  %{expected_revision: at.(harbour.id)},
+  as_builder
+)
+
+:ok = Chainagent.Research.Market.Move.note(harbour_market, now)
+
 as_person = [actor: person]
 
 # Two public chains of the person's attached to the friend's "Bread prices", for its

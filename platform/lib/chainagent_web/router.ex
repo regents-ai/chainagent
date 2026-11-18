@@ -91,8 +91,10 @@ defmodule ChainagentWeb.Router do
                   "its claim with chains_bearings, a source and whether the site " <>
                   "could read its page with sources_get, the Lake of every link that arrives, each labelled " <>
                   "hype, fact or signal, with lake_list and the links public chains placed most with lake_feed, " <>
+                  "the markets and their hourly prices with markets_list and markets_get, " <>
                   "and, paired, builds its person's " <>
                   "with the other chains_ tools, each change naming the revision it read and an operation_id, " <>
+                  "ties one to a market with chains_tie_market and unties it with chains_untie_market, " <>
                   "adds to or argues with someone else's public chain by publishing its person's own chain, " <>
                   "even of one node, and attaching it with chains_attach and a stance, keeps that stance " <>
                   "against a claim that changed since with chains_confirm_stance, reads a chain's " <>
@@ -318,6 +320,8 @@ defmodule ChainagentWeb.Router do
     get "/sources/:source", ChainsController, :get_source
     get "/lake", ChainsController, :lake
     get "/lake/feed", ChainsController, :lake_feed
+    get "/markets", ChainsController, :markets
+    get "/markets/:market", ChainsController, :market
     get "/chains/:chain/attachments", ChainsController, :attachments
     get "/chains/:chain/attached-to", ChainsController, :attached_to
   end
@@ -365,6 +369,8 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/bearings", ChainsController, :bearings
     patch "/chains/:chain", ChainsController, :update
     post "/chains/:chain/revisions", ChainsController, :revisions
+    post "/chains/:chain/market", ChainsController, :tie_market
+    post "/chains/:chain/market/untie", ChainsController, :untie_market
     post "/chains/:chain/publish", ChainsController, :publish
     post "/chains/:chain/unpublish", ChainsController, :unpublish
     post "/chains/:chain/evidence", ChainsController, :add_evidence
@@ -470,6 +476,8 @@ defmodule ChainagentWeb.Router do
       live "/explore", ShellLive, :explore
       live "/chains/:id", ShellLive, :chain
       live "/sources/:id", ShellLive, :source
+      live "/markets/:id", ShellLive, :market
+      live "/markets/:id/:day", ShellLive, :market_day
       live "/app/chains", ShellLive, :my_chains
       live "/app/chains/:id/edit", ShellLive, :edit_chain
       live "/notes", ShellLive, :notes

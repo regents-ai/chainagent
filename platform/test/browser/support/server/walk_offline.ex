@@ -11,8 +11,10 @@ defmodule Chainagent.WalkOffline do
   (`RegentHttp.Public`) comes here too (`request/3`): the walk's sources on
   news.example.com are answered as the site reads a source's page, a link ending
   in `-gone` as a page that site no longer has, and one ending in `.xml` as a news
-  feed listing the Lake's four walk items (`lake_items/0`); any other is refused
-  the same way.
+  feed listing the Lake's four walk items (`lake_items/0`); Polymarket's two public
+  APIs are answered for the walk's markets, each slug starting `walk-` an open
+  market whose Yes price stood at 37% (markets.spec.ts); any other is refused the
+  same way.
   """
 
   @this_machine ["127.0.0.1", "localhost", "::1"]
@@ -80,6 +82,27 @@ defmodule Chainagent.WalkOffline do
       true ->
         {:ok, %{status: 200, headers: [{"content-type", "text/html"}], body: @page}}
     end
+  end
+
+  def request(:get, "https://gamma-api.polymarket.com/markets?slug=walk-" <> name, _opts) do
+    market = %{
+      "slug" => "walk-" <> name,
+      "question" => "Will the canal reopen by December, #{name}?",
+      "closed" => false,
+      "outcomes" => JSON.encode!(["Yes", "No"]),
+      "clobTokenIds" => JSON.encode!(["walk-#{name}-yes", "walk-#{name}-no"]),
+      "endDate" => "2026-12-31T12:00:00Z"
+    }
+
+    {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!([market])}}
+  end
+
+  def request(:get, "https://clob.polymarket.com/prices-history?" <> query, _opts) do
+    %{"market" => "walk-" <> _token, "startTs" => start} = URI.decode_query(query)
+    history = [%{"t" => String.to_integer(start), "p" => 0.37}]
+
+    {:ok,
+     %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!(%{"history" => history})}}
   end
 
   def request(method, url, _opts), do: refuse(method, URI.parse(url))

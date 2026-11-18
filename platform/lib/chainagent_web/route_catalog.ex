@@ -187,6 +187,11 @@ defmodule ChainagentWeb.RouteCatalog do
       {:explore, %{route_id: :chain, destination: "/chains/:id", page_display_label: "Chain"}},
     source:
       {:explore, %{route_id: :source, destination: "/sources/:id", page_display_label: "Source"}},
+    market:
+      {:explore, %{route_id: :market, destination: "/markets/:id", page_display_label: "Market"}},
+    market_day:
+      {:explore,
+       %{route_id: :market, destination: "/markets/:id/:day", page_display_label: "Market"}},
     my_chains:
       {:chains, %{route_id: :my_chains, destination: "/app/chains", page_display_label: "Chains"}},
     edit_chain:
@@ -332,8 +337,8 @@ defmodule ChainagentWeb.RouteCatalog do
   end
 
   @doc """
-  The spec of a live action; a room's, conversation's, poll's, chain's, source's
-  or agent's destination is the one its `params` name.
+  The spec of a live action; a room's, conversation's, poll's, chain's, source's,
+  market's or agent's destination is the one its `params` name.
   """
   def fetch!(:room, %{"room" => room}), do: %{fetch!(:room) | destination: "/rooms/#{room}"}
 
@@ -344,6 +349,10 @@ defmodule ChainagentWeb.RouteCatalog do
   def fetch!(:poll, %{"poll_id" => id}), do: %{fetch!(:poll) | destination: "/polls/#{id}"}
   def fetch!(:chain, %{"id" => id}), do: %{fetch!(:chain) | destination: "/chains/#{id}"}
   def fetch!(:source, %{"id" => id}), do: %{fetch!(:source) | destination: "/sources/#{id}"}
+  def fetch!(:market, %{"id" => id}), do: %{fetch!(:market) | destination: "/markets/#{id}"}
+
+  def fetch!(:market_day, %{"id" => id, "day" => day}),
+    do: %{fetch!(:market_day) | destination: "/markets/#{id}/#{day}"}
 
   def fetch!(:edit_chain, %{"id" => id}),
     do: %{fetch!(:edit_chain) | destination: "/app/chains/#{id}/edit"}
@@ -400,8 +409,11 @@ defmodule ChainagentWeb.RouteCatalog do
 
   defp parameter_schema(:poll), do: %{poll_id: %{type: "string", format: "uuid"}}
 
-  defp parameter_schema(action) when action in [:chain, :edit_chain, :source],
+  defp parameter_schema(action) when action in [:chain, :edit_chain, :source, :market],
     do: %{id: %{type: "string", format: "uuid"}}
+
+  defp parameter_schema(:market_day),
+    do: %{id: %{type: "string", format: "uuid"}, day: %{type: "string", format: "date"}}
 
   defp parameter_schema(:agent),
     do: %{agent: %{type: "string", pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}

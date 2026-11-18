@@ -8,7 +8,8 @@ defmodule ChainagentWeb.SourceLive do
   one reason, what Jev read (the page, the feed or the link as given) and what
   the labels mean; until then it says Waiting, Unlabelled when Jev gave none, or
   Private for an item outside the Lake, which Jev is never asked about.
-  The Stream that brought it shows, if one did.
+  The Stream that brought it shows, if one did, and the market whose large move
+  it notes, opening that market's page, if it is a move.
 
   Under it, every public chain citing it, as Explore's tile with the nodes that
   cite it, read as a signed-out reader reads them. The reader's own private chains
@@ -170,6 +171,14 @@ defmodule ChainagentWeb.SourceLive do
             <dt>Stream</dt>
             <dd id="source-stream">{@shown_source.stream.name}</dd>
           </div>
+          <div :if={@shown_source.market}>
+            <dt>Market</dt>
+            <dd id="source-market">
+              <.link navigate={~p"/markets/#{@shown_source.market.id}"}>
+                {@shown_source.market.name}
+              </.link>
+            </dd>
+          </div>
           <div :if={@shown_source.labelled_at}>
             <dt>Labelled</dt>
             <dd id="source-labelled-at">
@@ -293,7 +302,7 @@ defmodule ChainagentWeb.SourceLive do
   defp read_source(%{assigns: %{source_id: id}} = socket),
     do:
       Read.now(socket, :source, id, fn ->
-        Research.get_source(id, load: [:stream], actor: socket.assigns.actor)
+        Research.get_source(id, load: [:stream, :market], actor: socket.assigns.actor)
       end)
 
   # The public chains citing the source (`:public`), read as nobody in particular,

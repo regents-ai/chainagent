@@ -241,6 +241,26 @@ a.canvas__lane-name:focus-visible {
   line-height: var(--type-caption-line);
 }
 
+/* The tied market's price: a quiet track left of the lanes, not a lane's colour. */
+.canvas__lane--price {
+  border-block-start-style: dotted;
+}
+
+.canvas__price-venue {
+  color: var(--ash-quiet);
+  text-decoration: none;
+}
+
+.canvas__price-venue:hover {
+  color: var(--ash-ink);
+  text-decoration: underline;
+}
+
+.canvas__price-venue:focus-visible {
+  outline: 2px solid var(--ash-ink);
+  outline-offset: 1px;
+}
+
 /* ---- Controls: at the foot, on a solid ground of their own ---- */
 
 .canvas__tools {
@@ -637,6 +657,32 @@ a.canvas__lane-name:focus-visible {
 
 .canvas__arrow {
   fill: var(--tone-line);
+}
+
+.canvas__price-edge {
+  stroke: var(--ash-raised);
+  stroke-width: 1;
+}
+
+.canvas__price-line {
+  stroke: var(--tone-line);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.canvas__price-point {
+  fill: var(--ash-ground);
+  stroke: var(--tone-line);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas__price-figure {
+  fill: var(--tone-text);
+  font-family: var(--font-family-ui);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: central;
 }
 
 .canvas__word rect {

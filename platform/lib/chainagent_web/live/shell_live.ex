@@ -23,7 +23,7 @@ defmodule ChainagentWeb.ShellLive do
   alias Chainagent.Notes.Note
   alias Chainagent.Points.Board
   alias Chainagent.PublicIdentity
-  alias Chainagent.Research.{Chain, Keep, Source}
+  alias Chainagent.Research.{Chain, Keep, Market, Source}
   alias Chainagent.Rooms.{Message, Mute, Room}
   alias ChainagentWeb.Components.Edition
 
@@ -39,6 +39,7 @@ defmodule ChainagentWeb.ShellLive do
     ExploreLive,
     FeedLive,
     LakeLive,
+    MarketLive,
     MenuAgents,
     MyChainsLive,
     NotesLive,
@@ -81,6 +82,7 @@ defmodule ChainagentWeb.ShellLive do
        heard_polls: [],
        chain: nil,
        source: nil,
+       market: nil,
        heard_sources: [],
        heard_layers: [],
        hearing_lake?: false,
@@ -115,14 +117,18 @@ defmodule ChainagentWeb.ShellLive do
     poll_id = poll_in(action, params)
     chain = chain_in(action, params, human_actor(socket))
     source = source_in(action, params, human_actor(socket))
+    market = market_in(action, params)
     route_spec = RouteCatalog.fetch!(action, params)
 
     {:noreply,
      socket
-     |> assign(page_meta(room || chain || source, page_path(action, uri)))
+     |> assign(
+       page_meta(room || chain || source || (market && elem(market, 0)), page_path(action, uri))
+     )
      |> assign(:route_spec, route_spec)
      |> hear_chain(chain)
      |> assign(:source, source)
+     |> assign(:market, market)
      |> hear_sources(sources_in(action, source, socket))
      |> hear_chains(if(action == :chain, do: socket.assigns.heard_layers, else: []))
      |> assign(
@@ -623,6 +629,14 @@ defmodule ChainagentWeb.ShellLive do
         />
 
         <.live_component
+          :if={@route_spec.route_id == :market}
+          module={MarketLive}
+          id="market"
+          market_id={elem(@market, 0).id}
+          day={elem(@market, 1)}
+        />
+
+        <.live_component
           :if={@route_spec.route_id == :my_chains}
           module={MyChainsLive}
           id="my-chains"
@@ -803,6 +817,22 @@ defmodule ChainagentWeb.ShellLive do
 
   defp source_in(_action, _params, _actor), do: nil
 
+  # Anyone reads a market, whatever its state, and a day's page any real day of
+  # it; any other id or day is not found.
+  defp market_in(action, %{"id" => id} = params) when action in [:market, :market_day] do
+    with {:ok, %Market{} = market} <- Research.get_market(id),
+         {:ok, day} <- market_day(params) do
+      {market, day}
+    else
+      _none -> raise NotFoundError
+    end
+  end
+
+  defp market_in(_action, _params), do: nil
+
+  defp market_day(%{"day" => day}), do: Date.from_iso8601(day)
+  defp market_day(_params), do: {:ok, nil}
+
   # The sources a page shows: a source's page its own; a chain's page and its
   # editor name theirs once they read the chain (`cites/2`), so until then the
   # page keeps hearing the ones it heard.
@@ -910,6 +940,14 @@ defmodule ChainagentWeb.ShellLive do
     do: [
       page_title: source.title,
       page_description: source.excerpt || "The public chains citing this source."
+    ]
+
+  # A market's are its own question and the outcome its price follows.
+  defp page_meta(%Market{} = market, _path),
+    do: [
+      page_title: market.name,
+      page_description:
+        "#{market.outcome} on #{Market.venue_name(market.venue)}: its price by the hour, its large moves and the public chains tied to it."
     ]
 
   defp page_meta(nil, path), do: PublicDocuments.page(path)

@@ -125,7 +125,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
     await expect(reader.locator("#chain-page h1")).toHaveText(claim)
     await expect(reader.locator("#chain-edit")).toHaveCount(0)
     await expect(reader.locator("#chain-spine li")).toHaveText(["Storm warning", "Harbour shut"])
-    await expect(reader.locator("#chain-planes > li > h3")).toHaveText([
+    await expect(reader.locator("#chain-planes .chain-plane__date")).toHaveText([
       "1 Mar 2026",
       "4 Mar 2026",
       "9 Mar 2026",

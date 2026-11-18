@@ -16,6 +16,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
+  alias Chainagent.Research.{Market, MarketPrice}
   alias ChainagentWeb.Components.Shell
   alias Regent.{Icons, Primitives}
 
@@ -250,17 +251,35 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   attr :selected, :string, default: nil, doc: "the id of the node open in the inspector"
   attr :hidden, :list, default: [], doc: "the relations whose links the reader turned off"
+
+  attr :prices, :map,
+    default: nil,
+    doc:
+      "the tied market's `%{outcome, days}`, its last price by day (`Chainagent.Research.MarketPrice.closes/1`); nil for none"
+
   slot :reference, doc: "what a chain node shows of the chain it refers to, given the node"
   slot :node_actions, doc: "a node's own controls, given the node"
   slot :source_actions, doc: "a source's own controls, given its citation"
   slot :link_actions, doc: "a link's own controls, given the link"
 
-  @doc "A chain's Timeline: its dated planes in date order, then its undated nodes."
+  @doc """
+  A chain's Timeline: its dated planes in date order, then its undated nodes.
+  With `prices`, each dated plane the market has a price for shows its outcome's
+  last price that day; an undated one shows none.
+  """
   def timeline(assigns) do
     ~H"""
     <ol id={@id} class="chain-planes">
       <li :for={plane <- @planes} class="chain-plane">
-        <h3 class="chain-plane__date">{plane_name(plane.on)}</h3>
+        <div class="chain-plane__when">
+          <h3 class="chain-plane__date">{plane_name(plane.on)}</h3>
+          <.plane_price
+            :if={@prices && plane.on && @prices.days[plane.on]}
+            id={"#{@id}-price-#{Date.to_iso8601(plane.on)}"}
+            outcome={@prices.outcome}
+            price={@prices.days[plane.on]}
+          />
+        </div>
         <ol class="chain-nodes">
           <.node_card
             :for={node_id <- plane.node_ids}
@@ -279,6 +298,151 @@ defmodule ChainagentWeb.Components.ChainParts do
         </ol>
       </li>
     </ol>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :market, :map, required: true, doc: "a market with its `latest_price` and `latest_hour`"
+
+  @doc """
+  A market as a chain shows it: its name, opening its own page, its outcome's
+  latest price and the hour it was read, its state when it is no longer read
+  hourly, and its venue, a link to the market there.
+  """
+  def market(assigns) do
+    ~H"""
+    <div id={@id} class="chain-market">
+      <.link navigate={~p"/markets/#{@market.id}"} class="chain-market__name">
+        {@market.name}
+      </.link>
+      <p class="chain-market__price">
+        <span class="chain-market__outcome">{@market.outcome}</span>
+        <Primitives.figure
+          :if={@market.latest_price}
+          id={"#{@id}-price"}
+          value={MarketPrice.figure(@market.latest_price)}
+        />
+        <span :if={@market.latest_hour} class="chain-market__note">
+          {MarketPrice.hour(@market.latest_hour)}
+        </span>
+        <span :if={!@market.latest_price} class="chain-market__note">No price yet</span>
+        <Primitives.status :if={@market.state != :active}>
+          {Market.state_name(@market.state)}
+        </Primitives.status>
+      </p>
+      <a
+        id={"#{@id}-venue"}
+        href={@market.url}
+        class="chain-market__venue"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {Market.venue_name(@market.venue)}<Icons.icon name="arrow-up-right" />
+      </a>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :outcome, :string, required: true
+  attr :price, :map, required: true, doc: "a `Chainagent.Research.MarketPrice`"
+
+  defp plane_price(assigns) do
+    ~H"""
+    <p id={@id} class="chain-plane__price" title={MarketPrice.hour(@price.hour)}>
+      <span>{@outcome}</span> <Primitives.figure value={MarketPrice.figure(@price.price)} />
+    </p>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :market, :map, required: true, doc: "the tied market"
+
+  attr :days, :map,
+    required: true,
+    doc:
+      "its last price by day over the chain's dates (`Chainagent.Research.MarketPrice.closes/1`)"
+
+  attr :marked, :list, default: [], doc: "the days the chain's dated planes stand on"
+
+  @doc """
+  The tied market's price over the chain's dates, as a line heading the
+  Timeline: its outcome's last price each day, the chain's dated days marked on
+  it, the first and last figures under it, and its venue, a link to the market
+  there. Drawn only for two days or more; the line is a picture, and its words
+  say what it shows.
+  """
+  def sparkline(assigns) do
+    points = assigns.days |> Enum.sort_by(&elem(&1, 0), Date) |> Enum.map(&elem(&1, 1))
+    {first, last} = {List.first(points), List.last(points)}
+    {lo, hi} = points |> Enum.map(&Decimal.to_float(&1.price)) |> Enum.min_max()
+    {lo, hi} = if hi - lo < 2, do: {max(lo - 1, 0.0), min(hi + 1, 100.0)}, else: {lo, hi}
+    {d0, d1} = {DateTime.to_date(first.hour), DateTime.to_date(last.hour)}
+    span = max(Date.diff(d1, d0), 1)
+    x = fn day -> Float.round(Date.diff(day, d0) / span * 100, 2) end
+    y = fn price -> Float.round(2 + (hi - Decimal.to_float(price)) / (hi - lo) * 20, 2) end
+
+    assigns =
+      assign(assigns,
+        first: first,
+        last: last,
+        d:
+          points
+          |> Enum.with_index()
+          |> Enum.map_join(" ", fn {p, i} ->
+            "#{if i == 0, do: "M", else: "L"}#{x.(DateTime.to_date(p.hour))} #{y.(p.price)}"
+          end),
+        ticks:
+          for(day <- assigns.marked, Map.has_key?(assigns.days, day), uniq: true, do: x.(day))
+      )
+
+    ~H"""
+    <figure id={@id} class="chain-spark">
+      <figcaption class="chain-spark__head">
+        <span class="chain-spark__label">Price</span>
+        <a
+          id={"#{@id}-venue"}
+          href={@market.url}
+          class="chain-spark__venue"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {Market.venue_name(@market.venue)}
+        </a>
+      </figcaption>
+      <svg
+        class="chain-spark__plot"
+        viewBox="0 0 100 24"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={
+          "#{@market.outcome} on #{Market.venue_name(@market.venue)}, " <>
+            "#{MarketPrice.figure(@first.price)} on #{date(DateTime.to_date(@first.hour))} " <>
+            "and #{MarketPrice.figure(@last.price)} on #{date(DateTime.to_date(@last.hour))}"
+        }
+      >
+        <line
+          :for={tick <- @ticks}
+          class="chain-spark__tick"
+          x1={tick}
+          x2={tick}
+          y1="0"
+          y2="24"
+          vector-effect="non-scaling-stroke"
+        />
+        <path class="chain-spark__line" d={@d} vector-effect="non-scaling-stroke" />
+      </svg>
+      <p class="chain-spark__ends" aria-hidden="true">
+        <span>
+          {date(DateTime.to_date(@first.hour))} · {@market.outcome}
+          <Primitives.figure value={MarketPrice.figure(@first.price)} />
+        </span>
+        <span>
+          {date(DateTime.to_date(@last.hour))} · {@market.outcome}
+          <Primitives.figure value={MarketPrice.figure(@last.price)} />
+        </span>
+      </p>
+    </figure>
     """
   end
 
@@ -525,12 +689,17 @@ defmodule ChainagentWeb.Components.ChainParts do
   def publisher(%{publisher: nil, url: url}), do: URI.parse(url).host
   def publisher(%{publisher: publisher}), do: publisher
 
-  @doc "Where a Lake item came from: the Stream that brought it, or a saved link."
+  @doc """
+  Where a Lake item came from: the Stream that brought it, a market's large
+  move, or a saved link.
+  """
   def origin(%{stream: %{name: name}}), do: name
+  def origin(%{market_id: id}) when is_binary(id), do: "Market"
   def origin(_item), do: "Saved link"
 
   @doc "The icon beside `origin/1`."
   def origin_icon(%{stream: %{}}), do: "rss"
+  def origin_icon(%{market_id: id}) when is_binary(id), do: "chart-line"
   def origin_icon(_item), do: "link"
 
   @doc """

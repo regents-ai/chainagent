@@ -312,6 +312,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A dated plane's day, and under it the tied market's price that day. */
+.chain-plane__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.chain-plane__price {
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
 .chain-nodes {
   display: grid;
   min-width: 0;
@@ -528,7 +545,10 @@ a.chain-node__title:hover {
     gap: var(--space-2);
   }
 
-  .chain-plane__date {
+  .chain-plane__when {
+    display: grid;
+    align-content: start;
+    gap: 0;
     padding-block-start: var(--space-2);
   }
 }
@@ -1915,6 +1935,11 @@ a.chain-node__title:hover {
   max-width: 48rem;
 }
 
+/* A market's link is the long field and its outcome a word. */
+.admin-markets__form {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+}
+
 .admin-streams__submit {
   padding-block-start: calc(var(--type-label-line) + var(--space-1));
 }
@@ -1953,5 +1978,214 @@ a.chain-node__title:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* ---- Markets ---- */
+
+/* A tied market: its question, its outcome's latest price and hour, and its
+   venue. Quiet: a price is context, never a call to act. */
+.chain-market {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 44rem;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--ash-raised);
+  overflow-wrap: anywhere;
+}
+
+.chain-market__name {
+  color: var(--ash-ink);
+}
+
+.chain-market__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-market__outcome {
+  color: var(--ash-quiet);
+}
+
+.chain-market__note {
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-market__venue {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.125rem;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.chain-market__venue:hover {
+  color: var(--ash-ink);
+}
+
+.chain-market__venue .rg-icon {
+  font-size: 0.875em;
+}
+
+/* The price over the chain's dates, heading its Timeline: one thin line in the
+   ink's quiet tone, the chain's dated days as hairlines across it. */
+.chain-spark {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 44rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.chain-spark__head,
+.chain-spark__ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-spark__venue {
+  color: var(--ash-quiet);
+}
+
+.chain-spark__venue:hover {
+  color: var(--ash-ink);
+}
+
+.chain-spark__plot {
+  display: block;
+  inline-size: 100%;
+  block-size: 3rem;
+  overflow: visible;
+  border-block-end: 1px solid var(--ash-raised);
+}
+
+.chain-spark__line {
+  fill: none;
+  stroke: var(--ash-ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.chain-spark__tick {
+  stroke: var(--ash-raised);
+  stroke-width: 1;
+}
+
+.chain-panel__note {
+  margin: 0;
+  color: var(--ash-quiet);
+}
+
+/* The editor's details stand beside its visibility and its market. */
+.chain-edit__side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* A market's page. Its price is drawn in ink, like the line on a chain: a
+   price is context, never a colour of gain or loss. */
+.market-page {
+  --color-chart-line: var(--ash-ink);
+  gap: var(--space-4);
+}
+
+.market-page__price {
+  color: var(--ash-ink);
+  font-size: var(--type-body-size);
+}
+
+.market-page__credit {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+.market-page__credit a {
+  color: inherit;
+}
+
+.market-day {
+  max-width: 44rem;
+}
+
+.market-day h2 {
+  font-variant-numeric: tabular-nums;
+}
+
+.market-day p {
+  margin: 0;
+}
+
+.market-day__all {
+  justify-self: start;
+  color: var(--ash-ink);
+}
+
+.market-moves {
+  display: grid;
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-move {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--ash-raised);
+  overflow-wrap: anywhere;
+}
+
+.market-moves li:first-child .market-move {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.market-move__title {
+  color: var(--ash-ink);
+}
+
+.market-move__excerpt {
+  margin: 0;
+  color: var(--ash-quiet);
+}
+
+.market-move__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-markets {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
 }

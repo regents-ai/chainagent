@@ -19,9 +19,14 @@ defmodule ChainagentWeb.Canvas do
   no card and no other word, or is left out.
 
   `dots` are the Lake's items on none of the lanes on: small marks in the free
-  space of their row, a row growing only when it has no room left. Every
-  position is in the picture's own units, before any zoom; `bounds` holds
-  everything on, which the first view and Fit bring into the frame.
+  space of their row, a row growing only when it has no room left.
+
+  `price` is a market's price beside the lanes, on the same rows: a quiet line
+  down a narrow track left of the first lane, through each dated row the
+  market has a price for, 0% at the track's left and 100% at its right, with
+  each row's figure beside it. Every position is in the picture's own units,
+  before any zoom; `bounds` holds everything on, which the first view and Fit
+  bring into the frame.
   """
 
   @card_w 216
@@ -40,6 +45,11 @@ defmodule ChainagentWeb.Canvas do
   @right 32
   @bottom 56
   @word_h 18
+  # The price track: its line's width, then its figures', then the gap to the
+  # first lane.
+  @price_line 56
+  @price_figures 40
+  @price_gap 24
 
   @words %{
     led_to: "led to",
@@ -60,8 +70,10 @@ defmodule ChainagentWeb.Canvas do
   with each card `%{key, row}` and each link `%{from, to, relation}` between its
   own cards, and optionally `join` (`:claim` with `join_word`, or `{:card, key}`
   for a card of an earlier lane). Options: `head`, the first lane's claim
-  (`%{title, text}`) drawn at its top; `dots`, each `%{key, row}`. Lanes, cards
-  and dots keep every other field they came with.
+  (`%{title, text}`) drawn at its top; `dots`, each `%{key, row}`; `price`, a
+  market's `%{days}`, its price (a percentage) by day, for the rows with a
+  `day`. Lanes, cards, dots and the price keep every other field they came
+  with; the price is left out when no row has one.
   """
   def layout(rows, lanes, opts \\ []) do
     head = opts[:head]
@@ -72,6 +84,8 @@ defmodule ChainagentWeb.Canvas do
       MapSet.new(for(lane <- lanes, card <- lane.cards, do: card.row) ++ Enum.map(dots, & &1.row))
 
     rows = Enum.filter(rows, &MapSet.member?(used, &1.key))
+    price = priced(opts[:price], rows)
+    left = if price, do: @left + @price_line + @price_figures + @price_gap, else: @left
     stacks = stacks(lanes)
     heights = Map.new(rows, &{&1.key, row_h(Map.get(stacks, &1.key, 0))})
 
@@ -79,25 +93,27 @@ defmodule ChainagentWeb.Canvas do
     # cards down the page, which the dots never change, so the lanes are placed
     # once, on the rows before any grows for its dots.
     first = place(lanes, stack_rows(rows, heights, top))
-    {lanes_x, width} = lane_xs(first)
+    {lanes_x, width} = lane_xs(first, left)
     # The claim stands at the top of the first lane, which is always on.
-    head_box = head && Map.merge(head, %{x: @left, y: @head_y, w: @card_w, h: @head_h})
+    head_box = head && Map.merge(head, %{x: left, y: @head_y, w: @card_w, h: @head_h})
     at_x = &(&1 |> Map.put(:x, lanes_x[&1.key]) |> shift_cards())
 
-    heights = grow(rows, heights, top, Enum.map(first, at_x), dots, width, head_box)
+    heights = grow(rows, heights, top, Enum.map(first, at_x), dots, {left, width}, head_box)
     rows = stack_rows(rows, heights, top)
     on = lanes |> place(rows) |> Enum.map(at_x) |> Enum.filter(& &1.on?)
     cards = for lane <- on, card <- lane.cards, do: card
     by_key = Map.new(cards, &{&1.key, &1})
     {routes, taken} = routes(on, by_key, head_box, cards)
-    dots = place_dots(rows, on, dots, width, head_box)
+    dots = place_dots(rows, on, dots, {left, width}, head_box)
     height = rows |> Enum.map(&(&1.y + &1.h)) |> Enum.max(fn -> top end)
+    price = price && track(price, rows)
 
     %{
       width: width,
       height: height + @bottom,
       rows: rows,
       head: head_box,
+      price: price,
       lanes:
         Enum.map(on, fn lane ->
           Map.merge(lane, %{
@@ -109,7 +125,7 @@ defmodule ChainagentWeb.Canvas do
       cards:
         Enum.sort_by(cards, &{&1.y - &1.stack * (@card_h + @stack_gap), &1.lane_index, &1.y}),
       dots: dots,
-      bounds: bounds(cards, head_box, dots, taken, routes)
+      bounds: bounds(cards, head_box, dots, taken, routes, price)
     }
   end
 
@@ -210,16 +226,16 @@ defmodule ChainagentWeb.Canvas do
     |> elem(0)
   end
 
-  # Each lane's left edge, and the picture's width: a lane is as wide as its
-  # cards and its gutter's slots.
-  defp lane_xs(lanes) do
+  # Each lane's left edge, from `left`, and the picture's width: a lane is as
+  # wide as its cards and its gutter's slots.
+  defp lane_xs(lanes, left) do
     {xs, right} =
-      Enum.map_reduce(lanes, @left, fn lane, x ->
+      Enum.map_reduce(lanes, left, fn lane, x ->
         slots = lane.paths |> Enum.map(&(Map.get(&1, :slot, -1) + 1)) |> Enum.max(fn -> 0 end)
         {{lane.key, x}, x + @card_w + @gutter + slots * @slot + @lane_gap}
       end)
 
-    {Map.new(xs), max(right - @lane_gap + @right, @left + 2 * (@card_w + @lane_gap))}
+    {Map.new(xs), max(right - @lane_gap + @right, left + 2 * (@card_w + @lane_gap))}
   end
 
   defp shift_cards(lane),
@@ -414,27 +430,75 @@ defmodule ChainagentWeb.Canvas do
     do:
       a.x < b.x + b.w + 4 and b.x < a.x + a.w + 4 and a.y < b.y + b.h + 2 and b.y < a.y + a.h + 2
 
+  # ---- The price ----
+
+  # The market's price on each row it has one for, nil when it has none.
+  defp priced(nil, _rows), do: nil
+
+  defp priced(%{days: days} = price, rows) do
+    case for(row <- rows, row[:day], value = days[row.day], do: {row.key, value}) do
+      [] -> nil
+      on_rows -> Map.put(price, :on_rows, on_rows)
+    end
+  end
+
+  # The track left of the lanes and the line down it: a point on each row it
+  # has a price for, beside the row's first card.
+  defp track(%{on_rows: on_rows} = price, rows) do
+    at = Map.new(rows, &{&1.key, &1})
+
+    points =
+      for {key, value} <- on_rows do
+        row = at[key]
+
+        %{
+          key: key,
+          x: @left + round(Decimal.to_float(value) / 100 * @price_line),
+          y: row.y + min(@row_pad + div(@card_h, 2), div(row.h, 2)),
+          value: value
+        }
+      end
+
+    top = hd(points).y - div(@card_h, 2)
+    bottom = List.last(points).y + div(@card_h, 2)
+
+    price
+    |> Map.drop([:days, :on_rows])
+    |> Map.merge(%{
+      x: @left,
+      line_w: @price_line,
+      w: @price_line + @price_figures,
+      y: top,
+      h: bottom - top,
+      points: points,
+      d: Enum.map_join(Enum.with_index(points), " ", &step/1)
+    })
+  end
+
+  defp step({%{x: x, y: y}, 0}), do: "M#{x} #{y}"
+  defp step({%{x: x, y: y}, _index}), do: "L#{x} #{y}"
+
   # ---- The Lake's dots ----
 
   # Rows grow for the dots they cannot hold, a band of cells at a time.
-  defp grow(_rows, heights, _top, _lanes, [], _width, _head), do: heights
+  defp grow(_rows, heights, _top, _lanes, [], _across, _head), do: heights
 
-  defp grow(rows, heights, top, lanes, dots, width, head) do
+  defp grow(rows, heights, top, lanes, dots, {left, width} = across, head) do
     lanes = Enum.filter(lanes, & &1.on?)
     wanted = Enum.frequencies_by(dots, & &1.row)
-    cols = div(width - @left - @right, @cell)
+    cols = div(width - left - @right, @cell)
 
     rows
     |> stack_rows(heights, top)
     |> Map.new(fn row ->
-      short = Map.get(wanted, row.key, 0) - length(cells(row, lanes, width, head))
+      short = Map.get(wanted, row.key, 0) - length(cells(row, lanes, across, head))
       extra = if short > 0, do: div(short + cols - 1, cols) * @cell, else: 0
       {row.key, row.h + extra}
     end)
   end
 
-  # The cells of a row no card and no claim takes.
-  defp cells(row, lanes, width, head) do
+  # The cells of a row, right of `left`, no card and no claim takes.
+  defp cells(row, lanes, {left, width}, head) do
     blocked =
       for(
         lane <- lanes,
@@ -445,29 +509,30 @@ defmodule ChainagentWeb.Canvas do
       ) ++ if(head, do: [box(head)], else: [])
 
     for y <- Range.new(row.y + 4, row.y + row.h - @cell, @cell),
-        x <- Range.new(@left, width - @right - @cell, @cell),
+        x <- Range.new(left, width - @right - @cell, @cell),
         cell = %{x: x, y: y, w: @cell, h: @cell},
         not Enum.any?(blocked, &overlap?(cell, &1)),
         do: cell
   end
 
-  defp place_dots(_rows, _lanes, [], _width, _head), do: []
+  defp place_dots(_rows, _lanes, [], _across, _head), do: []
 
-  defp place_dots(rows, lanes, dots, width, head) do
+  defp place_dots(rows, lanes, dots, across, head) do
     by_row = Enum.group_by(dots, & &1.row)
 
     for row <- rows,
         in_row = Map.get(by_row, row.key, []),
         in_row != [],
-        free = row |> cells(lanes, width, head) |> Enum.sort_by(&:erlang.phash2({row.key, &1})),
+        free = row |> cells(lanes, across, head) |> Enum.sort_by(&:erlang.phash2({row.key, &1})),
         {dot, cell} <- Enum.zip(in_row, free),
         do: Map.merge(dot, %{x: cell.x + div(@cell, 2), y: cell.y + div(@cell, 2)})
   end
 
-  # Everything on: its cards, the claim and the lines with their words, and the
-  # dots beneath them. Dots wider than the lanes on are the picture's
-  # surroundings, there to pan to; with no lane on, the dots are the picture.
-  defp bounds(cards, head, dots, words, routes) do
+  # Everything on: its cards, the claim, the price and the lines with their
+  # words, and the dots beneath them. Dots wider than the lanes on are the
+  # picture's surroundings, there to pan to; with no lane on, the dots are the
+  # picture.
+  defp bounds(cards, head, dots, words, routes, price) do
     points =
       for route <- routes |> Map.values() |> List.flatten(), {x, y} <- route.points, do: {x, y}
 
@@ -476,6 +541,7 @@ defmodule ChainagentWeb.Canvas do
     boxes =
       Enum.map(cards, &box/1) ++
         if(head, do: [box(head)], else: []) ++
+        if(price, do: [box(price)], else: []) ++
         Enum.map(words, &box/1) ++ Enum.map(points, fn {x, y} -> %{x: x, y: y, w: 0, h: 0} end)
 
     case boxes do

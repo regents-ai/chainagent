@@ -14,12 +14,16 @@ defmodule ChainagentWeb.ChainEditLive do
   the shell says it changed anywhere (`Chainagent.Research.Chain.topic/1`) or that
   the site read one of its sources (`ChainagentWeb.ShellLive.cites/2`).
 
+  Under Market the owner ties the chain to one market from the site's list
+  (`Chainagent.Research.Market` `:listed`), changes it for another or unties
+  it; each is a change at the revision shown, like any other.
+
   A node without a date whose sources state when they were published is offered
   the earliest of those dates in its own form, which the person may take or leave.
 
   A private chain says it is private to the person, and Publish first shows
   exactly what becomes public, read from the chain as it is now: its claim, title
-  and description, each node with its comment and sources, and, on each one the
+  and description, the market it is tied to, each node with its comment and sources, and, on each one the
   person's agent placed, its bearing on the claim (For, Against or Neither),
   its links, the chains used in it and its earlier revisions; and that the
   keeps' reasons, and items kept and not placed, stay private. Publish there publishes it at the revision shown, and
@@ -33,7 +37,7 @@ defmodule ChainagentWeb.ChainEditLive do
   alias AshStateMachine.Errors.NoMatchingTransition
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Chain, Conflict, Refused}
+  alias Chainagent.Research.{Chain, Conflict, Market, Refused}
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.FormErrors
   alias ChainagentWeb.Live.Session
@@ -46,6 +50,7 @@ defmodule ChainagentWeb.ChainEditLive do
     "point" => :point,
     "reference" => :reference,
     "link" => :link,
+    "market" => :market,
     "node" => :node,
     "source" => :source
   }
@@ -74,6 +79,7 @@ defmodule ChainagentWeb.ChainEditLive do
        chain_id: nil,
        shown: :nobody,
        chain: %Read{},
+       markets: %Read{},
        forms: %{},
        # The node whose own form is open: `{node_id, :node | :source}`.
        open: nil,
@@ -158,6 +164,9 @@ defmodule ChainagentWeb.ChainEditLive do
 
   def handle_event("unpublish", _params, %{assigns: %{chain: %Read{value: chain}}} = socket),
     do: {:noreply, write(socket, :publish, &Research.unpublish_chain(chain, &1, actor: &2))}
+
+  def handle_event("untie", _params, %{assigns: %{chain: %Read{value: chain}}} = socket),
+    do: {:noreply, write(socket, :market, &Research.untie_chain(chain, &1, actor: &2))}
 
   def handle_event("remove_node", %{"node" => id}, socket) do
     node = find(socket, :nodes, id)
@@ -270,51 +279,124 @@ defmodule ChainagentWeb.ChainEditLive do
           </.form>
         </section>
 
-        <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
-          <h2 id="chain-visibility-title">Visibility</h2>
-          <ChainParts.private_notice
-            :if={@shown_chain.visibility == :private}
-            id="chain-edit-private"
-          />
-          <div class="chain-publish">
-            <Primitives.status id="chain-visibility-state">
-              {if @shown_chain.visibility == :public, do: "Public", else: "Private"}
-            </Primitives.status>
-            <span class="chain-publish__revision">
-              Revision <Primitives.figure value={Integer.to_string(@shown_chain.revision)} />
-            </span>
-            <fieldset class="chain-form__actions">
-              <Primitives.button
-                :if={@shown_chain.visibility == :private and not @previewing?}
-                id="chain-publish"
-                type="button"
-                phx-click="preview_publish"
-                phx-target={@myself}
+        <div class="chain-edit__side">
+          <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
+            <h2 id="chain-visibility-title">Visibility</h2>
+            <ChainParts.private_notice
+              :if={@shown_chain.visibility == :private}
+              id="chain-edit-private"
+            />
+            <div class="chain-publish">
+              <Primitives.status id="chain-visibility-state">
+                {if @shown_chain.visibility == :public, do: "Public", else: "Private"}
+              </Primitives.status>
+              <span class="chain-publish__revision">
+                Revision <Primitives.figure value={Integer.to_string(@shown_chain.revision)} />
+              </span>
+              <fieldset class="chain-form__actions">
+                <Primitives.button
+                  :if={@shown_chain.visibility == :private and not @previewing?}
+                  id="chain-publish"
+                  type="button"
+                  phx-click="preview_publish"
+                  phx-target={@myself}
+                >
+                  Publish
+                </Primitives.button>
+                <Primitives.button
+                  :if={@shown_chain.visibility == :public}
+                  id="chain-unpublish"
+                  type="button"
+                  variant="secondary"
+                  phx-click="unpublish"
+                  phx-target={@myself}
+                  phx-disable-with="Unpublishing…"
+                >
+                  Unpublish
+                </Primitives.button>
+              </fieldset>
+            </div>
+            <.publish_preview
+              :if={@shown_chain.visibility == :private and @previewing?}
+              chain={@shown_chain}
+              ordered={@ordered}
+              nodes={@nodes}
+              myself={@myself}
+            />
+            <.said id="chain-publish-said" said={@said[:publish]} />
+          </section>
+
+          <section id="chain-market" class="chain-panel" aria-labelledby="chain-market-title">
+            <h2 id="chain-market-title">Market</h2>
+            <ChainParts.market
+              :if={@shown_chain.market}
+              id="chain-edit-market"
+              market={@shown_chain.market}
+            />
+            <p
+              :if={@markets.value == [] and is_nil(@shown_chain.market)}
+              id="chain-markets-none"
+              class="chain-panel__note"
+            >
+              No markets are listed yet.
+            </p>
+            <%!-- Untie stays beside Tie, and stays when the tied market has left the list. --%>
+            <.form
+              :if={@shown_chain.market || @markets.value not in [nil, []]}
+              for={@forms.market}
+              id="market-form"
+              class="chain-form"
+              phx-change="validate"
+              phx-submit="submit"
+              phx-target={@myself}
+            >
+              <input type="hidden" name="form" value="market" />
+              <Primitives.field
+                :let={field}
+                :if={@markets.value not in [nil, []]}
+                id="market-choice"
+                label={if @shown_chain.market, do: "Change to", else: "Tie to"}
+                errors={FormErrors.messages(@forms.market[:market_id])}
               >
-                Publish
-              </Primitives.button>
-              <Primitives.button
-                :if={@shown_chain.visibility == :public}
-                id="chain-unpublish"
-                type="button"
-                variant="secondary"
-                phx-click="unpublish"
-                phx-target={@myself}
-                phx-disable-with="Unpublishing…"
-              >
-                Unpublish
-              </Primitives.button>
-            </fieldset>
-          </div>
-          <.publish_preview
-            :if={@shown_chain.visibility == :private and @previewing?}
-            chain={@shown_chain}
-            ordered={@ordered}
-            nodes={@nodes}
-            myself={@myself}
-          />
-          <.said id="chain-publish-said" said={@said[:publish]} />
-        </section>
+                <select
+                  id={field.id}
+                  name={@forms.market[:market_id].name}
+                  aria-describedby={field.described_by}
+                >
+                  <option
+                    :for={market <- @markets.value}
+                    value={market.id}
+                    selected={to_string(@forms.market[:market_id].value) == market.id}
+                  >
+                    {market.name} · {market.outcome}
+                  </option>
+                </select>
+              </Primitives.field>
+              <fieldset id="market-actions" class="chain-form__actions">
+                <Primitives.button
+                  :if={@markets.value not in [nil, []]}
+                  type="submit"
+                  phx-disable-with="Saving…"
+                >
+                  Tie
+                </Primitives.button>
+                <Primitives.button
+                  :if={@shown_chain.market}
+                  id="chain-untie"
+                  type="button"
+                  variant="secondary"
+                  arrow={false}
+                  phx-click="untie"
+                  phx-target={@myself}
+                  phx-disable-with="Untying…"
+                >
+                  Untie
+                </Primitives.button>
+              </fieldset>
+              <.said id="market-said" said={@said[:market]} />
+            </.form>
+          </section>
+        </div>
       </div>
 
       <div class="chain-edit__layout">
@@ -832,6 +914,13 @@ defmodule ChainagentWeb.ChainEditLive do
           <dt>Description</dt>
           <dd>{@chain.description}</dd>
         </div>
+        <div :if={@chain.market}>
+          <dt>Market</dt>
+          <dd id="chain-preview-market">
+            {@chain.market.name} · {@chain.market.outcome}
+            <span class="chain-preview__publisher">{Market.venue_name(@chain.market.venue)}</span>
+          </dd>
+        </div>
         <div>
           <dt>Items</dt>
           <dd>
@@ -1049,8 +1138,12 @@ defmodule ChainagentWeb.ChainEditLive do
   defp reload(%{assigns: %{actor: actor, chain_id: id}} = socket) do
     socket =
       Read.now(socket, :chain, {id, actor.human_account_id}, fn ->
-        Research.get_chain_for_display(id, actor: actor, load: [nodes: [:keep]])
+        Research.get_chain_for_display(id,
+          actor: actor,
+          load: [nodes: [:keep], market: [:latest_price, :latest_hour]]
+        )
       end)
+      |> Read.now(:markets, actor.human_account_id, fn -> Research.list_markets(actor: actor) end)
 
     case socket.assigns.chain.value do
       %Chain{} = chain -> socket |> refresh_forms(chain) |> open_form() |> ShellLive.cites(chain)
@@ -1069,6 +1162,7 @@ defmodule ChainagentWeb.ChainEditLive do
     forms =
       forms
       |> Map.put(:details, kept(forms[:details], details))
+      |> Map.put(:market, kept(forms[:market], market_form(chain, actor)))
       |> Map.put_new_lazy(:evidence, fn -> evidence_form(chain, actor) end)
       |> Map.put_new_lazy(:point, fn -> point_form(chain, actor) end)
       |> Map.put_new_lazy(:reference, fn -> reference_form(chain, actor) end)
@@ -1137,6 +1231,15 @@ defmodule ChainagentWeb.ChainEditLive do
 
   defp shown(nil), do: ""
   defp shown(value), do: to_string(value)
+
+  defp market_form(chain, actor),
+    do:
+      Research.form_to_tie_chain(chain,
+        actor: actor,
+        as: "market",
+        warn_on_unhandled_errors?: false,
+        params: %{"market_id" => chain.market_id}
+      )
 
   defp evidence_form(chain, actor) do
     chain.id

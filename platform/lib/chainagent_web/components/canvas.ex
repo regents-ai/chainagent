@@ -8,7 +8,10 @@ defmodule ChainagentWeb.Components.Canvas do
   card's own words. Each layer wears its chain colour (`data-tone`, 1 to 8, the
   chain a page is about in ink) on its cards, its spine and its lines; its
   stance still shows without colour, in its line and its mark. The Lake's items
-  on none of the lanes on are dots beneath them, each a link to its item.
+  on none of the lanes on are dots beneath them, each a link to its item. A
+  market's price runs down a quiet track left of the lanes, each row's figure
+  beside it, named Price over its venue's name, a link to the market there;
+  the Timeline gives the same prices in words.
 
   The Canvas hook (`assets/js/hooks/canvas.ts`) pans and zooms the whole
   picture by its transform, keeps the lane names and the dates in view at its
@@ -25,6 +28,7 @@ defmodule ChainagentWeb.Components.Canvas do
 
   use Phoenix.Component
 
+  alias Chainagent.Research.MarketPrice
   alias ChainagentWeb.Components.Shell
   alias Phoenix.LiveView.JS
   alias Regent.Icons
@@ -108,6 +112,29 @@ defmodule ChainagentWeb.Components.Canvas do
           </li>
         </ol>
         <ul class="canvas__lanes" aria-label="Lanes">
+          <li
+            :if={@picture.price}
+            id={"#{@id}-lane-price"}
+            class="canvas__lane canvas__lane--price"
+            data-canvas-lane
+            data-x={@picture.price.x}
+            data-w={@picture.price.w}
+            data-tone="quiet"
+            phx-mounted={JS.ignore_attributes(["style"])}
+          >
+            <span class="canvas__lane-name">
+              <Icons.icon name="chart-line" />
+              <span class="canvas__lane-title">Price</span>
+            </span>
+            <a
+              href={@picture.price.url}
+              class="canvas__lane-owner canvas__price-venue"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {@picture.price.venue}
+            </a>
+          </li>
           <li
             :for={lane <- @picture.lanes}
             id={"#{@id}-lane-#{lane.key}"}
@@ -320,6 +347,27 @@ defmodule ChainagentWeb.Components.Canvas do
         y1={row.y}
         y2={row.y}
       />
+      <g :if={@picture.price} id={"#{@id}-price"} class="canvas__price" data-tone="quiet">
+        <line
+          :for={x <- [@picture.price.x, @picture.price.x + @picture.price.line_w]}
+          class="canvas__price-edge"
+          x1={x}
+          x2={x}
+          y1={@picture.price.y}
+          y2={@picture.price.y + @picture.price.h}
+        />
+        <path class="canvas__price-line" d={@picture.price.d} />
+        <g :for={point <- @picture.price.points} data-canvas-price={point.key}>
+          <circle class="canvas__price-point" cx={point.x} cy={point.y} r="3" />
+          <text
+            class="canvas__price-figure"
+            x={@picture.price.x + @picture.price.line_w + 6}
+            y={point.y}
+          >
+            {MarketPrice.figure(point.value)}
+          </text>
+        </g>
+      </g>
       <g
         :for={lane <- @picture.lanes}
         id={"#{@id}-lines-#{lane.key}"}

@@ -49,6 +49,15 @@ defmodule ChainagentWeb.ChainLive do
   Each source opens its own page (`ChainagentWeb.SourceLive`) and says whether the
   site could read it.
 
+  A chain tied to a market (`Chainagent.Research.Market`) shows it under Market:
+  its name, opening the market's own page, its outcome's latest price and hour,
+  and its venue, a link to the market there. The market's last price each day
+  over the chain's dates (`Chainagent.Research.MarketPrice.closes_between/3`)
+  heads the Timeline as a line, stands beside each dated plane it has a price
+  for, and runs down the canvas as a quiet line beside the dates; an undated
+  node has none. A price is context, never advice, and is drawn in no colour of
+  its own.
+
   The chain, its attachments and the attached chains on are read as the reader
   for the page, and again each time the shell says the chain or one of those
   layers changed (`Chainagent.Research.Chain.topic/1`, `ChainagentWeb.ShellLive.hear_layers/2`),
@@ -62,7 +71,7 @@ defmodule ChainagentWeb.ChainLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Chain, Revision}
+  alias Chainagent.Research.{Chain, Market, MarketPrice, Revision}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.{Canvas, ChainParts}
@@ -76,7 +85,8 @@ defmodule ChainagentWeb.ChainLive do
     :last_on,
     :source_count,
     :supporting_count,
-    :disputing_count
+    :disputing_count,
+    market: [:latest_price, :latest_hour]
   ]
   @tile [:first_on, :last_on, :source_count, :owner_person]
   @page 50
@@ -113,6 +123,7 @@ defmodule ChainagentWeb.ChainLive do
        contradicting: %Read{},
        layer_chains: %Read{},
        lake: %Read{},
+       closes: %Read{},
        layers: nil,
        full?: false,
        editable?: false,
@@ -262,11 +273,15 @@ defmodule ChainagentWeb.ChainLive do
     on = layers_on(assigns)
     list = Enum.map(layer_list(assigns), &Map.put(&1, :on?, &1.key in on))
     {lake, lake_more?} = lake(assigns, on)
+    closes = market_days(chain, assigns.closes)
 
     assigns =
       assign(assigns,
         to: &chain_path(assigns, &1),
-        picture: picture(assigns, list, lake),
+        market: chain.market,
+        market_days: closes,
+        marked: for(plane <- chain.planes, plane.on, do: plane.on),
+        picture: picture(assigns, list, lake, price(chain.market, closes)),
         layer_groups: layer_groups(list),
         lake_more?: lake_more?
       )
@@ -322,6 +337,16 @@ defmodule ChainagentWeb.ChainLive do
       </p>
       <ChainParts.private_notice :if={@shown_chain.visibility == :private} id="chain-private" />
       <p :if={@shown_chain.description} class="chain-description">{@shown_chain.description}</p>
+
+      <section
+        :if={@market}
+        id="chain-market"
+        class="chain-section"
+        aria-labelledby="chain-market-title"
+      >
+        <h2 id="chain-market-title">Market</h2>
+        <ChainParts.market id="chain-market-card" market={@market} />
+      </section>
 
       <section
         :if={@shown_chain.spine != []}
@@ -410,6 +435,13 @@ defmodule ChainagentWeb.ChainLive do
               id="chain-timeline-empty"
               title="No nodes"
             />
+            <ChainParts.sparkline
+              :if={map_size(@market_days) > 1}
+              id="chain-price"
+              market={@market}
+              days={@market_days}
+              marked={@marked}
+            />
             <ChainParts.timeline
               id="chain-planes"
               planes={@shown_chain.planes}
@@ -418,6 +450,7 @@ defmodule ChainagentWeb.ChainLive do
               select={&@to.(node_id: &1)}
               selected={@node_id}
               hidden={@hidden}
+              prices={@market && %{outcome: @market.outcome, days: @market_days}}
             >
               <:reference :let={node}>
                 <.reference node={node} opened={@opened[node.id]} myself={@myself} />
@@ -612,9 +645,23 @@ defmodule ChainagentWeb.ChainLive do
 
   defp lake_most, do: @lake_most
 
-  # The chain on its canvas, with the layers in `list` that are on, and the
-  # Lake's items beneath them while the Lake is on.
-  defp picture(assigns, list, lake) do
+  # The tied market's price at the end of each dated day, once read.
+  defp market_days(%Chain{market: nil}, _closes), do: %{}
+  defp market_days(%Chain{}, %Read{value: closes}), do: closes || %{}
+
+  # The tied market's price beside the canvas's dated rows, by day.
+  defp price(nil, _closes), do: nil
+
+  defp price(%Market{} = market, closes),
+    do: %{
+      days: Map.new(closes, fn {day, close} -> {day, close.price} end),
+      venue: Market.venue_name(market.venue),
+      url: market.url
+    }
+
+  # The chain on its canvas, with the layers in `list` that are on, the Lake's
+  # items beneath them while the Lake is on, and the tied market's `price`.
+  defp picture(assigns, list, lake, price) do
     by_id = Map.new(assigns.layer_chains.value || [], &{&1.id, &1})
 
     layers =
@@ -633,6 +680,7 @@ defmodule ChainagentWeb.ChainLive do
       hidden: assigns.hidden,
       layers: layers,
       lake: lake,
+      price: price,
       selected: assigns.node_id,
       select: &{:patch, chain_path(assigns, node_id: &1)},
       toggle: fn node ->
@@ -1110,6 +1158,7 @@ defmodule ChainagentWeb.ChainLive do
       socket
       |> Read.clear(:layer_chains)
       |> Read.clear(:lake)
+      |> Read.clear(:closes)
       |> Read.now(:chain, reader(socket), fn ->
         Research.get_chain_for_display(chain_id, actor: actor, load: @load)
       end)
@@ -1121,12 +1170,25 @@ defmodule ChainagentWeb.ChainLive do
 
     case socket.assigns.chain.value do
       %Chain{} = chain ->
-        socket |> assign(:editable?, editable?(actor, chain)) |> ShellLive.cites(chain) |> layer()
+        socket
+        |> assign(:editable?, editable?(actor, chain))
+        |> read_closes(chain.market, ChainPicture.dates(chain))
+        |> ShellLive.cites(chain)
+        |> layer()
 
       _gone ->
         assign(socket, :editable?, false)
     end
   end
+
+  # The tied market's last price each day over the chain's dates, by day.
+  defp read_closes(socket, %Market{} = market, {first, last}) do
+    Read.now(socket, :closes, reader(socket), fn ->
+      MarketPrice.closes_between(market.id, first, last)
+    end)
+  end
+
+  defp read_closes(socket, _market, _dates), do: socket
 
   # The attachments to the chain (`:attached`), or from it (`:attached_to`), or
   # its keeps for (`:supporting`) or against (`:contradicting`) its claim, on

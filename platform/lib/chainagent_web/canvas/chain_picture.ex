@@ -14,6 +14,9 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   published, else in the Undated band at the foot. Its card shows Jev's label for
   its first labelled source, with the label's reason, and who published that
   source; Jev's reasons are public, and nothing private reaches a card.
+
+  A chain tied to a market shows the market's price beside the lanes, on each
+  dated row it has a price for (`ChainagentWeb.Canvas` `price`).
   """
 
   alias ChainagentWeb.Canvas
@@ -41,7 +44,8 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   `attachment` and `chain` (its nodes and links). `lake` is the Lake's items in
   the chain's dates while the Lake is on, else nil. `select` gives a node card's
   link (`{:patch, to}` or `{:navigate, to}`) and `toggle` a chain node's Open
-  press, or nil for none.
+  press, or nil for none. `price` is the tied market's `%{days, venue, url}`,
+  its price by day, or nil for none.
   """
   def picture(chain, opts) do
     hidden = Keyword.fetch!(opts, :hidden)
@@ -72,7 +76,8 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
 
     Canvas.layout(rows, lanes,
       head: %{title: chain.title, text: chain.claim},
-      dots: dots(opts[:lake], lanes, rows)
+      dots: dots(opts[:lake], lanes, rows),
+      price: opts[:price]
     )
   end
 
