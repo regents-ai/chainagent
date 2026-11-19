@@ -609,7 +609,8 @@ It stops unless every change is committed, then runs `make check`; a failing
 gate stops it before anything is built. `../scripts/release.sh` then builds
 the image from `git archive` of HEAD's `platform/` and `skills/` folders and
 `cli/commands.json`, reusing no cached layers, so nothing uncommitted or outside the repository
-enters it, and tags it `chainagent:<commit>`. The smoke check starts a throwaway PostgreSQL 17 on
+enters it, and tags it `chainagent:<commit>`. The smoke check starts a throwaway PostgreSQL at the
+version `.tool-versions` names (it stops unless the server's version equals it) on
 its own Docker network, answering to the staging database hostname, and runs
 the image as staging with the showcase `public` against it:
 `bin/bootstrap-staging`, `bin/migrate` and `bin/pending-migrations` (which must

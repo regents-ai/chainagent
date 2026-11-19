@@ -11850,3 +11850,18 @@ Tests only; no code changed.
   its batch rolls back (3.37.7); Ash AI's update and destroy tools take a `read_action` and
   decimals are written out in full (1.5.5). No migration; nothing a visitor sees changes.
 - `test/chainagent/schema_prefix_test.exs` passes on the new pin before the full check.
+
+## 2026-11-19 — Node 26.13.1 and PostgreSQL 17.12 (template v291)
+
+- `platform/.tool-versions`: `nodejs 26.13.0` → `26.13.1` (the Node 26 security patch) and
+  `postgres 17.7` → `17.12`, as template v291 (`54a58195`) took them. Erlang and Elixir stay.
+  Both were already installed through mise on this Mac.
+- `platform/Dockerfile`: the Node stage is `node:26.13.1-trixie-slim` at digest
+  `sha256:e6bedef2…20bc`, the template's, which the registry confirms is that tag.
+- `scripts/release.sh`: the smoke's throwaway database starts at the PostgreSQL version
+  `.tool-versions` names, not the floating `postgres:17` (17.11 on this Mac), stops unless the
+  server's version equals the pin exactly, and prints the version in its summary. Tried on
+  throwaway containers: `postgres:17.12` reports `17.12 (Debian 17.12-1.pgdg13+1)` and is
+  accepted; `postgres:17` reports 17.11 and is refused. The README says the same.
+- The local development database (Homebrew's PostgreSQL 17) and the live database are not
+  touched: no upgrade, dump or restore. No migration; nothing a visitor sees changes.
