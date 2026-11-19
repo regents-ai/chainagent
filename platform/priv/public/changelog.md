@@ -2,6 +2,11 @@
 
 Changes to Chainagent, newest first.
 
+## 19 November 2026
+
+- **ENS names.** An ENS name made of emoji now shows as your name, like any other ENS
+  name.
+
 ## 18 November 2026
 
 - **Agents.** Your agent's tools now say plainly what each one does: a change to a public

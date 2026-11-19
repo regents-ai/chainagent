@@ -11804,3 +11804,24 @@ Tests only; no code changed.
   rooms, direct messages, notes, polls, activity, Points and chat, and the site's own tools
   last. `/agents.md` puts Chains ahead of the shared sections, and it and `/skill.md` open
   with the core job.
+
+## 2026-11-19 — idna 8.0.0 for EEF-CVE-2026-117678
+
+- Security: idna moves from 7.1.0 to 8.0.0, which fixes EEF-CVE-2026-117678 (medium,
+  published 19 Nov 2026): idna 7.1.0 decoded an `xn--` label before checking its length,
+  so one long label took super-linear CPU. `mix hex.audit` (a step of `mix precommit`)
+  refused 7.1.0.
+- The elixir-utils pin moves from f7b3a810 to 80ace6d5 (branch
+  `eu/idna-8-on-chainagent-pin-1119`): f7b3a810 plus only the ens commit that asks for idna
+  `~> 8.0`, five files in `ens/`. elixir-utils main (caba486c) also carries an OAuth change
+  that answers Allow and Cancel with a page instead of a redirect, which two tests in
+  `claude_connector_test.exs` do not expect yet; the site waits on that.
+- `{:idna, "~> 8.0", override: true}` in `platform/mix.exs`: ethers 0.8.0 and jsv 0.27.0
+  still ask for idna 7. idna 8 keeps every call both make (`encode/2` with ethers' options,
+  `decode/1` and `to_ascii/1` for jsv's hostname check).
+- ENS names (`AgentEns.Normalize`, UTS #46 with its STD3 rule): emoji names and symbols
+  such as `≠` are accepted; an empty label (`a..b.eth`, `.eth`) and a malformed `xn--`
+  label are refused; ASCII stays letters, digits and hyphens. No test here asserted
+  otherwise.
+- `scripts/check-siwa-latest.sh` reads the pin from `platform/mix.exs`, and
+  `check-required-fixes` reads ash-template main, so no gate changes.

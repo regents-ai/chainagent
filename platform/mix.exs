@@ -4,7 +4,7 @@ defmodule Chainagent.MixProject do
   # Shared Regent libraries, each pinned to one published commit. To move a pin,
   # change its ref and run `mix deps.update <name>`.
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
-  @elixir_utils_ref "f7b3a81047acc033df5055c27fec29bce3ecabe2"
+  @elixir_utils_ref "80ace6d5adb6d25ab3c6a39f4a6ffbb460f61593"
   @design_system "https://github.com/regents-ai/design-system.git"
   @design_system_ref "c9071e2c52089566094e166913adbb68293c35b9"
 
@@ -95,6 +95,8 @@ defmodule Chainagent.MixProject do
       {:regent_payments,
        git: @elixir_utils, ref: @elixir_utils_ref, sparse: "ash_components/payments"},
       {:ens_elixir, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "ens"},
+      # ens_elixir asks for idna 8 (EEF-CVE-2026-117678); ethers 0.8.0 and jsv 0.27.0 still ask for idna 7.
+      {:idna, "~> 8.0", override: true},
       # ens_elixir names siwa by a sibling path; this pin replaces it.
       {:siwa,
        git: @elixir_utils,
