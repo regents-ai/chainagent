@@ -11833,3 +11833,20 @@ Tests only; no code changed.
   SHA256, and every install line follow. It adds Autolaunch's stock commands and offers
   `agents whoami` first when a command is refused as unpaired; it changes no command here
   and still has no `chainagent` group. Its command checker (`check-cli`) is unchanged.
+
+## 2026-11-19 — Ash 3.37.7 and AshPostgres 2.16.0 (template v290)
+
+- Ash 3.37.2 → 3.37.7, Ash AI 1.5.1 → 1.5.6, Ash SQL 0.8.7 → 0.8.9, Spark 2.7.9 → 2.7.10 and
+  WebSock Adapter 0.7.0 → 0.7.2, as template v290 (`f513e944`) took them; the six lock lines
+  are the template's byte for byte. Updating these names also lifts finch, jsv, llm_db,
+  nimble_pool, reactor and req_llm; their lock lines were put back, so nothing else in
+  `platform/mix.lock` moved and the resolver forced nothing.
+- ash_postgres moves from `55db7d44` on main (#910: upserts and merges use the Repo's
+  prefix, which picks the site's schema on the shared database) to its 2.16.0 release commit
+  `e36aa20a`, which contains it. It stays a Git pin, so `make check-required-fixes` still finds
+  #910 in its history; `security/required-fixes.json` says it is released.
+- Changes that reach what the site uses: a generic action's argument default applies only
+  when the argument is left out (Ash 3.37.4); a bulk update's notifications are dropped when
+  its batch rolls back (3.37.7); Ash AI's update and destroy tools take a `read_action` and
+  decimals are written out in full (1.5.5). No migration; nothing a visitor sees changes.
+- `test/chainagent/schema_prefix_test.exs` passes on the new pin before the full check.
