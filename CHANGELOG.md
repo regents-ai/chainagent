@@ -11825,3 +11825,11 @@ Tests only; no code changed.
   otherwise.
 - `scripts/check-siwa-latest.sh` reads the pin from `platform/mix.exs`, and
   `check-required-fixes` reads ash-template main, so no gate changes.
+
+## 2026-11-19 — regents-cli 1.10.33
+
+- The setup and guides install regents-cli 1.10.33 (commit `c12d8563`), released during the
+  idna work; `REGENTS_CLI_REV`, `capabilities.json`, the agent guide's tag commit and wheel
+  SHA256, and every install line follow. It adds Autolaunch's stock commands and offers
+  `agents whoami` first when a command is refused as unpaired; it changes no command here
+  and still has no `chainagent` group. Its command checker (`check-cli`) is unchanged.
