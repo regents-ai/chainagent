@@ -11865,3 +11865,18 @@ Tests only; no code changed.
   accepted; `postgres:17` reports 17.11 and is refused. The README says the same.
 - The local development database (Homebrew's PostgreSQL 17) and the live database are not
   touched: no upgrade, dump or restore. No migration; nothing a visitor sees changes.
+
+## 2026-11-19 — Playwright 1.65.1 and Vitest 5.1.1 (template v292)
+
+- `platform/package.json` asks for Playwright 1.65.1 (was 1.64.1) and Vitest 5.1.1 (was 5.1.0),
+  as template v292 (`0b0399cd`) does. npm moved what they pull in: Vite 8.3.5 → 8.3.8,
+  Rolldown 1.2.16 → 1.2.19 and its binaries, and a few small helpers, all from
+  registry.npmjs.org. Every moved entry in `platform/package-lock.json` is the template's.
+- npm first chose source-map-js 1.2.4, published three and a half hours earlier; nothing
+  requires it, so the lock keeps the template's 1.2.3.
+- Rolldown 1.2.19 also lists an optional WebAssembly binary with four helpers (`@emnapi/*`,
+  `@napi-rs/wasm-runtime`, `@tybys/wasm-util`), only for a wasm32 machine; `npm ci` installs
+  none of them on a Mac or in the image.
+- Playwright 1.65.1 uses Chromium build 1255, already installed on this Mac. `npm audit
+  signatures`: 817 packages with verified registry signatures. `npm audit`: the same one
+  moderate finding (hono) as before. Test tools only; nothing a visitor's browser loads changes.
