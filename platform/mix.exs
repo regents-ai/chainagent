@@ -4,7 +4,7 @@ defmodule Chainagent.MixProject do
   # Shared Regent libraries, each pinned to one published commit. To move a pin,
   # change its ref and run `mix deps.update <name>`.
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
-  @elixir_utils_ref "80ace6d5adb6d25ab3c6a39f4a6ffbb460f61593"
+  @elixir_utils_ref "b695c5a068f7c8a10c51369f1840f6ed8675bffa"
   @design_system "https://github.com/regents-ai/design-system.git"
   @design_system_ref "c9071e2c52089566094e166913adbb68293c35b9"
 

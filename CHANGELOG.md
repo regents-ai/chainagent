@@ -11880,3 +11880,40 @@ Tests only; no code changed.
 - Playwright 1.65.1 uses Chromium build 1255, already installed on this Mac. `npm audit
   signatures`: 817 packages with verified registry signatures. `npm audit`: the same one
   moderate finding (hono) as before. Test tools only; nothing a visitor's browser loads changes.
+
+## 2026-11-19 — elixir-utils main b695c5a0
+
+- The elixir-utils pin moves from the narrow `80ace6d5` (f7b3a810 plus the ens idna commit) to
+  main `b695c5a0`, the newest commit on main when it was taken, as ash-template `6fabd5f4` did.
+  Only the 15 elixir-utils lines in `platform/mix.lock` move; no Hex package does. idna stays
+  8.0.0 with its override (ethers 0.8.0 and jsv 0.27.0 still ask for idna 7), plug 1.20.4 and
+  bandit 1.15.0.
+- OAuth (`3b0e6f07`): Allow and Cancel on the Connect page answer 200 with a short page whose
+  refresh and Continue link take the browser to the app's callback, instead of a 303, so an
+  app whose callback sends the browser on to another host gets its code. The two connector
+  tests that read `location` (`allow!/3` in `claude_connector_test.exs`) read the address from
+  the page, as the template's do, and still trade the code for a working token and refresh.
+  The browser walk's consent check (`test/browser/oauth.spec.ts`) waited for the request to
+  the callback, then opened the next page while the returning page was still moving on, so
+  the move counted as a request leaving the machine (three widths failed). It now takes the
+  template's version from `2e348b77`: the walk answers the callback itself with a redirect to
+  this site under its other local name, as an app's callback may send the browser on, and
+  reads the code there. Nothing else here built on the redirect; `docs/oauth-reference.md`
+  and the feature map say so. The library's
+  version 4 migration (long `state` values) is not taken. The connector stays off.
+- Points (`858b5ea`, `4afed2b`, `5578abe`): the start run's pairing list is a lazy stream read
+  500 people at a time, so `Chainagent.Points.PairedAgent.existing/2` walks it a page at a
+  time (it matched `{:ok, list}` and failed); a yes at the award counts only for the account
+  saved at the first check, so the test stand-in for another site's source
+  (`test/support/other_site_source.ex`) answers with the event's account; a rule that is off
+  answers `disabled` first. Both files are the template's, names aside.
+- Hello cards: the library now mounts `POST /api/agents/v1/pairing`, which crashed with any
+  bearer token here because two settings were missing. The site now gives them as the
+  template does: the person's profile code (`Chainagent.Agents.PairedAccount.person/1`) and
+  the site's own address as the service token's audience. The pairing read answers 200, 404
+  `not_paired_here`, 409 `person_has_no_profile` or 401 `service_token_invalid`;
+  `test/chainagent_web/hello_card_test.exs` (four tests, from the template's) proves each and
+  fails with the crash when the address setting is taken out. Reading a card beside a signed
+  agent request, and the guides' words on cards, are not taken.
+- Also in: a hosted signer's refusal is logged with its status and code, and wallets may report
+  `wallet_refused`.

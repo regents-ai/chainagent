@@ -55,6 +55,17 @@ the full address) and a link to Connected apps. Connected apps
 day it connected (`17 Nov 2026`) and Disconnect, which revokes at once without a
 second step.
 
+Allow and Cancel answer a short page ("Returning") whose refresh and Continue link
+take the browser to the app's callback, never a redirect: Chromium checks every host
+a form's redirects pass through against the site's `form-action 'self'`, and an
+app's callback may send the browser on to another host. The site's browser policy is
+the same on the consent page as on every other page. Opening consent still answers a
+refusal with a redirect, and Disconnect still returns to Connected apps with one
+(elixir-utils `3b0e6f07`, 18 November). The library's version 4 migration, which
+lifts the 255-character limit from a code's `state` and callback and from an app's
+name, callbacks and keys address, is not taken here yet, so Allow still fails for an
+app whose `state` is longer than 255 characters, as OpenAI's apps send.
+
 ## The Claude connector: one switch
 
 `CHAINAGENT_CLAUDE_CONNECTOR_ENABLED=true` turns on everything at once, read at
