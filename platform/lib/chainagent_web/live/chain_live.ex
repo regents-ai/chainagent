@@ -76,7 +76,7 @@ defmodule ChainagentWeb.ChainLive do
   alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.{Canvas, ChainParts}
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.{Read, ShellLive}
+  alias ChainagentWeb.{Motion, Read, ShellLive}
   alias Regent.{Icons, Primitives}
 
   @load [
@@ -295,6 +295,8 @@ defmodule ChainagentWeb.ChainLive do
             id="chain-supporting"
             href="#chain-attached-supporting"
             class="rg-button rg-button--quiet"
+            phx-hook="MotionCount"
+            data-variant={Motion.standard("count")}
           >
             <span class="rg-button__label">
               Supporting
@@ -306,6 +308,8 @@ defmodule ChainagentWeb.ChainLive do
             id="chain-disputing"
             href="#chain-attached-disputing"
             class="rg-button rg-button--quiet"
+            phx-hook="MotionCount"
+            data-variant={Motion.standard("count")}
           >
             <span class="rg-button__label">
               Disputing <Primitives.figure value={Integer.to_string(@shown_chain.disputing_count)} />
@@ -877,7 +881,13 @@ defmodule ChainagentWeb.ChainLive do
         >
           {if @attachment.hidden, do: "Unhide", else: "Hide"}
         </button>
-        <div id={"#{@id}-said"} class="rg-field-errors" aria-live="polite">
+        <div
+          id={"#{@id}-said"}
+          class="rg-field-errors"
+          aria-live="polite"
+          phx-hook="MotionRefusal"
+          data-refused={@said != nil}
+        >
           <p :if={@said}>{@said}</p>
         </div>
       </:actions>
@@ -904,8 +914,20 @@ defmodule ChainagentWeb.ChainLive do
 
   defp bearing_items(%{read: %Read{value: {_keeps, _more}}} = assigns) do
     ~H"""
-    <ol id={"#{@id}-items"} class="chain-bearing__items">
-      <li :for={keep <- elem(@read.value, 0)} id={"bearing-#{keep.id}"} class="chain-bearing__item">
+    <ol
+      id={"#{@id}-items"}
+      class="chain-bearing__items"
+      phx-hook="MotionList"
+      data-layout-id={"#{@id}-items"}
+      data-children=".chain-bearing__item"
+      data-variant={Motion.standard("list")}
+    >
+      <li
+        :for={keep <- elem(@read.value, 0)}
+        id={"bearing-#{keep.id}"}
+        class="chain-bearing__item"
+        data-layout-id={"bearing-#{keep.id}"}
+      >
         <div class="chain-bearing__head">
           <.link navigate={~p"/sources/#{keep.source.id}"} class="chain-bearing__title">
             {keep.source.title}

@@ -9,7 +9,7 @@ defmodule ChainagentWeb.ActivityLive do
 
   import ChainagentWeb.Components.PageHead
 
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Motion, Read}
   alias Regent.Primitives
 
   attr :account, :map, default: nil
@@ -30,7 +30,14 @@ defmodule ChainagentWeb.ActivityLive do
       <section :if={@account} class="account-panel activity-panel" aria-labelledby="activity-title">
         <div class="activity-panel__head">
           <h2 id="activity-title">Latest</h2>
-          <p :if={@mark_read_failed?} class="activity-panel__failed" role="alert">
+          <p
+            :if={@mark_read_failed?}
+            id="activity-failed"
+            class="activity-panel__failed"
+            role="alert"
+            phx-hook="MotionRefusal"
+            data-refused
+          >
             Some stayed unread. Try again.
           </p>
           <Primitives.button
@@ -48,9 +55,19 @@ defmodule ChainagentWeb.ActivityLive do
         <p :if={@notifications.state == :empty} class="rg-muted">
           Nothing yet. When someone mentions you in a room, it appears here.
         </p>
-        <ol :if={@notifications.value not in [nil, []]} class="activity-list">
+        <ol
+          :if={@notifications.value not in [nil, []]}
+          id="activity-list"
+          class="activity-list"
+          phx-hook="MotionList"
+          data-layout-id="activity-list"
+          data-children="li"
+          data-variant={Motion.standard("list")}
+        >
           <li
             :for={notification <- @notifications.value}
+            id={"activity-#{notification.id}"}
+            data-layout-id={"activity-#{notification.id}"}
             data-unread={to_string(is_nil(notification.read_at))}
           >
             <.link patch={notification.path}>

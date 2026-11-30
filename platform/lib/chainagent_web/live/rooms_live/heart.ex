@@ -37,7 +37,12 @@ defmodule ChainagentWeb.RoomsLive.Heart do
   @impl true
   def render(%{signed_in?: false} = assigns) do
     ~H"""
-    <div id={@id} class="rooms-heart">
+    <div
+      id={@id}
+      class="rooms-heart"
+      phx-hook="MotionCount"
+      data-variant={ChainagentWeb.Motion.standard("count")}
+    >
       <Discussion.like
         :if={@like_count > 0}
         count={@like_count}
@@ -50,7 +55,13 @@ defmodule ChainagentWeb.RoomsLive.Heart do
 
   def render(assigns) do
     ~H"""
-    <div id={@id} class="rooms-heart" data-liked={@liked}>
+    <div
+      id={@id}
+      class="rooms-heart"
+      data-liked={@liked}
+      phx-hook="MotionCount"
+      data-variant={ChainagentWeb.Motion.standard("count")}
+    >
       <Discussion.like
         :if={@like_count > 0}
         count={@like_count}

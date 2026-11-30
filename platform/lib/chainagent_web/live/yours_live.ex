@@ -59,7 +59,7 @@ defmodule ChainagentWeb.YoursLive do
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.FeedPicture
   alias ChainagentWeb.Components.{Canvas, ChainParts, Edition, River}
-  alias ChainagentWeb.{FeedChains, LakeLive, Read, TimeZone}
+  alias ChainagentWeb.{FeedChains, LakeLive, Motion, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Phoenix.LiveView.JS
   alias Regent.{Icons, Primitives}
@@ -391,7 +391,13 @@ defmodule ChainagentWeb.YoursLive do
       <Primitives.notice :if={@actor && @counts.state in [:error, :stale]} tone="error">
         The counts couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
-      <dl :if={@actor && @counts.value} id="yours-counts" class="lake-counts">
+      <dl
+        :if={@actor && @counts.value}
+        id="yours-counts"
+        class="lake-counts"
+        phx-hook="MotionCount"
+        data-variant={Motion.standard("count")}
+      >
         <div
           :for={{name, label} <- [arrived: "Arrived", kept: "Kept", placed: "Placed", loose: "Loose"]}
           class="lake-count"
@@ -427,7 +433,15 @@ defmodule ChainagentWeb.YoursLive do
         </ul>
       </section>
 
-      <Primitives.notice :if={@notice} id="yours-notice" tone="error">{@notice}</Primitives.notice>
+      <Primitives.notice
+        :if={@notice}
+        id="yours-notice"
+        tone="error"
+        phx-hook="MotionRefusal"
+        data-refused
+      >
+        {@notice}
+      </Primitives.notice>
       <Primitives.notice :if={@actor && @keeps.state in [:error, :stale]} tone="error">
         Your keeps couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
@@ -454,7 +468,12 @@ defmodule ChainagentWeb.YoursLive do
       </Primitives.empty_state>
 
       <div :if={@actor && @view == :edition && @counts.value} id="yours-status" class="edition-status">
-        <p class="edition-status__counts">
+        <p
+          id="yours-status-counts"
+          class="edition-status__counts"
+          phx-hook="MotionCount"
+          data-variant={Motion.standard("count")}
+        >
           <span>
             <Primitives.figure
               id="yours-status-placed"
@@ -584,15 +603,26 @@ defmodule ChainagentWeb.YoursLive do
         class="yours-group"
         aria-labelledby={"yours-group-#{label}-title"}
       >
-        <h2 id={"yours-group-#{label}-title"} class="yours-group__title">
+        <h2
+          id={"yours-group-#{label}-title"}
+          class="yours-group__title"
+          phx-hook="MotionCount"
+          data-variant={Motion.standard("count")}
+        >
           {name} <Primitives.figure value={Integer.to_string(length(keeps))} />
         </h2>
-        <ol class="lake-items">
+        <ol
+          id={"yours-group-#{label}-items"}
+          class="lake-items"
+          phx-hook="MotionSwap"
+          data-part=".yours-item__state"
+        >
           <li
             :for={keep <- keeps}
             id={"keep-#{keep.id}"}
             class="lake-item yours-item"
             data-state={keep.state}
+            data-swap={keep.state}
           >
             <div class="lake-item__head">
               <.link navigate={~p"/sources/#{keep.source.id}"} class="lake-item__title">
@@ -751,10 +781,19 @@ defmodule ChainagentWeb.YoursLive do
   # Whether the person approved a keep or removed it; nothing while it is only kept.
   defp keep_state(assigns) do
     ~H"""
-    <Primitives.status :if={@keep.state == :approved} id={"keep-#{@keep.id}-state"} tone="success">
+    <Primitives.status
+      :if={@keep.state == :approved}
+      id={"keep-#{@keep.id}-state"}
+      class="yours-item__state"
+      tone="success"
+    >
       Approved
     </Primitives.status>
-    <Primitives.status :if={@keep.state == :removed} id={"keep-#{@keep.id}-state"}>
+    <Primitives.status
+      :if={@keep.state == :removed}
+      id={"keep-#{@keep.id}-state"}
+      class="yours-item__state"
+    >
       Removed
     </Primitives.status>
     """

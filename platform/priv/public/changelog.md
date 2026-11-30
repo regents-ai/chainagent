@@ -2,6 +2,15 @@
 
 Changes to Chainagent, newest first.
 
+## 30 November 2026
+
+- **Motion.** A figure that changes while you watch now rolls to its new value: the counts
+  on the Lake and Yours, a chain's supporting and disputing counts, a market's price, a
+  message's likes and the bell. A new row on Activity or in a chain's evidence fades in
+  while the others make room, a label that changes on a row fades in, and the message for
+  an action that was refused shakes once. Moving from page to page is instant. With less
+  motion turned on, nothing moves.
+
 ## 19 November 2026
 
 - **ENS names.** An ENS name made of emoji now shows as your name, like any other ENS

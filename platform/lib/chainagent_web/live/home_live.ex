@@ -18,7 +18,7 @@ defmodule ChainagentWeb.HomeLive do
   alias Chainagent.Research
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.{AgentTools, Canvas, ChainParts}
-  alias ChainagentWeb.{PublicDocuments, Read}
+  alias ChainagentWeb.{Motion, PublicDocuments, Read}
   alias Regent.Primitives
 
   # The site's one line, on the page and in the agent copy.
@@ -165,7 +165,12 @@ defmodule ChainagentWeb.HomeLive do
           aria-labelledby="home-recent-title"
         >
           <h2 id="home-recent-title">Recent</h2>
-          <ul class="home-tiles">
+          <ul
+            id="home-tiles"
+            class="home-tiles"
+            phx-hook="MotionCascade"
+            data-variant={Motion.standard("grid")}
+          >
             <li :for={chain <- @others}>
               <ChainParts.tile id={"home-#{chain.id}"} chain={chain} href={~p"/chains/#{chain.id}"}>
                 <:meta>

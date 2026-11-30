@@ -8,7 +8,7 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/chainagent"
 
-import {composeHooks, type Hook} from "./hook_composition"
+import type {Hook} from "./hook_composition"
 import {
   browserCsrfToken,
   holdAdoptionWhileLeaving,
@@ -33,8 +33,9 @@ import {InfoDialog} from "./hooks/info_dialog"
 import {MotionChart} from "./hooks/motion/chart"
 import {MotionCrumbs} from "./hooks/motion/crumbs"
 import {MotionActivity, MotionCount, MotionList, MotionRefusal} from "./hooks/motion/moments"
-import {MotionCascade, MotionTabs, ShellViews} from "./hooks/motion/reveals"
+import {MotionCascade, MotionTabs} from "./hooks/motion/reveals"
 import {MotionPanels} from "./hooks/motion/slides"
+import {MotionSwap} from "./hooks/motion/swaps"
 import {MotionTravel} from "./hooks/motion/travel"
 import {OnchainSteps} from "./hooks/onchain_steps"
 import {MenuAgents} from "./hooks/menu_agents"
@@ -324,13 +325,14 @@ const hooks = {
   MotionPanels,
   ProductsMenu,
   MotionRefusal,
+  MotionSwap,
   MotionTabs,
   MotionTravel,
   OnchainSteps,
   MenuAgents,
   PublicName,
   Conversation,
-  ShellBehavior: composeHooks(shellBehavior, ShellViews),
+  ShellBehavior: shellBehavior,
   ThemeSwitch,
   VerifiedConnections,
 }

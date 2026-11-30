@@ -187,8 +187,19 @@ defmodule ChainagentWeb.FeedLive do
         Nothing was placed on a public chain in this {LakeLive.slice_word(@slice.size)}.
       </Primitives.empty_state>
 
-      <ol :if={@view == :list and @shown != []} id="feed-items" class="lake-items feed-items">
-        <li :for={placed <- @shown} id={"feed-#{placed.item.id}"} class="lake-item feed-item">
+      <ol
+        :if={@view == :list and @shown != []}
+        id="feed-items"
+        class="lake-items feed-items"
+        phx-hook="MotionSwap"
+        data-part=".lake-label"
+      >
+        <li
+          :for={placed <- @shown}
+          id={"feed-#{placed.item.id}"}
+          class="lake-item feed-item"
+          data-swap={placed.item.label || placed.item.label_state}
+        >
           <div class="lake-item__head">
             <.link navigate={~p"/sources/#{placed.item.id}"} class="lake-item__title">
               {placed.item.title}

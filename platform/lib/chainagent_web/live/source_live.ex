@@ -240,7 +240,13 @@ defmodule ChainagentWeb.SourceLive do
           >
             Read again
           </Primitives.button>
-          <div id="source-retry-said" class="rg-field-errors" aria-live="polite">
+          <div
+            id="source-retry-said"
+            class="rg-field-errors"
+            aria-live="polite"
+            phx-hook="MotionRefusal"
+            data-refused={@said != nil}
+          >
             <p :if={@said}>{@said}</p>
           </div>
         </div>

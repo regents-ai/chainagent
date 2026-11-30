@@ -74,7 +74,6 @@ defmodule ChainagentWeb.Components.Shell do
       class="rg-sheet rg-frame"
       phx-hook="ShellBehavior"
       data-app={@route_spec.app_id}
-      data-variant={ChainagentWeb.Motion.standard("tabs")}
       data-background={@route_spec.background_slot}
       data-menu-open="false"
       data-route-id={@route_spec.route_id}
@@ -132,11 +131,16 @@ defmodule ChainagentWeb.Components.Shell do
             class="shell-tool"
             patch={~p"/app/activity"}
             aria-label={bell_label(@unread)}
+            phx-hook="MotionCount"
+            data-variant={ChainagentWeb.Motion.standard("count")}
           >
             <Regent.Icons.icon name="bell" class="shell-icon" />
-            <span :if={@unread > 0} class="shell-tool__count" aria-hidden="true">
-              {if @unread > 99, do: "99+", else: @unread}
-            </span>
+            <Regent.Primitives.figure
+              :if={@unread > 0}
+              class="shell-tool__count"
+              value={if @unread > 99, do: "99+", else: Integer.to_string(@unread)}
+              aria-hidden="true"
+            />
             <span class="shell-tool__tip" aria-hidden="true">Activity</span>
           </.link>
         </div>
@@ -181,7 +185,7 @@ defmodule ChainagentWeb.Components.Shell do
           Close navigation
         </Regent.Primitives.button>
 
-        <nav id="shell-rail" aria-label="Sections" data-shell-nav>
+        <nav id="shell-rail" aria-label="Sections">
           <ul>
             <li :for={section <- RouteCatalog.sections()}>
               <.link
@@ -260,7 +264,6 @@ defmodule ChainagentWeb.Components.Shell do
           :if={@route_spec.tabs != []}
           id="shell-tabs"
           class="shell-tabs"
-          data-shell-nav
           aria-label={"#{section_label(@route_spec.section)} views"}
         >
           <.link

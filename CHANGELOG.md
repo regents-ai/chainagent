@@ -11917,3 +11917,42 @@ Tests only; no code changed.
   agent request, and the guides' words on cards, are not taken.
 - Also in: a hosted signer's refusal is logged with its status and code, and wallets may report
   `wallet_refused`.
+
+## 2026-11-30 — Motion on Chainagent's own pages
+
+- Shared settings: the six kit files (`platform/assets/js/hooks/motion/{crumbs,gestures,moments,press,shared,slides}.ts`)
+  and the lab (`platform/assets/js/motion_lab.ts`) take the template's 28 Nov values, names
+  unchanged: a press dips to 0.97, lists and toasts settle on a short spring and a new row
+  only fades in, a figure rolls in 280 ms, drawers and menus are quicker. `motion.ts` is not
+  taken: this site's design-system pin still needs its buttons and its settled mark.
+- Moving from page to page has no motion: `ShellViews` and its marks (`data-shell-nav`, the
+  shell's `data-variant`) are removed. It ran on every navigation, the most frequent thing a
+  reader does, and delayed each page. `MotionTabs`' glide is shorter (200 ms ink, a 140 ms
+  panel fade from 0.85) for the pages that still use it.
+- Figures that change while a reader watches now roll (`MotionCount`): the Lake's and Yours'
+  counts, Yours' group counts and status line, a chain's Supporting and Disputing, a market's
+  price line, a message's likes and the bell (now drawn with the shared figure, as the
+  template's). The market's chart takes `MotionChart` for its readout.
+- Lists that keep their place (`MotionList`): Activity, and a chain's supporting and disputing
+  evidence. A new row fades in while the others make room.
+- New, Chainagent's own: `MotionSwap` (`platform/assets/js/hooks/motion/swaps.ts`). A word the
+  server changes on a row already on the page fades in, and a row that is new stays still:
+  the Lake's and the Feed list's labels, and a keep's status on Yours. It follows the kit's
+  rules (one scope, `play()`, opacity only, nothing under less motion) and is named in
+  `AGENTS.md`.
+- A refused action's message shakes once (`MotionRefusal`): Yours' notice, a poll's vote, a
+  source's retry, the attach panel and its tiles, and Activity's failure line.
+- Home's recent tiles settle in the first time they scroll into view (`MotionCascade`); in
+  view at the start, or reached by keyboard, they are simply there.
+- River's fold arrow turns on the shared duration and curve in place of its own.
+- Left still on purpose: page entrances, Overview, the reading and legal pages, Design,
+  Wallets, Pair, messages arriving in a room, a direct message or a chat, the Feed's and
+  Yours' view switch, a poll's result, and the filterable lists (Lake, Feed, Yours, Explore,
+  My chains). Notes too: the page redraws its whole list on each save, so the list motion made
+  every note already there blink; it was taken back off. The Points total cannot take the
+  roll until the design system's component accepts the mark.
+- Checked by hand in headless Chromium on a local copy (walk person and friend signed in): a
+  friend's like and mention moving the heart, the bell and Activity on the person's open
+  page; each roll, fade, shake and list move ending with nothing written on the page; fast
+  repeated presses on Approve, Vote and the heart; less motion (nothing moves); 34 pages at
+  1280, 390 and 320 with no page error and no sideways scroll. No test was added.

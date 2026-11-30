@@ -335,7 +335,13 @@ defmodule ChainagentWeb.PollsLive do
               <input type="radio" name="choice" value={choice} />
               <span>{choice}</span>
             </label>
-            <div id="poll-vote-errors" class="rg-field-errors" aria-live="polite">
+            <div
+              id="poll-vote-errors"
+              class="rg-field-errors"
+              aria-live="polite"
+              phx-hook="MotionRefusal"
+              data-refused={@vote_error != nil}
+            >
               <p :if={@vote_error}>{@vote_error}</p>
             </div>
           </fieldset>

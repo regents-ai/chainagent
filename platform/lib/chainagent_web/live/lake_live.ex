@@ -27,7 +27,7 @@ defmodule ChainagentWeb.LakeLive do
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice, Source}
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.{FormErrors, Read, TimeZone}
+  alias ChainagentWeb.{FormErrors, Motion, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -234,7 +234,13 @@ defmodule ChainagentWeb.LakeLive do
       <Primitives.notice :if={@counts.state in [:error, :stale]} tone="error">
         The counts couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
-      <dl :if={@counts.value} id="lake-counts" class="lake-counts">
+      <dl
+        :if={@counts.value}
+        id="lake-counts"
+        class="lake-counts"
+        phx-hook="MotionCount"
+        data-variant={Motion.standard("count")}
+      >
         <div class="lake-count">
           <dt>Arrived</dt>
           <dd>
@@ -271,8 +277,19 @@ defmodule ChainagentWeb.LakeLive do
         Nothing arrived in this {slice_word(@slice.size)}.
       </Primitives.empty_state>
 
-      <ol :if={@shown != []} id="lake-items" class="lake-items">
-        <li :for={item <- @shown} id={"lake-#{item.id}"} class="lake-item">
+      <ol
+        :if={@shown != []}
+        id="lake-items"
+        class="lake-items"
+        phx-hook="MotionSwap"
+        data-part=".lake-label"
+      >
+        <li
+          :for={item <- @shown}
+          id={"lake-#{item.id}"}
+          class="lake-item"
+          data-swap={item.label || item.label_state}
+        >
           <div class="lake-item__head">
             <.link navigate={~p"/sources/#{item.id}"} class="lake-item__title">{item.title}</.link>
             <ChainParts.lake_label id={"lake-#{item.id}-label"} source={item} states />

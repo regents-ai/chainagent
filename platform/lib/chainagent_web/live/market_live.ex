@@ -24,7 +24,7 @@ defmodule ChainagentWeb.MarketLive do
   alias Chainagent.Research.{Market, MarketPrice}
   alias Chainagent.Research.Market.Move
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Motion, Read}
   alias Regent.{Charts, Icons, Primitives}
 
   @periods [%{value: "week", label: "Week"}, %{value: "quarter", label: "Quarter"}]
@@ -97,7 +97,12 @@ defmodule ChainagentWeb.MarketLive do
     <article id="market-page" class="account-page market-page">
       <.page_head title={@shown_market.name} />
 
-      <p class="chain-meta">
+      <p
+        id="market-meta"
+        class="chain-meta"
+        phx-hook="MotionCount"
+        data-variant={Motion.standard("count")}
+      >
         <span class="chain-meta__title">{@shown_market.outcome}</span>
         <Primitives.figure
           :if={@shown_market.latest_price}
@@ -147,6 +152,7 @@ defmodule ChainagentWeb.MarketLive do
         <Charts.line
           id="market-chart"
           label={"#{@shown_market.outcome} (%)"}
+          phx-hook="MotionChart"
           series={series(@prices, @shown_market.outcome)}
           fill
         >

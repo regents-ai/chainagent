@@ -69,6 +69,8 @@ defmodule ChainagentWeb.ChainAttachLive do
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :refused?, assigns.said not in [nil, @attached])
+
     ~H"""
     <div id={@id} class="chain-attach">
       <Primitives.button
@@ -164,7 +166,13 @@ defmodule ChainagentWeb.ChainAttachLive do
           </fieldset>
         </.form>
 
-        <div id={"#{@id}-said"} class="rg-field-errors" aria-live="polite">
+        <div
+          id={"#{@id}-said"}
+          class="rg-field-errors"
+          aria-live="polite"
+          phx-hook="MotionRefusal"
+          data-refused={@refused?}
+        >
           <p :if={@said}>{@said}</p>
         </div>
       </div>

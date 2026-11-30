@@ -34,10 +34,16 @@
   `phx-hook="MotionCount"`; the shared segmented control and tabs with
   `phx-hook="MotionTravel"`, the breadcrumb with `MotionCrumbs`, an agent's
   activity with `MotionActivity`, the line chart with `MotionChart` and the light and
-  dark switch (`Shell.theme_toggle/1`) with `ThemeSwitch`;
+  dark switch (`Shell.theme_toggle/1`) with `ThemeSwitch`; a list that keeps its
+  place as rows come and go with `MotionList`, the message for a refused action
+  with `MotionRefusal` and `data-refused`, and, Chainagent's own, a word the
+  server swaps in place on a row already on the page (a Lake label, a keep's
+  Approved) with `MotionSwap` on the list, `data-swap` naming each row's state
+  and `data-part` naming the word, `hooks/motion/swaps.ts`;
   `data-sheet-handle` on the part a window is pulled down by, `data-dismiss` on
   the close control of a `data-panel="drawer"` or a `data-toast` a finger may
   swipe away, `hooks/motion/gestures.ts`), never with their own motion code.
+  Moving from page to page has no motion: the next page is simply there.
   `/animations` is the lab where every version that was tried sits side by side;
   `skills/animejs/references/liveview-islands.md` explains it.
 - There is no `identity/` folder. The shared profile domain comes from the

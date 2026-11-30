@@ -211,7 +211,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .river-row__steer .rg-icon {
-    transition: rotate 150ms cubic-bezier(0.2, 0, 0, 1);
+    transition: rotate var(--duration-fast) var(--ease-out);
   }
 }
 
