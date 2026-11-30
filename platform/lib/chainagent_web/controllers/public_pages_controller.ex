@@ -1,7 +1,7 @@
 defmodule ChainagentWeb.PublicPagesController do
   @moduledoc "Public documentation and discovery; no account or database reads."
   use ChainagentWeb, :controller
-  alias ChainagentWeb.{AgentGuides, AgentSkills, Capabilities, PublicDocuments}
+  alias ChainagentWeb.{AgentGuides, AgentSkills, Capabilities, PublicDocuments, Showcase}
 
   # The served HTTP contract, copied from contracts/ by `mix chainagent.sync_api_contract`.
   # The product CLI reads its major version and digest from two headers before it
@@ -39,7 +39,12 @@ defmodule ChainagentWeb.PublicPagesController do
   # Only the fixed table in AgentSkills answers; any other path is the site's 404.
   # The content type comes from that table too, never from the request.
   def agent_skill(conn, %{"path" => path}) do
-    case AgentSkills.fetch(Enum.join(path, "/")) do
+    {conn, scope} =
+      if Showcase.admits_pages?(conn),
+        do: {Showcase.call(conn, :pages), :showcase},
+        else: {conn, :product}
+
+    case AgentSkills.fetch(Enum.join(path, "/"), scope) do
       {:ok, {type, body}} ->
         conn
         |> put_resp_header("access-control-allow-origin", "*")

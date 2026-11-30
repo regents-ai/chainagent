@@ -33,6 +33,9 @@ defmodule ChainagentWeb.Showcase do
   @doc "True when the home page links to the showcase, the motion lab and the skills."
   def linked?, do: mode() != :off
 
+  @doc "Whether this HTTP caller can fetch the showcase pages and build guides."
+  def admits_pages?(conn), do: admits?(:pages, mode(), conn.remote_ip, conn.host)
+
   defp mode, do: Application.fetch_env!(:chainagent, :showcase)
 
   @impl Plug

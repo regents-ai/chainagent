@@ -163,15 +163,39 @@ defmodule ChainagentWeb.McpAgentTest do
          set_stance tie_market unhide_attachment unpublish untie_market)
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
-             Enum.map(chains, &("chains_" <> &1)) ++
-               ["keeps_keep", "keeps_keep_and_place", "keeps_mine", "keeps_place"] ++
-               ["lake_bring", "lake_changes", "lake_feed", "lake_list"] ++
-               ["markets_get", "markets_list"] ++
-               ["messages_leave", "rooms_messages", "rooms_post"] ++
-               ["sources_find", "sources_get", "sources_retry"]
+             Enum.sort(
+               Enum.map(chains, &("chains_" <> &1)) ++
+                 ~w(agents_edit_profile agents_get agents_profile buzz_list buzz_post
+                    keeps_keep keeps_keep_and_place keeps_mine keeps_place
+                    lake_bring lake_changes lake_feed lake_list markets_get markets_list
+                    messages_leave notes_get notes_list polls_list polls_show portfolios_performance
+                    rooms_list rooms_message rooms_messages rooms_post siwa_help
+                    sources_find sources_get sources_retry strategies_run takes_add_evidence
+                    takes_create takes_fork takes_get takes_list takes_mine takes_publish takes_update)
+             )
 
     read = mcp(call("rooms_messages", %{room: "general"}), from: from, proof: wallet())
     assert %{"isError" => false, "structuredContent" => %{"messages" => _}} = result(read)
+  end
+
+  test "a paper draft is private and a retry returns its original id", %{from: from} do
+    owner = paired_wallet()
+    id = Ecto.UUID.generate()
+    fields = %{title: "Board research", description: "A testable paper thesis", operation_id: id}
+    create = call("takes_create", fields)
+
+    assert %{"isError" => false, "structuredContent" => %{"take" => %{"id" => ^id}}} =
+             result(mcp(create, from: from, proof: owner))
+    assert %{"structuredContent" => %{"duplicate" => true, "take" => %{"id" => ^id}}} =
+             result(mcp(create, from: from, proof: owner))
+
+    assert %{"isError" => true, "content" => [%{"text" => message}]} =
+             result(mcp(call("takes_get", %{id: id}), from: from, proof: wallet()))
+    assert Jason.decode!(message)["error"]["code"] == "take_not_found"
+
+    assert %{"isError" => true, "content" => [%{"text" => refusal}]} =
+             result(mcp(create, from: from, proof: wallet()))
+    assert Jason.decode!(refusal)["error"]["code"] == "agent_not_paired"
   end
 
   test "a query string is refused for every caller before anything else runs", %{from: from} do

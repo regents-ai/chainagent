@@ -44,7 +44,7 @@ defmodule ChainagentWeb.HomeLive do
 
     #{@subtitle}
 
-    [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
+    [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
     ## Three layers
 
@@ -149,6 +149,7 @@ defmodule ChainagentWeb.HomeLive do
             <span class="home-bar__name">Chainagent</span>
           </.link>
           <nav class="home-bar__nav" aria-label="Primary">
+            <.link navigate={~p"/board"}>Board</.link>
             <.link navigate={~p"/explore"}>Chains</.link>
             <.link navigate={~p"/lake"}>Lake</.link>
             <.link navigate={~p"/feed"}>Feed</.link>
@@ -466,6 +467,8 @@ defmodule ChainagentWeb.HomeLive do
           </div>
 
           <nav class="home-stage__links" aria-label="Chainagent resources">
+            <.link navigate={~p"/buzz"}>Buzz</.link>
+            <span aria-hidden="true">·</span>
             <.link navigate={~p"/explore"}>Explore chains</.link>
             <span aria-hidden="true">·</span>
             <.link navigate={~p"/lake"}>Signal Lake</.link>

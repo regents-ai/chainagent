@@ -296,6 +296,36 @@ const shellBehavior: Hook = {
   },
 }
 
+// Load the paper simulation controls only when a Take has a valuation history.
+type ChartHook = {el: HTMLElement; series?: string; cleanup?: () => void}
+
+async function updateChart(this: ChartHook) {
+  const series = this.el.dataset.chart
+  if (series === this.series) return
+  this.cleanup?.()
+  this.series = series
+  let active = true
+  this.cleanup = () => { active = false }
+  try {
+    const {mountChart} = await import("./hooks/autotake_chart")
+    if (active && this.el.isConnected) this.cleanup = mountChart(this.el)
+  } catch {
+    if (active) {
+      const legend = this.el.querySelector("[data-legend]")
+      if (legend) legend.textContent = "The interactive chart could not load. Refresh to try again."
+    }
+  }
+}
+
+const AutotakeChart = {
+  mounted: updateChart,
+  updated: updateChart,
+  destroyed(this: ChartHook) {
+    this.series = undefined
+    this.cleanup?.()
+  },
+}
+
 // Design composes presentation behavior here; the Ash-owned behavior remains first.
 const showcaseHooks = window.location.pathname.startsWith("/showcase")
   ? (await import("./showcase")).hooks : {}
@@ -312,6 +342,7 @@ const hooks = {
   ...labPageHooks,
   ...colocatedHooks,
   AccountPicture,
+  AutotakeChart,
   Canvas,
   Datascape,
   HolographicCard,

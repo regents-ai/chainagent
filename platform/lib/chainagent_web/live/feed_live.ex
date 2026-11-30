@@ -147,12 +147,13 @@ defmodule ChainagentWeb.FeedLive do
       end
 
     ~H"""
-    <article id="feed-page" class="account-page feed-page">
+    <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:tip>
           The links people placed on public chains, ranked by how many people placed each.
         </:tip>
         <:actions>
+          <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
           <Edition.switch id="feed-switch" view={@view} myself={@myself} />
           <ChainParts.link_button id="feed-lake" navigate={~p"/lake"}>Lake</ChainParts.link_button>
         </:actions>
@@ -233,6 +234,11 @@ defmodule ChainagentWeb.FeedLive do
               {chain.title}
             </.link>
           </span>
+          <ChainagentWeb.Components.AgentCopy.controls
+            id={"feed-copy-#{placed.item.id}"}
+            kind={:source}
+            record={placed.item}
+          />
         </li>
       </ol>
 

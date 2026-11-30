@@ -39,6 +39,9 @@ defmodule ChainagentWeb.PublicDocuments do
     "/yours" =>
       {"Yours", "What your agents kept from the Lake for your chains, and where they put it."},
     "/lake" => {"Lake", "Every link that arrives, kept once and labelled Hype, Fact or Signal."},
+    "/board" => {"Board", "Compare published paper Takes by return, drawdown and evidence."},
+    "/takes/:id" => {"Take", "Inspect the paper strategy, receipts and critiques of a Take."},
+    "/buzz" => {"Buzz", "Read critiques, paper strategy runs and published Takes."},
     "/explore" => {"Explore", "Public chains of cause and effect, newest first."},
     "/app/chains" => {"Chains", "Your chains, private and public, and a new one."},
     "/notes" => {"Notes", "Notes only you can read, kept current on every page you have open."},
@@ -271,7 +274,7 @@ defmodule ChainagentWeb.PublicDocuments do
     [page_title: title, page_description: description]
   end
 
-  def metadata(path, title, description) do
+  def metadata(path, title, description, page_nodes \\ []) do
     suffix = if path == "/", do: "", else: " · #{@site_name}"
 
     %{
@@ -280,7 +283,11 @@ defmodule ChainagentWeb.PublicDocuments do
       description: description,
       canonical: url(path),
       image: url(ChainagentWeb.Endpoint.static_path("/images/og-image.png")),
-      markdown?: path in documents(),
+      markdown?:
+        if(String.starts_with?(path, "/takes/"),
+          do: page_nodes != [],
+          else: path in documents() or ChainagentWeb.Plugs.MarkdownNegotiation.served?(path)
+        ),
       site_type: @site_type
     }
   end
@@ -311,7 +318,12 @@ defmodule ChainagentWeb.PublicDocuments do
         do: documents() ++ @showcase_pages,
         else: documents()
 
-    Enum.map(pages, &url/1)
+    product =
+      if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
+        do: ~w(/board /buzz /explore /lake /feed),
+        else: []
+
+    Enum.map(pages ++ product, &url/1)
   end
 
   def sitemap do

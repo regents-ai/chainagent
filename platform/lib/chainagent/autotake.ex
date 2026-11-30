@@ -5,7 +5,7 @@ defmodule Chainagent.Autotake do
   Chainagent's shared identity and pairing model.
   """
 
-  use Ash.Domain, otp_app: :chainagent, extensions: [AshPhoenix]
+  use Ash.Domain, otp_app: :chainagent, extensions: [AshAi, AshPhoenix]
 
   alias Chainagent.Autotake.{
     BuzzPost,
@@ -17,6 +17,8 @@ defmodule Chainagent.Autotake do
   }
 
   resources do
+    resource Chainagent.Autotake.Tool
+
     resource Take do
       define :list_published_takes,
         action: :published,
@@ -111,6 +113,20 @@ defmodule Chainagent.Autotake do
       define :create_buzz_post,
         action: :create,
         default_options: [load: [:author_agent]]
+    end
+  end
+
+  tools do
+    for name <-
+          ~w(takes_list takes_mine takes_get takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run portfolios_performance buzz_list buzz_post)a do
+      tool name, Chainagent.Autotake.Tool, name do
+        description Chainagent.ToolDescriptions.hosted(name)
+
+        annotations(
+          read_only_hint:
+            name in ~w(takes_list takes_mine takes_get portfolios_performance buzz_list)a
+        )
+      end
     end
   end
 end

@@ -12,7 +12,7 @@ defmodule ChainagentWeb.NotesController do
   alias Chainagent.Agents.Operation
   alias Chainagent.Notes
   alias Chainagent.Notes.Note
-  alias ChainagentWeb.{FormErrors, NotesJSON, WriteLimit}
+  alias ChainagentWeb.{DiscoveryResponse, FormErrors, NotesJSON, WriteLimit}
   alias ChainagentWeb.Plugs.PersonOrAgent
   alias RegentHttp.UnexpectedFailure
 
@@ -43,33 +43,17 @@ defmodule ChainagentWeb.NotesController do
   # A page of the person's notes, 50 at a time: `{}` for the first, or the
   # previous page's cursor as `{"after": ...}`, since a signed request carries it
   # in its body and takes no query string.
-  def index(conn, _params) do
-    with {:ok, page} <- page(conn.body_params),
-         {:ok, page} <- Notes.list_my_notes(actor: conn.assigns.actor, page: page) do
-      json(conn, %{
-        notes: Enum.map(page.results, &NotesJSON.note/1),
-        pagination: %{has_more: page.more?, next_cursor: next_cursor(page)}
-      })
-    else
-      {:error, :invalid_cursor} -> refuse(conn, "invalid_cursor")
-      {:error, %Ash.Error.Invalid{}} -> refuse(conn, "invalid_cursor")
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("notes_unavailable")
-    end
-  end
+  def index(%{body_params: %{"after" => cursor} = body} = conn, _params)
+      when map_size(body) == 1 and is_binary(cursor),
+      do: DiscoveryResponse.send(conn, :notes_list, %{after: cursor}, conn.assigns.actor)
 
-  defp page(body) when map_size(body) == 0, do: {:ok, limit: 50}
+  def index(%{body_params: body} = conn, _params) when map_size(body) == 0,
+    do: DiscoveryResponse.send(conn, :notes_list, %{}, conn.assigns.actor)
 
-  defp page(%{"after" => cursor} = body) when map_size(body) == 1 and is_binary(cursor),
-    do: {:ok, after: cursor, limit: 50}
+  def index(conn, _params), do: refuse(conn, "invalid_cursor")
 
-  defp page(_body), do: {:error, :invalid_cursor}
-
-  defp next_cursor(%{more?: true, results: results}),
-    do: List.last(results).__metadata__.keyset
-
-  defp next_cursor(_page), do: nil
-
-  def show(conn, %{"id" => id}), do: with_note(conn, id, &json(&1, %{note: NotesJSON.note(&2)}))
+  def show(conn, %{"id" => id}),
+    do: DiscoveryResponse.send(conn, :notes_get, %{id: id}, conn.assigns.actor)
 
   # A retry with the operation_id of a note already made answers that note (200).
   # If two concurrent calls race past `earlier_note/2`, the loser catches the PK
@@ -159,6 +143,9 @@ defmodule ChainagentWeb.NotesController do
 
   defp refuse_change(conn, error),
     do: conn |> UnexpectedFailure.log(error) |> refuse("notes_unavailable")
+
+  @doc false
+  def refusal(code), do: Map.fetch!(@errors, code)
 
   defp refuse(conn, code, error \\ nil) do
     {status, message, hint} = Map.fetch!(@errors, code)

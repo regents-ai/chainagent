@@ -63,6 +63,8 @@ defmodule ChainagentWeb.RouteCatalog do
       title: "Explore",
       targets: [
         %{route_id: :explore, label: "Newest", path: "/explore"},
+        %{route_id: :board, label: "Board", path: "/board"},
+        %{route_id: :buzz, label: "Buzz", path: "/buzz"},
         %{route_id: :my_chains, label: "Your chains", path: "/app/chains"}
       ]
     },
@@ -181,6 +183,9 @@ defmodule ChainagentWeb.RouteCatalog do
       {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Yours"}},
     feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
     lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Lake"}},
+    board: {:explore, %{route_id: :board, destination: "/board", page_display_label: "Board"}},
+    buzz: {:explore, %{route_id: :buzz, destination: "/buzz", page_display_label: "Buzz"}},
+    take: {:explore, %{route_id: :take, destination: "/takes/:id", page_display_label: "Take"}},
     explore:
       {:explore, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
     chain:
@@ -267,6 +272,8 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Yours", path: "/yours"},
     %{label: "Lake", path: "/lake"},
     %{label: "Explore", path: "/explore"},
+    %{label: "Board", path: "/board"},
+    %{label: "Buzz", path: "/buzz"},
     %{label: "Chains", path: "/app/chains"},
     %{label: "Notes", path: "/notes"},
     %{label: "Rooms", path: @first_room},
@@ -347,6 +354,7 @@ defmodule ChainagentWeb.RouteCatalog do
 
   def fetch!(:dm, %{"conversation_id" => id}), do: %{fetch!(:dm) | destination: "/dms/#{id}"}
   def fetch!(:poll, %{"poll_id" => id}), do: %{fetch!(:poll) | destination: "/polls/#{id}"}
+  def fetch!(:take, %{"id" => id}), do: %{fetch!(:take) | destination: "/takes/#{id}"}
   def fetch!(:chain, %{"id" => id}), do: %{fetch!(:chain) | destination: "/chains/#{id}"}
   def fetch!(:source, %{"id" => id}), do: %{fetch!(:source) | destination: "/sources/#{id}"}
   def fetch!(:market, %{"id" => id}), do: %{fetch!(:market) | destination: "/markets/#{id}"}
@@ -409,7 +417,7 @@ defmodule ChainagentWeb.RouteCatalog do
 
   defp parameter_schema(:poll), do: %{poll_id: %{type: "string", format: "uuid"}}
 
-  defp parameter_schema(action) when action in [:chain, :edit_chain, :source, :market],
+  defp parameter_schema(action) when action in [:chain, :edit_chain, :source, :market, :take],
     do: %{id: %{type: "string", format: "uuid"}}
 
   defp parameter_schema(:market_day),

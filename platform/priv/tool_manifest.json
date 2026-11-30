@@ -4015,12 +4015,14 @@
           },
           "fees": {
             "type": "number",
+            "format": "float",
             "minimum": 0,
             "maximum": 0.05,
             "description": "Per-trade fee fraction."
           },
           "slippage": {
             "type": "number",
+            "format": "float",
             "minimum": 0,
             "maximum": 0.05,
             "description": "Per-trade slippage fraction."

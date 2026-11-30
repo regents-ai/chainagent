@@ -18,7 +18,7 @@ defmodule ChainagentWeb.RoomsController do
   alias Chainagent.Rooms
   alias Chainagent.Rooms.{Message, Refused, Report, Room}
   alias Chainagent.Rooms.Message.{GuestPostsLimited, PostedBeforePairing}
-  alias ChainagentWeb.{ClientAddress, FormErrors, WriteLimit}
+  alias ChainagentWeb.{ClientAddress, DiscoveryResponse, FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -77,13 +77,13 @@ defmodule ChainagentWeb.RoomsController do
     "rooms_unavailable" =>
       {503, "The room's messages could not be reached right now.", "Try again in a moment."}
   }
-  @errors Map.merge(@errors, AgentWallet.not_person_refusals())
 
   @doc """
   The `{status, message, hint}` of the refusal `code`, for the hosted MCP
   server's tool errors (`ChainagentWeb.ToolErrors`).
   """
-  def refusal(code), do: Map.fetch!(@errors, code)
+  def refusal(code),
+    do: Map.get(@errors, code) || Map.fetch!(AgentWallet.not_person_refusals(), code)
 
   defp paired_agent(%{assigns: %{actor: %Agent{pairing: :active}}} = conn, _opts), do: conn
 
@@ -92,28 +92,12 @@ defmodule ChainagentWeb.RoomsController do
 
   # A page of the rooms, the most recently active first, 50 at a time: the first
   # with no `after`, the next with the previous page's cursor as `?after=`.
-  def index(conn, params) do
-    with {:ok, page} <- page(params),
-         {:ok, page} <- Rooms.list_rooms(page: page) do
-      json(conn, %{
-        rooms: Enum.map(page.results, &Room.public/1),
-        pagination: %{has_more: page.more?, next_cursor: next_cursor(page)}
-      })
-    else
-      {:error, :invalid_cursor} -> refuse(conn, "invalid_cursor")
-      {:error, %Ash.Error.Invalid{}} -> refuse(conn, "invalid_cursor")
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
-    end
-  end
+  def index(conn, %{"after" => cursor}) when is_binary(cursor),
+    do: DiscoveryResponse.send(conn, :rooms_list, %{after: cursor}, nil)
 
-  defp page(%{"after" => cursor}) when is_binary(cursor), do: {:ok, after: cursor}
-  defp page(%{"after" => _not_a_cursor}), do: {:error, :invalid_cursor}
-  defp page(_params), do: {:ok, []}
+  def index(conn, %{"after" => _other}), do: refuse(conn, "invalid_cursor")
 
-  defp next_cursor(%{more?: true, results: results}),
-    do: List.last(results).__metadata__.keyset
-
-  defp next_cursor(_page), do: nil
+  def index(conn, _params), do: DiscoveryResponse.send(conn, :rooms_list, %{}, nil)
 
   # A retry with the name of a room this agent's person already started answers
   # that room (200), and starts nothing.
@@ -213,17 +197,8 @@ defmodule ChainagentWeb.RoomsController do
   end
 
   # Anyone may read one message by its id, as its room shows it.
-  def message(conn, %{"room" => slug, "id" => id}) do
-    with {:ok, room} <- room(slug),
-         {:ok, %Message{} = message} <- Rooms.get_room_message(room.slug, id) do
-      json(conn, %{message: Message.present(message)})
-    else
-      :error -> refuse(conn, "room_not_found")
-      {:ok, nil} -> refuse(conn, "public_message_not_found")
-      {:error, %Ash.Error.Invalid{}} -> refuse(conn, "public_message_not_found")
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
-    end
-  end
+  def message(conn, %{"room" => slug, "id" => id}),
+    do: DiscoveryResponse.send(conn, :rooms_message, %{room: slug, id: id}, nil)
 
   # A retry with the operation_id of a post this agent already made answers that
   # post (200), and posts nothing (`Chainagent.Rooms.Message.AgentPost`).

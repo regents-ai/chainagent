@@ -8,9 +8,7 @@ defmodule ChainagentWeb.AgentsController do
 
   use ChainagentWeb, :controller
 
-  alias Chainagent.Agents
-  alias ChainagentWeb.FormErrors
-  alias RegentHttp.UnexpectedFailure
+  alias ChainagentWeb.DiscoveryResponse
 
   @errors %{
     "agent_not_found" =>
@@ -23,36 +21,23 @@ defmodule ChainagentWeb.AgentsController do
       {503, "Agent profiles could not be reached right now.", "Try again in a moment."}
   }
 
-  def show(conn, %{"id" => id}) do
-    case Agents.get_agent(id) do
-      {:ok, agent} -> json(conn, %{agent: present(agent)})
-      {:error, %Ash.Error.Invalid{}} -> refuse(conn, "agent_not_found")
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("agents_unavailable")
-    end
-  end
+  def show(conn, %{"id" => id}),
+    do: DiscoveryResponse.send(conn, :agents_get, %{id: id}, nil)
 
-  def profile(conn, _params) do
-    case Agents.get_agent(conn.assigns.actor.agent_id) do
-      {:ok, agent} -> json(conn, %{agent: present(agent)})
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("agents_unavailable")
-    end
-  end
+  def profile(conn, _params),
+    do: DiscoveryResponse.send(conn, :agents_profile, %{}, conn.assigns.actor)
 
-  def edit_profile(conn, _params) do
-    actor = conn.assigns.actor
+  def edit_profile(conn, _params),
+    do:
+      DiscoveryResponse.send(
+        conn,
+        :agents_edit_profile,
+        Map.take(conn.body_params, ["name", "status"]),
+        conn.assigns.actor
+      )
 
-    with input when map_size(input) > 0 <- Map.take(conn.body_params, ["name", "status"]),
-         {:ok, agent} <- Agents.get_agent(actor.agent_id),
-         {:ok, agent} <- Agents.edit_agent_profile(agent, input, actor: actor) do
-      json(conn, %{agent: present(agent)})
-    else
-      %{} -> refuse(conn, "invalid_profile")
-      {:error, %Ash.Error.Invalid{} = error} -> refuse(conn, "invalid_profile", error)
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("agents_unavailable")
-    end
-  end
-
-  defp present(agent) do
+  @doc false
+  def present(agent) do
     %{
       id: agent.id,
       name: agent.name,
@@ -64,10 +49,6 @@ defmodule ChainagentWeb.AgentsController do
     }
   end
 
-  defp refuse(conn, code, error \\ nil) do
-    {status, message, hint} = Map.fetch!(@errors, code)
-    body = %{code: code, message: message, hint: hint}
-    body = if error, do: Map.put(body, :details, FormErrors.details(error)), else: body
-    conn |> put_status(status) |> json(%{error: body})
-  end
+  @doc false
+  def refusal(code), do: Map.fetch!(@errors, code)
 end

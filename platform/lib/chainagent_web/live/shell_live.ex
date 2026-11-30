@@ -87,6 +87,7 @@ defmodule ChainagentWeb.ShellLive do
        heard_sources: [],
        heard_layers: [],
        hearing_lake?: false,
+       hearing_public_chains?: false,
        time_zone: TimeZone.of(socket),
        node_id: nil,
        hide: nil,
@@ -119,12 +120,16 @@ defmodule ChainagentWeb.ShellLive do
     chain = chain_in(action, params, human_actor(socket))
     source = source_in(action, params, human_actor(socket))
     market = market_in(action, params)
+    take = take_in(action, params, human_actor(socket))
     route_spec = RouteCatalog.fetch!(action, params)
 
     {:noreply,
      socket
      |> assign(
-       page_meta(room || chain || source || (market && elem(market, 0)), page_path(action, uri))
+       page_meta(
+         room || chain || source || (market && elem(market, 0)) || take,
+         page_path(action, uri)
+       )
      )
      |> assign(:route_spec, route_spec)
      |> hear_chain(chain)
@@ -133,6 +138,8 @@ defmodule ChainagentWeb.ShellLive do
      |> hear_sources(sources_in(action, source, socket))
      |> hear_chains(if(action == :chain, do: socket.assigns.heard_layers, else: []))
      |> assign(
+       take: take,
+       page_data: ChainagentWeb.ProductMetadata.take(take),
        node_id: params["node"],
        hide: params["hide"],
        layers: params["layers"],
@@ -142,6 +149,7 @@ defmodule ChainagentWeb.ShellLive do
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
      |> hear_lake(route_spec)
+     |> hear_public_chains(route_spec)
      |> load_points(route_spec)
      |> load_verified_connections(route_spec)
      |> load_notifications(route_spec)
@@ -412,14 +420,33 @@ defmodule ChainagentWeb.ShellLive do
 
   def handle_info({:cites, _source_ids}, socket), do: {:noreply, socket}
 
+  def handle_info(%{topic: "research:public_chains"}, socket) do
+    route = socket.assigns.route_spec.route_id
+
+    if route in [:board, :explore],
+      do: send_update(ChainagentWeb.WatchReactLive, id: "#{route}-watch", refresh: true)
+
+    {:noreply, socket}
+  end
+
   # Jev labelled a Lake item: the Lake or the Feed open shows it in place, and
   # Yours reads its slice again.
   def handle_info(%{topic: "research:lake", payload: labelled}, socket) do
     case socket.assigns.route_spec.route_id do
-      :lake -> send_update(LakeLive, id: "lake", labelled: labelled)
-      :feed -> send_update(FeedLive, id: "feed", labelled: labelled)
-      :feed_yours -> send_update(YoursLive, id: "yours", changed: true)
-      _left -> :ok
+      route when route in [:board, :explore] ->
+        send_update(ChainagentWeb.WatchReactLive, id: "#{route}-watch", refresh: true)
+
+      :lake ->
+        send_update(LakeLive, id: "lake", labelled: labelled)
+
+      :feed ->
+        send_update(FeedLive, id: "feed", labelled: labelled)
+
+      :feed_yours ->
+        send_update(YoursLive, id: "yours", changed: true)
+
+      _left ->
+        :ok
     end
 
     {:noreply, socket}
@@ -534,6 +561,13 @@ defmodule ChainagentWeb.ShellLive do
         />
       </:pairing_panel>
       <:content>
+        <ChainagentWeb.ProductMetadata.navigation
+          :if={connected?(@socket)}
+          path={@route_spec.destination}
+          title={@page_title}
+          description={@page_description}
+          page_nodes={@page_data}
+        />
         <OverviewLive.page
           :if={@route_spec.route_id == :app}
           account_control={@account_control}
@@ -623,6 +657,38 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           time_zone={@time_zone}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :board}
+          module={ChainagentWeb.BoardLive}
+          id="board"
+          account={current_account(@access_context)}
+          lease={@session_lease}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :take and visible_take?(@take, @access_context)}
+          module={ChainagentWeb.TakeLive}
+          id="take"
+          account={current_account(@access_context)}
+          lease={@session_lease}
+          take={@take}
+        />
+
+        <Regent.Primitives.notice
+          :if={@route_spec.route_id == :take and !visible_take?(@take, @access_context)}
+          tone="error"
+        >
+          Your session ended. Sign in again to read this draft.
+        </Regent.Primitives.notice>
+
+        <.live_component
+          :if={@route_spec.route_id == :buzz}
+          module={ChainagentWeb.BuzzLive}
+          id="buzz"
+          account={current_account(@access_context)}
+          lease={@session_lease}
         />
 
         <.live_component
@@ -846,6 +912,30 @@ defmodule ChainagentWeb.ShellLive do
 
   defp source_in(_action, _params, _actor), do: nil
 
+  defp take_in(:take, %{"id" => id}, actor) do
+    case Chainagent.Autotake.get_take(id, actor: actor) do
+      {:ok, nil} ->
+        raise NotFoundError
+
+      {:ok, take} ->
+        take
+
+      {:error, error}
+      when is_struct(error, Ash.Error.Forbidden) or is_struct(error, Ash.Error.Invalid) ->
+        raise NotFoundError
+
+      {:error, error} ->
+        raise error
+    end
+  end
+
+  defp take_in(_action, _params, _actor), do: nil
+
+  # Losing the session while a draft is open removes its component and its private data.
+  defp visible_take?(%{status: :published}, _access_context), do: true
+  defp visible_take?(%{human_account_id: id}, %{principal: {:human, %{id: id}}}), do: true
+  defp visible_take?(_take, _access_context), do: false
+
   # Anyone reads a market, whatever its state, and a day's page any real day of
   # it; any other id or day is not found.
   defp market_in(action, %{"id" => id} = params) when action in [:market, :market_day] do
@@ -916,10 +1006,24 @@ defmodule ChainagentWeb.ShellLive do
     end
   end
 
+  defp hear_public_chains(socket, %{route_id: route}) do
+    wanted? = route in [:board, :explore]
+
+    if connected?(socket) and socket.assigns.hearing_public_chains? != wanted? do
+      if wanted?,
+        do: Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:public_chains"),
+        else: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, "research:public_chains")
+
+      assign(socket, :hearing_public_chains?, wanted?)
+    else
+      socket
+    end
+  end
+
   # The page hears Jev's labels while the Lake, the Feed or Yours is open, and not elsewhere.
   defp hear_lake(socket, %{route_id: route}) do
     hearing? = socket.assigns.hearing_lake?
-    wanted? = route in [:lake, :feed, :feed_yours]
+    wanted? = route in [:lake, :feed, :feed_yours, :board, :explore]
 
     if connected?(socket) and hearing? != wanted? do
       if wanted?,
@@ -979,12 +1083,17 @@ defmodule ChainagentWeb.ShellLive do
         "#{market.outcome} on #{Market.venue_name(market.venue)}: its price by the hour, its large moves and the public chains tied to it."
     ]
 
+  defp page_meta(%{status: :published, title: title, description: description}, "/takes/:id"),
+    do: [page_title: title, page_description: description]
+
+  defp page_meta(_private_take, "/takes/:id"), do: PublicDocuments.page("/takes/:id")
   defp page_meta(nil, path), do: PublicDocuments.page(path)
 
   # Every conversation shares the chat page's title, and a chain's editor shown
   # to a visitor the chains page's.
   defp page_path(:conversation, _uri), do: "/chat"
   defp page_path(:dm, _uri), do: "/dms"
+  defp page_path(:take, _uri), do: "/takes/:id"
   defp page_path(:poll, _uri), do: "/polls"
   defp page_path(:edit_chain, _uri), do: "/app/chains"
   defp page_path(_action, uri), do: URI.parse(uri).path

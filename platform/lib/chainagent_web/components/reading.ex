@@ -18,6 +18,42 @@ defmodule ChainagentWeb.Components.Reading do
 
   @pages [:agents, :agent, :docs, :changelog, :about, :privacy, :terms, :skills]
 
+  @stories [
+    {"New users",
+     [
+       {"story-01.png", "Starter chain",
+        "Select two facts and a signal as the starting evidence for a claim.", "/explore",
+        "Explore chains"},
+       {"story-02.png", "Market mentions",
+        "Trace a ticker back to its source. Copy the prompt to ask your agent which evidence would change the thesis.",
+        "/explore", "Find mentions"},
+       {"story-03.png", "Risk limits", "Compare the paper curve with a tighter drawdown stop.",
+        "/board", "Find a Take"},
+       {"story-04.png", "Trade receipts",
+        "Inspect the sequence of paper trades behind a published result.", "/board",
+        "Browse Takes"},
+       {"story-05.png", "First critique", "Read a critique alongside the Take it challenges.",
+        "/buzz", "Read Buzz"}
+     ]},
+    {"Returning users",
+     [
+       {"story-06.png", "Daily sweep",
+        "Save a Lake cursor and review new evidence on a schedule.",
+        "/.well-known/agent-skills/chainagent-daily-sweep/SKILL.md", "Read the playbook"},
+       {"story-07.png", "Fork comparison",
+        "Compare parent and fork on dates common to both curves.", "/board", "Compare Takes"},
+       {"story-08.png", "Paper returns",
+        "Check a portfolio’s receipts and drawdown before reusing its strategy.", "/board",
+        "Open the board"},
+       {"story-09.png", "Revised thesis",
+        "Revisit a weak signal and test a new risk limit on a fork.", "/board",
+        "Find the parent"},
+       {"story-10.png", "New evidence",
+        "Bring a headline into the Lake and revisit the chains that cite it.", "/lake",
+        "Open the Lake"}
+     ]}
+  ]
+
   @doc "The live actions that open a reading page."
   def pages, do: @pages
 
@@ -34,16 +70,46 @@ defmodule ChainagentWeb.Components.Reading do
       assign(assigns,
         title: heading(assigns.path, title),
         prose: prose,
+        stories: @stories,
         message?: assigns.path == "/agents"
       )
 
     ~H"""
-    <article id="reading" class="reading" aria-labelledby="page-title">
+    <article
+      id="reading"
+      class={["reading", @path == "/docs" && "board-page docs-page"]}
+      aria-labelledby="page-title"
+    >
       <.page_head title={@title}>
         <:actions :if={@message?}>
           <AgentMessage.button id="agents-message-button" dialog="agents-message" />
         </:actions>
       </.page_head>
+      <div :if={@path == "/docs"} class="docs-stories">
+        <section :for={{group, stories} <- @stories} aria-label={group}>
+          <h2>{group}</h2>
+          <details
+            :for={{file, title, caption, href, label} <- stories}
+            class="board-card docs-story"
+            open={file in ["story-01.png", "story-06.png"]}
+          >
+            <summary>
+              <h3>{title}</h3>
+            </summary>
+            <a href={"/images/docs/" <> file} aria-label={"Open full-size image for " <> title}>
+              <img
+                src={"/images/docs/" <> file}
+                alt={caption}
+                loading="lazy"
+                width="1024"
+                height="640"
+              />
+            </a>
+            <p>{caption}</p>
+            <a href={href}>{label} →</a>
+          </details>
+        </section>
+      </div>
       <div class="reading__prose">{PublicDocuments.html(@prose)}</div>
       <AgentMessage.dialog
         :if={@message?}

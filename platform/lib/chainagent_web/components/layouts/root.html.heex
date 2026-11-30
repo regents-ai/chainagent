@@ -1,5 +1,10 @@
 <!DOCTYPE html> <% metadata =
-  ChainagentWeb.PublicDocuments.metadata(@conn.request_path, @page_title, @page_description) %>
+  ChainagentWeb.PublicDocuments.metadata(
+    @conn.request_path,
+    @page_title,
+    @page_description,
+    Map.get(assigns, :page_data, [])
+  ) %>
 <html
   lang="en"
   data-brand="platform"
@@ -24,9 +29,14 @@
       sitemap={~p"/sitemap.xml"}
       service_description={~p"/openapi.json"}
       structured_data={
-        ChainagentWeb.PublicDocuments.structured_data(Map.get(assigns, :page_data, []))
+        ChainagentWeb.ProductMetadata.graph(
+          @conn.request_path,
+          metadata,
+          Map.get(assigns, :page_data, [])
+        )
       }
     />
+    <link rel="alternate" type="application/feed+json" title="Chainagent Feed" href="/feed.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content={@theme || "dark light"} />
     <meta name="csrf-token" content={get_csrf_token()} />

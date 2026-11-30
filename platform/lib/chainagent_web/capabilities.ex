@@ -71,7 +71,8 @@ defmodule ChainagentWeb.Capabilities do
       schema =
         AshAi.Tool.Schema.for_action(domain, tool.resource, action, nil, [], strict?: false)
 
-      {Atom.to_string(tool.name), %{input: schema["properties"]["input"], title: tool.title}}
+      {Atom.to_string(tool.name),
+       %{input: schema["properties"]["input"] || %{"properties" => %{}}, title: tool.title}}
     end
 
   components = files.openapi["components"]["schemas"]

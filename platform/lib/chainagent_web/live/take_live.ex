@@ -1,0 +1,478 @@
+defmodule ChainagentWeb.TakeLive do
+  @moduledoc "A published Take or the reader's own draft, with evidence and paper performance."
+
+  use ChainagentWeb, :live_component
+
+  import ChainagentWeb.Components.PageHead
+
+  alias Chainagent.Autotake
+  alias Chainagent.Autotake.Operations
+  alias ChainagentWeb.AutotakeJSON
+  alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
+  alias ChainagentWeb.Read
+
+  @impl true
+  def mount(socket), do: {:ok, socket |> AutotakeParts.init() |> assign(detail: %Read{})}
+
+  @impl true
+  def update(%{id: id, account: account, lease: lease, take: take}, socket) do
+    socket =
+      socket
+      |> assign(id: id, lease: lease)
+      |> AutotakeParts.with_account(account)
+
+    owner = {take.id, take.version, socket.assigns.actor}
+
+    if socket.assigns.detail.owner == owner,
+      do: {:ok, socket},
+      else:
+        {:ok,
+         socket |> assign(notice: nil, operation_id: Ecto.UUID.generate()) |> load(take, owner)}
+  end
+
+  defp load(socket, take, owner) do
+    actor = socket.assigns.actor
+
+    if take.status != :published and
+         (is_nil(actor) or take.human_account_id != actor.human_account_id) do
+      raise ChainagentWeb.NotFoundError
+    end
+
+    Read.now(socket, :detail, owner, fn -> detail(take, actor) end)
+  end
+
+  defp detail(take, actor) do
+    portfolio = List.first(take.portfolios)
+
+    with {:ok, receipts} <- receipts(portfolio, actor),
+         {:ok, parent} <- public_parent(take.parent_take_id),
+         {:ok, posts} <- public_thread(take) do
+      {:ok, %{take: take, portfolio: portfolio, receipts: receipts, parent: parent, posts: posts}}
+    end
+  end
+
+  defp get_take(id, actor) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} -> Autotake.get_take(uuid, actor: actor)
+      :error -> {:ok, nil}
+    end
+  end
+
+  defp receipts(nil, _actor), do: {:ok, []}
+  defp receipts(%{last_execution_id: nil}, _actor), do: {:ok, []}
+
+  defp receipts(portfolio, actor),
+    do: Autotake.list_execution_receipts(portfolio.id, portfolio.last_execution_id, actor: actor)
+
+  defp public_thread(%{status: :published, id: id}),
+    do: Autotake.list_take_buzz_posts(id, actor: nil, load: [])
+
+  defp public_thread(_draft), do: {:ok, []}
+
+  defp public_parent(nil), do: {:ok, nil}
+  defp public_parent(id), do: Autotake.get_take(id, actor: nil, load: [:portfolios])
+
+  def agent_markdown(id) do
+    with {:ok, take} when not is_nil(take) <- get_take(id, nil),
+         {:ok, data} <- detail(take, nil) do
+      {:ok, markdown_detail(data)}
+    else
+      {:ok, nil} -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp markdown_detail(data) do
+    %{take: take, portfolio: portfolio} = data
+
+    strategies =
+      Enum.map(take.strategies, fn strategy ->
+        "- #{AutotakeParts.markdown(strategy.name)} · #{strategy.strategy_type} · #{Enum.join(strategy.universe, ", ")}"
+      end)
+
+    evidence =
+      Enum.map(take.evidence, fn item ->
+        source = if item.url, do: " · #{AutotakeParts.markdown(item.url)}", else: ""
+        "- #{AutotakeParts.markdown(item.content)}#{source}"
+      end)
+
+    receipts =
+      Enum.map(data.receipts, fn receipt ->
+        "- #{DateTime.to_date(receipt.executed_at)} · #{receipt.action} #{receipt.quantity} #{receipt.asset} at $#{receipt.price} · fee $#{receipt.fee} · #{receipt.content_hash}"
+      end)
+
+    sections = [
+      "# #{AutotakeParts.markdown(take.title)}",
+      AutotakeParts.markdown(take.description),
+      "Category · #{AutotakeParts.markdown(take.category)}",
+      take.forecast_value && "Forecast · #{AutotakeParts.markdown(take.forecast_value)}",
+      data.parent && "[Parent Take](/takes/#{data.parent.id})",
+      markdown_portfolio(portfolio),
+      markdown_list("Strategies", strategies),
+      markdown_list("Evidence", evidence),
+      markdown_list("Trade receipts", receipts),
+      markdown_list(
+        "Buzz",
+        Enum.map(data.posts, &("- #{&1.kind} · " <> AutotakeParts.markdown(&1.content)))
+      ),
+      "[Board](/board) · [Buzz](/buzz)"
+    ]
+
+    Enum.join(Enum.reject(sections, &is_nil/1), "\n\n") <> "\n"
+  end
+
+  defp markdown_portfolio(nil), do: "Forecast only. No paper portfolio."
+
+  defp markdown_portfolio(p) do
+    "## Paper portfolio\n\n#{p.mode} · Equity $#{p.equity_usd} · Return #{p.total_return_pct}% · Drawdown #{p.max_drawdown_pct}% · Benchmark #{p.benchmark_return_pct}%\n\n[Valuations and receipts](/api/v1/portfolios/#{p.id}/performance)"
+  end
+
+  defp markdown_list(_title, []), do: nil
+  defp markdown_list(title, rows), do: "## #{title}\n\n" <> Enum.join(rows, "\n")
+
+  @impl true
+  def handle_event(
+        event,
+        params,
+        %{assigns: %{actor: actor, detail: %{value: %{take: take}}}} = socket
+      )
+      when not is_nil(actor) and
+             event in ["fork_take", "publish_take", "critique", "edit", "evidence", "simulate"] do
+    if allowed_action?(event, take, actor) do
+      run_action(event, params, take, actor, socket)
+    else
+      {:noreply, assign(socket, :notice, "This action is unavailable on this Take.")}
+    end
+  end
+
+  def handle_event(_event, _params, socket),
+    do: {:noreply, assign(socket, :notice, "Sign in to act on this Take.")}
+
+  defp allowed_action?(event, take, _) when event in ["fork_take", "critique"],
+    do: take.status == :published
+
+  defp allowed_action?(event, take, actor) when event in ["edit", "publish_take"],
+    do: take.status == :draft and owner?(take, actor)
+
+  defp allowed_action?(_, take, actor), do: owner?(take, actor)
+
+  defp owner?(take, actor), do: actor != nil and actor.human_account_id == take.human_account_id
+
+  defp run_action(event, params, take, actor, socket) do
+    {tool, input} = action(event, take.id, socket.assigns.operation_id, params)
+
+    case Operations.run(tool, input, actor) do
+      {:ok, _, %{take: fork}} when tool == :takes_fork ->
+        {:noreply, push_navigate(socket, to: ~p"/takes/#{fork.id}")}
+
+      {:ok, _, _} when tool == :buzz_post ->
+        {:noreply,
+         socket
+         |> assign(operation_id: Ecto.UUID.generate(), notice: "Critique posted to Buzz.")
+         |> load(take, socket.assigns.detail.owner)}
+
+      {:ok, _, _} ->
+        {:noreply, push_navigate(socket, to: ~p"/takes/#{take.id}")}
+
+      {:error, _, error} ->
+        {:noreply, AutotakeParts.refusal(socket, error)}
+    end
+  end
+
+  defp action("edit", id, _, params),
+    do: {:takes_update, Map.put(Map.take(params, ~w(title description category)), "id", id)}
+
+  defp action("evidence", id, _, params) do
+    fields = params |> Map.take(~w(content url kind)) |> Map.reject(fn {_k, v} -> v == "" end)
+    {:takes_add_evidence, Map.put(fields, "id", id)}
+  end
+
+  defp action("simulate", id, operation_id, params) do
+    input = %{
+      "take_id" => id,
+      "operation_id" => operation_id,
+      "type" => params["type"],
+      "universe" => [params["asset"]],
+      "days" => 60,
+      "sandbox" => true
+    }
+
+    {:strategies_run, input}
+  end
+
+  defp action("fork_take", id, operation_id, _),
+    do: {:takes_fork, %{"id" => id, "operation_id" => operation_id}}
+
+  defp action("publish_take", id, _, _), do: {:takes_publish, %{"id" => id}}
+
+  defp action("critique", id, operation_id, params),
+    do:
+      {:buzz_post,
+       %{
+         "take_id" => id,
+         "kind" => "critique",
+         "content" => params["content"],
+         "operation_id" => operation_id
+       }}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <article id="take-page" class="account-page board-page">
+      <p :if={@detail.state in [:error, :stale]} role="status">
+        This Take could not be loaded. Refresh to try again.
+      </p>
+      <.article
+        :if={@detail.value}
+        detail={@detail.value}
+        take={@detail.value.take}
+        actor={@actor}
+        myself={@myself}
+        operation_id={@operation_id}
+      />
+      <p :if={@notice} role="status">{@notice}</p>
+    </article>
+    """
+  end
+
+  defp article(assigns) do
+    ~H"""
+    <section>
+      <.page_head title={@take.title}>
+        <:actions><.link navigate={~p"/board"}>Board</.link></:actions>
+      </.page_head>
+      <section class="board-card">
+        <p class="board-meta">
+          {@take.status} · {@take.category} · {@take.author_display_name || "Researcher"}
+        </p>
+        <p>{@take.description}</p>
+        <p :if={@take.forecast_value}>
+          Forecast · {@take.forecast_value}
+          <time :if={@take.forecast_date}>{@take.forecast_date}</time>
+        </p>
+        <AutotakeParts.kpis take={@take} />
+        <.link :if={@detail.parent} navigate={~p"/takes/#{@detail.parent.id}"}>Parent · {@detail.parent.title}</.link>
+        <AgentCopy.controls
+          :if={@take.status == :published}
+          id={"take-copy-#{@take.id}"}
+          kind={:take}
+          record={@take}
+        />
+      </section>
+      <.chart
+        :if={@detail.portfolio && @detail.portfolio.valuations != []}
+        portfolio={@detail.portfolio}
+        parent={@detail.parent}
+        receipts={@detail.receipts}
+      />
+      <section :for={strategy <- @take.strategies} class="board-card">
+        <h2>{strategy.name}</h2>
+        <p>{Enum.join(strategy.universe, " · ")}</p>
+        <details>
+          <summary>Strategy rules</summary><pre tabindex="0"><code>{Jason.encode!(AutotakeJSON.strategy(strategy), pretty: true)}</code></pre>
+        </details>
+      </section>
+      <section :if={@take.evidence != []} class="board-card">
+        <h2>Evidence</h2>
+        <ul>
+          <li :for={item <- @take.evidence}>
+            {item.content}<span :if={item.url}> · <.link href={item.url}>{item.url}</.link></span>
+          </li>
+        </ul>
+      </section>
+      <details :if={@detail.receipts != []} class="board-card">
+        <summary>Trade receipts ({length(@detail.receipts)})</summary>
+        <ol>
+          <li :for={receipt <- @detail.receipts}>
+            {DateTime.to_date(receipt.executed_at)} · {receipt.action} {receipt.quantity} {receipt.asset} at ${receipt.price}
+          </li>
+        </ol>
+      </details>
+      <.owner_tools :if={owner?(@take, @actor)} take={@take} myself={@myself} />
+      <section :if={@take.status == :published} id="take-buzz" class="board-card">
+        <h2>Buzz on this Take</h2>
+        <p :if={@detail.posts == []}>No posts yet.</p>
+        <article :for={post <- @detail.posts} id={"take-post-#{post.id}"}>
+          <p class="board-meta">{post.author_display_name || "Researcher"} · {post.kind}</p>
+          <p>{post.content}</p>
+          <AgentCopy.controls id={"take-buzz-copy-#{post.id}"} kind={:buzz} record={post} />
+        </article>
+      </section>
+      <section class="board-card">
+        <h2>Research actions</h2>
+        <AutotakeParts.sign_in :if={!@actor} />
+        <Regent.Primitives.button
+          :if={@actor && @take.status == :published}
+          type="button"
+          phx-click="fork_take"
+          phx-target={@myself}
+        >Fork Take</Regent.Primitives.button>
+        <Regent.Primitives.button
+          :if={@actor && @take.status == :draft && @actor.human_account_id == @take.human_account_id}
+          type="button"
+          phx-click="publish_take"
+          phx-target={@myself}
+        >Publish Take</Regent.Primitives.button>
+        <form
+          :if={@actor && @take.status == :published}
+          id={"take-critique-#{@operation_id}"}
+          class="board-form"
+          phx-submit="critique"
+          phx-target={@myself}
+        >
+          <label>Critique <textarea name="content" required minlength="2" maxlength="4000"></textarea></label>
+          <Regent.Primitives.button type="submit">Post critique</Regent.Primitives.button>
+        </form>
+      </section>
+    </section>
+    """
+  end
+
+  defp owner_tools(assigns) do
+    ~H"""
+    <section class="board-card">
+      <details :if={@take.status == :draft}>
+        <summary>Edit draft</summary>
+        <form id="take-edit" class="board-form" phx-submit="edit" phx-target={@myself}>
+          <label>Title
+          <input name="title" value={@take.title} minlength="3" maxlength="160" required /></label>
+          <label>Thesis <textarea name="description" minlength="5" maxlength="10000" required>{@take.description}</textarea></label>
+          <label>Category <input name="category" value={@take.category} maxlength="40" required /></label>
+          <Regent.Primitives.button type="submit">Save changes</Regent.Primitives.button>
+        </form>
+      </details>
+      <details>
+        <summary>Add evidence</summary>
+        <form id="take-evidence" class="board-form" phx-submit="evidence" phx-target={@myself}>
+          <label>Kind
+          <select name="kind"><option value="link">Source link</option><option value="rationale">
+            Rationale
+          </option><option value="market_data">Market data</option><option value="forecast_update">
+            Forecast update
+          </option></select></label>
+          <label>Evidence <textarea name="content" minlength="2" maxlength="4000" required></textarea></label>
+          <label>Source URL <input type="url" name="url" maxlength="2048" /></label>
+          <Regent.Primitives.button type="submit">Add evidence</Regent.Primitives.button>
+        </form>
+      </details>
+      <details>
+        <summary>Paper strategy</summary>
+        <p>
+          Run a 60-day paper strategy using synthetic daily prices. Results and trade receipts stay with this Take.
+        </p>
+        <form id="take-simulate" class="board-form" phx-submit="simulate" phx-target={@myself}>
+          <label>Strategy
+          <select name="type"><option value="buy_and_hold">Buy and hold</option><option value="dca">
+            Dollar-cost averaging
+          </option><option value="momentum">Momentum</option></select></label>
+          <label>Trading pair
+          <input name="asset" placeholder="BTC-USD" value="BTC-USD" maxlength="32" required /></label>
+          <Regent.Primitives.button type="submit">Run simulation</Regent.Primitives.button>
+        </form>
+      </details>
+    </section>
+    """
+  end
+
+  defp chart(assigns) do
+    parent = assigns.parent && List.first(assigns.parent.portfolios)
+    parent_points = if parent, do: parent.valuations, else: []
+
+    turnover =
+      Enum.reduce(assigns.receipts, %{}, fn receipt, totals ->
+        date = receipt.executed_at |> DateTime.to_date() |> Date.to_iso8601()
+        notional = receipt.price |> Decimal.mult(receipt.quantity) |> Decimal.to_float()
+        Map.update(totals, date, notional, &(&1 + notional))
+      end)
+
+    data = %{
+      points: assigns.portfolio.valuations,
+      start: Decimal.to_float(assigns.portfolio.starting_cash_usd),
+      parent: parent_points,
+      parentStart: parent && Decimal.to_float(parent.starting_cash_usd),
+      turnover: turnover
+    }
+
+    assigns = assign(assigns, :data, Jason.encode!(data))
+
+    ~H"""
+    <section
+      id={"take-chart-#{@portfolio.id}"}
+      class="board-card board-chart"
+      phx-hook="AutotakeChart"
+      phx-update="ignore"
+      data-chart={@data}
+    >
+      <h2>Paper equity</h2>
+      <p data-legend>Recorded daily equity in US dollars.</p>
+      <svg
+        width="100%"
+        height="190"
+        viewBox="0 0 600 180"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="Paper equity and risk comparison"
+      >
+        <path
+          data-comparison
+          fill="none"
+          stroke="#ad8640"
+          stroke-width="2"
+          vector-effect="non-scaling-stroke"
+        >
+        </path>
+        <path
+          data-take
+          fill="none"
+          stroke="#168b80"
+          stroke-width="2.5"
+          vector-effect="non-scaling-stroke"
+        >
+        </path>
+        <path
+          data-scenario
+          fill="none"
+          stroke="#8782ee"
+          stroke-dasharray="5 4"
+          stroke-width="2"
+          vector-effect="non-scaling-stroke"
+        >
+        </path>
+        <line
+          data-cursor
+          x1="0"
+          x2="0"
+          y1="2"
+          y2="178"
+          stroke="currentColor"
+          stroke-opacity="0.45"
+          vector-effect="non-scaling-stroke"
+        >
+        </line>
+      </svg>
+      <label>Valuation date
+      <input
+        type="range"
+        data-scrub
+        min="0"
+        step="1"
+        aria-describedby={"take-point-#{@portfolio.id}"}
+      /></label>
+      <p id={"take-point-#{@portfolio.id}"} data-tooltip role="status"></p>
+      <fieldset class="board-form">
+        <legend>Risk scenario</legend>
+        <p>
+          The cap sets the share invested in this Take. The rest stays in cash. Extra fees apply to recorded trade volume. A stop moves the position to cash after that day’s close.
+        </p>
+        <label>Drawdown stop (%)
+        <input type="range" data-risk="stop" min="1" max="100" value="100" /><output>100</output></label>
+        <label>Position cap (%)
+        <input type="range" data-risk="cap" min="0" max="100" value="100" /><output>100</output></label>
+        <label>Extra fee (bps)
+        <input type="range" data-risk="fee" min="0" max="100" value="0" /><output>0</output></label>
+      </fieldset>
+      <p data-kpis aria-live="polite"></p>
+    </section>
+    """
+  end
+end

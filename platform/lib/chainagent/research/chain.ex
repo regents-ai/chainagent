@@ -571,6 +571,9 @@ defmodule Chainagent.Research.Chain do
     broadcast_type :broadcast
     publish_all :update, ["chain", :id], transform: &%{id: &1.data.id, revision: &1.data.revision}
 
+    publish :publish, ["public_chains"], transform: fn _notification -> :changed end
+    publish :unpublish, ["public_chains"], transform: fn _notification -> :changed end
+
     # Each new chain and each accepted change, told to its owner's own pages.
     publish_all :create, ["chains", :owner_id], transform: &%{id: &1.data.id}
     publish_all :update, ["chains", :owner_id], transform: &%{id: &1.data.id}

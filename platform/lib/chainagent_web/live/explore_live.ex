@@ -99,12 +99,15 @@ defmodule ChainagentWeb.ExploreLive do
       )
 
     ~H"""
-    <article id="explore-page" class="account-page">
+    <article id="explore-page" class="account-page board-page">
       <.page_head title="Explore">
-        <:actions :if={@signed_in?}>
-          <ChainParts.link_button id="explore-new" navigate={~p"/app/chains"}>New</ChainParts.link_button>
+        <:actions>
+          <ChainParts.link_button id="explore-board" navigate={~p"/board"}>Board</ChainParts.link_button>
+          <ChainParts.link_button :if={@signed_in?} id="explore-new" navigate={~p"/app/chains"}>New</ChainParts.link_button>
         </:actions>
       </.page_head>
+
+      <.live_component module={ChainagentWeb.WatchReactLive} id="explore-watch" />
 
       <form
         id="explore-search"
@@ -192,6 +195,11 @@ defmodule ChainagentWeb.ExploreLive do
               <ChainParts.standing id={"explore-#{chain.id}"} chain={chain} />
             </:meta>
           </ChainParts.tile>
+          <ChainagentWeb.Components.AgentCopy.controls
+            id={"explore-copy-#{chain.id}"}
+            kind={:chain}
+            record={chain}
+          />
         </li>
       </ul>
 

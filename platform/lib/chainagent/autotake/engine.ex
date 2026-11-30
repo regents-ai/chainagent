@@ -72,6 +72,8 @@ defmodule Chainagent.Autotake.Engine do
       signer: signer_identity
     }
 
+    opening_prices = List.first(timeline)
+
     final =
       timeline
       |> Enum.with_index()
@@ -79,10 +81,11 @@ defmodule Chainagent.Autotake.Engine do
         history_slice = Enum.take(timeline, idx + 1)
         target_weights = compute_target_weights(dsl, state, step, idx, history_slice)
         state = apply_target_weights(state, step, target_weights, dsl, exec_cfg)
-        record_valuation(state, step, starting_cash, dsl.risk_limits)
+        benchmark = benchmark_return(dsl.universe, opening_prices, step)
+        record_valuation(state, step, starting_cash, dsl.risk_limits, benchmark)
       end)
 
-    benchmark_return_pct = compute_benchmark_return(dsl.universe, timeline)
+    benchmark_return_pct = benchmark_return(dsl.universe, opening_prices, List.last(timeline))
     final_equity = portfolio_equity(final.cash, final.holdings, List.last(timeline))
 
     total_return_pct =
@@ -507,7 +510,7 @@ defmodule Chainagent.Autotake.Engine do
     }
   end
 
-  defp record_valuation(state, step, starting_cash, risk_limits) do
+  defp record_valuation(state, step, starting_cash, risk_limits, benchmark) do
     equity = portfolio_equity(state.cash, state.holdings, step)
     peak = max(state.peak_equity, equity)
     drawdown_pct = if peak > 0, do: (peak - equity) / peak * 100.0, else: 0.0
@@ -526,6 +529,7 @@ defmodule Chainagent.Autotake.Engine do
       "date" => step.date,
       "equity_usd" => Float.round(equity, 2),
       "cash_usd" => Float.round(state.cash, 2),
+      "benchmark_return_pct" => Float.round(benchmark, 4),
       "return_pct" => Float.round(ret_pct, 2)
     }
 
@@ -567,12 +571,9 @@ defmodule Chainagent.Autotake.Engine do
       (:crypto.hash(:sha256, payload) |> Base.encode16(case: :lower) |> String.slice(0, 24))
   end
 
-  defp compute_benchmark_return(_universe, []), do: 0.0
+  defp benchmark_return(_universe, nil, nil), do: 0.0
 
-  defp compute_benchmark_return(universe, timeline) do
-    first = hd(timeline)
-    last = List.last(timeline)
-
+  defp benchmark_return(universe, first, last) do
     returns =
       Enum.map(universe, fn asset ->
         p0 = first.prices[asset].close

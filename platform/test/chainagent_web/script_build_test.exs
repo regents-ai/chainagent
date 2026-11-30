@@ -16,7 +16,7 @@ defmodule ChainagentWeb.ScriptBuildTest do
 
   # The script every page loads first, unminified; it was 1,149,694 bytes on 19 Oct.
   @first_load_budget 1_200_000
-  @loaded_elsewhere ~w(js/lab_pages.ts js/showcase.ts js/motion_lab.ts js/site_buttons_lab.ts js/public_tools.ts)
+  @loaded_elsewhere ~w(js/hooks/autotake_chart.ts js/lab_pages.ts js/showcase.ts js/motion_lab.ts js/site_buttons_lab.ts js/public_tools.ts)
 
   setup_all do
     # The platform folder's layout, so the build's own paths (../priv/static/assets/js,

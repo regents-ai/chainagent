@@ -17,9 +17,8 @@ defmodule ChainagentWeb.SiteToolsController do
       {503, "That site's tools could not be read right now.", "Try again in a minute."}
   }
 
-  def siwa_help(conn, _params) do
-    json(conn, %{site: "siwa-server", connection: SiteTools.connection_help()})
-  end
+  def siwa_help(conn, _params),
+    do: ChainagentWeb.DiscoveryResponse.send(conn, :siwa_help, %{}, nil)
 
   def tools(conn, %{"site" => site}) do
     case SiteTools.tools(site) do

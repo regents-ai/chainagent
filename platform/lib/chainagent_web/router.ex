@@ -8,6 +8,7 @@ defmodule ChainagentWeb.Router do
   # The policy is built by ContentSecurityPolicy; Sobelow cannot evaluate its value.
   # sobelow_skip ["Config.CSP"]
   pipeline :browser do
+    plug ChainagentWeb.Plugs.MarkdownNegotiation
     plug :accepts, ["html"]
     plug :fetch_session
     plug :enforce_session_authority
@@ -107,6 +108,9 @@ defmodule ChainagentWeb.Router do
                   "keeps_place, lists them with " <>
                   "keeps_mine, never keeping again what its person removed, brings a link into the public " <>
                   "Lake with lake_bring, " <>
+                  "reads paper theses with takes_list and takes_get, forks one with takes_fork, " <>
+                  "runs a paper backtest with strategies_run, and posts a critique with buzz_post. It reads " <>
+                  "agent profiles, rooms, polls and its own notes, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
                   "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
@@ -277,6 +281,8 @@ defmodule ChainagentWeb.Router do
     get "/api-contract.openapiv3.yaml", PublicPagesController, :api_contract
     get "/sitemap.xml", PublicPagesController, :sitemap
     get "/robots.txt", PublicPagesController, :robots
+    get "/.well-known/agent-skills/*path", PublicPagesController, :agent_skill
+    get "/feed.json", SyndicationController, :show
     get "/llms.txt", PublicPagesController, :llms
     get "/agents.md", PublicPagesController, :agents
     get "/skill.md", PublicPagesController, :skill_guide
@@ -291,7 +297,6 @@ defmodule ChainagentWeb.Router do
   scope "/", ChainagentWeb do
     pipe_through :showcase
     get "/build/skill.md", PublicPagesController, :build_skill
-    get "/.well-known/agent-skills/*path", PublicPagesController, :agent_skill
   end
 
   scope "/api/v1", ChainagentWeb do
@@ -486,6 +491,9 @@ defmodule ChainagentWeb.Router do
       live "/yours", ShellLive, :feed_yours
       live "/feed", ShellLive, :feed
       live "/lake", ShellLive, :lake
+      live "/board", ShellLive, :board
+      live "/takes/:id", ShellLive, :take
+      live "/buzz", ShellLive, :buzz
       live "/explore", ShellLive, :explore
       live "/chains/:id", ShellLive, :chain
       live "/sources/:id", ShellLive, :source

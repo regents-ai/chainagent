@@ -16,7 +16,7 @@ defmodule ChainagentWeb.PollsController do
   alias Chainagent.Agents.Operation
   alias Chainagent.Polls
   alias Chainagent.Polls.Poll
-  alias ChainagentWeb.{FormErrors, WriteLimit}
+  alias ChainagentWeb.{DiscoveryResponse, FormErrors, WriteLimit}
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
@@ -41,23 +41,17 @@ defmodule ChainagentWeb.PollsController do
     "polls_unavailable" =>
       {503, "The polls could not be reached right now.", "Try again in a moment."}
   }
-  @errors Map.merge(@errors, AgentWallet.not_person_refusals())
 
   defp paired_agent(%{assigns: %{actor: %Agent{pairing: :active}}} = conn, _opts), do: conn
 
   defp paired_agent(conn, _opts),
     do: conn |> refuse(AgentWallet.not_person_code(conn.assigns.actor)) |> halt()
 
-  def index(conn, _params) do
-    case Polls.list_polls(load: [:open, :totals, :starter]) do
-      {:ok, polls} -> json(conn, %{polls: Enum.map(polls, &present/1)})
-      {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("polls_unavailable")
-    end
-  end
+  def index(conn, _params),
+    do: DiscoveryResponse.send(conn, :polls_list, %{}, nil)
 
-  def show(conn, %{"poll" => id}) do
-    with_poll(conn, id, nil, fn conn, poll -> json(conn, %{poll: present(poll)}) end)
-  end
+  def show(conn, %{"poll" => id}),
+    do: DiscoveryResponse.send(conn, :polls_show, %{poll: id}, nil)
 
   # A retry with the operation_id of a poll this agent's person already started
   # answers that poll (200), and starts nothing.
@@ -145,7 +139,8 @@ defmodule ChainagentWeb.PollsController do
     end
   end
 
-  defp present(%Poll{} = poll) do
+  @doc false
+  def present(%Poll{} = poll) do
     %{
       id: poll.id,
       question: poll.question,
@@ -161,8 +156,12 @@ defmodule ChainagentWeb.PollsController do
     }
   end
 
+  @doc false
+  def refusal(code),
+    do: Map.get(@errors, code) || Map.fetch!(AgentWallet.not_person_refusals(), code)
+
   defp refuse(conn, code, error \\ nil) do
-    {status, message, hint} = Map.fetch!(@errors, code)
+    {status, message, hint} = refusal(code)
     body = %{code: code, message: message, hint: hint}
     body = if error, do: Map.put(body, :details, FormErrors.details(error)), else: body
     conn |> put_status(status) |> json(%{error: body})

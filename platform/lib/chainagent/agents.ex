@@ -9,6 +9,8 @@ defmodule Chainagent.Agents do
   use Ash.Domain, extensions: [AshAi]
 
   resources do
+    resource Chainagent.Agents.Discovery
+
     resource Chainagent.Agents.Agent do
       define :sign_in_agent, action: :sign_in, args: [:wallet_address]
       define :record_backing, action: :record_backing, args: [:human_id, :agent_count]
@@ -36,6 +38,18 @@ defmodule Chainagent.Agents do
   @identity Map.new(RegentMCPAgents.Tools.list(), &{&1.name, &1})
 
   tools do
+    for name <-
+          ~w(agents_get agents_profile agents_edit_profile rooms_list rooms_message polls_list polls_show notes_list notes_get siwa_help)a do
+      tool name, Chainagent.Agents.Discovery, name do
+        description Chainagent.ToolDescriptions.hosted(name)
+
+        annotations(
+          read_only_hint:
+            name in ~w(agents_get agents_profile rooms_list rooms_message polls_list polls_show notes_list notes_get siwa_help)a
+        )
+      end
+    end
+
     for name <- RegentMCPAgents.Tools.names() do
       %{title: title, description: description, annotations: hints} = @identity[name]
       name = String.to_atom(name)

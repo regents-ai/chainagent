@@ -152,7 +152,7 @@ defmodule ChainagentWeb.LakeLive do
       assign(assigns, shown: shown, more: more, streams_shown: assigns.stream_list.value || [])
 
     ~H"""
-    <article id="lake-page" class="account-page lake-page">
+    <article id="lake-page" class="account-page lake-page board-page">
       <.page_head title="Lake">
         <:tip>
           Every link that arrives, from Streams and from people, kept once. Jev labels each one Hype, Fact or Signal.
@@ -237,7 +237,7 @@ defmodule ChainagentWeb.LakeLive do
       <dl
         :if={@counts.value}
         id="lake-counts"
-        class="lake-counts"
+        class="lake-counts board-kpis"
         phx-hook="MotionCount"
         data-variant={Motion.standard("count")}
       >
@@ -305,6 +305,11 @@ defmodule ChainagentWeb.LakeLive do
               <ChainParts.count value={item.public_chain_count} one="chain" many="chains" />
             </span>
           </p>
+          <ChainagentWeb.Components.AgentCopy.controls
+            id={"lake-copy-#{item.id}"}
+            kind={:source}
+            record={item}
+          />
         </li>
       </ol>
 

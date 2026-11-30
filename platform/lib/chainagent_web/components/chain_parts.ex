@@ -212,6 +212,12 @@ defmodule ChainagentWeb.Components.ChainParts do
                 {node.title}
               </.link>
             </span>
+            <ChainagentWeb.Components.AgentCopy.controls
+              :if={!@private}
+              id={"#{@id}-copy-#{chain.id}"}
+              kind={:chain}
+              record={chain}
+            />
           </:actions>
         </.tile>
       </li>

@@ -114,6 +114,16 @@ defmodule ChainagentWeb.ToolErrors do
   defp refused(action, error) when action in @chain_changes,
     do: chain(ChainsController.refused(:change, error))
 
+  defp refused(action, error)
+       when action in ~w(takes_list takes_mine takes_get takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run portfolios_performance buzz_list buzz_post)a do
+    Chainagent.Autotake.ToolRunner.input_refusal(action, error)
+  end
+
+  defp refused(action, error)
+       when action in ~w(agents_get agents_profile agents_edit_profile rooms_list rooms_message polls_list polls_show notes_list notes_get siwa_help)a do
+    Chainagent.Agents.DiscoveryRunner.input_refusal(action, error)
+  end
+
   defp refused(:pair_identity, _error),
     do: Jason.encode!(%{error: RegentMCPAgents.pairing_input_refusal()})
 
@@ -191,4 +201,8 @@ defimpl AshAi.ToToolError, for: Chainagent.Agents.Connection.Refused do
   end
 
   defp with_retry(error, _none), do: error
+end
+
+defimpl AshAi.ToToolError, for: Chainagent.Agents.ToolRefused do
+  def to_tool_error(%{error: error}), do: Jason.encode!(%{error: error})
 end

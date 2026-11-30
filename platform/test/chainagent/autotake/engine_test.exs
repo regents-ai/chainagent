@@ -99,6 +99,7 @@ defmodule Chainagent.Autotake.EngineTest do
       dca = Engine.simulate(dca_dsl, series, starting_cash_usd: 10_000.0, signer_identity: "alpha")
 
       # Deterministic replay produces identical execution_id, equity, and receipt hashes
+      assert Enum.map(bh1.valuations, & &1["benchmark_return_pct"]) == Enum.map(0..29, &(&1 * 2.0))
       assert bh1.execution_id == bh2.execution_id
       assert bh1.equity_usd == bh2.equity_usd
       assert Enum.map(bh1.receipts, & &1.content_hash) == Enum.map(bh2.receipts, & &1.content_hash)

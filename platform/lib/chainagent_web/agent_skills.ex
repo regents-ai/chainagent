@@ -1,22 +1,25 @@
 defmodule ChainagentWeb.AgentSkills do
   @moduledoc """
-  The build skills this site serves, read from the repository's `skills/` folder
+  The site's product guides and its showcase's build skills, read from fixed folders
   when the app compiles: a request looks its path up in a fixed table, and no
   request path reaches the file system. They follow Agent Skills Discovery
   v0.2.0 (https://github.com/cloudflare/agent-skills-discovery-rfc): the index
   lists each skill with its `SKILL.md` description and a zip of its folder with
   that zip's sha256 digest, and each file is also served on its own so the links
   between skills resolve. The zips are built with fixed dates and modes, so the
-  same files always give the same digest. The showcase setting
-  (`ChainagentWeb.Showcase`) decides who can fetch them.
+  same files always give the same digest. Product guides are public in every mode.
+  The build guides follow the showcase's admission rules.
   """
 
   @root Path.expand("../../../skills", __DIR__)
-  @names ~w(ash-stack ash-backend ash-data ash-frontend ash-security ash-testing ash-webmcp ash-signals elixir-stack animejs onchain-buttons chain-events payments discussions)
+  @product_root Application.app_dir(:chainagent, "priv/product_skills")
+  @products ~w(chainagent-use chainagent-daily-sweep chainagent-autotake-loop)
+  @build ~w(ash-stack ash-backend ash-data ash-frontend ash-security ash-testing ash-webmcp ash-signals elixir-stack animejs onchain-buttons chain-events payments discussions)
   @base "/.well-known/agent-skills"
   @schema "https://schemas.agentskills.io/discovery/0.2.0/schema.json"
   @types %{".md" => "text/markdown", ".py" => "text/x-python", ".yaml" => "application/yaml"}
-  @pattern Path.join(@root, "{#{Enum.join(@names, ",")}}/**")
+  @folders Enum.map(@products, &Path.join(@product_root, &1)) ++
+             Enum.map(@build, &Path.join(@root, &1))
   @epoch {{1980, 1, 1}, {0, 0, 0}}
   @stat %File.Stat{
     size: 0,
@@ -34,17 +37,20 @@ defmodule ChainagentWeb.AgentSkills do
     gid: 0
   }
 
-  paths = Path.wildcard(@pattern)
+  paths = Enum.flat_map(@folders, &Path.wildcard(Path.join(&1, "**")))
   @paths_hash :erlang.phash2(paths)
   files = Enum.filter(paths, &File.regular?/1)
   for file <- files, do: @external_resource(file)
 
   # A file added to or removed from a served skill rebuilds this module.
-  def __mix_recompile__?, do: :erlang.phash2(Path.wildcard(@pattern)) != @paths_hash
+  def __mix_recompile__? do
+    paths = Enum.flat_map(@folders, &Path.wildcard(Path.join(&1, "**")))
+    :erlang.phash2(paths) != @paths_hash
+  end
 
   skills =
-    for name <- @names do
-      folder = Path.join(@root, name)
+    for folder <- @folders do
+      name = Path.basename(folder)
       skill_md = File.read!(Path.join(folder, "SKILL.md"))
       [_, frontmatter] = Regex.run(~r/\A---\n(.*?)\n---\n/s, skill_md)
       [_, ^name] = Regex.run(~r/^name: (.+)$/m, frontmatter)
@@ -66,40 +72,50 @@ defmodule ChainagentWeb.AgentSkills do
       %{name: name, description: description, zip: zip, files: entries}
     end
 
-  @index Jason.encode!(
-           %{
-             "$schema" => @schema,
-             "skills" =>
-               for skill <- skills do
-                 %{
-                   "name" => skill.name,
-                   "type" => "archive",
-                   "description" => skill.description,
-                   "url" => "#{@base}/#{skill.name}.zip",
-                   "digest" =>
-                     "sha256:" <> Base.encode16(:crypto.hash(:sha256, skill.zip), case: :lower)
-                 }
-               end
-           },
-           pretty: true
-         )
+  indexes =
+    for {scope, allowed} <- [product: @products, showcase: @products ++ @build], into: %{} do
+      entries =
+        for skill <- skills, skill.name in allowed do
+          %{
+            name: skill.name,
+            type: "archive",
+            description: skill.description,
+            url: "#{@base}/#{skill.name}.zip",
+            digest: "sha256:" <> Base.encode16(:crypto.hash(:sha256, skill.zip), case: :lower)
+          }
+        end
 
-  zips = Map.new(skills, &{"#{&1.name}.zip", {"application/zip", &1.zip}})
-
-  served =
-    for skill <- skills, {relative, type, body} <- skill.files, into: zips do
-      {"#{skill.name}/#{relative}", {type, body}}
+      {scope,
+       {"application/json",
+        Jason.encode!(%{"$schema" => @schema, "skills" => entries}, pretty: true)}}
     end
 
-  @served Map.put(served, "index.json", {"application/json", @index})
-  @skills Enum.map(skills, &Map.take(&1, [:name, :description]))
+  @indexes indexes
+  @served Enum.reduce(skills, %{}, fn skill, acc ->
+            scope = if skill.name in @products, do: :product, else: :showcase
+            zip = Map.put(acc, "#{skill.name}.zip", {scope, {"application/zip", skill.zip}})
+
+            Map.new(skill.files, fn {relative, type, body} ->
+              {"#{skill.name}/#{relative}", {scope, {type, body}}}
+            end)
+            |> Map.merge(zip)
+          end)
+  @skills for(skill <- skills, skill.name in @build, do: Map.take(skill, [:name, :description]))
 
   @doc "The address every served path hangs from."
   def base, do: @base
 
-  @doc "Each served skill's name and `SKILL.md` description, in the listed order."
+  @doc "Build guides linked from the showcase."
   def skills, do: @skills
 
-  @doc "The content type and body served at `path` under `base/0`, or `:error`."
-  def fetch(path), do: Map.fetch(@served, path)
+  @doc "The public index or file, with build guides included only for an admitted showcase visitor."
+  def fetch(path, scope \\ :product)
+  def fetch("index.json", scope), do: Map.fetch(@indexes, scope)
+
+  def fetch(path, scope) do
+    case Map.fetch(@served, path) do
+      {:ok, {visibility, file}} when visibility == :product or scope == :showcase -> {:ok, file}
+      _other -> :error
+    end
+  end
 end

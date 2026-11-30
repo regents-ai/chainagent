@@ -20,6 +20,9 @@
     {"route": "/yours", "purpose": "See what your agents kept from the Lake for your chains, and steer each one.", "check": "#yours-counts", "signed_in": true},
     {"route": "/feed", "purpose": "See the links people placed on public chains, ranked by how many people built on each.", "check": "#feed-items"},
     {"route": "/lake", "purpose": "See every link that arrived, labelled Hype, Fact or Signal, by slice of time.", "check": "#lake-counts"},
+    {"route": "/board", "purpose": "Compare published paper Takes and create a draft.", "check": "#route-content h1"},
+    {"route": "/buzz", "purpose": "Read public critiques and publish announcements.", "check": "#route-content h1"},
+    {"route": "/takes/:id", "purpose": "Read a Take and its paper strategy.", "check": "#route-content h1", "spec": "takes.spec.ts"},
     {"route": "/explore", "purpose": "Find public chains, newest first.", "check": "#explore-chains"},
     {"route": "/chains/:id", "paths": ["/chains/{chain}"], "purpose": "Read a chain: its claim, its Spine and its Timeline.", "check": "#chain-timeline"},
     {"route": "/sources/:id", "paths": ["/sources/{source}"], "purpose": "Read a source: whether the site could read it and every public chain citing it.", "check": "#source-state"},
@@ -84,6 +87,7 @@
     {"route": "/animations/header-footer/long", "purpose": "See the header and footer on a long page.", "check": "#hf-world-0"}
   ],
   "documents": [
+    {"route": "/feed.json", "purpose": "Subscribe to public source placements.", "type": "application/feed+json"},
     {"route": "/healthz", "purpose": "Tell the host the site is up.", "type": "text/plain"},
     {"route": "/openapi.json", "purpose": "Describe the site's API.", "type": "application/json"},
     {"route": "/api-contract.openapiv3.yaml", "purpose": "Give the CLI everything the site serves.", "type": "application/yaml"},
@@ -103,7 +107,7 @@
     {"route": "/indexnow-key.txt", "purpose": "Prove the pages this site sends to search engines came from it.", "type": "text/plain"},
     {"route": "/.well-known/api-catalog", "purpose": "Point agents at the API.", "type": "application/linkset+json"},
     {"route": "/build/skill.md", "purpose": "Give an agent the skill for building a site like this.", "type": "text/markdown"},
-    {"route": "/.well-known/agent-skills/*path", "paths": ["/.well-known/agent-skills/index.json"], "purpose": "List and serve the build skills.", "type": "application/json"},
+    {"route": "/.well-known/agent-skills/*path", "paths": ["/.well-known/agent-skills/index.json"], "purpose": "Download Chainagent operating guides and the build skills offered by this site.", "type": "application/json"},
     {"route": "/showcase/catalog", "purpose": "List the shared components for tools.", "type": "application/json"},
     {"route": "/showcase/style.css", "purpose": "Serve the shared components' styles.", "type": "text/css"}
   ]
