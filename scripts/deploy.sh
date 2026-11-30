@@ -45,17 +45,32 @@ image="registry.fly.io/$app:$label"
 # two deploys of one app take turns and the second reads the first's image.
 release() {
   local live=""
-  if live_json="$(fly image show --app "$app" --json 2>/dev/null)"; then
-    live="$(printf '%s' "$live_json" | jq -r '.[0].Tag // empty')"
+  local machines_json=""
+  if ! machines_json="$(fly machine list --app "$app" --json)"; then
+    echo "Refusing to deploy: could not inspect machines on $app." >&2
+    exit 1
   fi
 
-  if [[ -n "$live" ]]; then
+  local machine_count
+  machine_count="$(printf '%s' "$machines_json" | jq 'length')"
+
+  if [[ "$machine_count" -gt 0 ]]; then
+    local live_json=""
+    if ! live_json="$(fly image show --app "$app" --json)"; then
+      echo "Refusing to deploy: could not read live image for $app." >&2
+      exit 1
+    fi
+    live="$(printf '%s' "$live_json" | jq -r '.[0].Tag // empty')"
+    if [[ -z "$live" ]]; then
+      echo "Refusing to deploy: live image on $app has no readable commit tag." >&2
+      exit 1
+    fi
     if ! git merge-base --is-ancestor "$live" "$commit" 2>/dev/null; then
       echo "Refusing to deploy: $label does not contain the live image's commit \"$live\". Update to origin/main first." >&2
       exit 1
     fi
   else
-    echo "==> No live image yet on $app (initial deploy)"
+    echo "==> No live machines yet on $app (confirmed initial deploy)"
   fi
 
   echo "==> Building $image from $commit"
