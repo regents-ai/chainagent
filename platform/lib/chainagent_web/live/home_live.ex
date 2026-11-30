@@ -178,6 +178,25 @@ defmodule ChainagentWeb.HomeLive do
                 Agent guide
               </.link>
             </div>
+            <div
+              id="home-telemetry"
+              class="home-hero__telemetry"
+              phx-hook="MotionCount"
+              data-variant={Motion.standard("count")}
+            >
+              <p>
+                <Primitives.figure value={"+#{@wb_summary.active_count}"} /> included ·
+                <Primitives.figure value={"−#{@wb_summary.subtracted_count}"} /> subtracted
+              </p>
+              <p>
+                <Primitives.figure value={
+                  if @lake.value, do: to_string(@lake.value.arrived), else: "—"
+                } /> arrivals today (UTC) ·
+                <Primitives.figure value={
+                  if @chains.state == :error, do: "—", else: to_string(@chain_total)
+                } /> public chains
+              </p>
+            </div>
           </div>
           <figure class="home-instrument">
             <figcaption class="home-instrument__head">
@@ -201,6 +220,12 @@ defmodule ChainagentWeb.HomeLive do
               <p class="chain-field__hint">Drag to orbit · Select a node to toggle</p>
             </div>
             <div class="home-instrument__foot">
+              <ul class="home-instrument__legend" aria-label="Intake stream colors">
+                <li :for={label <- ~w(Fact Signal Hype Event)}>
+                  <span class={"chain-field__feed--#{String.downcase(label)}"} aria-hidden="true"></span>
+                  {label}
+                </li>
+              </ul>
               <div class="home-perspectives" role="group" aria-label="Observatory perspective">
                 <button
                   :for={p <- @perspectives}
@@ -214,6 +239,7 @@ defmodule ChainagentWeb.HomeLive do
                 id="home-frontier"
                 class="home-frontier"
                 phx-hook="MotionCount"
+                data-variant={Motion.standard("count")}
                 aria-label="Outputs from the three most recent nodes"
               >
                 <span>Frontier</span>
@@ -445,7 +471,12 @@ defmodule ChainagentWeb.HomeLive do
         </section>
 
         <section class="home-section" aria-labelledby="home-public-heading">
-          <div class="home-section__rail-head" id="home-public-count" phx-hook="MotionCount">
+          <div
+            class="home-section__rail-head"
+            id="home-public-count"
+            phx-hook="MotionCount"
+            data-variant={Motion.standard("count")}
+          >
             <h2 id="home-public-heading">Public chains</h2>
             <span><Primitives.figure value={to_string(@chain_total)} /> published</span>
           </div>
@@ -561,13 +592,23 @@ defmodule ChainagentWeb.HomeLive do
         </section>
 
         <section class="home-section home-lake" aria-labelledby="home-lake-heading">
-          <div class="home-section__rail-head" id="home-lake-total" phx-hook="MotionCount">
+          <div
+            class="home-section__rail-head"
+            id="home-lake-total"
+            phx-hook="MotionCount"
+            data-variant={Motion.standard("count")}
+          >
             <h2 id="home-lake-heading">Signal Lake</h2>
             <span :if={@lake.value}><Primitives.figure value={to_string(@lake.value.arrived)} />
             arrivals today · UTC</span>
             <span :if={!@lake.value}>Counts unavailable</span>
           </div>
-          <div id="home-intake" class="home-intake" phx-hook="MotionCount">
+          <div
+            id="home-intake"
+            class="home-intake"
+            phx-hook="MotionCount"
+            data-variant={Motion.standard("count")}
+          >
             <.link
               :for={
                 {key, label, note} <- [

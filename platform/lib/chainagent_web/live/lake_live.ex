@@ -47,6 +47,7 @@ defmodule ChainagentWeb.LakeLive do
        brought: nil,
        slice: Slice.at(:hour, DateTime.utc_now()),
        label: nil,
+       route_label: nil,
        stream_id: nil,
        stream_list: %Read{},
        counts: %Read{},

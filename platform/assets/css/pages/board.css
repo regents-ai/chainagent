@@ -62,7 +62,7 @@
 .board-page :is(.chain-tiles > li, .board-form) { border-block-start: 2px solid var(--board-indigo); }
 .board-page :is(.chain-tile__meta, .lake-item__meta, .board-meta, .board-watch small) { color: var(--board-muted); font-size: .85rem; }
 .board-page :is(.lake-count dd, .board-kpis dd) { font: 400 1.55rem "Geist Display", sans-serif; font-variant-numeric: tabular-nums; margin-inline-start: 0; }
-.board-page .board-copy {
+:is(.board-page, .home-surfaces) .board-copy {
   display: inline-grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: min(100%, 16rem);

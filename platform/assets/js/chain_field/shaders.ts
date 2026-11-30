@@ -113,20 +113,27 @@ struct Shell {
 // share a clock with the arrival flash on the destination housing.
 export const conduits = /* wgsl */ `${view}
 struct Ribbon { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) tint:vec3f, @location(2) info:vec4f }
+fn packet(t:f32,info:vec4f)->f32 {
+  let clock=field.time*field.flow+info.y*0.27+info.z;
+  let tail=fract(clock-t);
+  return exp(-tail*mix(19.0,30.0,info.w));
+}
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@location(0) start:vec4f,@location(1) end:vec4f,@location(2) colour:vec4f,@location(3) info:vec4f)->Ribbon {
   let q=QUAD[i]; let center=mix(start.xyz,end.xyz,q.x);
   let normal=normalize(cross(end.xyz-start.xyz,field.eye-center));
-  let world=center+normal*q.y*colour.w;
-  return Ribbon(field.viewProjection*vec4f(world,1),vec2f(mix(start.w,end.w,q.x),q.y),colour.rgb,info);
+  let t=mix(start.w,end.w,q.x);
+  let width=colour.w*(1.0+2.4*(1.0-info.w)*packet(t,info));
+  let world=center+normal*q.y*width;
+  return Ribbon(field.viewProjection*vec4f(world,1),vec2f(t,q.y),colour.rgb,info);
 }
 @fragment fn fs_main(in:Ribbon)->@location(0) vec4f {
-  let clock=field.time*field.flow+in.info.y*0.27+in.info.z;
-  let tail=fract(clock-in.uv.x);
-  let light=exp(-tail*30.0);
+  let light=packet(in.uv.x,in.info);
   let crossSection=sqrt(max(0.0,1.0-in.uv.y*in.uv.y));
   let running=mix(0.38,0.64,in.info.w)+light*0.98;
   let colour=mix(field.ground,in.tint,clamp(running*crossSection,0.0,1.0))+in.tint*light*(1.0-field.light)*0.45;
-  return vec4f(fog(colour,in.info.x),smoothstep(0.0,0.33,crossSection));
+  let head=light*crossSection*(1.0-in.info.w);
+  let lit=colour+head*mix(in.tint+vec3f(0.35),-0.38*in.tint,field.light);
+  return vec4f(fog(lit,in.info.x),smoothstep(0.0,0.33,crossSection));
 }`
 
 export const emissions = /* wgsl */ `${view}
@@ -142,15 +149,17 @@ struct Glyph { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1
 fn sdBox(p:vec2f,b:vec2f)->f32 {
   let q=abs(p)-b; return length(max(q,vec2f(0)))+min(max(q.x,q.y),0.0);
 }
-fn sdMinus(p:vec2f)->f32 { return sdBox(p,vec2f(0.75,0.16)); }
-fn sdPlus(p:vec2f)->f32 { return min(sdMinus(p),sdBox(p,vec2f(0.16,0.75))); }
+fn sdMinus(p:vec2f)->f32 { return sdBox(p,vec2f(0.78,0.22)); }
+fn sdPlus(p:vec2f)->f32 { return min(sdBox(p,vec2f(0.78,0.21)),sdBox(p,vec2f(0.21,0.78))); }
 @fragment fn fs_main(in:Glyph)->@location(0) vec4f {
   let signDist=select(sdMinus(in.uv),sdPlus(in.uv),in.sign>0.0);
   let d=select(signDist,abs(length(in.uv)-0.84)-0.032,in.ring>0.5);
   let aa=max(fwidth(d)*0.7,0.02);
   let alpha=(1.0-smoothstep(-aa,aa,d))*(1.0-smoothstep(0.75,1.0,in.life))*select(1.0,0.4,in.ring>0.5);
   if(alpha<0.01){discard;}
-  return vec4f(select(field.minus,field.plus,in.sign>0.0)*(1.0+0.35*(1.0-field.light)),alpha);
+  let red=field.minus*mix(2.0,1.18,field.light);
+  let green=field.plus*(1.0+0.35*(1.0-field.light));
+  return vec4f(select(red,green,in.sign>0.0),alpha);
 }`
 
 const paper = "struct Paper { light: f32 }"

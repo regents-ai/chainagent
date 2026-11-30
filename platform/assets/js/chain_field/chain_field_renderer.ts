@@ -120,6 +120,7 @@ async function build(
   ])
 
   let time = STILL_TIME
+  let activeNodes = state.nodes.slice(0, MAX_ACTIVE)
   let previousTime: number | undefined
   let flashId = ""
   let flashedAt = -Infinity
@@ -136,37 +137,38 @@ async function build(
   }
 
   function outlet(index: number, sign: number, born: number, strength: number) {
-    const origin = chainPosition(index, state.nodes.length)
-    const scale = nodeScale(index, state.nodes.length)
-    origin[1] += 0.79 * scale
+    const origin = chainPosition(index, activeNodes.length)
+    const scale = nodeScale(index, activeNodes.length)
+    const negative = sign < 0
+    origin[1] += (negative ? 0.98 : 0.79) * scale
     origin[0] += sign * 0.38 * scale
-    origin[2] += 0.18 * scale
+    origin[2] += (negative ? 0.38 : 0.18) * scale
     const burst = born >= 0
     const count = burst ? 7 : strength
     for (let k = 0; k < count; k++) {
       const fan = (k % 3 - 1) * (burst ? 0.18 : 0.1)
       const velocity: Vec3 = [
-        (sign > 0 ? 0.48 : 1.13) + fan,
-        (sign > 0 ? 0.82 : 0.37) + 0.14 * (k % 2),
-        (sign > 0 ? -0.45 : 0.34) + (k % 4 - 1) * 0.19,
+        negative ? -0.48 + 2 * fan : 0.48 + fan,
+        negative ? 0.98 + 0.10 * (k % 3) : 0.82 + 0.14 * (k % 2),
+        (negative ? 0.36 : -0.45) + (k % 4 - 1) * 0.19,
       ]
       const phase = (k / count + index * 0.19) % 1
-      const size = scale * (burst ? 0.21 : 0.235) * (1 - (k % 3) * 0.12)
+      const size = scale * (burst ? 0.21 : 0.235) * (negative ? 1.22 : 1) * (1 - (k % 3) * 0.12)
       marks.append(...origin, sign, ...velocity, 0, phase, born, size, 0)
     }
-    marks.append(...origin, sign, 0.28, 0.65, 0.05, 0, index * 0.23, born, 0.26 * scale, 1)
+    marks.append(...origin, sign, sign * 0.28, 0.65, 0.05, 0, index * 0.23, born, 0.26 * scale, 1)
   }
 
   function writeOutlets() {
     marks.reset()
-    for (const i of frontierIndices(state.nodes.length)) {
-      const node = state.nodes[i]!
-      const strength = node.tag === "prior" || node.tag === "risk" ? 6 : 3
-      outlet(i, outputSign(node), -1, strength)
+    for (const i of frontierIndices(activeNodes.length)) {
+      const node = activeNodes[i]!
+      const sign = outputSign(node)
+      outlet(i, sign, -1, sign < 0 || node.tag === "prior" ? 6 : 3)
     }
     for (const burst of bursts) {
-      const i = state.nodes.findIndex(n => n.id === burst.id)
-      if (i >= 0) outlet(burstOrigin(i, state.nodes.length), burst.sign, burst.born, 7)
+      const i = activeNodes.findIndex(n => n.id === burst.id)
+      if (i >= 0) outlet(burstOrigin(i, activeNodes.length), burst.sign, burst.born, 7)
     }
     marks.upload()
   }
@@ -176,9 +178,9 @@ async function build(
     paths.reset()
     // Draw the two distant chains first. The nearer rails can then cover them at crossings.
     for (let lane = 2; lane >= 0; lane--) {
-      const count = lane === 0 ? state.nodes.length : AMBIENT[lane - 1]!
+      const count = lane === 0 ? activeNodes.length : AMBIENT[lane - 1]!
       for (let i = 0; i < count; i++) {
-        const node = lane === 0 ? state.nodes[i] : undefined
+        const node = lane === 0 ? activeNodes[i] : undefined
         const p = chainPosition(i, count, lane)
         const scale = nodeScale(i, count, lane)
         const tint = node ? tintOf(node.tag) : colours.event
@@ -222,12 +224,13 @@ async function build(
   writeScene()
   return {
     nodeAt(u, v) {
-      return nodeAtRay(camera.eye, rayThrough(camera, u, v), state.nodes)
+      return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes)
     },
     setState(next) {
       if (next === state) return
       if (next.perspective !== state.perspective) bursts = []
       state = next
+      activeNodes = state.nodes.slice(0, MAX_ACTIVE)
       writeScene()
     },
     burst(id, sign) {
@@ -275,7 +278,7 @@ async function build(
       }
       Object.assign(fieldValues, {
         viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
-        flashIndex: state.nodes.findIndex(n => n.id === flashId), flashTime: Math.min(10, Math.max(0, time - flashedAt)),
+        flashIndex: activeNodes.findIndex(n => n.id === flashId), flashTime: Math.min(10, Math.max(0, time - flashedAt)),
       })
       field.set(fieldValues)
       frame(gpu, current => {
@@ -293,6 +296,10 @@ async function build(
     },
     settled: () => gpu.settled(),
     dispose() {
+      // vGPU 0.6 offscreen targets implement destroy() on the concrete target.
+      for (const target of [scene, glow, across]) {
+        if ("destroy" in target && typeof target.destroy === "function") target.destroy()
+      }
       stage.dispose()
       release()
     },

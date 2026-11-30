@@ -87,6 +87,22 @@ test("a node pressed after an orbit changes the workbench and survives a perspec
   expect(errors).toEqual([])
 })
 
+test.describe("with motion enabled", () => {
+  test.use({reducedMotion: "no-preference"})
+
+  test("switching perspectives updates counters and observatory without page errors", async ({page}) => {
+    const problems = watch(page)
+    await page.emulateMedia({colorScheme: "dark"})
+    await page.goto("/")
+    const root = stage(page)
+    await expect(root).toHaveAttribute("data-chain-ready", "true", {timeout: 20_000})
+    await page.locator("#home-wb-tab-beta").click()
+    await expect(root).toHaveAttribute("data-perspective", "beta")
+    await expect(page.locator("#home-frontier")).toContainText("−2")
+    await problems.expect()
+  })
+})
+
 test.describe("without JavaScript", () => {
   test.use({javaScriptEnabled: false})
 
