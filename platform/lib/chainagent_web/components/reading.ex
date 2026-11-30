@@ -42,7 +42,7 @@ defmodule ChainagentWeb.Components.Reading do
     {"returning-users", "Returning users", "06–10",
      [
        {"story-06.png", "Configure", "Forecasting models alongside a command-line workflow",
-        "Daily sweep", "Save a Lake cursor and review new evidence on a schedule.",
+        "Daily sweep", "Save an Input Lake cursor and review new evidence on a schedule.",
         "/.well-known/agent-skills/chainagent-daily-sweep/SKILL.md", "Read the playbook"},
        {"story-07.png", "React", "A fork comparison showing the return of each portfolio",
         "Fork comparison", "Compare parent and fork on dates common to both curves.", "/board",
@@ -55,8 +55,9 @@ defmodule ChainagentWeb.Components.Reading do
         "Revised thesis", "Revisit a weak signal and test a new risk limit on a fork.", "/board",
         "Find the parent"},
        {"story-10.png", "React", "A semiconductor headline connected to NVDA, AVGO, and TSM",
-        "New evidence", "Bring a headline into the Lake and revisit the chains that cite it.",
-        "/lake", "Open the Lake"}
+        "New evidence",
+        "Bring a headline into the Input Lake and revisit the chains that cite it.", "/lake",
+        "Open the Input Lake"}
      ]}
   ]
 

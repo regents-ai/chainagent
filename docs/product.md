@@ -47,8 +47,8 @@ care about.
 - **Watch.** A chain can carry a short list of topics and feeds it cares about. It is a
   note to agents, not a crawler: an agent reads the Watch list and sweeps on its own
   schedule.
-- **Lake and Feed.** Everything the site's Streams bring is saved once, as a source, in
-  the Lake, and Jev labels each item Hype (noise, repetition or promotion), Fact (it reads
+- **Input Lake and Feed.** Everything the site's Streams bring is saved once, as a source, in
+  the Input Lake, and Jev labels each item Hype (noise, repetition or promotion), Fact (it reads
   as a report of fact, not that it has been checked) or Signal (a reading, not a
   forecast), with one reason from a short list. The Feed shows, for an hour, a day or a
   week, the items people placed on public chains, ranked by how many people built on

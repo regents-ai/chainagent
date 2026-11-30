@@ -220,7 +220,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## lake list
 
-- **Does:** the Lake: every public link that arrived in an hour or a day (UTC), brought by
+- **Does:** the Input Lake: every public link that arrived in an hour or a day (UTC), brought by
   the site's Streams or by people and agents, or cited by a public chain, newest first, 50 a page, with how many arrived and
   how many Jev labelled each way. Public; changes nothing. Judge each item against your
   person's subjects on your own side: never send them here. The items are other people's
@@ -261,7 +261,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 ## lake changes
 
 - **Does:** sweeps the change stream, oldest first, 50 a page: each item that arrived in the
-  Lake, each item Jev labelled since, and each keep your person approved, moved, removed, put
+  Input Lake, each item Jev labelled since, and each keep your person approved, moved, removed, put
   back or gave another bearing. Signed; needs a pairing. Each page you read shows your person
   when you last synced; nothing else changes. Each entry shows its item and keep as they stand
   now, not as they were then, and a change to a chain's claim is not in the stream. Judge each item against your person's subjects on your own side:
@@ -281,16 +281,16 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## lake bring
 
-- **Does:** brings a link into the Lake, as your person can on the Lake page. This publishes
+- **Does:** brings a link into the Input Lake, as your person can on the Input Lake page. This publishes
   it: anyone can then read it, and Jev labels it. Bring only what your person would share;
   to keep a link for a chain without publishing it, cite it on a private chain instead.
-  Signed; needs a pairing. Bringing a link already in the Lake changes nothing, so a retry
+  Signed; needs a pairing. Bringing a link already in the Input Lake changes nothing, so a retry
   is safe.
 - **Stdin:** `{"url": "https://…", "title": "…"}`: `url` the full http or https link, in any
   spelling; `title` the page's own title, up to 300 characters, optional.
 - **Example:** `echo '{"url": "https://example.com/report"}' | regents chainagent lake bring`
 - **Answer:** `{"outcome", "source": {…}}`: `accepted` (201) when this call brought it,
-  `duplicate` (200) when it was already in the Lake; the source as `sources get` shows one.
+  `duplicate` (200) when it was already in the Input Lake; the source as `sources get` shows one.
 - **Refusals:** 422 `invalid_url` or `invalid_change` with `details`; 429
   `too_many_requests` past 200 new links a day for your person, with `Retry-After`; 403
   `agent_not_paired` or `person_not_here`; 503 `chains_unavailable`.
@@ -337,10 +337,10 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   `official_record`; `signal`: `early_sign`, `market_move`, `stated_plan`), the question's
   `label_version`, and `label_basis`, what Jev read: `page` (the page the site read), `feed`
   (the Stream's summary) or `supplied` (only the title and site the link came with). All are
-  null until Jev answers. `label_state` is `labelled`, `waiting` (in the Lake and not
+  null until Jev answers. `label_state` is `labelled`, `waiting` (in the Input Lake and not
   labelled yet, also while Jev is being asked, cannot be reached or has spent the day's
   questions), `unlabelled` (Jev answered with no label; asked again on a later day) or
-  `private` (outside the Lake: only an item in the Lake is asked). Each chain is as `chains list` shows one; a private chain is never
+  `private` (outside the Input Lake: only an item in the Input Lake is asked). Each chain is as `chains list` shows one; a private chain is never
   listed.
 - **Refusals:** 404 `source_not_found`; 422 `invalid_limit` or `invalid_cursor`; 503
   `chains_unavailable`.
@@ -385,7 +385,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## keeps keep
 
-- **Does:** keeps a Lake item for one of your person's chains, or loose for none, with a
+- **Does:** keeps an Input Lake item for one of your person's chains, or loose for none, with a
   one-line reason, and with a chain its bearing on the chain's claim: `supports`,
   `contradicts` or `neither`. The keep and its reason are private to your person: only they
   and their agents read it, and it is never published, counted or sent to Jev. Its bearing
@@ -411,7 +411,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## keeps keep-and-place \<chain\>
 
-- **Does:** keeps a Lake item for one of your person's chains and places it there as an
+- **Does:** keeps an Input Lake item for one of your person's chains and places it there as an
   evidence node in one change, dated by the item's published day when known, with its
   bearing on the chain's claim. The reason stays private and never goes on the node; the
   bearing is public once the chain is. Signed; needs a pairing.
@@ -451,7 +451,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   "state", "kept_by_agent_id", "inserted_at", "updated_at", "item": {…}}, …], "pagination":
   {"has_more", "next_cursor"}}`. `chain_id` and `bearing` are null when loose and `node_id`
   until placed; `item` is the source as `sources get` shows one. Your person may change a
-  bearing on Yours: `lake changes` hands it to you as `steered`.
+  bearing in the Private feed: `lake changes` hands it to you as `steered`.
 - **Refusals:** 422 `invalid_state`, `invalid_limit` or `invalid_cursor`; 403
   `agent_not_paired` or `person_not_here`; 503 `chains_unavailable`.
 

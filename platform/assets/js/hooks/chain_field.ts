@@ -2,16 +2,15 @@ import {animate, createScope, utils, type Scope} from "animejs"
 
 import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
 import type {ChainFieldRenderer} from "../chain_field/chain_field_renderer"
-import {framing, outputSign, type FieldCamera, type FieldState} from "../chain_field/model"
+import {framing, outputSign, type FieldCamera, type FieldNode, type FieldState} from "../chain_field/model"
 import {showingTheme, watchTheme} from "../theme"
 
 type FieldHook = {
   el: HTMLElement
-  pushEvent(name: string, payload: {id: string}, onReply: () => void): void
   connected?: boolean
   island?: CanvasIslandController
   scope?: Scope
-  sync?: (reconnected?: boolean) => void
+  sync?: () => void
 }
 
 const stateOf = (root: HTMLElement): FieldState => ({
@@ -48,17 +47,64 @@ export const ChainField = {
         const tag = root.querySelector<HTMLElement>("[data-chain-tag]")!
         const listeners = new AbortController()
         const {signal} = listeners
-        // Multiple clicks can reach the server before it sends their patches.
-        const pressed = new Map<string, {subtracted: boolean}>()
+        const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
+        const rowFor = (id: string) => workbench.querySelector<HTMLElement>(`#home-wb-node-${CSS.escape(id)}`)
+        const eventRow = (target: EventTarget | null) =>
+          target instanceof Element ? target.closest<HTMLElement>("[data-node-id]") : null
+        let hovered: FieldNode | undefined
         let dragged = false
         let drag: {
           id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean
           last: number; yawVelocity: number; pitchVelocity: number
         } | undefined
         const hideTag = () => {
+          if (hovered) {
+            rowFor(hovered.id)?.removeAttribute("data-hovered")
+            island.renderer()?.setHovered(undefined)
+            island.nudge()
+          }
+          hovered = undefined
           tag.hidden = true
           canvas.style.cursor = ""
         }
+        const showTag = (node: FieldNode) => {
+          if (hovered?.id !== node.id) {
+            hideTag()
+            island.renderer()?.setHovered(node.id)
+            island.nudge()
+          }
+          hovered = node
+          const row = rowFor(node.id)
+          if (row) row.dataset.hovered = "true"
+          const anchor = island.renderer()?.nodeAnchor(node.id)
+          if (!anchor) return
+          const rect = root.getBoundingClientRect()
+          const label = node.tag.charAt(0).toUpperCase() + node.tag.slice(1)
+          tag.textContent = `${node.subtracted ? "− Subtracted" : "+ Active"} · ${label} · ${node.title}`
+          tag.hidden = false
+          const x = clamp(anchor.u * rect.width - tag.offsetWidth / 2, 6, rect.width - tag.offsetWidth - 6)
+          const y = clamp(anchor.v * rect.height - tag.offsetHeight - 5, 6, rect.height - tag.offsetHeight - 6)
+          tag.style.translate = `${x}px ${y}px`
+        }
+        const enterRow = (event: Event) => {
+          const row = eventRow(event.target)
+          const node = state.nodes.find(node => node.id === row?.dataset.nodeId)
+          if (node) showTag(node)
+        }
+        const leaveRow = (event: PointerEvent | FocusEvent) => {
+          if (eventRow(event.target) !== eventRow(event.relatedTarget)) hideTag()
+        }
+        workbench.addEventListener("pointerover", enterRow, {signal})
+        workbench.addEventListener("pointerout", leaveRow, {signal})
+        workbench.addEventListener("focusin", enterRow, {signal})
+        workbench.addEventListener("focusout", leaveRow, {signal})
+        workbench.addEventListener("click", event => {
+          if (!(event.target instanceof Element) || !event.target.closest(".home-wb__row-btn")) return
+          const row = eventRow(event.target)!
+          const previous = workbench.querySelector<HTMLElement>('[data-just-toggled="true"]')
+          if (previous) previous.dataset.justToggled = "false"
+          row.dataset.justToggled = "true"
+        }, {signal})
         const nodeAt = (event: MouseEvent) => {
           const rect = canvas.getBoundingClientRect()
           return island.renderer()?.nodeAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height)
@@ -81,6 +127,10 @@ export const ChainField = {
           renderer.setState(state)
           renderer.setTheme(showingTheme())
           renderer.setCalm(calm.matches)
+          if (hovered) {
+            renderer.setHovered(hovered.id)
+            showTag(hovered)
+          }
         })
 
         const unwatchTheme = watchTheme(theme => {
@@ -124,13 +174,7 @@ export const ChainField = {
           if (event.pointerType === "touch") return
           const node = nodeAt(event)
           if (!node) return hideTag()
-          const label = node.tag.charAt(0).toUpperCase() + node.tag.slice(1)
-          tag.textContent = `${node.subtracted ? "− Subtracted" : "+ Active"} · ${label} · ${node.title}`
-          tag.hidden = false
-          const rect = root.getBoundingClientRect()
-          const x = clamp(event.clientX - rect.left + 12, 6, rect.width - tag.offsetWidth - 6)
-          const y = clamp(event.clientY - rect.top - tag.offsetHeight - 10, 6, rect.height - tag.offsetHeight - 6)
-          tag.style.translate = `${x}px ${y}px`
+          showTag(node)
           canvas.style.cursor = "pointer"
         }, {signal})
         canvas.addEventListener("pointerup", event => {
@@ -149,13 +193,7 @@ export const ChainField = {
           if (dragged || !this.connected) return
           const node = nodeAt(event)
           if (!node) return
-          const edit = {subtracted: !(pressed.get(node.id)?.subtracted ?? node.subtracted)}
-          pressed.set(node.id, edit)
-          island.renderer()?.burst(node.id, outputSign({...node, ...edit}))
-          island.nudge()
-          this.pushEvent("toggle_node", {id: node.id}, () => {
-            if (pressed.get(node.id) === edit) pressed.delete(node.id)
-          })
+          rowFor(node.id)?.querySelector<HTMLButtonElement>(".home-wb__row-btn")?.click()
         }, {signal})
         canvas.addEventListener("pointercancel", stopDrag, {signal})
         canvas.addEventListener("lostpointercapture", event => {
@@ -163,24 +201,24 @@ export const ChainField = {
         }, {signal})
         canvas.addEventListener("pointerleave", hideTag, {signal})
 
-        this.sync = (reconnected = false) => {
-          if (reconnected) pressed.clear()
+        this.sync = () => {
           const next = stateOf(root)
           const field = island.renderer()
           field?.setState(next)
           const changedPerspective = state.perspective !== next.perspective
           if (changedPerspective) {
             stopDrag()
-            pressed.clear()
             scope.methods.frame!(framing(next.perspective), 640)
           }
           for (const node of next.nodes) {
             const before = state.nodes.find(previous => previous.id === node.id)
             if (before?.subtracted === node.subtracted) continue
-            if (!pressed.has(node.id)) field?.burst(node.id, outputSign(node))
+            field?.burst(node.id, outputSign(node))
           }
           state = next
-          hideTag()
+          const nextHover = next.nodes.find(node => node.id === hovered?.id)
+          if (nextHover) showTag(nextHover)
+          else hideTag()
           island.nudge()
         }
         return () => {
@@ -200,7 +238,7 @@ export const ChainField = {
   },
   reconnected(this: FieldHook) {
     this.connected = true
-    this.sync?.(true)
+    this.sync?.()
     this.island?.resume()
   },
   destroyed(this: FieldHook) {

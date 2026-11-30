@@ -165,7 +165,6 @@ defmodule ChainagentWeb.BoardLive do
         <:tip>
           The latest 50 published Takes, with returns from each Take’s most recent valued portfolio. Open a Take to inspect its strategy or make a fork.
         </:tip>
-        <:actions><.link navigate={~p"/buzz"}>Buzz</.link></:actions>
       </.page_head>
       <dl
         :if={@takes.value}

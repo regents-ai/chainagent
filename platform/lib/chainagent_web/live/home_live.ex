@@ -38,9 +38,9 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Observatory
 
-    Select a node in the ETH observatory or workbench to include or subtract it. Add your own node to see how the conclusion changes. The newest public chains follow the workbench.
+    Click a node in the ETH observatory or workbench to include or subtract it. Add your own node to see how the conclusion changes. The newest public chains follow the workbench.
 
-    ## Signal Lake
+    ## Input Lake
 
     Browse the day's [facts](#{PublicDocuments.url("/lake?label=fact")}), [signals](#{PublicDocuments.url("/lake?label=signal")}) and [hype](#{PublicDocuments.url("/lake?label=hype")}).
 
@@ -89,14 +89,13 @@ defmodule ChainagentWeb.HomeLive do
     {:noreply, assign(socket, :workbench, HomeWorkbench.reset(socket.assigns.workbench))}
   end
 
-  def handle_event("select_composer_tag", %{"tag" => tag}, socket) do
-    {:noreply,
-     assign(socket, :workbench, HomeWorkbench.select_composer_tag(socket.assigns.workbench, tag))}
-  end
+  def handle_event("add_node", %{"title" => title, "tag" => tag}, socket) do
+    workbench =
+      socket.assigns.workbench
+      |> HomeWorkbench.select_composer_tag(tag)
+      |> HomeWorkbench.add_node(title)
 
-  def handle_event("add_node", %{"title" => title}, socket) do
-    {:noreply,
-     assign(socket, :workbench, HomeWorkbench.add_node(socket.assigns.workbench, title))}
+    {:noreply, assign(socket, :workbench, workbench)}
   end
 
   def handle_event("remove_custom_node", %{"id" => id}, socket) do
@@ -169,20 +168,6 @@ defmodule ChainagentWeb.HomeLive do
                 Agent guide
               </.link>
             </div>
-            <div
-              id="home-telemetry"
-              class="home-stat-pill"
-              phx-hook="MotionCount"
-              data-variant={Motion.standard("count")}
-            >
-              <span>Public chains
-              <span><Primitives.figure value={
-                if @chains.state == :error, do: "—", else: to_string(@chain_total)
-              } /></span></span>
-              <span>Frontier
-              <span><Primitives.figure value={"+#{@frontier_positive}"} /> /
-              <Primitives.figure value={"−#{@frontier_negative}"} /></span></span>
-            </div>
           </div>
           <figure class="home-instrument">
             <figcaption class="home-instrument__head">
@@ -210,7 +195,7 @@ defmodule ChainagentWeb.HomeLive do
               <.field_drawing nodes={@wb_nodes} />
               <canvas id="home-field-canvas" data-chain-canvas phx-update="ignore" aria-hidden="true"></canvas>
               <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
-              <p class="chain-field__hint">Drag to orbit · Select a node to toggle</p>
+              <p class="chain-field__hint">Drag to orbit</p>
             </div>
             <div class="home-instrument__foot">
               <ul class="home-instrument__legend" aria-label="Intake stream colors">
@@ -234,35 +219,28 @@ defmodule ChainagentWeb.HomeLive do
               </div>
             </div>
           </figure>
-        </section>
-
-        <section class="home-stage" aria-labelledby="home-workbench-title">
-          <div id="home-workbench" class="home-stage__panel">
-            <p class="home-dock-label">Workbench</p>
+          <div
+            id="home-workbench"
+            class="home-hero__workbench"
+            role="region"
+            aria-labelledby="home-workbench-title"
+          >
             <div class="home-wb">
               <div class="home-wb__head">
-                <div class="home-wb__title-group">
-                  <span class="home-wb__badge" aria-hidden="true">
-                    <Icons.icon name="git-branch" />
-                  </span>
-                  <h2 id="home-workbench-title" class="home-wb__title">{@wb_meta.chain_title}</h2>
-                  <span class="home-wb__count home-wb__count--add">
-                    +{@wb_summary.active_count}
-                  </span>
-                  <span class="home-wb__count home-wb__count--sub">
-                    −{@wb_summary.subtracted_count}
-                  </span>
-                  <button
-                    :if={@wb_dirty?}
-                    id="home-wb-reset"
-                    type="button"
-                    class="home-wb__reset"
-                    phx-click="reset_workbench"
-                  >
-                    <Icons.icon name="rotate-ccw" />
-                    <span>Reset</span>
-                  </button>
-                </div>
+                <h2 id="home-workbench-title" class="home-wb__title">Workbench</h2>
+                <p id="home-wb-delta" class="home-wb__delta" role="status" aria-atomic="true">
+                  {@workbench.delta || "Click a node to see how it changes conviction."}
+                </p>
+                <button
+                  :if={@wb_dirty?}
+                  id="home-wb-reset"
+                  type="button"
+                  class="home-wb__reset"
+                  phx-click="reset_workbench"
+                >
+                  <Icons.icon name="rotate-ccw" />
+                  <span>Reset</span>
+                </button>
               </div>
 
               <div class="home-wb__grid">
@@ -270,8 +248,10 @@ defmodule ChainagentWeb.HomeLive do
                 <div class="home-wb__nodes-col">
                   <ol class="home-wb__list">
                     <li
-                      :for={{node, idx} <- Enum.with_index(@wb_nodes)}
+                      :for={node <- @wb_nodes}
                       id={"home-wb-node-#{node.id}"}
+                      data-node-id={node.id}
+                      data-just-toggled={to_string(@workbench.last_toggled == node.id)}
                       class="home-wb__item"
                     >
                       <% meta = HomeWorkbench.tag_meta(node.tag) %>
@@ -293,16 +273,9 @@ defmodule ChainagentWeb.HomeLive do
                             aria-hidden="true"
                           >
                             <Icons.icon name={meta.icon} />
+                            {meta.label}
                           </span>
-                          <span class="home-wb__row-copy">
-                            <span class="home-wb__row-eyebrow">
-                              <span>{meta.label}</span>
-                              <span :if={node.origin_label} class="home-wb__row-origin">
-                                · {node.origin_label}
-                              </span>
-                            </span>
-                            <span class="home-wb__row-title">{node.title}</span>
-                          </span>
+                          <span class="home-wb__row-title">{node.title}</span>
                           <span
                             class={[
                               "home-wb__toggle",
@@ -325,9 +298,6 @@ defmodule ChainagentWeb.HomeLive do
                           <Icons.icon name="x" />
                         </button>
                       </div>
-                      <div :if={idx < length(@wb_nodes) - 1} class="home-wb__arrow" aria-hidden="true">
-                        <Icons.icon name="arrow-down" />
-                      </div>
                     </li>
                   </ol>
 
@@ -337,29 +307,21 @@ defmodule ChainagentWeb.HomeLive do
                     phx-submit="add_node"
                     aria-label="Add your own node"
                   >
-                    <div class="home-wb__composer-tags" role="group" aria-label="Node type">
-                      <button
+                    <select name="tag" aria-label="Node type" class="home-wb__type">
+                      <option
                         :for={{tag, meta} <- @composer_tags}
-                        type="button"
-                        phx-click="select_composer_tag"
-                        phx-value-tag={Atom.to_string(tag)}
-                        aria-label={"Node type: #{meta.label}"}
-                        aria-pressed={to_string(@workbench.composer_tag == tag)}
-                        class={[
-                          "home-tag-pick",
-                          "home-tag-pick--#{meta.class}",
-                          @workbench.composer_tag == tag && "home-tag-pick--active"
-                        ]}
+                        value={tag}
+                        selected={tag == @workbench.composer_tag}
                       >
-                        <Icons.icon name={meta.icon} />
-                      </button>
-                    </div>
+                        {meta.label}
+                      </option>
+                    </select>
                     <input
                       id="home-wb-input"
                       type="text"
                       name="title"
                       value={@workbench.composer_text}
-                      placeholder="Add your own prior, signal, or risk stop…"
+                      placeholder="Add evidence…"
                       aria-label="New node text"
                       maxlength="120"
                       class="home-wb__input"
@@ -383,7 +345,7 @@ defmodule ChainagentWeb.HomeLive do
                       <span>Conclusion</span>
                     </span>
                     <span class={["home-wb__conc-score", "home-wb__conc-score--#{@wb_summary.tone}"]}>
-                      {@wb_summary.conviction}%
+                      Conviction {@wb_summary.conviction}%
                     </span>
                   </div>
 
@@ -404,17 +366,7 @@ defmodule ChainagentWeb.HomeLive do
                     ></span>
                   </div>
 
-                  <div :if={@wb_summary.diffs != []} class="home-wb__diffs">
-                    <span
-                      :for={diff <- @wb_summary.diffs}
-                      class={["home-wb__diff", "home-wb__diff--#{diff.kind}"]}
-                    >
-                      {diff.label}
-                    </span>
-                  </div>
-
                   <div class="home-wb__conc-foot">
-                    <span class="home-wb__conc-label">Build a chain from your own sources</span>
                     <div class="home-wb__conc-actions">
                       <.link navigate={~p"/app/chains"} class="home-wb__conc-cta">
                         <span>Build chain</span>
@@ -564,11 +516,14 @@ defmodule ChainagentWeb.HomeLive do
             phx-hook="MotionCount"
             data-variant={Motion.standard("count")}
           >
-            <h2 id="home-lake-heading">Signal Lake</h2>
+            <h2 id="home-lake-heading">Input Lake</h2>
             <span :if={@lake.value}><Primitives.figure value={to_string(@lake.value.arrived)} />
             arrivals today · UTC</span>
             <span :if={!@lake.value}>Counts unavailable</span>
           </div>
+          <p class="home-lake__note">
+            Browse incoming sources by label to find evidence for a chain.
+          </p>
           <div
             id="home-intake"
             class="home-intake"
@@ -643,7 +598,7 @@ defmodule ChainagentWeb.HomeLive do
             <nav aria-label="Research surfaces">
               <.link navigate={~p"/board"}>Board</.link>
               <.link navigate={~p"/buzz"}>Buzz</.link>
-              <.link navigate={~p"/lake"}>Lake</.link>
+              <.link navigate={~p"/lake"}>Input Lake</.link>
               <.link navigate={~p"/explore"}>Explore</.link>
               <.link navigate={~p"/feed"}>Feed</.link>
               <.link navigate={~p"/app/chains"}>New chain</.link>

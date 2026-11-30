@@ -54,7 +54,7 @@ export function TakeCard({
             </span>
             {isYours && (
               <span className="inline-flex items-center rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-900 shrink-0">
-                Yours
+                My Take
               </span>
             )}
             <span className="inline-flex items-center rounded border border-[rgba(28,25,23,0.1)] px-1.5 py-0.5 text-[#57534e] shrink-0">

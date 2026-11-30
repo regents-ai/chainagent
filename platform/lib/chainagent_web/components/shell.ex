@@ -140,13 +140,13 @@ defmodule ChainagentWeb.Components.Shell do
           <.link
             :for={tab <- RouteCatalog.tabs(@route_spec, signed_in?(@account_control))}
             patch={tab.path}
-            aria-current={@route_spec.route_id == tab.route_id && "page"}
+            aria-current={tab_current(@route_spec.route_id, tab.route_id)}
           >
             {tab.label}
           </.link>
         </nav>
         <nav
-          :if={@route_spec.sidebar_model.targets != []}
+          :if={@route_spec.tabs == [] and @route_spec.sidebar_model.targets != []}
           class="page-links"
           aria-label={@route_spec.sidebar_model.title}
         >
@@ -307,9 +307,14 @@ defmodule ChainagentWeb.Components.Shell do
 
   defp escape(text), do: Phoenix.HTML.Engine.html_escape(text)
 
+  defp tab_current(id, id), do: "page"
+  defp tab_current(id, :explore) when id in [:chain, :source, :market], do: "location"
+  defp tab_current(:edit_chain, :my_chains), do: "location"
+  defp tab_current(_, _), do: nil
+
   defp primary_section(id) when id in [:board, :take], do: "Board"
   defp primary_section(:buzz), do: "Buzz"
-  defp primary_section(:lake), do: "Lake"
+  defp primary_section(:lake), do: "Feed"
   defp primary_section(:docs), do: "Docs"
   defp primary_section(id) when id in [:agent, :agents], do: "Agents"
   defp primary_section(id) when id in [:feed, :feed_yours], do: "Feed"

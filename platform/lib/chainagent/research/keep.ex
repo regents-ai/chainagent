@@ -324,7 +324,7 @@ defmodule Chainagent.Research.Keep do
     action :agent_keep, :map do
       argument :source, :uuid,
         allow_nil?: false,
-        description: "The Lake item's id, as lake_changes or lake_list gives it."
+        description: "The Input Lake item's id, as lake_changes or lake_list gives it."
 
       argument :chain, :uuid,
         description:
@@ -346,7 +346,7 @@ defmodule Chainagent.Research.Keep do
     action :agent_keep_and_place, :map do
       argument :source, :uuid,
         allow_nil?: false,
-        description: "The Lake item's id, as lake_changes or lake_list gives it."
+        description: "The Input Lake item's id, as lake_changes or lake_list gives it."
 
       argument :chain, :uuid,
         allow_nil?: false,

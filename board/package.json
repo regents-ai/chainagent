@@ -2,7 +2,7 @@
   "name": "chainagent-board",
   "version": "2.0.0",
   "private": true,
-  "description": "Read-only Next.js frontend for Chainagent public cause-effect chains, Signal Lake, Autotake board, and Buzz feed.",
+  "description": "Read-only Next.js frontend for Chainagent public cause-effect chains, Input Lake, Autotake board, and Buzz feed.",
   "scripts": {
     "dev": "next dev --port 3124",
     "build": "next build",

@@ -65,7 +65,7 @@ defmodule ChainagentWeb.AdminStreamsLive do
      socket
      |> assign(
        page_title: "Streams",
-       page_description: "The feeds the site collects into the Lake.",
+       page_description: "The feeds the site collects into the Input Lake.",
        stream_list: %Read{},
        lead_list: %Read{},
        market_list: %Read{},

@@ -155,7 +155,6 @@ defmodule ChainagentWeb.FeedLive do
         <:actions>
           <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
           <Edition.switch id="feed-switch" view={@view} myself={@myself} />
-          <ChainParts.link_button id="feed-lake" navigate={~p"/lake"}>Lake</ChainParts.link_button>
         </:actions>
       </.page_head>
 

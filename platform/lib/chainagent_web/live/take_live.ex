@@ -240,9 +240,7 @@ defmodule ChainagentWeb.TakeLive do
   defp article(assigns) do
     ~H"""
     <section>
-      <.page_head title={@take.title}>
-        <:actions><.link navigate={~p"/board"}>Board</.link></:actions>
-      </.page_head>
+      <.page_head title={@take.title} />
       <section class="board-card">
         <p class="board-meta">
           {@take.status} · {@take.category} · {@take.author_display_name || "Researcher"}

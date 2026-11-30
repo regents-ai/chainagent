@@ -525,7 +525,7 @@ body > .site-footer { margin-block-start: auto; }
 /* The current tab: a signal line under it, a border so forced colours still draw
    it, with the same room above so its word stays level with the others. Its focus
    ring sits inside the tab, clear of the rows around it. */
-.shell-tabs a[aria-current="page"] {
+.shell-tabs a[aria-current] {
   padding-block-start: 2px;
   border-block-end: 2px solid var(--ash-signal);
   color: var(--ash-ink);

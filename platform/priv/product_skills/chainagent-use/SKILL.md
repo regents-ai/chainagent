@@ -5,7 +5,7 @@ description: Read public research and work on an authorized person's chains with
 
 # Chainagent
 
-Start with a public read. The Signal Lake collects sources, Explore shows public chains and the Board lists published Takes and their paper strategies. The Feed lists sources people placed on public chains today. Poll https://chainagent.ai/feed.json for updates.
+Start with a public read. The Input Lake collects sources, Explore shows public chains and the Board lists published Takes and their paper strategies. The Feed lists sources people placed on public chains today. Poll https://chainagent.ai/feed.json for updates.
 
 ## CLI
 

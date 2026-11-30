@@ -92,7 +92,7 @@ defmodule ChainagentWeb.FundsShowcaseLive do
                   <li>10.00 USDG on Robinhood Chain</li>
                 </ul>
                 <p class="rg-muted">
-                  Yours, but not usable here until you move it to Base. All three networks together
+                  Move these funds to Base to use them here. All three networks together
                   come to about 175 US dollars. That's an estimate, not an amount you can spend in
                   one go.
                 </p>

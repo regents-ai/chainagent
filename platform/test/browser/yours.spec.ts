@@ -15,7 +15,7 @@ import {signedIn, watch} from "./support/person"
 // without a reload. The switch turns the page into the Edition, the day kept: the
 // items in columns by label, one card each with a row per chain, steered as in the list, the chain folding open in place
 // with the strike's node marked as placed today, and Fold hiding the placed strike.
-// A visitor is asked to sign in, and the Feed opens on Everyone's.
+// A visitor is asked to sign in, and the Public feed leads.
 
 const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
@@ -29,8 +29,8 @@ test.describe("signed in", () => {
 
     await page.goto("/yours")
     await opened(page)
-    await expect(page.locator("#shell-tabs a").first()).toHaveText("Yours")
-    await expect(page.locator("#shell-tabs a").nth(1)).toHaveText("Everyone's")
+    await expect(page.locator("#shell-tabs a")).toHaveText(["Private", "Public", "Input Lake"])
+    await expect(page.locator(".page-links")).toHaveCount(0)
     await expect(page.locator('#yours-size input[value="day"]')).toBeChecked()
     for (const name of ["arrived", "kept", "placed", "loose"])
       await expect(page.locator(`#yours-count-${name}`)).toHaveText(/^\d+$/)
@@ -143,12 +143,17 @@ test.describe("signed in", () => {
   })
 })
 
-test("A visitor is asked to sign in, and the Feed opens on Everyone's", async ({page}) => {
+test("A visitor is asked to sign in, and the Public feed leads", async ({page}) => {
   const problems = watch(page)
   await page.goto("/yours")
   await opened(page)
   await expect(page.locator("#yours-signed-out")).toBeVisible()
   await expect(page.locator("#yours-counts, #yours-agents")).toHaveCount(0)
-  await expect(page.locator("#shell-tabs a").first()).toHaveText("Everyone's")
+  await expect(page.locator("#shell-tabs a")).toHaveText(["Public", "Private", "Input Lake"])
+  await expect(page.locator(".page-links")).toHaveCount(0)
+  const preview = page.locator("#yours-signed-out")
+  await expect(preview.getByRole("link", {name: "Input Lake"})).toHaveAttribute("href", "/lake")
+  await expect(preview.getByRole("link", {name: "Public feed"})).toHaveAttribute("href", "/feed")
+  await expect(preview.getByRole("button", {name: "Sign in"})).toHaveAttribute("data-account-target", "sign-in")
   await problems.expect()
 })

@@ -76,7 +76,7 @@ interface DemoSandboxContextValue {
   pushLakeItemToChain: (item: LakeItem) => void;
   isLakeItemInChain: (itemId: string) => boolean;
 
-  // Signal Lake
+  // Input Lake
   droppedLakeItems: LakeItem[];
   getLakeItems: (serverItems: LakeItem[]) => LakeItem[];
   dropHeadline: (headline: string) => LakeItem | null;
@@ -332,7 +332,7 @@ export function DemoSandboxProvider({
         (i) => (i.title ?? "").trim().toLowerCase() === norm,
       );
       if (existing) {
-        setAnnouncement(`Headline already in Signal Lake: ${cleaned}`);
+        setAnnouncement(`Headline already in Input Lake: ${cleaned}`);
         return existing;
       }
 

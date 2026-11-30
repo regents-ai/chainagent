@@ -233,8 +233,8 @@ export function ChainsClient({
       (i) => (i.title ?? "").trim().toLowerCase() === norm,
     );
     if (existing) {
-      setHeadlineHint("Already in Signal Lake");
-      announce(`Headline already in Signal Lake: ${cleaned}`);
+      setHeadlineHint("Already in Input Lake");
+      announce(`Headline already in Input Lake: ${cleaned}`);
       if (lakeFilter !== "all" && existing.label && existing.label !== lakeFilter) {
         setLakeFilter("all");
       }
@@ -396,7 +396,7 @@ export function ChainsClient({
             <Waves className="h-3.5 w-3.5 text-[#0f766e] shrink-0" aria-hidden="true" />
             <div>
               <span className="block text-[10px] text-[#57534e] uppercase leading-none">
-                Lake
+                Input Lake
               </span>
               <span className="text-[15px] font-semibold text-[#0f766e]">
                 {lakeCounts.arrived}
@@ -923,7 +923,7 @@ export function ChainsClient({
         </div>
       </section>
 
-      {/* Live Public Chains + Interactive Signal Lake */}
+      {/* Live Public Chains + Interactive Input Lake */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
         <section className="xl:col-span-2 min-w-0 space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -1033,13 +1033,13 @@ export function ChainsClient({
           )}
         </section>
 
-        {/* Interactive Signal Lake (Watch & React) */}
+        {/* Interactive Input Lake (Watch & React) */}
         <aside className="surface-card intent-react p-4 space-y-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <Waves className="h-4 w-4 text-[#b45309] shrink-0" aria-hidden="true" />
               <h2 className="text-[15px] font-semibold text-[#171614]">
-                Signal Lake
+                Input Lake
               </h2>
               <span className="font-mono text-[10.5px] uppercase text-[#92400e]">
                 Watch
@@ -1196,7 +1196,7 @@ export function ChainsClient({
                   if (headlineHint) setHeadlineHint(null);
                 }}
                 placeholder="Drop headline to auto-tag…"
-                aria-label="Drop a headline into Signal Lake"
+                aria-label="Drop a headline into Input Lake"
                 className="flex-1 min-w-0 rounded border border-[rgba(28,25,23,0.12)] bg-[#fafaf8] px-2.5 py-1 text-base sm:text-[12px] text-[#171614] placeholder:text-[#57534e]"
               />
               <button

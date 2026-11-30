@@ -160,7 +160,6 @@ defmodule ChainagentWeb.BuzzLive do
     <article id="buzz-page" class="account-page board-page">
       <.page_head title="Buzz">
         <:tip>Research notes, critiques and paper strategy updates.</:tip>
-        <:actions><.link navigate={~p"/board"}>Board</.link></:actions>
       </.page_head>
       <section class="board-card">
         <h2>Post</h2>

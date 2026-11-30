@@ -43,7 +43,7 @@ const STORIES: DocsStory[] = [
     intent: "configure",
     shortPhrase: "Start blank, drop hype",
     sentence:
-      "A new user opens Chainagent in the New User blank view, spots the Indigo composer bar, and tells their paired agent to pull two public facts and one signal from the Signal Lake into a starter chain while dropping the loud social hype node.",
+      "A new user opens Chainagent in the New User blank view, spots the Indigo composer bar, and tells their paired agent to pull two public facts and one signal from the Input Lake into a starter chain while dropping the loud social hype node.",
     screenshotCaption:
       "Blank-slate workspace with personal nodes added in the Indigo composer and hype toggled off.",
     routeLabel: "chainagent.ai/chains?as=blank",
@@ -126,9 +126,9 @@ const STORIES: DocsStory[] = [
     num: "06",
     group: "returning",
     intent: "configure",
-    shortPhrase: "Automate daily Signal Lake",
+    shortPhrase: "Automate daily Input Lake",
     sentence:
-      "An expert user schedules their agent via regents-cli to read the Signal Lake every morning, run Chronos-2 quantile forecasts on incoming data, and attach new Signal nodes to their private chains while stripping out unverified hype automatically.",
+      "An expert user schedules their agent via regents-cli to read the Input Lake every morning, run Chronos-2 quantile forecasts on incoming data, and attach new Signal nodes to their private chains while stripping out unverified hype automatically.",
     screenshotCaption:
       "Open-source forecasting models feeding Signal nodes alongside copyable regents-cli automation commands.",
     routeLabel: "chainagent.ai/demo",
@@ -198,13 +198,13 @@ const STORIES: DocsStory[] = [
     sentence:
       "Over time, each Buzz critique or missed macro catalyst becomes a direct feedback loop where the expert adds a new Prior or Risk Cap node and prompts their agent to check every exposed ticker across all open chains so the whole system gets sharper after every mistake.",
     screenshotCaption:
-      "Breaking headline dropped into Signal Lake, promoted into the chain, and mapped to NVDA, AVGO, and TSM in Watch & React.",
+      "Breaking headline dropped into Input Lake, promoted into the chain, and mapped to NVDA, AVGO, and TSM in Watch & React.",
     routeLabel: "chainagent.ai/chains",
     tryHref: "/chains",
     tryLabel: "Drop a live headline",
     imageSrc: "/docs/story-10.png",
     imageAlt:
-      "Chains page after dropping an NVDA export headline into Signal Lake and updating Watch & React with NVDA, AVGO, and TSM ticker prompts",
+      "Chains page after dropping an NVDA export headline into Input Lake and updating Watch & React with NVDA, AVGO, and TSM ticker prompts",
   },
 ];
 

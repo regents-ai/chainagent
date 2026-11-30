@@ -170,9 +170,9 @@ defmodule ChainagentWeb.LakeLive do
 
     ~H"""
     <article id="lake-page" class="account-page lake-page board-page">
-      <.page_head title="Lake">
+      <.page_head title="Input Lake">
         <:tip>
-          Every link that arrives, from Streams and from people, kept once. Jev labels each one Hype, Fact or Signal.
+          A shared inbox for public links from news feeds, people and agents. Jev labels incoming links as Fact, Signal or Hype.
         </:tip>
       </.page_head>
 
@@ -204,7 +204,7 @@ defmodule ChainagentWeb.LakeLive do
             aria-invalid={field.aria_invalid}
             aria-describedby={field.described_by}
           />
-          <:hint>Bringing a link publishes it in the Lake, where anyone can read it.</:hint>
+          <:hint>Bringing a link publishes it in the Input Lake, where anyone can read it.</:hint>
         </Primitives.field>
         <div class="lake-bring__submit">
           <Primitives.button type="submit" phx-disable-with="Bringing…">Bring</Primitives.button>
@@ -212,7 +212,9 @@ defmodule ChainagentWeb.LakeLive do
       </.form>
       <Primitives.notice :if={@brought} id="lake-brought" tone="success">
         <.link navigate={~p"/sources/#{@brought.id}"}>{@brought.title}</.link>
-        {if @brought.__metadata__.brought, do: "is in the Lake now.", else: "was already in the Lake."}
+        {if @brought.__metadata__.brought,
+          do: "is in the Input Lake now.",
+          else: "was already in the Input Lake."}
       </Primitives.notice>
 
       <form id="lake-filters" class="lake-filters" phx-change="filter" phx-target={@myself}>
@@ -283,7 +285,7 @@ defmodule ChainagentWeb.LakeLive do
       </dl>
 
       <Primitives.notice :if={@items.state in [:error, :stale]} tone="error">
-        The Lake couldn’t be loaded. Refresh the page to try again.
+        The Input Lake couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
 
       <Primitives.empty_state

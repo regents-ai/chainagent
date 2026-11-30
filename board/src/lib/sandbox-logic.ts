@@ -1154,10 +1154,10 @@ export function buildWatchReactItems({
     chainEvent = {
       id: "wr-blank-event",
       kind: "chain_event",
-      trigger: "Drop a Lake signal to map impacted assets",
+      trigger: "Drop an Input Lake signal to map impacted assets",
       tickers: ["ETH", "COIN"],
       prompt:
-        "Read today's Chainagent Signal Lake, separate Fact from Hype, and draft my first 3-node cause-effect chain with affected tickers.",
+        "Read today's Chainagent Input Lake, separate Fact from Hype, and draft my first 3-node cause-effect chain with affected tickers.",
     };
   } else if (persona === "user_2") {
     chainEvent = {

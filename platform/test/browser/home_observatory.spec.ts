@@ -42,6 +42,26 @@ async function findNode(canvas: Locator) {
   })
 }
 
+for (const width of [1280, 1440]) {
+  test(`the whole seeded workbench fits below the observatory at ${width} × 900`, async ({page, isMobile}) => {
+    test.skip(isMobile, "desktop composition")
+    await page.setViewportSize({width, height: 900})
+    await page.goto("/")
+    await page.evaluate(() => document.fonts.ready)
+    const hero = page.locator(".home-hero")
+    const workshop = hero.locator("#home-workbench")
+    const field = (await hero.locator(".home-instrument").boundingBox())!
+    const bench = (await workshop.boundingBox())!
+    expect(bench.y).toBeGreaterThanOrEqual(field.y + field.height)
+    for (const selector of ["#home-title", ".home-hero__actions", "#home-observatory", ".home-wb__item", "#home-wb-composer", "#home-wb-conclusion"]) {
+      for (const element of await hero.locator(selector).all()) {
+        await expect(element).toBeInViewport({ratio: 1})
+      }
+    }
+    expect(bench.y + bench.height).toBeLessThanOrEqual(900)
+  })
+}
+
 test("a node pressed after an orbit changes the workbench and survives reset and theme changes", async ({page, hasTouch}) => {
   const problems = watch(page)
   const errors: string[] = []
@@ -69,11 +89,15 @@ test("a node pressed after an orbit changes the workbench and survives reset and
   await expect(page.locator("#home-wb-reset")).toHaveCount(0)
 
   const node = await findNode(canvas)
-  const button = page.locator(`#home-wb-node-${node.id} button.home-wb__row-btn`)
+  const row = page.locator(`#home-wb-node-${node.id}`)
+  const button = row.locator("button.home-wb__row-btn")
+  await expect(row).toHaveAttribute("data-hovered", "true")
   const included = (await button.getAttribute("aria-pressed")) === "true"
   if (hasTouch) await page.touchscreen.tap(node.x, node.y)
   else await page.mouse.click(node.x, node.y)
   await expect(button).toHaveAttribute("aria-pressed", String(!included))
+  await expect(row).toHaveAttribute("data-just-toggled", "true")
+  await expect(page.locator("#home-wb-delta")).toContainText(included ? "Subtracted" : "Added")
 
   await page.locator("#home-wb-reset").click()
   await expect(button).toHaveAttribute("aria-pressed", String(included))
@@ -105,14 +129,20 @@ test.describe("with motion enabled", () => {
     const prior = page.locator("#home-wb-node-alpha-n5 .home-wb__row-btn")
     await expect(frontier).toContainText("+2")
     await expect(frontier).toContainText("−1")
+    await prior.focus()
+    await expect(root.locator("[data-chain-tag]")).toContainText("Custody inflows")
+    await hype.hover()
+    await expect(root.locator("[data-chain-tag]")).toContainText("social buzz")
     await prior.click()
+    await expect(page.locator("#home-wb-node-alpha-n5")).toHaveAttribute("data-just-toggled", "true")
+    await expect(page.locator("#home-wb-delta")).toContainText("Subtracted Prior")
     await expect(frontier).toContainText("−2")
     await hype.click()
     await expect(hype).toHaveAttribute("aria-pressed", "true")
     await expect(frontier).toContainText("−1")
 
     const composer = page.locator("#home-wb-composer")
-    await composer.getByRole("button", {name: "Node type: Risk"}).click()
+    await composer.getByRole("combobox", {name: "Node type"}).selectOption("risk")
     await composer.getByRole("textbox").fill("Custody delay")
     await composer.getByRole("button", {name: "Add", exact: true}).click()
     await expect(frontier).toContainText("−2")

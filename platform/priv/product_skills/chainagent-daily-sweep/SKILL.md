@@ -1,6 +1,6 @@
 ---
 name: chainagent-daily-sweep
-description: Resume a paired agent's Signal Lake cursor, judge items privately, place evidence and learn from the person's corrections.
+description: Resume a paired agent's Input Lake cursor, judge items privately, place evidence and learn from the person's corrections.
 ---
 
 # Daily sweep

@@ -3,7 +3,7 @@ defmodule ChainagentWeb.HomeWorkbench do
   Ephemeral interactive Additive & Subtractive Chain Composition state for the
   public home page (`ChainagentWeb.HomeLive`).
 
-  The home page starts with the ALPHA seed (+Prior, −Hype). Visitors can toggle
+  The home page starts with a prior included and hype excluded. Visitors can toggle
   nodes or add their own to see the conclusion and conviction score change.
   """
 
@@ -16,13 +16,13 @@ defmodule ChainagentWeb.HomeWorkbench do
     },
     %{
       id: "alpha",
-      label: "ALPHA",
+      label: "Momentum",
       role: "+Prior, −Hype",
       chain_title: "ETH L2 & ETF Chain"
     },
     %{
       id: "beta",
-      label: "BETA",
+      label: "Risk-capped",
       role: "−Hype, +Risk",
       chain_title: "ETH L2 & ETF Chain"
     }
@@ -34,7 +34,6 @@ defmodule ChainagentWeb.HomeWorkbench do
       tag: :fact,
       polarity: :bullish,
       origin: :public,
-      origin_label: nil,
       title: "Spot ETH ETF inflows positive (5 sessions)"
     },
     %{
@@ -42,7 +41,6 @@ defmodule ChainagentWeb.HomeWorkbench do
       tag: :signal,
       polarity: :bullish,
       origin: :public,
-      origin_label: nil,
       title: "L2 blob demand +38% MoM"
     },
     %{
@@ -50,7 +48,6 @@ defmodule ChainagentWeb.HomeWorkbench do
       tag: :hype,
       polarity: :noise,
       origin: :public,
-      origin_label: nil,
       title: ~s("$10k ETH" social buzz at 90d high)
     },
     %{
@@ -58,7 +55,6 @@ defmodule ChainagentWeb.HomeWorkbench do
       tag: :event,
       polarity: :bullish,
       origin: :public,
-      origin_label: nil,
       title: "Fee burn offsets new ETH supply"
     }
   ]
@@ -68,7 +64,6 @@ defmodule ChainagentWeb.HomeWorkbench do
     tag: :prior,
     polarity: :bullish,
     origin: :persona,
-    origin_label: "ALPHA",
     title: "Custody inflows lag ETF prints 5–7d"
   }
 
@@ -77,7 +72,6 @@ defmodule ChainagentWeb.HomeWorkbench do
     tag: :risk,
     polarity: :risk_cap,
     origin: :persona,
-    origin_label: "BETA",
     title: "Chop filter · 10% drawdown stop"
   }
 
@@ -102,7 +96,7 @@ defmodule ChainagentWeb.HomeWorkbench do
   @doc "Display metadata (label, Lucide icon name, CSS modifier) for a node tag."
   def tag_meta(tag), do: Map.get(@tags, tag, @tags.signal)
 
-  @doc "Builds initial workbench state, defaulting to ALPHA (+Prior, -Hype)."
+  @doc "Builds initial workbench state, with the prior included and hype excluded by default."
   def new(perspective \\ "alpha") do
     perspective = normalize_perspective(perspective)
 
@@ -112,6 +106,8 @@ defmodule ChainagentWeb.HomeWorkbench do
       custom_nodes: [],
       composer_tag: :prior,
       composer_text: "",
+      last_toggled: nil,
+      delta: nil,
       seq: 0
     }
   end
@@ -125,6 +121,8 @@ defmodule ChainagentWeb.HomeWorkbench do
       | perspective: next,
         excluded: MapSet.new(default_subtracted(next)),
         custom_nodes: [],
+        last_toggled: nil,
+        delta: nil,
         composer_text: ""
     }
   end
@@ -134,15 +132,21 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   @doc "Toggles whether `node_id` is subtracted from the active perspective."
   def toggle_node(state, node_id) when is_binary(node_id) do
-    if Enum.any?(nodes(state), &(&1.id == node_id)) do
-      excluded =
-        if MapSet.member?(state.excluded, node_id),
-          do: MapSet.delete(state.excluded, node_id),
-          else: MapSet.put(state.excluded, node_id)
+    case Enum.find(nodes(state), &(&1.id == node_id)) do
+      nil ->
+        state
 
-      %{state | excluded: excluded}
-    else
-      state
+      node ->
+        {action, excluded} =
+          if node.subtracted?,
+            do: {"Added", MapSet.delete(state.excluded, node_id)},
+            else: {"Subtracted", MapSet.put(state.excluded, node_id)}
+
+        next = %{state | excluded: excluded, last_toggled: node_id}
+        before = summary(state).conviction
+        after_score = summary(next).conviction
+        delta = "#{action} #{tag_meta(node.tag).label} · Conviction #{before}% → #{after_score}%"
+        %{next | delta: delta}
     end
   end
 
@@ -176,13 +180,14 @@ defmodule ChainagentWeb.HomeWorkbench do
           tag: tag,
           polarity: infer_polarity(title, tag),
           origin: :custom,
-          origin_label: "YOU",
           title: title
         }
 
         %{
           state
           | seq: seq,
+            last_toggled: nil,
+            delta: nil,
             custom_nodes: state.custom_nodes ++ [node],
             composer_text: ""
         }
@@ -195,7 +200,9 @@ defmodule ChainagentWeb.HomeWorkbench do
   def remove_custom_node(state, node_id) when is_binary(node_id) do
     %{
       state
-      | custom_nodes: Enum.reject(state.custom_nodes, &(&1.id == node_id)),
+      | last_toggled: nil,
+        delta: nil,
+        custom_nodes: Enum.reject(state.custom_nodes, &(&1.id == node_id)),
         excluded: MapSet.delete(state.excluded, node_id)
     }
   end

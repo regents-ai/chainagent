@@ -107,7 +107,7 @@ defmodule ChainagentWeb.ChainAttachLive do
         </div>
 
         <Primitives.notice :if={@chains.state == :error} tone="error">
-          Your chains couldn’t be loaded. Close and try again.
+          Saved chains couldn’t be loaded. Close and try again.
         </Primitives.notice>
 
         <div :if={@chains.state == :empty} id={"#{@id}-none"} class="chain-attach__none">

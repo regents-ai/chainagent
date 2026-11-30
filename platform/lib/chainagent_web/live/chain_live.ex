@@ -426,8 +426,8 @@ defmodule ChainagentWeb.ChainLive do
                 <Canvas.layers id="chain-layers" groups={@layer_groups} myself={@myself} />
               </:layers>
               <:note :if={@lake_more?}>
-                The Lake shows its newest <Primitives.figure value={Integer.to_string(lake_most())} />
-                items of these dates.
+                The Input Lake shows its newest
+                <Primitives.figure value={Integer.to_string(lake_most())} /> items of these dates.
               </:note>
             </Canvas.canvas>
           </div>
@@ -729,7 +729,7 @@ defmodule ChainagentWeb.ChainLive do
 
     lake =
       if ChainPicture.dates(chain),
-        do: [%{key: "lake", kind: :lake, group: {"lake", "Lake"}, tone: :quiet}],
+        do: [%{key: "lake", kind: :lake, group: {"lake", "Input Lake"}, tone: :quiet}],
         else: []
 
     (references ++ attached)
@@ -793,7 +793,7 @@ defmodule ChainagentWeb.ChainLive do
   defp panel_row(%{kind: :lake} = layer),
     do: %{
       key: layer.key,
-      title: "Lake items",
+      title: "Input Lake items",
       sub: "Of these dates",
       mark: "dot",
       line: :dotted,

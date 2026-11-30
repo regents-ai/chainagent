@@ -96,7 +96,7 @@ defmodule ChainagentWeb.ChainsController do
       {422, "That cursor is invalid.",
        "Send the previous page's pagination.next_cursor as after, unchanged, or none for the first page."},
     "invalid_slice" =>
-      {422, "slice must be hour or day for the Lake, and hour, day or week for the Feed.",
+      {422, "slice must be hour or day for the Input Lake, and hour, day or week for the Feed.",
        "Send one of those, or none."},
     "invalid_at" =>
       {422, "at must be an ISO 8601 date-time, such as 2026-11-14T15:00:00Z.",

@@ -3,13 +3,15 @@ import {draw, effect, frame, geometry, init, sampler, surface, target, uniforms,
 import type {IslandRenderer} from "../canvas_island"
 import {fieldCamera, rayThrough} from "./camera"
 import {
-  burstOrigin, chainPosition, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, STILL_TIME,
+  HEIGHT, burstOrigin, chainPosition, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, project, STILL_TIME,
   type FieldCamera, type FieldNode, type FieldState, type Theme, type Vec3,
 } from "./model"
 import * as shaders from "./shaders"
 
 export type ChainFieldRenderer = IslandRenderer & {
   nodeAt(u: number, v: number): FieldNode | null
+  setHovered(id: string | undefined): void
+  nodeAnchor(id: string): {u: number; v: number} | undefined
   setState(state: FieldState): void
   burst(id: string, sign: 1 | -1): void
   setTheme(theme: Theme): void
@@ -179,6 +181,7 @@ async function build(
   let time = STILL_TIME
   let activeNodes = state.nodes.slice(0, MAX_ACTIVE)
   let previousTime: number | undefined
+  let hoveredId: string | undefined
   let flashId = ""
   let flashedAt = -Infinity
   let bursts: {id: string; sign: 1 | -1; born: number}[] = []
@@ -235,6 +238,14 @@ async function build(
     nodeAt(u, v) {
       return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes)
     },
+    setHovered(id) { hoveredId = id },
+    nodeAnchor(id) {
+      const index = activeNodes.findIndex(node => node.id === id)
+      if (index < 0) return
+      const roof = chainPosition(index, activeNodes.length)
+      roof[1] += HEIGHT * nodeScale(index, activeNodes.length)
+      return project(camera.matrix, roof)
+    },
     setState(next) {
       if (next === state) return
       if (next.perspective !== state.perspective) bursts = []
@@ -287,7 +298,8 @@ async function build(
       }
       Object.assign(fieldValues, {
         viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
-        flashIndex: activeNodes.findIndex(n => n.id === flashId), flashTime: Math.min(10, Math.max(0, time - flashedAt)),
+        flashIndex: activeNodes.findIndex(n => n.id === (hoveredId ?? flashId)),
+        flashTime: hoveredId ? 0.12 : Math.min(10, Math.max(0, time - flashedAt)),
       })
       field.set(fieldValues)
       frame(gpu, current => {

@@ -83,15 +83,15 @@ identity tools behind its switch.
 | Chains: look a link up and the public chains citing it | `/explore` | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
 | Sources: read a source, whether the site could read its page, and the public chains citing it | `/sources/:id` | `sources_get` | `sources_get` | `sources_get`, once paired (G11) | `sources get <source>` | no | G13 |
 | Sources: ask for one the site couldn't read to be read again | `/sources/:id` | `sources_retry` | `sources_retry` | `sources_retry`, once paired (G11) | `sources retry <source>` | no | G13 |
-| Lake: read an hour or a day of what arrived, with its labels, by label and by Stream | `/lake` | `lake_list` | `lake_list` | `lake_list`, once paired (G11) | `lake list` | no | G13 |
+| Input Lake: read an hour or a day of what arrived, with its labels, by label and by Stream | `/lake` | `lake_list` | `lake_list` | `lake_list`, once paired (G11) | `lake list` | no | G13 |
 | Feed: read an hour, a day or a week of what public chains placed, ranked by how many people placed each | `/feed` | `lake_feed` | `lake_feed` | `lake_feed`, once paired (G11) | `lake feed` | no | G13 |
-| Lake: bring a link in, which publishes it | `/lake` | `lake_bring` | `lake_bring` | `lake_bring`, once paired (G11) | `lake bring` | no | G13 |
-| Yours: sweep what arrived, what Jev labelled and how your person steered your keeps, from where you left off | `/yours`, updated live | `lake_changes` | `lake_changes` | `lake_changes`, once paired (G11) | `lake changes` | no | G13 |
-| Yours: keep a Lake item for a chain, with its bearing on the claim, or loose, with a private reason | — | `keeps_keep` | `keeps_keep` | `keeps_keep`, once paired (G11) | `keeps keep` | no | G13, G14 |
-| Yours: keep a Lake item and place it on a chain in one change, with its bearing | — | `keeps_keep_and_place` | `keeps_keep_and_place` | `keeps_keep_and_place`, once paired (G11) | `keeps keep-and-place <chain>` | no | G13, G14 |
-| Yours: place a keep on its chain | `/yours`, by undoing a move or removal | `keeps_place` | `keeps_place` | `keeps_place`, once paired (G11) | `keeps place <keep>` | no | G13 |
-| Yours: read your person's keeps, by review state | `/yours` | `keeps_mine` | `keeps_mine` | `keeps_mine`, once paired (G11) | `keeps mine` | no | G13 |
-| Yours: approve, move or remove a keep, or change its bearing, and undo it | `/yours` | — | — | — | — | no | G14 |
+| Input Lake: bring a link in, which publishes it | `/lake` | `lake_bring` | `lake_bring` | `lake_bring`, once paired (G11) | `lake bring` | no | G13 |
+| Private: sweep what arrived, what Jev labelled and how your person steered your keeps, from where you left off | `/yours`, updated live | `lake_changes` | `lake_changes` | `lake_changes`, once paired (G11) | `lake changes` | no | G13 |
+| Private: keep an Input Lake item for a chain, with its bearing on the claim, or loose, with a private reason | — | `keeps_keep` | `keeps_keep` | `keeps_keep`, once paired (G11) | `keeps keep` | no | G13, G14 |
+| Private: keep an Input Lake item and place it on a chain in one change, with its bearing | — | `keeps_keep_and_place` | `keeps_keep_and_place` | `keeps_keep_and_place`, once paired (G11) | `keeps keep-and-place <chain>` | no | G13, G14 |
+| Private: place a keep on its chain | `/yours`, by undoing a move or removal | `keeps_place` | `keeps_place` | `keeps_place`, once paired (G11) | `keeps place <keep>` | no | G13 |
+| Private: read your person's keeps, by review state | `/yours` | `keeps_mine` | `keeps_mine` | `keeps_mine`, once paired (G11) | `keeps mine` | no | G13 |
+| Private: approve, move or remove a keep, or change its bearing, and undo it | `/yours` | — | — | — | — | no | G14 |
 | Chains: read a chain, open a node, open a referenced chain in place | `/chains/:id` | `chains_get` | `chains_get` | `chains_get`, once paired (G11) | `chains get <chain>` | no | G13 |
 | Chains: read a chain's history | `/chains/:id` | `chains_revisions` | `chains_revisions` | `chains_revisions`, once paired (G11) | `chains revisions <chain>` | no | G13 |
 | Chains: read a chain's items for and against its claim | `/chains/:id` | `chains_bearings` | `chains_bearings` | `chains_bearings`, once paired (G11) | `chains bearings <chain>` | no | G13 |
@@ -214,18 +214,18 @@ identity tools behind its switch.
   where else it is cited. The attachment tools followed on 14 Nov, the same way, and
   their commands wait on the same release (the Attachments note in that handoff); listing
   your own attachments has no page of its own yet, though each shows on the chain it is
-  attached to. The Lake and Feed reads followed on 14 Nov, the same way, and their
-  commands wait on the same release (the Lake note in that handoff). Bringing a link,
+  attached to. The Input Lake and Feed reads followed on 14 Nov, the same way, and their
+  commands wait on the same release (the Input Lake note in that handoff). Bringing a link,
   the change stream and the keep tools followed on 14 Nov, the same way, and their
   commands wait on the same release (the Keeps note in that handoff). Confirming a stance
   on a changed claim, and hiding and showing an attached chain, followed on 14 Nov, the
   same way, and their commands wait on the same release (the Earlier claim and Hidden note
   in that handoff). Owner: regents-cli chief for the release.
 - **G14. Keeps: an agent keeps, its person steers.** Approving, moving and removing a keep
-  are the person's own on Yours, by Sean's brief of 14 Nov: they are how a person corrects
+  are the person's own on Private, by Sean's brief of 14 Nov: they are how a person corrects
   their agent, which reads each one in `lake_changes` and learns from it, so no agent
   tool steers a keep. The other way round, a person has no page to keep an item
-  themselves: their agent keeps, and Yours shows and steers what it kept. Owner: Sean, if
+  themselves: their agent keeps, and Private shows and steers what it kept. Owner: Sean, if
   either should change.
 - **G15. Autotake tools.** All twelve operations use the same input and result across HTTP,
   WebMCP and hosted MCP. A connected app can use them once paired. The CLI command

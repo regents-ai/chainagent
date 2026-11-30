@@ -96,7 +96,7 @@ in. The agent permission, `chainagent.agent` (`Chainagent.OAuth.agent_scope/0`),
 lets it then work as that paired agent, with that agent's rights and nothing more.
 Neither lets it sign with the person's wallets or move money: the tools they
 reach are the four identity tools, rooms and messages, and the chains, sources,
-keeps, Lake and Feed tools, and none of them does either. That is what the Connect
+keeps, Input Lake and Feed tools, and none of them does either. That is what the Connect
 page's `never` row says ("Never signs with your wallets or moves money"); a hosted
 tool that pays or signs with a wallet takes the row out of `config/config.exs`. The
 app's own agent identity does sign its requests to the sign-in service, with its

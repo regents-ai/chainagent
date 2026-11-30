@@ -108,6 +108,8 @@ defmodule ChainagentWeb.HomeLiveTest do
            )
 
     assert has_element?(view, ".home-hero #home-observatory")
+    assert has_element?(view, ".home-hero #home-workbench #home-wb-composer")
+    assert has_element?(view, ".home-hero #home-workbench #home-wb-conclusion")
     refute has_element?(view, ".home-hero .home-install")
     assert has_element?(view, ".home-surfaces .home-install")
     assert has_element?(view, "#home-wb-conclusion", "Reflexive breakout toward $5,000")
@@ -118,6 +120,8 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, ".chain-field__feed.chain-field__feed--hype path")
 
     view |> element(hype) |> render_click()
+    assert has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
+    assert has_element?(view, "#home-wb-delta", "Added Hype · Conviction 90% → 68%")
 
     assert has_element?(
              view,
@@ -130,6 +134,8 @@ defmodule ChainagentWeb.HomeLiveTest do
 
     view |> element(prior) |> render_click()
     assert has_element?(view, "#{prior}[aria-pressed=false]")
+    refute has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
+    assert has_element?(view, "#home-wb-delta", "Subtracted Prior · Conviction 68% → 64%")
     assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
 
     view |> form("#home-wb-composer", %{title: "Custody update"}) |> render_submit()
@@ -143,6 +149,7 @@ defmodule ChainagentWeb.HomeLiveTest do
 
     view |> element("#home-wb-reset") |> render_click()
     refute has_element?(view, "#home-wb-reset")
+    refute has_element?(view, "#home-workbench [data-just-toggled=true]")
     refute has_element?(view, "#home-workbench", "Protocol hack forces liquidity halt")
     assert has_element?(view, "#{hype}[aria-pressed=false]")
     assert has_element?(view, "#{prior}[aria-pressed=true]")

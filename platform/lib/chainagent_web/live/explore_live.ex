@@ -49,7 +49,6 @@ defmodule ChainagentWeb.ExploreLive do
     socket =
       assign(socket,
         id: id,
-        signed_in?: account != nil,
         actor: account && Human.for_account(account)
       )
 
@@ -120,8 +119,7 @@ defmodule ChainagentWeb.ExploreLive do
     <article id="explore-page" class="account-page board-page">
       <.page_head title="Explore">
         <:actions>
-          <ChainParts.link_button id="explore-board" navigate={~p"/board"}>Board</ChainParts.link_button>
-          <ChainParts.link_button :if={@signed_in?} id="explore-new" navigate={~p"/app/chains"}>New</ChainParts.link_button>
+          <ChainParts.link_button id="explore-new" navigate={~p"/app/chains"}>New</ChainParts.link_button>
         </:actions>
       </.page_head>
 

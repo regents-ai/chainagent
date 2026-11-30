@@ -34,6 +34,7 @@ for (const {path, listed, heading} of pages) {
     await expect(page.locator("#route-content h1")).toHaveText(heading ?? first.slice(2))
     await expect(page.locator("#route-content .reading__prose h2")).toHaveText(sections)
 
+    await expect(page.locator("#shell-tabs")).toHaveCount(0)
     const current = page.locator(".page-links a[aria-current]")
     await expect(current).toHaveCount(1)
     await expect(current).toHaveAttribute("href", listed)
@@ -46,5 +47,6 @@ test("the build skills open inside the shell, marked in the Design list", async 
   expect(response?.status()).toBe(200)
   await expect(page.locator("#shell-header")).toBeVisible()
   await expect(page.locator("#route-content .reading__prose li").first()).toBeVisible()
+  await expect(page.locator("#shell-tabs")).toHaveCount(0)
   await expect(page.locator(".page-links a[aria-current='page']")).toHaveAttribute("href", "/skills")
 })

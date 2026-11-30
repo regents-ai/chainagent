@@ -106,7 +106,7 @@ struct Shell {
   let etch = (lidRing+select(mark,plusMark,in.params.z>0.0))*(1.0-side);
   let casing = metal * light * (1.0-0.25*grooves);
   let colour = mix(casing,in.colour,max(rim*0.77,clamp(seal*side+etch,0.0,1.0))) + in.colour*(seal*side+rim*0.3)*energy*(1.0-field.light);
-  return vec4f(fog(colour,in.params.x),1);
+  return vec4f(fog(mix(colour, in.colour, 0.48 * flash),in.params.x),1);
 }`
 
 // Each instance is a short section of a conductor. Packet heads and their tapering tails

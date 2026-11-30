@@ -72,7 +72,7 @@ defmodule ChainagentWeb.ProductMetadata do
           node("SoftwareApplication", metadata, %{
             "applicationCategory" => "Research application",
             "operatingSystem" => "Web",
-            "featureList" => ["Public research chains", "Signal Lake", "Paper strategies"]
+            "featureList" => ["Public research chains", "Input Lake", "Paper strategies"]
           })
         ]
 

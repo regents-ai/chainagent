@@ -13,6 +13,7 @@ defmodule ChainagentWeb.MyChainsLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
+  alias ChainagentWeb.ChainDraft
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.FormErrors
   alias ChainagentWeb.Live.Session
@@ -27,7 +28,14 @@ defmodule ChainagentWeb.MyChainsLive do
     {:ok,
      socket
      |> Session.check_component_lease(&take_account/2)
-     |> assign(actor: nil, shown: :nobody, chains: %Read{}, form: nil)}
+     |> assign(
+       actor: nil,
+       shown: :nobody,
+       chains: %Read{},
+       form: nil,
+       draft: ChainDraft.start("eth"),
+       composer_version: 0
+     )}
   end
 
   # The person or a paired agent created or changed a chain: reload from page 1.
@@ -48,6 +56,28 @@ defmodule ChainagentWeb.MyChainsLive do
   end
 
   @impl true
+  def handle_event("template", %{"template" => id}, socket)
+      when id in ["eth", "rates", "blank"] do
+    {:noreply,
+     socket |> assign(:draft, ChainDraft.start(id)) |> update(:composer_version, &(&1 + 1))}
+  end
+
+  def handle_event("draft", %{"draft" => fields}, socket),
+    do: {:noreply, update(socket, :draft, &ChainDraft.edit(&1, fields))}
+
+  def handle_event("add_node", %{"node" => fields}, socket),
+    do:
+      {:noreply,
+       socket
+       |> update(:draft, &ChainDraft.add(&1, fields))
+       |> update(:composer_version, &(&1 + 1))}
+
+  def handle_event("toggle_node", %{"id" => id}, socket),
+    do: {:noreply, update(socket, :draft, &ChainDraft.toggle(&1, id))}
+
+  def handle_event(event, _params, %{assigns: %{actor: nil}} = socket)
+      when event in ["validate", "create"], do: {:noreply, socket}
+
   def handle_event("validate", %{"chain" => params}, socket),
     do: {:noreply, assign(socket, :form, AshPhoenix.Form.validate(socket.assigns.form, params))}
 
@@ -67,21 +97,186 @@ defmodule ChainagentWeb.MyChainsLive do
   @impl true
   def render(assigns) do
     {shown, more} = assigns.chains.value || {[], nil}
-    assigns = assign(assigns, shown: shown, more: more)
+    assigns = assign(assigns, shown: shown, more: more, fields: ChainDraft.fields(assigns.draft))
 
     ~H"""
-    <article id="my-chains-page" class="account-page">
-      <.page_head title="Chains" />
+    <article id="my-chains-page" class="account-page chain-studio-page">
+      <.page_head title="New Chain" />
+      <ol class="chain-workflow" aria-label="Chain workflow">
+        <li>
+          <h2>1. Claim &amp; Evidence</h2>
+          <p>
+            Collect links from the Input Lake or add facts, signals and priors.
+          </p>
+        </li>
+        <li>
+          <h2>2. Causal Chain</h2>
+          <p>Link the evidence in a private timeline, then publish a chain page.</p>
+        </li>
+        <li>
+          <h2>3. Board &amp; Buzz</h2>
+          <p>
+            Graduate to a paper Take on <.link navigate={~p"/board"}>Board</.link>
+            and debate forks on <.link navigate={~p"/buzz"}>Buzz</.link>.
+          </p>
+        </li>
+      </ol>
 
-      <.signed_out :if={is_nil(@actor)} id="my-chains-signed-out">
-        Sign in to start a chain.
-      </.signed_out>
+      <section :if={is_nil(@actor)} id="chain-new" class="chain-studio" aria-labelledby="studio-title">
+        <div class="chain-studio__edit">
+          <h2 id="studio-title">Draft a chain</h2>
+          <fieldset class="chain-studio__templates">
+            <legend>Starter templates</legend>
+            <button
+              :for={{id, label} <- ChainDraft.templates()}
+              type="button"
+              phx-click="template"
+              phx-value-template={id}
+              phx-target={@myself}
+              aria-pressed={to_string(@draft.template == id)}
+            >{label}</button>
+          </fieldset>
+          <form
+            id="chain-draft-form"
+            class="chain-form"
+            phx-change="draft"
+            phx-submit="draft"
+            phx-target={@myself}
+          >
+            <div class="chain-studio__fields">
+              <Primitives.field :let={field} id="draft-title" label="Title">
+                <input
+                  id={field.id}
+                  name="draft[title]"
+                  value={@draft.title}
+                  maxlength="200"
+                  placeholder="Name your chain"
+                />
+              </Primitives.field>
+              <Primitives.field :let={field} id="draft-mode" label="Mode">
+                <select name="draft[mode]" id={field.id}>
+                  <option
+                    :for={mode <- ChainDraft.modes()}
+                    value={mode}
+                    selected={mode == @draft.mode}
+                  >
+                    {String.capitalize(mode)}
+                  </option>
+                </select>
+              </Primitives.field>
+            </div>
+            <Primitives.field :let={field} id="draft-claim" label="Claim">
+              <input
+                id={field.id}
+                name="draft[claim]"
+                value={@draft.claim}
+                maxlength="300"
+                placeholder="What do you think the evidence shows?"
+              />
+            </Primitives.field>
+          </form>
+          <section class="chain-studio__evidence" aria-labelledby="draft-evidence">
+            <header class="chain-studio__evidence-head">
+              <h3 id="draft-evidence">Evidence outline</h3>
+              <.link navigate={~p"/lake"}>Input Lake</.link>
+            </header>
+            <ul :if={@draft.nodes != []} class="chain-studio__nodes">
+              <li :for={node <- @draft.nodes}>
+                <button
+                  id={"draft-node-#{node.id}"}
+                  type="button"
+                  aria-pressed={to_string(node.included)}
+                  phx-click="toggle_node"
+                  phx-value-id={node.id}
+                  phx-target={@myself}
+                >
+                  <span class="chain-studio__kind">{node.kind}</span>
+                  <span>{node.text}</span>
+                  <span aria-hidden="true">{if node.included, do: "✓", else: "+"}</span>
+                </button>
+              </li>
+            </ul>
+            <form
+              :if={!ChainDraft.full?(@draft)}
+              id={"draft-node-form-#{@composer_version}"}
+              class="chain-studio__composer"
+              phx-submit="add_node"
+              phx-target={@myself}
+            >
+              <select name="node[kind]" aria-label="Evidence kind">
+                <option :for={kind <- ChainDraft.kinds()} value={kind}>{kind}</option>
+              </select>
+              <input
+                name="node[text]"
+                aria-label="New evidence note"
+                maxlength="180"
+                required
+                placeholder="Add an evidence note"
+              />
+              <Primitives.button type="submit" variant="secondary" arrow={false}>Add</Primitives.button>
+            </form>
+            <p :if={ChainDraft.full?(@draft)}>This outline holds 20 notes.</p>
+          </section>
+        </div>
+        <aside id="chain-draft-preview" class="draft-preview" aria-labelledby="preview-title">
+          <header>
+            <h2 id="preview-title">Destination preview</h2>
+            <.link navigate={~p"/explore"}>Public chains</.link>
+          </header>
+          <article class="draft-preview__card">
+            <p class="draft-preview__mode">{String.capitalize(@draft.mode)}</p>
+            <h3 class="chain-tile__claim">
+              {if String.trim(@draft.claim) == "", do: "Your claim appears here", else: @draft.claim}
+            </h3>
+            <p class="chain-tile__title">
+              {if String.trim(@draft.title) == "", do: "Untitled chain", else: @draft.title}
+            </p>
+            <p class="draft-preview__path">After publishing · <code>/chains/:id</code></p>
+          </article>
+          <details :if={@fields["description"] != ""} class="draft-preview__outline">
+            <summary>{Enum.count(@draft.nodes, & &1.included)} included in the outline</summary>
+            <p>{@fields["description"]}</p>
+          </details>
+          <div class="draft-preview__destinations">
+            <.link navigate={~p"/board"}><span>Board</span> Publish a paper Take</.link>
+            <.link navigate={~p"/buzz"}><span>Buzz</span> Discuss a competing claim</.link>
+          </div>
+          <div class="draft-preview__save">
+            <Primitives.button
+              id="draft-sign-in"
+              type="button"
+              data-account-target="sign-in"
+              phx-hook=".DraftHandoff"
+              data-outline={@fields["description"]}
+            >
+              Sign in to save &amp; publish
+            </Primitives.button>
+            <fieldset
+              class="draft-preview__copy"
+              disabled={String.trim(@draft.title) == "" or String.trim(@draft.claim) == ""}
+            >
+              <Primitives.copy_button
+                id="draft-copy-cli"
+                aria-describedby="draft-cli-support"
+                text={ChainDraft.cli(@fields, @draft.operation_id)}
+              >
+                Copy CLI
+              </Primitives.copy_button>
+            </fieldset>
+          </div>
+          <p class="draft-preview__note">
+            Included notes become the private chain description.
+            <span id="draft-cli-support">Copy CLI requires a build with Chainagent commands.</span>
+          </p>
+        </aside>
+      </section>
 
       <section :if={@actor} id="chain-new" class="account-panel" aria-labelledby="chain-new-title">
-        <h2 id="chain-new-title">New</h2>
+        <h2 id="chain-new-title">Create a private chain</h2>
         <.form
           for={@form}
           id="chain-new-form"
+          phx-hook=".DraftHandoff"
           class="chain-form"
           phx-change="validate"
           phx-submit="create"
@@ -121,6 +316,25 @@ defmodule ChainagentWeb.MyChainsLive do
               aria-describedby={field.described_by}
             />
           </Primitives.field>
+          <Primitives.field :let={field} id="chain-new-mode" label="Mode">
+            <select name={@form[:mode].name} id={field.id}>
+              <option
+                :for={mode <- ChainDraft.modes()}
+                value={mode}
+                selected={mode == to_string(@form[:mode].value || "reporting")}
+              >
+                {String.capitalize(mode)}
+              </option>
+            </select>
+          </Primitives.field>
+          <Primitives.field
+            :let={field}
+            :if={@form[:description].value not in [nil, ""]}
+            id="chain-new-outline"
+            label="Evidence outline"
+          >
+            <textarea id={field.id} name={@form[:description].name} maxlength="5000" rows="3">{@form[:description].value}</textarea>
+          </Primitives.field>
           <ChainagentWeb.LiveConnection.offline id="chain-new-offline" controls="#chain-new-actions" />
           <fieldset id="chain-new-actions" class="chain-form__actions">
             <Primitives.button type="submit" phx-disable-with="Creating…">Create</Primitives.button>
@@ -129,9 +343,9 @@ defmodule ChainagentWeb.MyChainsLive do
       </section>
 
       <section :if={@actor} id="my-chains" class="account-panel" aria-labelledby="my-chains-title">
-        <h2 id="my-chains-title">Yours</h2>
+        <h2 id="my-chains-title">My Chains</h2>
         <Primitives.notice :if={@chains.state in [:error, :stale]} tone="error">
-          Your chains couldn’t be loaded. Refresh the page to try again.
+          Saved chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
           :if={@chains.state == :ready and @shown == []}
@@ -164,6 +378,29 @@ defmodule ChainagentWeb.MyChainsLive do
           </Primitives.button>
         </div>
       </section>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".DraftHandoff">
+        export default {
+          mounted() {
+            const key = "chainagent:pending-chain"
+            if (this.el.id === "draft-sign-in") {
+              this.el.addEventListener("click", () => {
+                const draft = new FormData(document.getElementById("chain-draft-form"))
+                const chain = {title: draft.get("draft[title]"), claim: draft.get("draft[claim]"),
+                  mode: draft.get("draft[mode]"), description: this.el.dataset.outline}
+                try { sessionStorage.setItem(key, JSON.stringify({chain, at: Date.now()})) } catch {}
+              })
+            } else {
+              try {
+                const pending = JSON.parse(sessionStorage.getItem(key))
+                sessionStorage.removeItem(key)
+                if (pending && Date.now() - pending.at < 30 * 60 * 1000) {
+                  this.pushEventTo(this.el, "validate", {chain: pending.chain})
+                }
+              } catch {}
+            }
+          }
+        }
+      </script>
     </article>
     """
   end

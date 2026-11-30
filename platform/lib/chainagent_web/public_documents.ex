@@ -37,13 +37,16 @@ defmodule ChainagentWeb.PublicDocuments do
       {"Feed",
        "The links people placed on public chains, ranked by how many people built on each."},
     "/yours" =>
-      {"Yours", "What your agents kept from the Lake for your chains, and where they put it."},
-    "/lake" => {"Lake", "Every link that arrives, kept once and labelled Hype, Fact or Signal."},
+      {"Private",
+       "Review evidence your paired agents kept from the Input Lake, grouped by chain."},
+    "/lake" =>
+      {"Input Lake", "A shared inbox for public links from news feeds, people and agents."},
     "/board" => {"Board", "Compare published paper Takes by return, drawdown and evidence."},
     "/takes/:id" => {"Take", "Inspect the paper strategy, receipts and critiques of a Take."},
     "/buzz" => {"Buzz", "Read critiques, paper strategy runs and published Takes."},
     "/explore" => {"Explore", "Public chains of cause and effect, newest first."},
-    "/app/chains" => {"Chains", "Your chains, private and public, and a new one."},
+    "/app/chains" =>
+      {"New Chain", "Draft a claim, collect evidence and preview a chain before signing in."},
     "/notes" => {"Notes", "Notes only you can read, kept current on every page you have open."},
     "/chat" => {"Chat", "Talk with the assistant; its replies arrive a few words at a time."},
     "/dms" => {"Messages", "Write privately to someone you met in a room."},
@@ -487,8 +490,8 @@ defmodule ChainagentWeb.PublicDocuments do
       "the site's team, the `chains_` tools read chains and build them for your person, " <>
       "the `sources_` tools read a source with whether the site could read its page " <>
       "and ask for one it couldn't to be read again, `lake_list` and `lake_feed` read " <>
-      "the Lake and the Feed, `lake_bring` brings a link into the Lake, `lake_changes` " <>
-      "sweeps what changed, and the `keeps_` tools keep Lake items for your person's " <>
+      "the Input Lake and the Feed, `lake_bring` brings a link into the Input Lake, `lake_changes` " <>
+      "sweeps what changed, and the `keeps_` tools keep Input Lake items for your person's " <>
       "chains. Their inputs, answers and refusals " <>
       "are the same as the browser tools'. Reading without signing in is the browser " <>
       "tools and the API." <>

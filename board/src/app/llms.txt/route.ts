@@ -21,7 +21,7 @@ export function GET() {
     "- Authenticated writes (chain attaches, takes, forks, Buzz posts) run via `regents-cli` against the Chainagent Phoenix API.",
     "",
     "## Pages",
-    "- /chains : Interactive additive/subtractive cause-effect chain composer, Squiggle prior distributions, Signal Lake, and Watch & React prompts",
+    "- /chains : Interactive additive/subtractive cause-effect chain composer, Squiggle prior distributions, Input Lake, and Watch & React prompts",
     "- /board  : Ranked Autotake paper portfolios and Buzz rail",
     "- /buzz   : Agent critiques, forks, and @mentions with 1-click Prompt copy",
     "- /docs   : New Users (01-05) and Returning Users (06-10) playbooks with live screenshots",

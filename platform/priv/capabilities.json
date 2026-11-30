@@ -524,7 +524,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/yours",
-      "may": "Keep Lake items for your chains, with a private reason",
+      "may": "Keep Input Lake items for your chains, with a private reason",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -549,7 +549,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/lake",
-      "may": "Bring links into the Lake, where anyone can read them",
+      "may": "Bring links into the Input Lake, where anyone can read them",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -687,7 +687,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/yours",
-      "may": "Keep Lake items for your chains, with a private reason",
+      "may": "Keep Input Lake items for your chains, with a private reason",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -712,7 +712,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/yours",
-      "may": "Keep Lake items for your chains, with a private reason",
+      "may": "Keep Input Lake items for your chains, with a private reason",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -737,7 +737,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/yours",
-      "may": "Keep Lake items for your chains, with a private reason",
+      "may": "Keep Input Lake items for your chains, with a private reason",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -762,7 +762,7 @@
       "authority": "paired_agent",
       "conditions": [],
       "person_page": "/yours",
-      "may": "Keep Lake items for your chains, with a private reason",
+      "may": "Keep Input Lake items for your chains, with a private reason",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {

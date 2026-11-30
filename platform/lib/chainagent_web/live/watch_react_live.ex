@@ -1,5 +1,5 @@
 defmodule ChainagentWeb.WatchReactLive do
-  @moduledoc "Watch & React lists public chains and Lake items that mention a supported ticker."
+  @moduledoc "Watch & React lists public chains and Input Lake items that mention a supported ticker."
   use ChainagentWeb, :live_component
 
   alias Chainagent.Autotake.MarketFeed
@@ -72,7 +72,7 @@ defmodule ChainagentWeb.WatchReactLive do
         <Primitives.button variant="quiet" type="button" phx-click="refresh" phx-target={@myself}>Refresh</Primitives.button>
       </header>
       <p :if={@signals.state == :empty}>
-        No supported tickers mentioned in the latest public chains or today’s Lake items.
+        No supported tickers mentioned in the latest public chains or today’s Input Lake items.
       </p>
       <p :if={@signals.state in [:error, :stale]} role="status">
         Market mentions couldn’t be refreshed.
@@ -80,7 +80,7 @@ defmodule ChainagentWeb.WatchReactLive do
       <ul :if={@signals.value not in [nil, []]}>
         <li :for={{kind, record, tickers} <- @signals.value}>
           <div>
-            <small>{if kind == :chain, do: "Chain", else: "Lake"} · {Enum.join(tickers, " · ")}</small>
+            <small>{if kind == :chain, do: "Chain", else: "Input Lake"} · {Enum.join(tickers, " · ")}</small>
             <.link navigate={
               if kind == :chain, do: ~p"/chains/#{record.id}", else: ~p"/sources/#{record.id}"
             }>{record.title}</.link>

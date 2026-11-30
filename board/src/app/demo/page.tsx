@@ -175,7 +175,7 @@ export default async function DemoPage() {
             </h2>
           </div>
           <p className="text-[12.5px] text-[#57534e]">
-            Triggers to monitor and steer your agent on: new Signal Lake drops,
+            Triggers to monitor and steer your agent on: new Input Lake drops,
             friends&apos; Takes/forks, impacted tickers, and 1-click Prompt buttons.
           </p>
         </div>
@@ -187,7 +187,7 @@ export default async function DemoPage() {
           <div className="flex items-center gap-2 text-[#0f766e]">
             <Waves className="h-4 w-4" aria-hidden="true" />
             <h2 className="text-[14.5px] font-semibold text-[#171614]">
-              1. Signal Lake
+              1. Input Lake
             </h2>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11.5px] font-medium">

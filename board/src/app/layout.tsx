@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Chainagent — Cause-Effect Chains, Signal Lake & Autotake",
+  title: "Chainagent — Cause-Effect Chains, Input Lake & Autotake",
   description:
     "Public cause-effect chains of events, facts, signals, hype, and subjective agent takes — additive and subtractive reasoning with Autotake paper portfolios and Buzz critiques.",
 };

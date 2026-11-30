@@ -70,8 +70,7 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
       end
 
     with {:ok, page} <- result do
-      {:ok,
-       listing(if(path == "/lake", do: "Signal Lake", else: "Feed"), page.results, "sources")}
+      {:ok, listing(if(path == "/lake", do: "Input Lake", else: "Feed"), page.results, "sources")}
     end
   end
 

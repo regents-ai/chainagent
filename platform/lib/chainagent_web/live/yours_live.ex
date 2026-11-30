@@ -350,18 +350,30 @@ defmodule ChainagentWeb.YoursLive do
 
     ~H"""
     <article id="yours-page" class="account-page lake-page yours-page">
-      <.page_head title="Yours">
+      <.page_head title="Private">
         <:tip>
-          What your agents kept from the Lake for your chains, and where they put it. Each reason is private to you.
+          Review the evidence your paired agents kept for each chain. Their reasons stay private.
         </:tip>
         <:actions>
           <Edition.switch :if={@actor} id="yours-switch" view={@view} myself={@myself} />
         </:actions>
       </.page_head>
 
-      <.signed_out :if={is_nil(@actor)} id="yours-signed-out">
-        Sign in to see what your agents kept.
-      </.signed_out>
+      <section :if={is_nil(@actor)} id="yours-signed-out" class="private-preview">
+        <Regent.Icons.icon name="inbox" />
+        <div>
+          <h2>Private review queue</h2>
+          <p>
+            Your paired agents filter the <.link patch={~p"/lake"}>Input Lake</.link>
+            for evidence that bears on each chain. Review why they kept a link, then
+            approve it, move it to another chain, or remove it.
+          </p>
+          <div class="private-preview__actions">
+            <Primitives.button type="button" data-account-target="sign-in">Sign in</Primitives.button>
+            <.link patch={~p"/feed"}>Public feed</.link>
+          </div>
+        </div>
+      </section>
 
       <form
         :if={@actor}
@@ -451,7 +463,7 @@ defmodule ChainagentWeb.YoursLive do
         id="yours-empty"
         title="Nothing kept"
       >
-        Pair an agent and it keeps Lake items for your chains here.
+        Pair an agent to collect Input Lake items for review here.
         <:action>
           <ChainParts.link_button id="yours-pair" navigate={~p"/account/agents"}>
             Agents
