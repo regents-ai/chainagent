@@ -630,6 +630,17 @@ a.chain-node__title:hover {
   }
 }
 
+/* The editor and both feed views must be able to shrink their segmented controls. */
+#chain-add-control,
+.edition-switch {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.yours-page .page-head__actions {
+  max-inline-size: 100%;
+}
+
 /* The adding forms share one place, as tall as the tallest, and only the one
    chosen above them shows, so a choice never moves what is under it. */
 .chain-add__forms {
@@ -2188,4 +2199,11 @@ a.chain-node__title:hover {
   gap: var(--space-3);
   min-width: 0;
 }
+}
+
+/* The editor also uses a narrow form column on desktop. */
+#chain-add-control .rg-segmented__cell { padding-inline: .25rem; }
+
+@media (max-width: 28rem) {
+  .edition-switch .rg-segmented__cell { padding-inline: .25rem; }
 }

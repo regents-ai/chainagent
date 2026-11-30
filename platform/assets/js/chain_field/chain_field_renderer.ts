@@ -52,6 +52,63 @@ function instances(gpu: Gpu, label: string, capacity: number, attributes: string
   }
 }
 
+type InstanceWriter = {append(...values: number[]): void}
+
+export function writeChainGeometry(
+  activeNodes: readonly FieldNode[], colours: ReturnType<typeof palette>, body: InstanceWriter, paths: InstanceWriter,
+) {
+  function tintOf(tag: string): Vec3 {
+    switch (tag.toLowerCase()) {
+      case "risk": return colours.minus
+      case "hype": return colours.hype
+      case "event": return colours.event
+      case "signal": return colours.signal
+      default: return colours.plus
+    }
+  }
+
+  // Draw the two distant chains first. The nearer rails can then cover them at crossings.
+  for (let lane = 2; lane >= 0; lane--) {
+    const count = lane === 0 ? activeNodes.length : AMBIENT[lane - 1]!
+    for (let i = 0; i < count; i++) {
+      const node = lane === 0 ? activeNodes[i] : undefined
+      const p = chainPosition(i, count, lane)
+      const scale = nodeScale(i, count, lane)
+      const tint = node ? tintOf(node.tag) : colours.event
+      const nodeColour = node?.subtracted ? colours.minus : tint
+      const sign = node ? outputSign(node) : 1
+      body.append(...p, scale, ...nodeColour, 1, lane, i, sign, 0)
+      if (node) {
+        for (let s = 0; s < STRANDS; s++) {
+          let a = intakePoint(p, s, 0)
+          for (let step = 1; step <= CURVE_STEPS; step++) {
+            const t = step / CURVE_STEPS
+            const b = intakePoint(p, s, t)
+            paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, s === 2 ? 0.031 : 0.014, lane, i, (s - 2) * 0.13, 0)
+            a = b
+          }
+        }
+      }
+      if (i + 1 === count) continue
+      const next = chainPosition(i + 1, count, lane)
+      for (const offset of [-0.22, 0, 0.22]) {
+        const rail = (t: number): Vec3 => [
+          p[0] + (next[0] - p[0]) * t,
+          p[1] + (next[1] - p[1]) * t - 0.14 * Math.sin(t * Math.PI),
+          p[2] + (next[2] - p[2]) * t + offset * scale,
+        ]
+        let a = rail(0)
+        for (let step = 1; step <= BRIDGE_STEPS; step++) {
+          const t = step / BRIDGE_STEPS
+          const b = rail(t)
+          paths.append(...a, (step - 1) / BRIDGE_STEPS, ...b, t, ...nodeColour, offset ? 0.025 : 0.055, lane, i + 1, 0, 1)
+          a = b
+        }
+      }
+    }
+  }
+}
+
 export async function createChainFieldRenderer(
   canvas: HTMLCanvasElement, size: readonly [number, number], onDeviceLost: () => void,
   camera: FieldCamera, state: FieldState, theme: Theme, calm: boolean,
@@ -126,16 +183,6 @@ async function build(
   let flashedAt = -Infinity
   let bursts: {id: string; sign: 1 | -1; born: number}[] = []
 
-  function tintOf(tag: string): Vec3 {
-    switch (tag.toLowerCase()) {
-      case "risk": return colours.minus
-      case "hype": return colours.hype
-      case "event": return colours.event
-      case "signal": return colours.signal
-      default: return colours.plus
-    }
-  }
-
   function outlet(index: number, sign: number, born: number, strength: number) {
     const origin = chainPosition(index, activeNodes.length)
     const scale = nodeScale(index, activeNodes.length)
@@ -176,45 +223,7 @@ async function build(
   function writeScene() {
     body.reset()
     paths.reset()
-    // Draw the two distant chains first. The nearer rails can then cover them at crossings.
-    for (let lane = 2; lane >= 0; lane--) {
-      const count = lane === 0 ? activeNodes.length : AMBIENT[lane - 1]!
-      for (let i = 0; i < count; i++) {
-        const node = lane === 0 ? activeNodes[i] : undefined
-        const p = chainPosition(i, count, lane)
-        const scale = nodeScale(i, count, lane)
-        const tint = node ? tintOf(node.tag) : colours.event
-        const sign = node ? outputSign(node) : 1
-        body.append(...p, scale, ...(node?.subtracted ? colours.minus : tint), 1, lane, i, sign, 0)
-        if (node) {
-          for (let s = 0; s < STRANDS; s++) {
-            let a = intakePoint(p, s, 0)
-            for (let step = 1; step <= CURVE_STEPS; step++) {
-              const t = step / CURVE_STEPS
-              const b = intakePoint(p, s, t)
-              paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, s === 2 ? 0.031 : 0.014, lane, i, (s - 2) * 0.13, 0)
-              a = b
-            }
-          }
-        }
-        if (i + 1 === count) continue
-        const next = chainPosition(i + 1, count, lane)
-        for (const offset of [-0.22, 0, 0.22]) {
-          const rail = (t: number): Vec3 => [
-            p[0] + (next[0] - p[0]) * t,
-            p[1] + (next[1] - p[1]) * t - 0.14 * Math.sin(t * Math.PI),
-            p[2] + (next[2] - p[2]) * t + offset * scale,
-          ]
-          let a = rail(0)
-          for (let step = 1; step <= BRIDGE_STEPS; step++) {
-            const t = step / BRIDGE_STEPS
-            const b = rail(t)
-            paths.append(...a, (step - 1) / BRIDGE_STEPS, ...b, t, ...tint, offset ? 0.025 : 0.055, lane, i + 1, 0, 1)
-            a = b
-          }
-        }
-      }
-    }
+    writeChainGeometry(activeNodes, colours, body, paths)
     body.upload()
     paths.upload()
     writeOutlets()

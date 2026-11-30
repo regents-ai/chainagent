@@ -97,17 +97,27 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert text(html, "h1") == @line
   end
 
-  test "the interactive workbench switches Public/ALPHA/BETA, toggles nodes, and adds custom nodes" do
+  test "the seeded workbench updates the observatory and resets edits" do
     {:ok, view, _html} = live(visitor(), "/")
+    hype = "#home-wb-node-eth-n3 .home-wb__row-btn"
+    prior = "#home-wb-node-alpha-n5 .home-wb__row-btn"
 
-    assert has_element?(view, "#home-wb-tab-alpha[aria-selected=true]")
+    refute has_element?(
+             view,
+             "[phx-click=select_perspective], .home-wb__tabs, .home-perspectives"
+           )
+
+    assert has_element?(view, ".home-hero #home-observatory")
+    refute has_element?(view, ".home-hero .home-install")
+    assert has_element?(view, ".home-surfaces .home-install")
     assert has_element?(view, "#home-wb-conclusion", "Reflexive breakout toward $5,000")
+    assert has_element?(view, "#{hype}[aria-pressed=false]")
+    assert has_element?(view, "#{prior}[aria-pressed=true]")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
+    assert has_element?(view, ".chain-field__rail.chain-field__feed--risk line")
+    assert has_element?(view, ".chain-field__feed.chain-field__feed--hype path")
 
-    view |> element("#home-wb-tab-beta") |> render_click()
-    assert has_element?(view, "#home-wb-tab-beta[aria-selected=true]")
-    assert has_element?(view, "#home-wb-conclusion", "Risk-capped momentum")
-
-    view |> element("#home-wb-tab-public") |> render_click()
+    view |> element(hype) |> render_click()
 
     assert has_element?(
              view,
@@ -115,24 +125,28 @@ defmodule ChainagentWeb.HomeLiveTest do
              "Mixed consensus with unverified retail hype"
            )
 
-    view |> element("#home-wb-node-eth-n3 button.home-wb__row-btn") |> render_click()
-    assert has_element?(view, "#home-wb-reset")
+    assert has_element?(view, ".chain-field__rail.chain-field__feed--hype line")
+    refute has_element?(view, ".chain-field__rail.chain-field__feed--risk")
 
-    assert has_element?(
-             view,
-             "#home-wb-conclusion",
-             "Constructive thesis on verified public sources"
-           )
+    view |> element(prior) |> render_click()
+    assert has_element?(view, "#{prior}[aria-pressed=false]")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
+
+    view |> form("#home-wb-composer", %{title: "Custody update"}) |> render_submit()
+    assert has_element?(view, "#home-field-status", "6")
+    view |> element(~s(button[aria-label="Remove custom node: Custody update"])) |> render_click()
+    refute has_element?(view, "#home-workbench", "Custody update")
 
     view
     |> form("#home-wb-composer", %{title: "Protocol hack forces liquidity halt"})
     |> render_submit()
 
-    assert has_element?(view, "#home-workbench", "Protocol hack forces liquidity halt")
-
     view |> element("#home-wb-reset") |> render_click()
     refute has_element?(view, "#home-wb-reset")
     refute has_element?(view, "#home-workbench", "Protocol hack forces liquidity halt")
+    assert has_element?(view, "#{hype}[aria-pressed=false]")
+    assert has_element?(view, "#{prior}[aria-pressed=true]")
+    assert has_element?(view, "#home-wb-conclusion", "Reflexive breakout toward $5,000")
   end
 
   defp visitor do

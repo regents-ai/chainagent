@@ -19,8 +19,11 @@
 #app-shell-scroller, body:has(> .site-footer) > [data-phx-main] { flex: 1; min-width: 0; }
 body > .site-footer { margin-block-start: auto; }
 
+.site-top-bar, .site-footer, .shell-tabs, .page-links, .page-subnav {
+  --font-family-ui: "Chainagent Sans", system-ui, sans-serif;
+  font-family: var(--font-family-ui);
+}
 .site-top-bar, .site-footer {
-  font-family: "Chainagent Sans", system-ui, sans-serif;
   color: var(--site-ink);
   padding-inline: var(--site-gutter);
 }
@@ -827,7 +830,8 @@ body > .site-footer { margin-block-start: auto; }
   }
 }
 @media (max-width: 23.75rem) {
-  .site-shell .site-top-bar { padding-inline: 0; }
+  /* The account button paints its keyboard focus ring outside its right edge. */
+  .site-shell .site-top-bar { padding-inline: 0 calc(var(--rg-ring-width) + var(--rg-ring-offset)); }
 }
 @media (max-width: 32rem) {
   .site-shell .shell-brand__name, .site-shell .account-chip .account-name {

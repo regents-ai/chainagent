@@ -68,6 +68,7 @@ test("the account menu hangs under its button and closes on Escape, focus back o
     await ready(page)
     await openMenu(page)
 
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     const chip = (await page.locator("#account-chip").boundingBox())!
     const box = (await menu(page).boundingBox())!
     // Below the button, inside the screen, its right edge near the button's.
@@ -80,6 +81,7 @@ test("the account menu hangs under its button and closes on Escape, focus back o
     await page.keyboard.press("Escape")
     await expect(menu(page)).toBeHidden()
     await expect(page.locator("#account-chip")).toBeFocused()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
   await problems.expect()
 })

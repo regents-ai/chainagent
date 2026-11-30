@@ -3,9 +3,8 @@ defmodule ChainagentWeb.HomeWorkbench do
   Ephemeral interactive Additive & Subtractive Chain Composition state for the
   public home page (`ChainagentWeb.HomeLive`).
 
-  Visitors can switch between the Public base, ALPHA (+Prior, -Hype), and BETA
-  (-Hype, +Risk), toggle any node in or out, or add a custom node to watch the
-  derived conclusion and conviction score update live with zero database writes.
+  The home page starts with the ALPHA seed (+Prior, −Hype). Visitors can toggle
+  nodes or add their own to see the conclusion and conviction score change.
   """
 
   @perspectives [
@@ -94,7 +93,7 @@ defmodule ChainagentWeb.HomeWorkbench do
   @composer_tags [:fact, :signal, :hype, :prior, :risk]
   @max_custom_nodes 6
 
-  @doc "Perspective tabs in display order."
+  @doc "Available workbench seeds."
   def perspectives, do: @perspectives
 
   @doc "Node tags offered in the inline composer."

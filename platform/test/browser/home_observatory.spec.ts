@@ -42,7 +42,7 @@ async function findNode(canvas: Locator) {
   })
 }
 
-test("a node pressed after an orbit changes the workbench and survives a perspective and theme change", async ({page, hasTouch}) => {
+test("a node pressed after an orbit changes the workbench and survives reset and theme changes", async ({page, hasTouch}) => {
   const problems = watch(page)
   const errors: string[] = []
   page.on("console", message => {
@@ -51,6 +51,8 @@ test("a node pressed after an orbit changes the workbench and survives a perspec
   await page.emulateMedia({colorScheme: "dark"})
   await page.goto("/")
   const root = stage(page)
+  await expect(root).toBeInViewport()
+  await expect(page.locator(".home-surfaces .home-install")).not.toBeInViewport()
   const canvas = root.locator("canvas[data-chain-canvas]")
   await canvas.scrollIntoViewIfNeeded()
   await expect(root).toHaveAttribute("data-chain-ready", "true", {timeout: 20_000})
@@ -68,13 +70,13 @@ test("a node pressed after an orbit changes the workbench and survives a perspec
 
   const node = await findNode(canvas)
   const button = page.locator(`#home-wb-node-${node.id} button.home-wb__row-btn`)
-  const included = await button.getAttribute("aria-pressed")
+  const included = (await button.getAttribute("aria-pressed")) === "true"
   if (hasTouch) await page.touchscreen.tap(node.x, node.y)
   else await page.mouse.click(node.x, node.y)
-  await expect(button).toHaveAttribute("aria-pressed", String(included !== "true"))
+  await expect(button).toHaveAttribute("aria-pressed", String(!included))
 
-  await page.locator("#home-wb-tab-beta").click()
-  await expect(root).toHaveAttribute("data-perspective", "beta")
+  await page.locator("#home-wb-reset").click()
+  await expect(button).toHaveAttribute("aria-pressed", String(included))
   await expect(root).toHaveAttribute("data-chain-ready", "true")
   await canvas.scrollIntoViewIfNeeded()
   await page.emulateMedia({colorScheme: "light"})
@@ -90,15 +92,38 @@ test("a node pressed after an orbit changes the workbench and survives a perspec
 test.describe("with motion enabled", () => {
   test.use({reducedMotion: "no-preference"})
 
-  test("switching perspectives updates counters and observatory without page errors", async ({page}) => {
+  test("the seeded chain responds to workbench edits without page errors", async ({page}) => {
     const problems = watch(page)
     await page.emulateMedia({colorScheme: "dark"})
     await page.goto("/")
     const root = stage(page)
     await expect(root).toHaveAttribute("data-chain-ready", "true", {timeout: 20_000})
-    await page.locator("#home-wb-tab-beta").click()
-    await expect(root).toHaveAttribute("data-perspective", "beta")
-    await expect(page.locator("#home-frontier")).toContainText("−2")
+    await expect(page.getByRole("button", {name: /^(Public|ALPHA|BETA)$/})).toHaveCount(0)
+    await expect(page.getByRole("tab", {name: /^(Public|ALPHA|BETA)$/})).toHaveCount(0)
+    const frontier = page.locator("#home-frontier")
+    const hype = page.locator("#home-wb-node-eth-n3 .home-wb__row-btn")
+    const prior = page.locator("#home-wb-node-alpha-n5 .home-wb__row-btn")
+    await expect(frontier).toContainText("+2")
+    await expect(frontier).toContainText("−1")
+    await prior.click()
+    await expect(frontier).toContainText("−2")
+    await hype.click()
+    await expect(hype).toHaveAttribute("aria-pressed", "true")
+    await expect(frontier).toContainText("−1")
+
+    const composer = page.locator("#home-wb-composer")
+    await composer.getByRole("button", {name: "Node type: Risk"}).click()
+    await composer.getByRole("textbox").fill("Custody delay")
+    await composer.getByRole("button", {name: "Add", exact: true}).click()
+    await expect(frontier).toContainText("−2")
+    await expect(page.locator("#home-field-status")).toContainText("6")
+    await page.getByRole("button", {name: "Remove custom node: Custody delay"}).click()
+    await expect(page.locator("#home-field-status")).toContainText("5")
+    await page.locator("#home-wb-reset").click()
+    await expect(prior).toHaveAttribute("aria-pressed", "true")
+    await expect(hype).toHaveAttribute("aria-pressed", "false")
+    await expect(frontier).toContainText("+2")
+    await expect(root).toHaveAttribute("data-chain-ready", "true")
     await problems.expect()
   })
 })

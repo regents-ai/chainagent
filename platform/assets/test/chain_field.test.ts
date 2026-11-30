@@ -6,6 +6,7 @@ import {
   type FieldNode, type Vec3,
 } from "../js/chain_field/model"
 import {fieldCamera, rayThrough} from "../js/chain_field/camera"
+import {writeChainGeometry} from "../js/chain_field/chain_field_renderer"
 import * as shaders from "../js/chain_field/shaders"
 
 const nodes = (count: number): FieldNode[] => Array.from({length: count}, (_, i) => ({
@@ -13,6 +14,30 @@ const nodes = (count: number): FieldNode[] => Array.from({length: count}, (_, i)
 }))
 
 describe("the observatory", () => {
+  it.each(["dark", "light"] as const)("uses the source housing colour on every exit rail in %s mode", theme => {
+    const colours = palette(theme)
+    const tags = ["fact", "signal", "hype", "risk", "event"]
+    const chain = nodes(tags.length).map((node, i) => ({...node, tag: tags[i]!, subtracted: i === 0 || i === 2}))
+    const housings: number[][] = []
+    const paths: number[][] = []
+    writeChainGeometry(chain, colours, {append: (...row) => housings.push(row)}, {append: (...row) => paths.push(row)})
+
+    const tints = [colours.plus, colours.signal, colours.hype, colours.minus, colours.event]
+    const active = housings.filter(row => row[8] === 0)
+    for (const [i, housing] of active.entries()) {
+      const expected = chain[i]!.subtracted ? colours.minus : tints[i]
+      expect(housing.slice(4, 7)).toEqual(expected)
+      // The GPU identifies intake segments by their station and bridges by their destination.
+      const intake = paths.filter(row => row[12] === 0 && row[13] === i && row[15] === 0)
+      const exits = paths.filter(row => row[12] === 0 && row[13] === i + 1 && row[15] === 1)
+      expect(intake).toHaveLength(5 * 20)
+      expect(exits).toHaveLength(i === chain.length - 1 ? 0 : 3 * 10)
+      for (const segment of intake) expect(segment.slice(8, 11)).toEqual(tints[i])
+      for (const segment of exits) expect(segment.slice(8, 11)).toEqual(housing.slice(4, 7))
+    }
+    expect(active).toHaveLength(chain.length)
+  })
+
   it("prepares every scene and bloom pass with a reflected fragment entry point", () => {
     const passes = Object.entries(shaders).filter((entry): entry is [string, string] => typeof entry[1] === "string")
     expect(passes.map(([name]) => name).sort()).toEqual(["backdrop", "blur", "bright", "conduits", "emissions", "finish", "housing"])

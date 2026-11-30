@@ -38,7 +38,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Observatory
 
-    Compare Public, ALPHA and BETA in the ETH workbench. Each node can be included or subtracted from the example. The newest public chains follow the workbench.
+    Select a node in the ETH observatory or workbench to include or subtract it. Add your own node to see how the conclusion changes. The newest public chains follow the workbench.
 
     ## Signal Lake
 
@@ -79,11 +79,6 @@ defmodule ChainagentWeb.HomeLive do
       do: {:noreply, assign(socket, :install_mode, mode)}
 
   def handle_event("select_install_mode", _params, socket), do: {:noreply, socket}
-
-  def handle_event("select_perspective", %{"id" => id}, socket) do
-    {:noreply,
-     assign(socket, :workbench, HomeWorkbench.select_perspective(socket.assigns.workbench, id))}
-  end
 
   def handle_event("toggle_node", %{"id" => id}, socket) do
     {:noreply,
@@ -140,7 +135,6 @@ defmodule ChainagentWeb.HomeLive do
         wb_summary: wb_summary,
         wb_meta: wb_meta,
         wb_dirty?: HomeWorkbench.dirty?(wb),
-        perspectives: HomeWorkbench.perspectives(),
         composer_tags: Enum.map(HomeWorkbench.composer_tags(), &{&1, HomeWorkbench.tag_meta(&1)})
       )
 
@@ -158,26 +152,6 @@ defmodule ChainagentWeb.HomeLive do
             <p class="home-kicker">Causal research for people &amp; agents</p>
             <h1 id="home-title" class="home-hero__title" phx-no-format>Cause and effect,<span class="home-hero__accent">{" built from sources"}</span></h1>
             <p class="home-hero__subtitle">{@subtitle}</p>
-            <div class="home-install">
-              <div class="home-install__modes" role="group" aria-label="Quickstart command">
-                <button
-                  :for={mode <- ~w(MCP CLI Skill)}
-                  type="button"
-                  aria-pressed={to_string(@install_mode == mode)}
-                  phx-click="select_install_mode"
-                  phx-value-mode={mode}
-                >{mode}</button>
-              </div>
-              <div id={"home-install-line-#{@install_mode}"} class="home-install__line">
-                <span aria-hidden="true">$</span><code id="home-install-command">{@install_command}</code>
-                <Primitives.copy_button
-                  id="home-install-copy"
-                  class="home-install__copy"
-                  text={@install_command}
-                >Copy</Primitives.copy_button>
-              </div>
-            </div>
-            <p class="home-install__note">Public chains are open to read without an account.</p>
             <div class="home-hero__actions">
               <.link id="home-feed" navigate={~p"/feed"} class="home-cta">
                 <Icons.icon name="activity" class="home-cta__icon" />
@@ -219,8 +193,7 @@ defmodule ChainagentWeb.HomeLive do
                 phx-hook="MotionCount"
                 data-variant={Motion.standard("count")}
               >
-                <Primitives.figure value={to_string(length(@wb_nodes))} />
-                nodes · {@wb_meta.label} perspective
+                <Primitives.figure value={to_string(length(@wb_nodes))} /> nodes
               </span>
             </figcaption>
             <div
@@ -246,15 +219,6 @@ defmodule ChainagentWeb.HomeLive do
                   {label}
                 </li>
               </ul>
-              <div class="home-perspectives" role="group" aria-label="Observatory perspective">
-                <button
-                  :for={p <- @perspectives}
-                  type="button"
-                  phx-click="select_perspective"
-                  phx-value-id={p.id}
-                  aria-pressed={to_string(@workbench.perspective == p.id)}
-                >{p.label}</button>
-              </div>
               <div
                 id="home-frontier"
                 class="home-frontier"
@@ -297,24 +261,6 @@ defmodule ChainagentWeb.HomeLive do
                   >
                     <Icons.icon name="rotate-ccw" />
                     <span>Reset</span>
-                  </button>
-                </div>
-
-                <div class="home-wb__tabs" role="tablist" aria-label="Perspective">
-                  <button
-                    :for={p <- @perspectives}
-                    id={"home-wb-tab-#{p.id}"}
-                    type="button"
-                    role="tab"
-                    aria-selected={to_string(@workbench.perspective == p.id)}
-                    phx-click="select_perspective"
-                    phx-value-id={p.id}
-                    class={[
-                      "home-wb__tab",
-                      @workbench.perspective == p.id && "home-wb__tab--active"
-                    ]}
-                  >
-                    <span>{p.label}</span>
                   </button>
                 </div>
               </div>
@@ -656,6 +602,26 @@ defmodule ChainagentWeb.HomeLive do
             <h2 id="home-surfaces-title">Agent surfaces</h2>
             <.link navigate={~p"/agents"}>Agent guide <Icons.icon name="arrow-up-right" /></.link>
           </div>
+          <div class="home-install">
+            <div class="home-install__modes" role="group" aria-label="Quickstart command">
+              <button
+                :for={mode <- ~w(MCP CLI Skill)}
+                type="button"
+                aria-pressed={to_string(@install_mode == mode)}
+                phx-click="select_install_mode"
+                phx-value-mode={mode}
+              >{mode}</button>
+            </div>
+            <div id={"home-install-line-#{@install_mode}"} class="home-install__line">
+              <span aria-hidden="true">$</span><code id="home-install-command">{@install_command}</code>
+              <Primitives.copy_button
+                id="home-install-copy"
+                class="home-install__copy"
+                text={@install_command}
+              >Copy</Primitives.copy_button>
+            </div>
+          </div>
+          <p class="home-install__note">Public chains are open to read without an account.</p>
           <div class="home-surfaces__operation">
             <div>
               <h3>{if @chain, do: "Read the latest chain", else: "Find public chains"}</h3>
@@ -712,19 +678,21 @@ defmodule ChainagentWeb.HomeLive do
       |> Enum.with_index()
       |> Enum.map(fn {node, i} ->
         t = i / max(count - 1, 1)
+        negative? = negative_output?(node)
 
         %{
           node: node,
+          colour: "chain-field__feed--#{if negative?, do: :risk, else: node.tag}",
           x: round(98 + t * 528),
           y: round(256 - t * 126 + 18 * :math.sin(t * :math.pi())),
           scale: Float.round((0.65 + t * 0.46) * min(1, 6 / count), 3),
           recent?: i >= count - @frontier_size,
-          negative?: negative_output?(node)
+          negative?: negative?
         }
       end)
 
     assigns =
-      assign(assigns, stations: stations, rails: Enum.map_join(stations, " ", &"#{&1.x},#{&1.y}"))
+      assign(assigns, stations: stations, rails: Enum.zip(stations, Enum.drop(stations, 1)))
 
     ~H"""
     <svg aria-hidden="true" viewBox="0 0 760 388" class="chain-field__plate" focusable="false">
@@ -772,13 +740,19 @@ defmodule ChainagentWeb.HomeLive do
           class="chain-field__packets"
         />
       </g>
-      <g class="chain-field__rail">
-        <polyline :for={dy <- [0, 5, 8]} transform={"translate(0 #{dy})"} points={@rails} />
+      <g :for={{source, dest} <- @rails} class={["chain-field__rail", source.colour]}>
+        <line
+          :for={dy <- [0, 5, 8]}
+          x1={source.x}
+          y1={source.y + dy}
+          x2={dest.x}
+          y2={dest.y + dy}
+        />
       </g>
       <g
         :for={station <- @stations}
         transform={"translate(#{station.x} #{station.y}) scale(#{station.scale})"}
-        class={["chain-field__station", station.negative? && "is-negative"]}
+        class={["chain-field__station", station.colour]}
       >
         <ellipse cy="46" rx="58" ry="20" class="chain-field__base" />
         <path
@@ -786,7 +760,7 @@ defmodule ChainagentWeb.HomeLive do
           class="chain-field__footprint"
         />
         <use href="#home-field-prism" stroke="currentColor" />
-        <g :if={station.recent?} class="chain-field__output">
+        <g :if={station.recent?} class={["chain-field__output", station.negative? && "is-negative"]}>
           <path d="M0 -49Q14 -73 50 -87" stroke-dasharray="2 5" />
           <ellipse cy="-52" rx="23" ry="9" />
           <g
