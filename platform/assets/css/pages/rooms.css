@@ -241,6 +241,8 @@
 
 .rooms-composer label {
   grid-area: label;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .rooms-composer textarea {

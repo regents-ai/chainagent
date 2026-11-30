@@ -11,8 +11,10 @@
    voted, one line each, so every row keeps the same height. */
 .page-subnav .polls-list__item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .polls-list__question,
@@ -29,8 +31,10 @@
 
 .polls-poll {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .polls-poll__meta {

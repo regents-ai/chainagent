@@ -5,8 +5,10 @@
    one line each, so every row keeps the same height. */
 .page-subnav .dms-list__item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .dms-list__name,

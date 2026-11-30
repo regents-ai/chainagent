@@ -512,6 +512,7 @@ a.chain-node__title:hover {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .chain-facts dt {
@@ -519,9 +520,11 @@ a.chain-node__title:hover {
 }
 
 .chain-facts dd {
+  min-width: 0;
   margin: 0;
   text-align: end;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 /* Wide: the inspector stands beside the Timeline and stays in view. */

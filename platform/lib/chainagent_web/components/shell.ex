@@ -103,7 +103,6 @@ defmodule ChainagentWeb.Components.Shell do
 
         <.apps_menu />
 
-        <.theme_toggle :if={!signed_in?(@account_control)} id="shell-theme-control" />
         <.account_control account_control={@account_control} />
 
         <Regent.Account.menu
@@ -165,7 +164,11 @@ defmodule ChainagentWeb.Components.Shell do
         </main>
       </div>
 
-      <SiteChrome.footer />
+      <SiteChrome.footer>
+        <:theme :if={!signed_in?(@account_control)}>
+          <.theme_toggle id="shell-theme-control" />
+        </:theme>
+      </SiteChrome.footer>
 
       <Regent.Structure.dialog
         id="shell-search"

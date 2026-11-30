@@ -769,7 +769,7 @@ a.canvas__lane-name:focus-visible {
 
 /* A frame too narrow to give the picture room beside it: closed at first,
    opened over the picture from its button. */
-@container canvas (max-width: 63.99rem) {
+@container canvas (max-width: 78rem) {
   .canvas:not([data-panel="open"]) .canvas__panel {
     display: none;
   }

@@ -22,8 +22,16 @@ defmodule ChainagentWeb.Components.SiteChrome do
     <header id="shell-header" class="site-top-bar">
       <a id={@brand_id} class="shell-brand" href="/" aria-label="Chainagent home">
         <span class="shell-brand__mark" aria-hidden="true">
-          <img class="shell-brand__mark-light" src="/images/brand/mark-flat-light.svg" alt="" />
-          <img class="shell-brand__mark-dark" src="/images/brand/mark-flat-dark.svg" alt="" />
+          <img
+            class="shell-brand__mark-light"
+            src={ChainagentWeb.Endpoint.static_path("/images/brand/mark-flat-light.svg")}
+            alt=""
+          />
+          <img
+            class="shell-brand__mark-dark"
+            src={ChainagentWeb.Endpoint.static_path("/images/brand/mark-flat-dark.svg")}
+            alt=""
+          />
         </span>
         <span class="shell-brand__name">Chainagent</span>
       </a>

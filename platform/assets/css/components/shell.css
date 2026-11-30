@@ -113,7 +113,7 @@ body > .site-footer { margin-block-start: auto; }
   gap: .4rem;
   min-width: 0;
 }
-.page-links, .page-subnav { overflow-x: auto; padding: .35rem 0; border-block-end: 1px solid var(--site-rule); }
+.page-links, .page-subnav { position: relative; overflow-x: auto; padding: .35rem 0; border-block-end: 1px solid var(--site-rule); }
 .page-links { padding-inline: var(--site-gutter); }
 .page-subnav__list { list-style: none; margin: 0; padding: 0; }
 .page-subnav__list li, .page-subnav > *, .page-links a { flex: 0 0 auto; }
@@ -537,8 +537,24 @@ body > .site-footer { margin-block-start: auto; }
 
 #route-content {
   width: min(100%, 96rem);
+  min-width: 0;
   margin-inline: auto;
   padding: clamp(1rem, 3vw, 3rem);
+}
+
+#route-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#route-content,
+#route-content :where(h1, h2, h3, form, input, textarea, select, button, a, summary) {
+  scroll-margin-top: 5rem;
+}
+
+#route-content .rooms-scroller,
+#route-content .rooms-scroller * {
+  scroll-margin-top: 0;
 }
 
 /* ---- Search ---- */
@@ -823,11 +839,6 @@ body > .site-footer { margin-block-start: auto; }
   .site-shell .agent-tools-button { gap: .2rem; padding-inline: .2rem; }
   .site-shell .agent-tools-button__icon { display: inline-block; width: 1em; }
   .site-toolbar .agent-tools-button { min-width: 2.75rem; justify-content: center; }
-  .site-toolbar > .theme-switch {
-    --theme-switch-lens: 1.25rem;
-    --theme-switch-travel: .75rem;
-    --theme-switch-gutter: .375rem;
-  }
 }
 @media (max-width: 23.75rem) {
   /* The account button paints its keyboard focus ring outside its right edge. */
