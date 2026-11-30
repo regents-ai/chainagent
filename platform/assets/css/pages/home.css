@@ -214,6 +214,7 @@
 /* Masthead and observatory share the same ruled sheet. */
 .home-hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   align-items: center;
   padding: clamp(1.5rem, 2.4vw, 2.5rem) var(--site-gutter);
@@ -431,7 +432,7 @@ a.home-hero__agents:hover { color: var(--home-fg); }
   border: 1px solid var(--home-frame);
   background: var(--home-panel);
 }
-.home-wb { display: grid; min-width: 0; }
+.home-wb { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .home-wb__head {
   display: flex;
   flex-wrap: wrap;
@@ -479,6 +480,7 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 
 .home-wb__grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding: .75rem 1rem 1rem;
   min-width: 0;
@@ -490,7 +492,7 @@ a.home-hero__agents:hover { color: var(--home-fg); }
   }
 }
 
-.home-wb__nodes-col { display: grid; align-content: start; gap: .55rem; min-width: 0; }
+.home-wb__nodes-col { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .55rem; min-width: 0; }
 .home-wb__list { margin: 0; padding: 0; list-style: none; }
 .home-wb__item { min-width: 0; }
 .home-wb__row {
@@ -587,8 +589,10 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 
 .home-wb__composer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .4rem;
+  min-width: 0;
   padding-top: .25rem;
 }
 .home-wb__type {
@@ -601,7 +605,7 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 }
 
 .home-wb__input {
-  flex: 1 1 0;
+  flex: 1 1 8rem;
   min-width: 0;
   min-height: 2.25rem;
   padding: 6px 10px;
@@ -639,6 +643,7 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 
 .home-wb__conclusion {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: space-between;
   gap: .65rem;
   padding: 1rem;

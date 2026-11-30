@@ -100,7 +100,7 @@ defmodule ChainagentWeb.MyChainsLive do
     assigns = assign(assigns, shown: shown, more: more, fields: ChainDraft.fields(assigns.draft))
 
     ~H"""
-    <article id="my-chains-page" class="account-page chain-studio-page">
+    <article id="my-chains-page" class="account-page board-page chain-studio-page">
       <.page_head title="New Chain" />
       <ol class="chain-workflow" aria-label="Chain workflow">
         <li>
@@ -265,8 +265,8 @@ defmodule ChainagentWeb.MyChainsLive do
             </fieldset>
           </div>
           <p class="draft-preview__note">
-            Included notes become the private chain description.
-            <span id="draft-cli-support">Copy CLI requires a build with Chainagent commands.</span>
+            Included notes carry into your private chain when you sign in.
+            <span id="draft-cli-support">Run via <code>regents-cli</code> or paired agent tools.</span>
           </p>
         </aside>
       </section>

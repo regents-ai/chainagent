@@ -349,7 +349,7 @@ defmodule ChainagentWeb.YoursLive do
     assigns = assign(assigns, view_assigns(assigns))
 
     ~H"""
-    <article id="yours-page" class="account-page lake-page yours-page">
+    <article id="yours-page" class="account-page board-page lake-page yours-page">
       <.page_head title="Private">
         <:tip>
           Review the evidence your paired agents kept for each chain. Their reasons stay private.
