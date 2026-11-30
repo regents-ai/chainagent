@@ -28,7 +28,12 @@ defmodule ChainagentWeb.HomeLiveTest do
 
     {:ok, view, html} = live(visitor(), "/")
 
-    assert has_element?(view, "#home-empty", "Public chains show here once someone publishes one.")
+    assert has_element?(
+             view,
+             "#home-empty",
+             "Public chains show here once someone publishes one."
+           )
+
     assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New")
     refute has_element?(view, "#home-chain")
     refute has_element?(view, "#home-recent")
@@ -43,10 +48,15 @@ defmodule ChainagentWeb.HomeLiveTest do
     {:ok, _published} = ResearchFixtures.publish(older.id, person)
 
     newest = ResearchFixtures.chain!(person, %{claim: "The newest claim."})
-    cause = ResearchFixtures.evidence!(newest.id, person, %{title: "Storm", event_on: ~D[2026-03-01]})
+
+    cause =
+      ResearchFixtures.evidence!(newest.id, person, %{title: "Storm", event_on: ~D[2026-03-01]})
 
     effect =
-      ResearchFixtures.evidence!(newest.id, person, %{title: "Harbour shut", event_on: ~D[2026-03-04]})
+      ResearchFixtures.evidence!(newest.id, person, %{
+        title: "Harbour shut",
+        event_on: ~D[2026-03-04]
+      })
 
     ResearchFixtures.link!(newest.id, person, cause, effect, :led_to)
     {:ok, _published} = ResearchFixtures.publish(newest.id, person)
@@ -69,7 +79,10 @@ defmodule ChainagentWeb.HomeLiveTest do
       |> LazyHTML.query("a.canvas-card__link")
       |> LazyHTML.attribute("href")
 
-    assert cards == ["/chains/#{newest.id}?node=#{cause.id}", "/chains/#{newest.id}?node=#{effect.id}"]
+    assert cards == [
+             "/chains/#{newest.id}?node=#{cause.id}",
+             "/chains/#{newest.id}?node=#{effect.id}"
+           ]
 
     assert has_element?(view, ~s(#home-recent a.chain-tile__claim[href="/chains/#{older.id}"]))
     refute has_element?(view, "#home-empty")
@@ -82,6 +95,44 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert in_order?(text(html, "#home-content"), order)
     assert in_order?(HomeLive.agent_markdown(), ["# Chainagent" | order])
     assert text(html, "h1") == @line
+  end
+
+  test "the interactive workbench switches Public/ALPHA/BETA, toggles nodes, and adds custom nodes" do
+    {:ok, view, _html} = live(visitor(), "/")
+
+    assert has_element?(view, "#home-wb-tab-alpha[aria-selected=true]")
+    assert has_element?(view, "#home-wb-conclusion", "Reflexive breakout toward $5,000")
+
+    view |> element("#home-wb-tab-beta") |> render_click()
+    assert has_element?(view, "#home-wb-tab-beta[aria-selected=true]")
+    assert has_element?(view, "#home-wb-conclusion", "Risk-capped momentum")
+
+    view |> element("#home-wb-tab-public") |> render_click()
+
+    assert has_element?(
+             view,
+             "#home-wb-conclusion",
+             "Mixed consensus with unverified retail hype"
+           )
+
+    view |> element("#home-wb-node-eth-n3 button.home-wb__row-btn") |> render_click()
+    assert has_element?(view, "#home-wb-reset")
+
+    assert has_element?(
+             view,
+             "#home-wb-conclusion",
+             "Constructive thesis on verified public sources"
+           )
+
+    view
+    |> form("#home-wb-composer", %{title: "Protocol hack forces liquidity halt"})
+    |> render_submit()
+
+    assert has_element?(view, "#home-workbench", "Protocol hack forces liquidity halt")
+
+    view |> element("#home-wb-reset") |> render_click()
+    refute has_element?(view, "#home-wb-reset")
+    refute has_element?(view, "#home-workbench", "Protocol hack forces liquidity halt")
   end
 
   defp visitor do
