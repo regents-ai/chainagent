@@ -3,7 +3,7 @@ defmodule ChainagentWeb.HeaderFooterLive do
   The header and footer of every public page, on a short page and on a long
   one: on the short page the footer rests at the foot of the screen, on the
   long one it follows the page. The footer is the page's own
-  (`ChainagentWeb.Layouts.product_links/1`, drawn by the root layout). Nothing
+  (`ChainagentWeb.Components.SiteChrome.footer/1`, drawn by the root layout). Nothing
   here reads or changes anything outside the page.
   """
 
@@ -82,7 +82,7 @@ defmodule ChainagentWeb.HeaderFooterLive do
   # and every Regents product under one Products menu. A mouse opens the menu by
   # resting on it, a finger or a key with a press
   # (`assets/js/hooks/products_menu.ts`). The footer below a public page is
-  # `ChainagentWeb.Layouts.product_links/1`.
+  # `ChainagentWeb.Components.SiteChrome.footer/1`.
   attr :id, :string, required: true
 
   defp site_header(assigns) do

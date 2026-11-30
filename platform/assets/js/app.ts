@@ -18,12 +18,7 @@ import {
   retireRefusedSession,
   type PinnedSocket,
 } from "./auth_lazy"
-import {
-  brandForShellApp,
-  reconcileShellState,
-  shellDestinationChanged,
-  type ShellState,
-} from "./shell_state"
+import {brandForShellApp} from "./shell_state"
 import {arriveAt, installShellPanels} from "./shell_panels"
 import {AccountPicture} from "./hooks/account_picture"
 import {Canvas} from "./hooks/canvas"
@@ -60,11 +55,24 @@ type ShellHook = Hook & {
   el: HTMLElement
   cleanup?: () => void
   syncPanels?: () => void
-  shellState?: ShellState
-  restoreState?: () => void
+  destination?: string
 }
 
-let cachedShellState: ShellState | undefined
+// The native dialog keeps focus inside the mobile sheet and handles Escape.
+const navSheet = () => document.querySelector<HTMLDialogElement>("#shell-nav-menu")
+document.addEventListener("click", event => {
+  if (!(event.target instanceof Element)) return
+  if (event.target.closest("#mobile-menu-button")) {
+    event.preventDefault()
+    navSheet()?.showModal()
+  } else if (event.target.closest("#shell-nav-menu a")) {
+    navSheet()?.close()
+  }
+})
+window.matchMedia("(min-width: 64rem)").addEventListener("change", event => {
+  if (event.matches) navSheet()?.close()
+})
+window.addEventListener("phx:navigate", () => navSheet()?.close())
 
 // Live navigation keeps the document, so each page restates its theme
 // (theme.ts); every theme switch follows what it shows.
@@ -88,121 +96,10 @@ const shellBehavior: Hook = {
     const shell = this.el
     const root = document.documentElement
 
-    const initialState: ShellState = {
-      routeId: shell.dataset.routeId ?? "",
-      destination: shell.dataset.destination ?? "",
-      menuOpen: shell.dataset.menuOpen === "true",
-    }
     root.dataset.brand = brandForShellApp(shell.dataset.app)
-    this.shellState = cachedShellState
-      ? reconcileShellState(cachedShellState, initialState)
-      : initialState
-
-    const menuButton = () =>
-      shell.querySelector<HTMLButtonElement>("#mobile-menu-button")
-    const drawer = () => shell.querySelector<HTMLElement>("#shell-drawer")
-    const scroller = () => shell.querySelector<HTMLElement>("#app-shell-scroller")
-    // What the phone menu covers: the page and its bottom bar.
-    const pageBehind = () =>
-      shell.querySelectorAll<HTMLElement>("#app-shell-scroller, #shell-footer")
-    const menuScrim = () =>
-      shell.querySelector<HTMLButtonElement>("[data-shell-menu-scrim]")
-    const menuFocusables = () =>
-      Array.from(
-        drawer()?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ) ?? [],
-      ).filter(element => !element.hidden && !element.inert)
-
-    const syncMenuAccessibility = (focusMenu = false, restoreFocus = false) => {
-      const menuOpen = this.shellState?.menuOpen === true
-      const currentScrim = menuScrim()
-      const currentDrawer = drawer()
-      pageBehind().forEach(behind => {
-        behind.inert = menuOpen
-      })
-      if (currentScrim) currentScrim.hidden = !menuOpen
-      // Open on a phone, the drawer is a modal menu over the page; otherwise it is
-      // the page's own rail and list.
-      if (currentDrawer && menuOpen) {
-        currentDrawer.setAttribute("role", "dialog")
-        currentDrawer.setAttribute("aria-modal", "true")
-        currentDrawer.setAttribute("aria-label", "Menu")
-      } else if (currentDrawer) {
-        currentDrawer.removeAttribute("role")
-        currentDrawer.removeAttribute("aria-modal")
-        currentDrawer.removeAttribute("aria-label")
-      }
-
-      if (focusMenu && menuOpen) {
-        const [first] = menuFocusables()
-        ;(first ?? drawer())?.focus()
-      }
-
-      if (restoreFocus && !menuOpen) menuButton()?.focus()
-    }
-
-    const closeMenu = (restoreFocus = true) => {
-      if (this.shellState) this.shellState.menuOpen = false
-      this.restoreState?.()
-      syncMenuAccessibility(false, restoreFocus)
-    }
-
-    this.restoreState = () => {
-      const state = this.shellState
-      if (!state) return
-
-      shell.dataset.menuOpen = String(state.menuOpen)
-      cachedShellState = state
-      menuButton()?.setAttribute("aria-expanded", String(state.menuOpen))
-      syncMenuAccessibility()
-    }
-
-    const onClick = (event: Event) => {
-      const target = event.target instanceof Element ? event.target : null
-
-      if (target?.closest("#mobile-menu-button")) {
-        if (this.shellState) this.shellState.menuOpen = !this.shellState.menuOpen
-        this.restoreState?.()
-        syncMenuAccessibility(this.shellState?.menuOpen === true, true)
-      }
-
-      if (target?.closest("[data-shell-menu-scrim], [data-shell-menu-close]")) {
-        closeMenu()
-      }
-
-      if (target?.closest("#shell-drawer a")) closeMenu()
-    }
+    this.destination = shell.dataset.destination
 
     const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && shell.dataset.menuOpen === "true") {
-        event.preventDefault()
-        closeMenu()
-        return
-      }
-
-      if (event.key === "Tab" && shell.dataset.menuOpen === "true") {
-        const focusables = menuFocusables()
-        const first = focusables.at(0)
-        const last = focusables.at(-1)
-        const currentDrawer = drawer()
-
-        if (!first || !last) {
-          event.preventDefault()
-          currentDrawer?.focus()
-        } else if (!currentDrawer?.contains(document.activeElement)) {
-          event.preventDefault()
-          ;(event.shiftKey ? last : first).focus()
-        } else if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-        return
-      }
-
       // An open account or apps menu takes Escape itself, before any section behind it.
       // Otherwise Escape closes the last open section a person can see, inside the open
       // window when one is open; a window with none open inside closes itself.
@@ -219,11 +116,10 @@ const shellBehavior: Hook = {
           return
         }
       }
-
     }
 
     const onHistoryNavigation = () => {
-      scroller()?.scrollTo({top: 0})
+      window.scrollTo({top: 0})
     }
 
     // LiveView records a new address only once its page is drawn, so what a
@@ -233,61 +129,35 @@ const shellBehavior: Hook = {
       if (named) arriveAt(named)
     }
 
-    // The menu exists only on a phone, so a screen that widens past one closes it.
-    const wideScreen = window.matchMedia("(min-width: 48rem)")
-    const onWideScreen = () => {
-      if (wideScreen.matches && this.shellState?.menuOpen) closeMenu(false)
-    }
-
-    shell.addEventListener("click", onClick)
     shell.addEventListener("keydown", onKeydown)
     window.addEventListener("popstate", onHistoryNavigation)
     window.addEventListener("phx:navigate", onNavigate)
-    wideScreen.addEventListener("change", onWideScreen)
     const panels = installShellPanels(shell)
     this.syncPanels = panels.sync
-    this.restoreState()
     // A page opened at a #fragment starts at what it names, otherwise at its top.
     const opened = hashTarget()
     if (opened) arriveAt(opened)
-    else scroller()?.scrollTo({top: 0})
+    else window.scrollTo({top: 0})
     shell.dataset.behaviorReady = "true"
 
     this.cleanup = () => {
-      closeMenu(false)
       panels.cleanup()
-      shell.removeEventListener("click", onClick)
       shell.removeEventListener("keydown", onKeydown)
       window.removeEventListener("popstate", onHistoryNavigation)
       window.removeEventListener("phx:navigate", onNavigate)
-      wideScreen.removeEventListener("change", onWideScreen)
     }
   },
 
   updated(this: ShellHook) {
     document.documentElement.dataset.brand = brandForShellApp(this.el.dataset.app)
-    const incoming = {
-      routeId: this.el.dataset.routeId ?? "",
-      destination: this.el.dataset.destination ?? "",
-    }
-
-    const menuWasOpen = this.shellState?.menuOpen === true
-    const shouldScroll = this.shellState
-      ? shellDestinationChanged(this.shellState, incoming)
-      : false
-    if (this.shellState) {
-      this.shellState = reconcileShellState(this.shellState, incoming)
-    }
-    this.restoreState?.()
+    const shouldScroll = this.destination !== this.el.dataset.destination
+    this.destination = this.el.dataset.destination
     this.syncPanels?.()
-    if (menuWasOpen && this.shellState?.menuOpen === false) {
-      this.el.querySelector<HTMLButtonElement>("#mobile-menu-button")?.focus()
-    }
     this.el.dataset.behaviorReady = "true"
     // A new page starts at its top, with focus on its heading, so a screen
     // reader announces where the person has arrived.
     if (shouldScroll) {
-      this.el.querySelector<HTMLElement>("#app-shell-scroller")?.scrollTo({top: 0})
+      window.scrollTo({top: 0})
       this.el.querySelector<HTMLElement>("#route-content h1")?.focus({preventScroll: true})
     }
   },

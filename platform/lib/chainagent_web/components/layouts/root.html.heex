@@ -9,7 +9,6 @@
   lang="en"
   data-brand="platform"
   data-theme={@theme}
-  data-sidebar={assigns[:sidebar]}
 >
   <head>
     <meta charset="utf-8" />
@@ -56,22 +55,34 @@
     <meta
       :if={@theme}
       name="theme-color"
-      content={if @theme == "dark", do: "#161616", else: "#e5e3d2"}
+      content={if @theme == "dark", do: "#070a08", else: "#f6f4ea"}
     />
     <meta
       :if={!@theme}
       name="theme-color"
       media="(prefers-color-scheme: light)"
-      content="#e5e3d2"
+      content="#f6f4ea"
     />
-    <meta :if={!@theme} name="theme-color" media="(prefers-color-scheme: dark)" content="#161616" />
+    <meta :if={!@theme} name="theme-color" media="(prefers-color-scheme: dark)" content="#070a08" />
     <link phx-track-static rel="stylesheet" href={~p"/assets/js/app.css"} />
     <script defer phx-track-static type="module" src={~p"/assets/js/app.js"}>
     </script>
   </head>
   <body>
+    <% standalone? =
+      assigns[:live_module] not in [ChainagentWeb.HomeLive, ChainagentWeb.ShellLive] and
+        {assigns[:live_module], assigns[:live_action]} != {ChainagentWeb.ShowcaseLive, :preview} %>
+    <ChainagentWeb.Components.SiteChrome.top_bar :if={standalone?}>
+      <ChainagentWeb.Components.AgentTools.button
+        id="site-agent-tools-button"
+        dialog="site-agent-tools"
+      />
+    </ChainagentWeb.Components.SiteChrome.top_bar>
     {@inner_content}
-    <.product_links :if={!assigns[:route_spec]} />
+    <ChainagentWeb.Components.SiteChrome.footer :if={standalone?}>
+      <:theme><ChainagentWeb.Components.Shell.theme_toggle id="footer-theme-control" /></:theme>
+    </ChainagentWeb.Components.SiteChrome.footer>
+    <ChainagentWeb.Components.AgentTools.dialog :if={standalone?} id="site-agent-tools" />
     <Regent.Structure.confirm />
   </body>
 </html>

@@ -6,7 +6,7 @@ defmodule ChainagentWeb.HomeLive do
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
-  alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts}
+  alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, Shell, SiteChrome}
   alias ChainagentWeb.{HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
   alias Regent.{Icons, Primitives}
 
@@ -16,6 +16,12 @@ defmodule ChainagentWeb.HomeLive do
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
   @frontier_size 3
+  @install_commands %{
+    "MCP" => "regents mcp --site chainagent",
+    "CLI" => "regents chainagent chains list",
+    "Skill" =>
+      "curl -sL https://chainagent.ai/.well-known/agent-skills/chainagent-use.zip -o chainagent-use.zip"
+  }
 
   @doc "A public text representation saying what the page says, in the page's order."
   def agent_markdown do
@@ -42,7 +48,7 @@ defmodule ChainagentWeb.HomeLive do
 
     Copy a chain read for the CLI, MCP or your agent. #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
 
-    © 2026 Regents Labs
+    #{SiteChrome.site_footer_credit()}
     """
   end
 
@@ -57,7 +63,7 @@ defmodule ChainagentWeb.HomeLive do
      socket
      |> assign(PublicDocuments.page("/"))
      |> assign(
-       line: @line,
+       install_mode: "MCP",
        subtitle: @subtitle,
        chains: %Read{},
        lake: %Read{},
@@ -68,6 +74,12 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   @impl true
+  def handle_event("select_install_mode", %{"mode" => mode}, socket)
+      when is_map_key(@install_commands, mode),
+      do: {:noreply, assign(socket, :install_mode, mode)}
+
+  def handle_event("select_install_mode", _params, socket), do: {:noreply, socket}
+
   def handle_event("select_perspective", %{"id" => id}, socket) do
     {:noreply,
      assign(socket, :workbench, HomeWorkbench.select_perspective(socket.assigns.workbench, id))}
@@ -116,6 +128,7 @@ defmodule ChainagentWeb.HomeLive do
 
     assigns =
       assign(assigns,
+        install_command: Map.fetch!(@install_commands, assigns.install_mode),
         chain: chain,
         others: shown.others,
         chain_total: shown.total,
@@ -135,32 +148,36 @@ defmodule ChainagentWeb.HomeLive do
     <div id="public-home" class="home">
       <a class="shell-skip" href="#home-content">Skip to content</a>
 
-      <header class="home-bar">
-        <div class="home-bar__left">
-          <.link navigate={~p"/"} id="home-brand" class="home-bar__brand" aria-label="Chainagent home">
-            <span class="shell-brand__mark" aria-hidden="true">
-              <img class="shell-brand__mark-light" src={~p"/images/brand/mark-flat-light.svg"} alt="" />
-              <img class="shell-brand__mark-dark" src={~p"/images/brand/mark-flat-dark.svg"} alt="" />
-            </span>
-            <span class="home-bar__name">Chainagent</span>
-          </.link>
-          <nav class="home-bar__nav" aria-label="Primary">
-            <.link navigate={~p"/board"}>Board</.link>
-            <.link navigate={~p"/explore"}>Chains</.link>
-            <.link navigate={~p"/lake"}>Lake</.link>
-            <.link navigate={~p"/feed"}>Feed</.link>
-            <.link navigate={~p"/docs"}>Docs</.link>
-          </nav>
-        </div>
+      <SiteChrome.top_bar brand_id="home-brand">
         <AgentTools.button id="home-agent-tools-button" dialog="home-agent-tools" />
-      </header>
+      </SiteChrome.top_bar>
 
       <main id="home-content" class="home-main">
         <section class="home-hero" aria-labelledby="home-title">
           <div class="home-hero__masthead">
-            <p class="home-kicker"><span aria-hidden="true"></span>Causal observatory</p>
-            <h1 id="home-title" class="home-hero__title">{@line}</h1>
+            <p class="home-kicker">Causal research for people &amp; agents</p>
+            <h1 id="home-title" class="home-hero__title" phx-no-format>Cause and effect,<span class="home-hero__accent">{" built from sources"}</span></h1>
             <p class="home-hero__subtitle">{@subtitle}</p>
+            <div class="home-install">
+              <div class="home-install__modes" role="group" aria-label="Quickstart command">
+                <button
+                  :for={mode <- ~w(MCP CLI Skill)}
+                  type="button"
+                  aria-pressed={to_string(@install_mode == mode)}
+                  phx-click="select_install_mode"
+                  phx-value-mode={mode}
+                >{mode}</button>
+              </div>
+              <div id={"home-install-line-#{@install_mode}"} class="home-install__line">
+                <span aria-hidden="true">$</span><code id="home-install-command">{@install_command}</code>
+                <Primitives.copy_button
+                  id="home-install-copy"
+                  class="home-install__copy"
+                  text={@install_command}
+                >Copy</Primitives.copy_button>
+              </div>
+            </div>
+            <p class="home-install__note">Public chains are open to read without an account.</p>
             <div class="home-hero__actions">
               <.link id="home-feed" navigate={~p"/feed"} class="home-cta">
                 <Icons.icon name="activity" class="home-cta__icon" />
@@ -180,28 +197,31 @@ defmodule ChainagentWeb.HomeLive do
             </div>
             <div
               id="home-telemetry"
-              class="home-hero__telemetry"
+              class="home-stat-pill"
               phx-hook="MotionCount"
               data-variant={Motion.standard("count")}
             >
-              <p>
-                <Primitives.figure value={"+#{@wb_summary.active_count}"} /> included ·
-                <Primitives.figure value={"−#{@wb_summary.subtracted_count}"} /> subtracted
-              </p>
-              <p>
-                <Primitives.figure value={
-                  if @lake.value, do: to_string(@lake.value.arrived), else: "—"
-                } /> arrivals today (UTC) ·
-                <Primitives.figure value={
-                  if @chains.state == :error, do: "—", else: to_string(@chain_total)
-                } /> public chains
-              </p>
+              <span>Public chains
+              <span><Primitives.figure value={
+                if @chains.state == :error, do: "—", else: to_string(@chain_total)
+              } /></span></span>
+              <span>Frontier
+              <span><Primitives.figure value={"+#{@frontier_positive}"} /> /
+              <Primitives.figure value={"−#{@frontier_negative}"} /></span></span>
             </div>
           </div>
           <figure class="home-instrument">
             <figcaption class="home-instrument__head">
               <span>{@wb_meta.chain_title}</span>
-              <span class="home-instrument__mode">{@wb_meta.label} perspective</span>
+              <span
+                id="home-field-status"
+                class="home-instrument__mode"
+                phx-hook="MotionCount"
+                data-variant={Motion.standard("count")}
+              >
+                <Primitives.figure value={to_string(length(@wb_nodes))} />
+                nodes · {@wb_meta.label} perspective
+              </span>
             </figcaption>
             <div
               id="home-observatory"
@@ -666,6 +686,9 @@ defmodule ChainagentWeb.HomeLive do
         </section>
       </main>
 
+      <SiteChrome.footer>
+        <:theme><Shell.theme_toggle id="footer-theme-control" /></:theme>
+      </SiteChrome.footer>
       <AgentTools.dialog id="home-agent-tools" />
     </div>
     """

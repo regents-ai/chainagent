@@ -53,11 +53,11 @@ export const nextTime = (time: number, elapsed: number, calm: boolean) =>
 
 const colours = {
   dark: {
-    ground: [0.035, 0.055, 0.061], plus: [0.15, 1, 0.58], minus: [1, 0.25, 0.31],
+    ground: [0.027, 0.039, 0.031], plus: [0.44, 1.0, 0.62], minus: [1, 0.25, 0.31],
     signal: [0.16, 0.83, 0.9], hype: [1, 0.68, 0.23], event: [0.74, 0.85, 0.94],
   },
   light: {
-    ground: [0.935, 0.945, 0.918], plus: [0.015, 0.48, 0.27], minus: [0.81, 0.09, 0.21],
+    ground: [0.965, 0.957, 0.918], plus: [0.015, 0.48, 0.27], minus: [0.81, 0.09, 0.21],
     signal: [0.02, 0.42, 0.49], hype: [0.68, 0.36, 0.045], event: [0.26, 0.37, 0.44],
   },
 } satisfies Record<Theme, Record<string, Vec3>>

@@ -1,21 +1,4 @@
-// The app shell's panels that the browser alone opens and closes: the section
-// sidebar, the search dialog, with the dialog's highlight, and the pairing
-// window. Whether the sidebar shows lives on <html data-sidebar>, which the server
-// first draws from the cookie written here (ChainagentWeb.Plugs.Panels), so
-// LiveView never patches it away. The account menu and the apps menu are popovers
-// the browser opens and closes itself; only following a link inside one, or
-// pressing Sign out, is ours.
-
-const yearInSeconds = 60 * 60 * 24 * 365
-
-// Shown is the server's default; only hidden is kept.
-function rememberSidebar(value: "shown" | "hidden") {
-  const secure = window.location.protocol === "https:" ? "; Secure" : ""
-  const age = value === "hidden" ? yearInSeconds : 0
-  document.cookie = `chainagent_sidebar=${value}; Path=/; Max-Age=${age}; SameSite=Lax${secure}`
-}
-
-const root = () => document.documentElement
+// Search, account and pairing controls inside the app shell.
 
 /**
  * Brings `target`, what an address's #fragment names, into view. When it holds a
@@ -38,14 +21,6 @@ export function arriveAt(target: HTMLElement) {
 export function installShellPanels(shell: HTMLElement) {
   const search = () => shell.querySelector<HTMLDialogElement>("#shell-search")
   const pairing = () => shell.querySelector<HTMLDialogElement>("#shell-pairing")
-
-  const setSidebar = (shown: boolean) => {
-    const value = shown ? "shown" : "hidden"
-    root().dataset.sidebar = value
-    rememberSidebar(value)
-    const next = shown ? "#shell-sidebar-button" : "#shell-sidebar-show"
-    shell.querySelector<HTMLButtonElement>(next)?.focus()
-  }
 
   // Focus stays in the search field; the arrow keys move a highlight through
   // the results and Enter opens the highlighted one. The results the server
@@ -110,8 +85,6 @@ export function installShellPanels(shell: HTMLElement) {
     const target = event.target instanceof Element ? event.target : null
     if (!target) return
 
-    if (target.closest("#shell-sidebar-button")) return setSidebar(false)
-    if (target.closest("#shell-sidebar-show")) return setSidebar(true)
     if (target.closest("#shell-search-button")) return openSearch()
     // Sign out closes the menu, so a note that it couldn't finish shows under the
     // account button with nothing over it. auth_lazy signs out.
@@ -189,12 +162,10 @@ export function installShellPanels(shell: HTMLElement) {
   shell.addEventListener("pointermove", onPointerMove)
   document.addEventListener("keydown", onKeydown)
 
-  // A list the page put in the sidebar marks the page it is on, as the
-  // server-drawn links do.
   const sync = () => {
     syncSearch()
     const destination = shell.dataset.destination
-    shell.querySelectorAll<HTMLAnchorElement>("#shell-sidebar-page a[href]").forEach(link => {
+    shell.querySelectorAll<HTMLAnchorElement>(".page-subnav a[href]").forEach(link => {
       if (link.getAttribute("href") === destination) link.setAttribute("aria-current", "page")
       else link.removeAttribute("aria-current")
     })

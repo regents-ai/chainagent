@@ -220,12 +220,16 @@ test("on a short phone screen, the account menu covers the bottom bar and reache
     await page.setViewportSize({width, height: 360})
     await page.goto("/rooms/general")
     await ready(page)
+    await page.locator(".site-footer").scrollIntoViewIfNeeded()
     await openMenu(page)
-    const footer = (await page.locator("#shell-footer").boundingBox())!
+    const footer = (await page.locator(".site-footer").boundingBox())!
     const box = (await menu(page).boundingBox())!
     expect(box.y + box.height).toBeLessThanOrEqual(360)
     const x = box.x + box.width / 2
-    const y = footer.y + footer.height / 2
+    const top = Math.max(footer.y, box.y)
+    const bottom = Math.min(footer.y + footer.height, box.y + box.height, 360)
+    expect(bottom).toBeGreaterThan(top)
+    const y = (top + bottom) / 2
     expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("#account-menu") !== null, [x, y])).toBe(true)
     const signOut = menu(page).getByRole("button", {name: "Sign out"})
     await signOut.scrollIntoViewIfNeeded()

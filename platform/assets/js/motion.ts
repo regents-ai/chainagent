@@ -27,7 +27,7 @@ import {backdrop, drawer, list, menu, settle, sheet, unlist} from "./hooks/motio
 // guide reads as one of the links beside it, which never move, so it keeps
 // still too.
 const PRESSABLE =
-  ":is(button, .rg-button, [role='button'], summary:has(~ [data-panel='menu'])):not([role='switch'], .regent-footer__guide, [data-press])"
+  ":is(button, .rg-button, [role='button'], summary:has(~ [data-panel='menu'])):not([role='switch'], [data-press])"
 
 const live = (el: Element) => el.closest("[data-phx-session]") !== null
 
@@ -112,7 +112,7 @@ function toggle(event: Event) {
 }
 
 function open(target: HTMLElement) {
-  if (target instanceof HTMLDialogElement) return sheet(target)
+  if (target instanceof HTMLDialogElement) return target.matches(".site-nav-sheet") ? menu(target) : sheet(target)
   // A breadcrumb's menus and card grow from the button that opened them.
   if (target.matches(".rg-crumbs [popover]")) return menu(target)
   const panel = detailsPanel(target)

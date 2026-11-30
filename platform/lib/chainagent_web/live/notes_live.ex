@@ -2,7 +2,7 @@ defmodule ChainagentWeb.NotesLive do
   @moduledoc """
   The signed-in person's notes: a form bound to the note's own Ash actions and a
   list every open page of theirs keeps current, each note with the label Jev
-  chose for it. Their titles also fill the shell's sidebar, where choosing one
+  chose for it. Their titles also appear in the page navigation, where choosing one
   opens it in the form.
 
   Saving never touches the list directly. Each change reaches the list the same
@@ -12,8 +12,7 @@ defmodule ChainagentWeb.NotesLive do
   `send_update(NotesLive, id: "notes", change: {event, note_or_decision})`.
   Any change but a delete reads the note again with its latest label; a pin,
   unpin, archive or unarchive reads the list's first page again, since pinned
-  notes come first and archived ones last. Archived notes stay out of the
-  sidebar.
+  notes come first and archived ones last. Archived notes stay out of the page navigation.
 
   The list comes a page at a time ("Older notes"). The notes live in
   streams; the page keeps only where the next page starts.
@@ -179,19 +178,17 @@ defmodule ChainagentWeb.NotesLive do
   def render(assigns) do
     ~H"""
     <article id="notes-page" class="account-page">
-      <.portal id="notes-sidebar" target="#shell-sidebar-page">
-        <div class="shell-sidebar__page">
-          <ul :if={@actor} id="notes-sidebar-list" class="shell-sidebar__list" phx-update="stream">
-            <li id="notes-sidebar-empty" class="shell-sidebar__empty">No notes yet.</li>
-            <li :for={{dom_id, note} <- @streams.note_links} id={dom_id}>
-              <button type="button" phx-click="edit" phx-value-id={note.id} phx-target={@myself}>
-                {note.title}
-              </button>
-            </li>
-          </ul>
-          <p :if={!@actor} class="shell-sidebar__empty">Sign in to see your notes here.</p>
-        </div>
-      </.portal>
+      <nav id="notes-sidebar" class="page-subnav" aria-label="Notes">
+        <ul :if={@actor} id="notes-sidebar-list" class="page-subnav__list" phx-update="stream">
+          <li id="notes-sidebar-empty" class="page-subnav__empty">No notes yet.</li>
+          <li :for={{dom_id, note} <- @streams.note_links} id={dom_id}>
+            <button type="button" phx-click="edit" phx-value-id={note.id} phx-target={@myself}>
+              {note.title}
+            </button>
+          </li>
+        </ul>
+        <p :if={!@actor} class="page-subnav__empty">Sign in to see your notes here.</p>
+      </nav>
       <.page_head title="Notes">
         <:tip>
           Only you can read your notes. Every open page shows each change straight away,

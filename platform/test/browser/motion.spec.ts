@@ -167,7 +167,7 @@ const shiftY = (el: Locator) =>
 async function openAgentTools(page: Page) {
   await page.goto("/polls")
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
-  await page.locator("#shell-footer").getByRole("button", {name: /Agents see/}).click()
+  await page.locator("#shell-header").getByRole("button", {name: /Agents see/}).click()
   const sheet = page.locator("#shell-agent-tools")
   await expect(sheet).toHaveAttribute("data-settled")
   return sheet

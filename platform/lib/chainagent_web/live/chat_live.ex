@@ -1,7 +1,7 @@
 defmodule ChainagentWeb.ChatLive do
   @moduledoc """
   Chat with the assistant (`Chainagent.Chat`, from `mix ash_ai.gen.chat`) in
-  the site's own look: the reader's conversations in the shell's sidebar, the
+  the site's own look: the reader's conversations in the page navigation, the
   one open, and a message box that starts a new conversation when none is open.
 
   Sending never touches the list directly. The person's message and the
@@ -143,43 +143,41 @@ defmodule ChainagentWeb.ChatLive do
           }
         }
       </script>
-      <.portal id="chat-sidebar" target="#shell-sidebar-page">
-        <div class="shell-sidebar__page">
-          <.link :if={@actor} patch={~p"/chat"} class="shell-sidebar__new">New chat</.link>
-          <Primitives.notice :if={@conversations.state in [:error, :stale]} tone="error">
-            Your chats couldn’t be loaded. Refresh the page to try again.
-          </Primitives.notice>
-          <ul
-            :if={@actor}
-            id="chat-conversations"
-            class="shell-sidebar__list"
-            data-state={list_state(@conversations)}
-            phx-update="stream"
-          >
-            <li id="chat-conversations-empty" class="shell-sidebar__empty">
-              Nothing yet. Your first message starts a chat.
-            </li>
-            <li :for={{dom_id, conversation} <- @streams.conversations} id={dom_id}>
-              <.link patch={~p"/chat/#{conversation.id}"}>{title(conversation)}</.link>
-            </li>
-          </ul>
-          <Primitives.button
-            :if={@actor && @chats_cursor}
-            id="chat-older-chats"
-            variant="quiet"
-            class="chat-older"
-            phx-click="older_chats"
-            phx-target={@myself}
-            phx-disable-with="Loading…"
-          >
-            Older chats
-          </Primitives.button>
-          <Primitives.notice :if={@older_chats.state in [:error, :stale]} tone="error">
-            Older chats couldn’t be loaded. Try again.
-          </Primitives.notice>
-          <p :if={!@actor} class="shell-sidebar__empty">Sign in to see your chats here.</p>
-        </div>
-      </.portal>
+      <nav id="chat-sidebar" class="page-subnav" aria-label="Chats">
+        <.link :if={@actor} patch={~p"/chat"} class="page-subnav__new">New chat</.link>
+        <Primitives.notice :if={@conversations.state in [:error, :stale]} tone="error">
+          Your chats couldn’t be loaded. Refresh the page to try again.
+        </Primitives.notice>
+        <ul
+          :if={@actor}
+          id="chat-conversations"
+          class="page-subnav__list"
+          data-state={list_state(@conversations)}
+          phx-update="stream"
+        >
+          <li id="chat-conversations-empty" class="page-subnav__empty">
+            Nothing yet. Your first message starts a chat.
+          </li>
+          <li :for={{dom_id, conversation} <- @streams.conversations} id={dom_id}>
+            <.link patch={~p"/chat/#{conversation.id}"}>{title(conversation)}</.link>
+          </li>
+        </ul>
+        <Primitives.button
+          :if={@actor && @chats_cursor}
+          id="chat-older-chats"
+          variant="quiet"
+          class="chat-older"
+          phx-click="older_chats"
+          phx-target={@myself}
+          phx-disable-with="Loading…"
+        >
+          Older chats
+        </Primitives.button>
+        <Primitives.notice :if={@older_chats.state in [:error, :stale]} tone="error">
+          Older chats couldn’t be loaded. Try again.
+        </Primitives.notice>
+        <p :if={!@actor} class="page-subnav__empty">Sign in to see your chats here.</p>
+      </nav>
       <.page_head title={title(@conversation)}>
         <:tip>
           This assistant is a free stand-in: it doesn’t read what you write, but its replies

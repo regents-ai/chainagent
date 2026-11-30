@@ -25,7 +25,7 @@ defmodule Chainagent.LaunchGateTest do
       assert %{status: 200, resp_body: body} = request(path)
       page = LazyHTML.from_document(body)
       assert Enum.count(LazyHTML.query(page, "#app-shell #route-content .reading__prose")) == 1
-      assert Enum.count(LazyHTML.query(page, "#shell-footer")) == 1
+      assert Enum.count(LazyHTML.query(page, ".site-footer")) == 1
     end
 
     # Each is headed by its document's title; the developer documentation by Docs.

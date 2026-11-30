@@ -2,7 +2,7 @@ defmodule ChainagentWeb.Components.AgentTools do
   @moduledoc """
   The WebMCP tools every page offers an agent, read when this module compiles
   from `priv/tool_manifest.json`, the file the pages register them from
-  (`assets/js/public_tools.ts` offers the entries scoped to the site). The bottom
+  (`assets/js/public_tools.ts` offers the entries scoped to the site). The navigation
   bar's button says how many there are and opens a dialog listing each tool with
   its description, which copies the whole list as Markdown, or every Regent
   site's tools at once.
@@ -54,7 +54,7 @@ defmodule ChainagentWeb.Components.AgentTools do
   end
 
   def button(assigns) do
-    assigns = assign(assigns, label: @label, count: @count)
+    assigns = assign(assigns, label: @label, count: length(@tools))
 
     ~H"""
     <button
@@ -66,7 +66,8 @@ defmodule ChainagentWeb.Components.AgentTools do
       aria-label={@label}
       data-agent-tools-open
     >
-      <span class="agent-tools-button__lead">Agents see</span> {@count}
+      <Regent.Icons.icon name="terminal" class="agent-tools-button__icon" />
+      <span class="agent-tools-button__lead">Agents see</span> {@count}<span class="agent-tools-button__unit">WebMCP Tools</span>
     </button>
     """
   end

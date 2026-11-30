@@ -19,9 +19,9 @@ const paths = (entry: {route: string; paths?: string[]}) => entry.paths ?? [entr
 // A chat's, a conversation's, a chain's or a source's address is only known once it
 // exists: open the first one from the page that lists it, as a person would.
 const lists: Record<string, {from: string; link: string}> = {
-  "/chat/{conversation}": {from: "/chat", link: '#shell-sidebar-page a[href^="/chat/"]'},
-  "/dms/{conversation}": {from: "/dms", link: '#shell-sidebar-page a[href^="/dms/"]'},
-  "/polls/{poll}": {from: "/polls", link: '#shell-sidebar-page a[href^="/polls/"]'},
+  "/chat/{conversation}": {from: "/chat", link: '.page-subnav a[href^="/chat/"]'},
+  "/dms/{conversation}": {from: "/dms", link: '.page-subnav a[href^="/dms/"]'},
+  "/polls/{poll}": {from: "/polls", link: '.page-subnav a[href^="/polls/"]'},
   "/chains/{chain}": {from: "/explore", link: '#explore-chains a[href^="/chains/"]'},
   "/sources/{source}": {from: "/chains/{chain}", link: '#chain-planes a[href^="/sources/"]'},
   "/app/chains/{chain}/edit": {from: "/app/chains", link: '#my-chains-list a[href$="/edit"]'}

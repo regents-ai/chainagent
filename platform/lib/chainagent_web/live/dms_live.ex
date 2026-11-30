@@ -1,7 +1,6 @@
 defmodule ChainagentWeb.DmsLive do
   @moduledoc """
-  Direct messages (`Chainagent.Dms`): the reader's conversations in the shell's
-  sidebar, newest message first, with the ones they blocked folded under
+  Direct messages (`Chainagent.Dms`): the reader's conversations in the page navigation, newest message first, with the ones they blocked folded under
   "Blocked", and the one open, a page of messages at a time, with its message
   box and its Block button. A conversation starts from Message on a room
   message someone wrote.
@@ -141,36 +140,34 @@ defmodule ChainagentWeb.DmsLive do
   def render(assigns) do
     ~H"""
     <article id="dms-page" class="account-page">
-      <.portal id="dms-sidebar" target="#shell-sidebar-page">
-        <div class="shell-sidebar__page">
-          <Primitives.notice :if={@conversations.state in [:error, :stale]} tone="error">
-            Your messages couldn’t be loaded. Refresh the page to try again.
-          </Primitives.notice>
-          <ul
-            :if={@actor}
-            id="dms-conversations"
-            class="shell-sidebar__list dms-list"
-            data-state={@conversations.state}
-            phx-update="stream"
-          >
-            <li id="dms-conversations-empty" class="shell-sidebar__empty">
-              Nothing yet. Choose Message on something someone wrote in a room.
-            </li>
-            <li :for={{dom_id, conversation} <- @streams.conversations} id={dom_id}>
+      <nav id="dms-sidebar" class="page-subnav" aria-label="Conversations">
+        <Primitives.notice :if={@conversations.state in [:error, :stale]} tone="error">
+          Your messages couldn’t be loaded. Refresh the page to try again.
+        </Primitives.notice>
+        <ul
+          :if={@actor}
+          id="dms-conversations"
+          class="page-subnav__list dms-list"
+          data-state={@conversations.state}
+          phx-update="stream"
+        >
+          <li id="dms-conversations-empty" class="page-subnav__empty">
+            Nothing yet. Choose Message on something someone wrote in a room.
+          </li>
+          <li :for={{dom_id, conversation} <- @streams.conversations} id={dom_id}>
+            <.conversation_link conversation={conversation} open={@conversation} />
+          </li>
+        </ul>
+        <details :if={@actor && @blocked.value not in [nil, []]} class="dms-blocked">
+          <summary>Blocked ({length(@blocked.value)})</summary>
+          <ul class="page-subnav__list dms-list">
+            <li :for={conversation <- @blocked.value}>
               <.conversation_link conversation={conversation} open={@conversation} />
             </li>
           </ul>
-          <details :if={@actor && @blocked.value not in [nil, []]} class="dms-blocked">
-            <summary>Blocked ({length(@blocked.value)})</summary>
-            <ul class="shell-sidebar__list dms-list">
-              <li :for={conversation <- @blocked.value}>
-                <.conversation_link conversation={conversation} open={@conversation} />
-              </li>
-            </ul>
-          </details>
-          <p :if={!@actor} class="shell-sidebar__empty">Sign in to see your messages here.</p>
-        </div>
-      </.portal>
+        </details>
+        <p :if={!@actor} class="page-subnav__empty">Sign in to see your messages here.</p>
+      </nav>
       <.page_head title={title(@conversation)}>
         <:heading :if={@conversation}>
           <Shell.person_name id="dms-title-person" person={@conversation.other_person} />

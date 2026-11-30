@@ -17,6 +17,7 @@ defmodule ChainagentWeb.ErrorHTML do
         <link rel="stylesheet" href="/assets/js/app.css" />
       </head>
       <body>
+        <ChainagentWeb.Components.SiteChrome.top_bar />
         <Regent.Utility.page title={@title} id="error-page">
           <p>Use the homepage or one of the links below to continue.</p>
           <:actions>
@@ -32,6 +33,7 @@ defmodule ChainagentWeb.ErrorHTML do
             </nav>
           </:note>
         </Regent.Utility.page>
+        <ChainagentWeb.Components.SiteChrome.footer />
       </body>
     </html>
     """

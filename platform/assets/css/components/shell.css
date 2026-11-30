@@ -1,37 +1,132 @@
-/* The app shell: one hairline grid of top bar, rail, sidebar, page and bottom
-   bar. Whether the sidebar shows is the visitor's, on <html data-sidebar>.
-   Every colour is one of the five in tokens/root.css. */
-
-#app-shell {
-  --shell-rail: 4.25rem;
-  --shell-sidebar: 15rem;
-  /* The first row under the header: the sidebar's title and the page's tabs share
-     it, so the lines under them are one line. */
-  --shell-bar: 3rem;
-  --shell-header: 3.5rem;
-  /* Where the header's bottom line ends, below the frame's top rule; a phone's
-     menu opens here, so it never covers that line. */
-  --shell-header-end: calc(var(--rg-rule-width) + var(--shell-header) + env(safe-area-inset-top));
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template:
-    "header header header" auto
-    "rail sidebar main" minmax(0, 1fr)
-    "footer footer footer" auto
-    / var(--shell-rail) var(--shell-sidebar) minmax(0, 1fr);
-  min-width: 0;
-  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  overflow: visible;
-  background: var(--ash-ground);
-  color: var(--ash-ink);
-  font-family: var(--font-family-ui);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
+/* Website chrome shared by public documents and app pages. */
+:root {
+  --site-bg: light-dark(#f6f4ea, #070a08);
+  --site-depth: light-dark(#efede3, #030504);
+  --site-ink: light-dark(#11261b, #eafff1);
+  --site-muted: light-dark(#4c6254, #abc0b1);
+  --site-mint: light-dark(#047857, #71ff9f);
+  --site-rule: light-dark(rgb(4 120 87 / 22%), rgb(113 255 159 / 18%));
+  --site-gutter: max(clamp(1rem, 3vw, 3rem), calc((100% - 92rem) / 2));
 }
 
-:root[data-sidebar="hidden"] #app-shell {
-  --shell-sidebar: 0px;
+.site-shell, body:has(> .site-footer) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  height: auto;
+}
+.site-shell { --shell-bar: 2.75rem; isolation: isolate; }
+#app-shell-scroller, body:has(> .site-footer) > [data-phx-main] { flex: 1; min-width: 0; }
+body > .site-footer { margin-block-start: auto; }
+
+.site-top-bar, .site-footer {
+  font-family: "Chainagent Sans", system-ui, sans-serif;
+  color: var(--site-ink);
+  padding-inline: var(--site-gutter);
+}
+.site-top-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--rg-layer-header);
+  display: flex;
+  align-items: center;
+  gap: clamp(.5rem, 1.4vw, 1.5rem);
+  block-size: 4.25rem;
+  flex-shrink: 0;
+  border-block-end: 1px solid var(--site-rule);
+  background: var(--site-bg);
+}
+.site-top-bar a, .site-footer a { color: inherit; text-decoration: none; }
+.shell-brand, .site-primary, .site-toolbar, .site-footer__brand, .site-footer nav {
+  display: flex;
+  align-items: center;
+}
+.shell-brand { gap: .5rem; min-block-size: 2.75rem; }
+.shell-brand__name, .site-footer__brand > a {
+  font-family: "Chainagent Display", system-ui, sans-serif;
+  font-size: 1.12rem;
+  letter-spacing: -.035em;
+}
+.site-primary { gap: clamp(.65rem, 1.15vw, 1.35rem); height: 100%; }
+.site-primary a, .site-nav-sheet nav a {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  font-size: .875rem;
+  color: var(--site-muted);
+  border-block-end: 2px solid transparent;
+}
+.site-primary a:is([aria-current], :hover), .site-nav-sheet nav a:is([aria-current], :hover) {
+  color: var(--site-mint);
+  border-color: currentColor;
+}
+.site-toolbar { min-width: 0; margin-inline-start: auto; gap: .25rem; }
+.site-toolbar .agent-tools-button {
+  border-color: var(--site-rule);
+  color: var(--site-mint);
+  font: .78rem var(--font-family-mono);
+}
+.agent-tools-button__icon { display: none; }
+.site-toolbar .agent-tools-button:hover { border-color: currentColor; }
+.site-menu-button { display: none; padding: 0; border: 0; background: transparent; }
+.site-nav-sheet {
+  position: fixed;
+  inset: env(safe-area-inset-top) 0 auto;
+  width: 100%;
+  max-width: 100%;
+  max-height: 85svh;
+  margin: 0;
+  padding: .75rem 1rem 1.25rem;
+  color: var(--site-ink);
+  background: var(--site-bg);
+  border: 0;
+  border-block-end: 1px solid var(--site-rule);
+}
+.site-nav-sheet::backdrop { background: rgb(3 5 4 / 58%); }
+.site-nav-sheet form { display: flex; justify-content: end; }
+.site-nav-sheet nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.site-nav-sheet nav a { min-height: 2.75rem; }
+
+.site-footer {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 1rem;
+  padding-block: clamp(1.65rem, 3vw, 3rem);
+  background: var(--site-depth);
+  border-block-start: 1px solid var(--site-rule);
+}
+.site-footer__brand { flex-wrap: wrap; gap: .5rem 1rem; }
+.site-footer__details { text-align: end; color: var(--site-muted); }
+.site-footer nav { flex-wrap: wrap; justify-content: end; gap: 0 1rem; }
+.site-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.site-footer nav a { font-size: .85rem; }
+.site-footer small { font: .72rem var(--font-family-mono); }
+.site-footer a:hover { color: var(--site-mint); }
+
+.page-links, .page-subnav, .page-subnav__list {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+.page-links, .page-subnav { overflow-x: auto; padding: .35rem 0; border-block-end: 1px solid var(--site-rule); }
+.page-links { padding-inline: var(--site-gutter); }
+.page-subnav__list { list-style: none; margin: 0; padding: 0; }
+.page-subnav__list li, .page-subnav > *, .page-links a { flex: 0 0 auto; }
+.page-links a, .page-subnav a, .page-subnav button {
+  display: inline-flex; align-items: center; min-height: 2.75rem;
+  max-width: 20rem; padding: .3rem .8rem;
+  border: 1px solid transparent; background: transparent; color: inherit;
+  font-size: .875rem; text-decoration: none;
+}
+.page-links a:is([aria-current], :hover), .page-subnav :is(a, button):is([aria-current], :hover) {
+  color: var(--site-mint); border-color: var(--site-rule);
+}
+.page-subnav__empty { color: var(--site-muted); margin: 0; }
+.page-subnav__list > .page-subnav__empty:not(:only-child),
+.page-subnav__list:is([data-state="idle"], [data-state="loading"], [data-state="error"]) > .page-subnav__empty {
+  display: none;
 }
 
 /* Unseen until a keyboard reaches it. */
@@ -56,69 +151,6 @@
 #app-shell :focus-visible {
   outline: 2px solid var(--ash-ink);
   outline-offset: 2px;
-}
-
-/* The bars' presses fill their row edge to edge, and the drawer scrolls, so a
-   ring drawn outside them would be cut off: it sits just inside instead. */
-#shell-header :focus-visible,
-#shell-drawer :focus-visible,
-#shell-footer :focus-visible {
-  outline-offset: -2px;
-}
-
-/* A link drawn as a button keeps the button's own text colour. */
-#app-shell a:not(.rg-button, .shell-tool) {
-  color: inherit;
-}
-
-/* ---- Top bar ---- */
-
-#shell-header {
-  position: relative;
-  z-index: var(--rg-layer-header);
-  display: flex;
-  grid-area: header;
-  align-items: stretch;
-  min-width: 0;
-  min-height: var(--shell-header);
-  border-block-end: 1px solid var(--ash-raised);
-  background: var(--ash-ground);
-}
-
-#shell-header a {
-  text-decoration: none;
-}
-
-#shell-header .shell-spacer {
-  flex: 1;
-}
-
-.shell-brand,
-#app-shell .mobile-menu-button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 2.75rem;
-  height: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-inline-start: 1px solid var(--ash-raised);
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  user-select: none;
-}
-
-.shell-brand {
-  margin-inline-start: -1px;
-  border-inline-end: 1px solid var(--ash-raised);
-}
-
-.shell-brand__name {
-  font-family: var(--font-family-title);
-  font-weight: 400;
 }
 
 .shell-brand__mark {
@@ -167,9 +199,8 @@
   align-items: center;
   gap: var(--space-1);
   align-self: center;
-  min-width: min(22rem, 32vw);
+  min-width: 0;
   min-height: 2.5rem;
-  margin-inline-start: var(--space-2);
   padding: 0 var(--space-1) 0 var(--space-2);
   border: 1px solid var(--ash-quiet);
   border-radius: 0;
@@ -227,8 +258,7 @@
 @media (hover: hover) {
   #app-shell .shell-tool:hover,
   #app-shell .shell-search-button:hover,
-  .shell-brand:hover,
-  #app-shell .mobile-menu-button:hover {
+  .shell-brand:hover {
     background: var(--ash-raised);
     color: var(--ash-ink);
   }
@@ -259,7 +289,7 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-:is(.shell-tool, .shell-rail__section):is(:hover, :focus-visible) > .shell-tool__tip {
+.shell-tool:is(:hover, :focus-visible) > .shell-tool__tip {
   opacity: 1;
 }
 
@@ -297,15 +327,10 @@
 
 /* A long name ends in an ellipsis on one line; Account shows it in full. */
 .account-chip .account-name {
-  max-width: 16rem;
+  max-width: clamp(5rem, 8vw, 12rem);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The account control shares the icon buttons' height, not the whole header. */
-#shell-header > .account-control {
-  align-self: center;
 }
 
 /* The theme switch has a row of the account menu to itself, its words at the
@@ -446,18 +471,6 @@
   width: 70%;
 }
 
-/* ---- Rail and sidebar ---- */
-
-#shell-drawer {
-  display: contents;
-}
-
-.shell-menu-close,
-.shell-menu-scrim,
-#app-shell .mobile-menu-button {
-  display: none;
-}
-
 /* The close button of the pairing window, square in its top right corner, and
    kept there while the window scrolls. Its margins give back the room it takes,
    so what is under it keeps its place. It sits here, outside the product layer,
@@ -485,231 +498,6 @@
 .shell-dialog-close svg {
   width: 1.5rem;
   height: 1.5rem;
-}
-
-#shell-rail {
-  z-index: var(--rg-layer-panel);
-  display: flex;
-  grid-area: rail;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 0;
-  border-inline-end: 1px solid var(--ash-raised);
-  background: var(--ash-ground);
-}
-
-#shell-rail ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shell-rail__section {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 3.5rem;
-  border-block-end: 1px solid var(--ash-raised);
-  color: var(--ash-quiet);
-  text-decoration: none;
-}
-
-.shell-rail__label {
-  display: none;
-}
-
-.shell-rail__section .shell-tool__tip {
-  inset-block-start: 50%;
-  inset-inline-start: calc(100% + var(--space-1));
-  transform: translateY(-50%);
-}
-
-@media (hover: hover) {
-  .shell-rail__section:hover {
-    background: var(--ash-raised);
-    color: var(--ash-ink);
-  }
-}
-
-/* The current place: a raised row with a signal bar on its start edge. The bar is
-   a border, so forced colours still draw it; the row gives the same width back at
-   its other edge or in its padding, so nothing in it moves. */
-.shell-rail__section[aria-current="page"],
-#shell-sidebar [aria-current] {
-  border-inline-start: 2px solid var(--ash-signal);
-  background: var(--ash-raised);
-  color: var(--ash-ink);
-}
-
-.shell-rail__section[aria-current="page"] {
-  padding-inline-end: 2px;
-}
-
-#shell-sidebar li > [aria-current] {
-  padding-inline-start: calc(var(--space-1) - 2px);
-}
-
-.shell-rail__you {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin: var(--space-2) auto;
-  overflow: hidden;
-  border: 1px solid var(--ash-quiet);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
-  text-decoration: none;
-}
-
-.shell-rail__you .account-picture {
-  width: 100%;
-  height: 100%;
-}
-
-/* Each scrolling panel holds its own positioned content, so nothing in it can
-   scroll the page behind the frame. */
-#shell-sidebar {
-  position: relative;
-  grid-area: sidebar;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  border-inline-end: 1px solid var(--ash-raised);
-  background: var(--ash-ground);
-}
-
-:root[data-sidebar="hidden"] #shell-sidebar {
-  display: none;
-}
-
-/* The group's name lines up with the rows' words below it. */
-.shell-sidebar__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--shell-bar);
-  padding-inline-start: var(--space-2);
-  border-block-end: 1px solid var(--ash-raised);
-}
-
-.shell-sidebar__head h2 {
-  margin: 0;
-  color: var(--ash-quiet);
-  font-family: var(--font-family-ui);
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-line);
-}
-
-#shell-sidebar ul {
-  display: grid;
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-}
-
-#shell-sidebar li {
-  min-width: 0;
-}
-
-#shell-sidebar li > a,
-#shell-sidebar li > button,
-.shell-sidebar__new,
-.shell-sidebar__more {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 2.5rem;
-  padding: var(--space-1);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ash-quiet);
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  #shell-sidebar li > a:hover,
-  #shell-sidebar li > button:hover,
-  .shell-sidebar__new:hover,
-  .shell-sidebar__more:hover {
-    background: var(--ash-raised);
-    color: var(--ash-ink);
-  }
-}
-
-.shell-sidebar__page {
-  display: grid;
-}
-
-.shell-sidebar__new {
-  margin: var(--space-1) var(--space-1) 0;
-  width: auto;
-  border: 1px solid var(--ash-quiet);
-  color: var(--ash-ink);
-}
-
-/* A list's next page: one more row under its last. */
-.shell-sidebar__more {
-  margin: 0 var(--space-1) var(--space-1);
-  width: auto;
-}
-
-.shell-sidebar__empty {
-  margin: 0;
-  padding: var(--space-1);
-  color: var(--ash-quiet);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
-}
-
-.shell-sidebar__list > .shell-sidebar__empty {
-  display: none;
-}
-
-.shell-sidebar__list > .shell-sidebar__empty:only-child {
-  display: block;
-}
-
-.shell-sidebar__list:is([data-state="idle"], [data-state="loading"], [data-state="error"])
-  > .shell-sidebar__empty {
-  display: none;
-}
-
-#app-shell .shell-sidebar-show {
-  display: none;
-  align-items: center;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0 var(--space-1);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--ash-quiet);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ash-quiet);
-  font: inherit;
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-line);
-  cursor: pointer;
-}
-
-:root[data-sidebar="hidden"] #app-shell .shell-sidebar-show {
-  display: inline-flex;
-}
-
-/* ---- Page and tabs ---- */
-
-#app-shell-scroller {
-  position: relative;
-  grid-area: main;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 /* The tabs wrap onto a second row on a narrow screen; the strip never scrolls
@@ -745,72 +533,9 @@
 }
 
 #route-content {
-  width: 100%;
-  min-height: 100%;
+  width: min(100%, 96rem);
   margin-inline: auto;
-  padding: var(--space-4);
-}
-
-/* ---- Bottom bar ---- */
-
-/* The 44px theme press and tool count set the bar's height; nothing pads it. */
-#shell-footer {
-  z-index: var(--rg-layer-card);
-  display: flex;
-  grid-area: footer;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-3);
-  min-height: 2.25rem;
-  padding: 0 var(--space-2);
-  border-block-start: 1px solid var(--ash-raised);
-  background: var(--ash-ground);
-  color: var(--ash-quiet);
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-line);
-}
-
-#shell-footer p {
-  margin: 0;
-}
-
-.shell-footer__status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.shell-footer__dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--ash-ink);
-}
-
-.shell-footer__status[data-healthy="false"] .shell-footer__dot {
-  background: var(--ash-signal);
-}
-
-.shell-footer__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  margin-inline-start: auto;
-}
-
-#shell-footer .rl-header-links {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-#shell-footer .rl-header-links a {
-  display: inline-flex;
-}
-
-#shell-footer .rl-header-links svg {
-  width: 0.95rem;
-  height: 0.95rem;
+  padding: clamp(1rem, 3vw, 3rem);
 }
 
 /* ---- Search ---- */
@@ -1073,261 +798,42 @@
   }
 }
 
-@media (max-width: 63.99rem) {
-  #app-shell .shell-search-button {
-    min-width: 0;
-  }
 
-  .shell-brand__name,
-  .shell-search-button__keys {
-    display: none;
-  }
+@media (width < 64rem) {
+  .site-primary { display: none; }
+  .site-menu-button { display: inline-grid; place-items: center; min-width: 2.75rem; }
 }
-
-/* ---- Phones: the rail and sidebar fold into the menu drawer ---- */
 
 @media (max-width: 47.99rem) {
-  #app-shell {
-    grid-template:
-      "header" auto
-      "main" minmax(0, 1fr)
-      "footer" auto
-      / minmax(0, 1fr);
-  }
-
-  #shell-header > * {
-    min-width: 0;
-  }
-
-  #shell-header .shell-spacer,
-  .shell-brand__name,
-  .shell-search-button__label,
-  .shell-search-button__keys,
-  .shell-tool__tip {
-    display: none;
-  }
-
-  #shell-header .shell-brand {
-    flex: 0 0 auto;
-    justify-content: center;
-    min-width: 2.75rem;
-    padding-inline: var(--space-1);
-  }
-
-  #app-shell .mobile-menu-button {
-    display: inline-flex;
-    flex: 0 0 auto;
-    justify-content: center;
-    min-width: 2.75rem;
-    padding-inline: var(--space-1);
-    font-family: var(--font-family-ui);
-    font-size: var(--type-label-size);
-    line-height: var(--type-label-line);
-  }
-
-  #app-shell .shell-search-button {
-    flex: 0 0 auto;
-    justify-content: center;
-    width: 2.75rem;
-    min-height: 2.75rem;
-    margin-inline-start: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .shell-tools {
-    flex: 0 0 auto;
-    gap: 0;
-    margin: 0;
-  }
-
-  .account-control {
-    min-width: 0;
-  }
-
-  /* Unlike other main buttons, the name gives way when the row is short. */
-  #app-shell .account-chip {
-    flex-shrink: 1;
-    min-width: 2.75rem;
-    max-width: 6rem;
-    padding-inline: var(--space-1);
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  #app-shell .account-chip .account-name {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* With a picture, the name is for screen readers only. */
-  #app-shell .account-chip .account-avatar + .account-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  #app-shell #shell-apps-button {
-    flex: 0 0 auto;
-  }
-
-  .account-control > .rg-button {
-    margin: var(--space-1) 0;
-    padding-inline: var(--space-1);
-    font-size: var(--type-label-size);
-    line-height: var(--type-label-line);
-  }
-
-  #shell-drawer {
-    position: fixed;
-    inset: var(--shell-header-end) auto 0 env(safe-area-inset-left);
-    z-index: var(--rg-layer-panel);
-    display: none;
-    grid-template:
-      "close close" auto
-      "rail sidebar" minmax(0, 1fr)
-      / var(--shell-rail) minmax(0, 1fr);
-    width: min(22rem, calc(100% - 3rem));
-    padding-block-end: env(safe-area-inset-bottom);
-    border-inline-end: 1px solid var(--ash-quiet);
-    background: var(--ash-ground);
-    box-shadow: var(--rg-layer-panel-shadow);
-  }
-
-  #app-shell[data-menu-open="true"] #shell-drawer {
-    display: grid;
-  }
-
-  #shell-drawer #shell-sidebar {
-    display: block;
-    border-inline-end: 0;
-    overscroll-behavior: contain;
-  }
-
-  #app-shell #shell-sidebar-button,
-  #app-shell .shell-sidebar-show,
-  :root[data-sidebar="hidden"] #app-shell .shell-sidebar-show {
-    display: none;
-  }
-
-  .shell-menu-close {
-    display: block;
-    grid-area: close;
-    width: 100%;
-    min-height: 2.75rem;
-    border: 0;
-    border-block-end: 1px solid var(--ash-raised);
-    border-radius: 0;
-    background: transparent;
-    color: var(--ash-quiet);
-    font-family: var(--font-family-ui);
-    font-size: var(--type-label-size);
-    line-height: var(--type-label-line);
-  }
-
-  /* The page stays in view beside the open menu; a press on it closes the menu. */
-  .shell-menu-scrim {
-    position: fixed;
-    inset: var(--shell-header-end) 0 0;
-    z-index: var(--rg-layer-shade);
-    display: block;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .shell-menu-scrim[hidden] {
-    display: none;
-  }
-
-  .shell-tabs {
-    gap: 0 var(--space-2);
-    padding-inline: var(--space-2);
-  }
-
-  #route-content {
-    padding: var(--space-2);
-  }
-
-  /* On a phone the panel spans the screen, still straight under the button. */
-  .shell-apps {
-    inset: anchor(bottom) var(--space-1) auto;
-    width: auto;
-  }
-
-  .shell-footer__links,
-  #shell-footer .rl-header-links {
-    display: none;
-  }
-
-  /* On a phone the bar's switch is its smallest, so the bar keeps one row. */
-  #shell-footer .shell-footer-theme {
-    --theme-switch-lens: var(--space-3);
-    --theme-switch-track: var(--space-2);
-    --theme-switch-travel: var(--space-2);
-    margin-inline-start: auto;
-  }
-
-  /* Status, tool count and, signed out, the theme switch share one row, at caption size. */
-  #shell-footer {
-    column-gap: var(--space-1);
-    padding-inline: var(--space-1);
-    font-size: var(--type-caption-size);
-    line-height: var(--type-caption-line);
+  .site-top-bar { gap: 0; padding-inline: .5rem; }
+  .site-toolbar { gap: 0; }
+  .shell-search-button__keys, .shell-search-button__label,
+  .shell-tool__tip, .shell-tools:empty { display: none; }
+  .site-shell .shell-brand { min-width: 2.75rem; justify-content: center; }
+  #app-shell .shell-search-button { width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0; border: 0; }
+  .shell-tools, .account-control > .rg-button { margin: 0; }
+  .account-control > .rg-button { min-width: 2.75rem; padding-inline: .4rem; }
+  .shell-apps { inset: anchor(bottom) .5rem auto; width: auto; }
+  .shell-tabs { gap: 0 1rem; padding-inline: 1rem; }
+  .site-footer { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  .site-shell .agent-tools-button__unit { display: none; }
+  .site-shell .agent-tools-button { gap: .2rem; padding-inline: .2rem; }
+  .site-shell .agent-tools-button__icon { display: inline-block; width: 1em; }
+  .site-toolbar .agent-tools-button { min-width: 2.75rem; justify-content: center; }
+  .site-toolbar > .theme-switch {
+    --theme-switch-lens: 1.25rem;
+    --theme-switch-travel: .75rem;
+    --theme-switch-gutter: .375rem;
   }
 }
-
-/* The narrowest phones: the account button is its picture alone, so the whole
-   header, and the bottom bar, stay on one row at 320px. */
 @media (max-width: 23.75rem) {
-  #app-shell .account-chip {
-    max-width: 2.75rem;
-  }
-
-  #shell-footer {
-    padding-inline: var(--space-1);
-  }
+  .site-shell .site-top-bar { padding-inline: 0; }
 }
-
-/* On touch screens every press in the shell is at least 44px. */
-@media (hover: none), (pointer: coarse) {
-  .shell-rail__you {
-    width: 2.75rem;
-    height: 2.75rem;
+@media (max-width: 32rem) {
+  .site-shell .shell-brand__name, .site-shell .account-chip .account-name {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
-
-  #app-shell .shell-search-button {
-    min-height: 2.75rem;
-  }
-
-  .shell-footer__links a,
-  #shell-footer .rl-header-links a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: 2.75rem;
-    min-block-size: 2.75rem;
-  }
-
-  #shell-sidebar li > a,
-  #shell-sidebar li > button,
-  .shell-sidebar__new {
-    min-height: 2.75rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shell-tool__tip,
-  #app-shell {
-    transition: none;
+  .site-shell .account-chip:has(.account-name:only-child) .account-name {
+    position: static; width: auto; height: auto; clip-path: none; max-width: 3rem;
   }
 }

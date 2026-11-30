@@ -1,10 +1,9 @@
 /* Direct messages. The conversation itself wears the room's look (rooms.css);
    these are the parts only messages have. */
 
-/* Each conversation in the sidebar: the other person, then their last words,
+/* Each conversation in the page navigation: the other person, then their last words,
    one line each, so every row keeps the same height. */
-/* The sidebar's own row rule lays its links out in a line; these two stack. */
-#shell-sidebar .dms-list__item {
+.page-subnav .dms-list__item {
   display: grid;
   gap: 0;
   min-width: 0;

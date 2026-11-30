@@ -2,7 +2,7 @@ import {expect, test} from "./support/test"
 
 // Every reading page opens inside the site's shell for a signed-out visitor, with the
 // whole document in the page the server sends first (read here with scripts off, so
-// nothing arrives after it), and the side menu marks where the reader is. The same
+// nothing arrives after it), and the page navigation marks where the reader is. The same
 // address still answers an agent asking for Markdown, and the page is drawn from that
 // Markdown: its title, then each of its sections. The developer documentation's title
 // row is Docs, the name its menu link gives it, while its Markdown keeps its own title.
@@ -30,11 +30,11 @@ for (const {path, listed, heading} of pages) {
     const response = await page.goto(path)
     expect(response?.status()).toBe(200)
     await expect(page.locator("#shell-header")).toBeVisible()
-    await expect(page.locator("#shell-footer")).toBeVisible()
+    await expect(page.locator(".site-footer")).toBeVisible()
     await expect(page.locator("#route-content h1")).toHaveText(heading ?? first.slice(2))
     await expect(page.locator("#route-content .reading__prose h2")).toHaveText(sections)
 
-    const current = page.locator("#shell-sidebar a[aria-current]")
+    const current = page.locator(".page-links a[aria-current]")
     await expect(current).toHaveCount(1)
     await expect(current).toHaveAttribute("href", listed)
     await expect(current).toHaveAttribute("aria-current", path === listed ? "page" : "location")
@@ -46,5 +46,5 @@ test("the build skills open inside the shell, marked in the Design list", async 
   expect(response?.status()).toBe(200)
   await expect(page.locator("#shell-header")).toBeVisible()
   await expect(page.locator("#route-content .reading__prose li").first()).toBeVisible()
-  await expect(page.locator("#shell-sidebar a[aria-current='page']")).toHaveAttribute("href", "/skills")
+  await expect(page.locator(".page-links a[aria-current='page']")).toHaveAttribute("href", "/skills")
 })

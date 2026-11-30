@@ -35,7 +35,7 @@ async function open(page: Page) {
 // with the Spine beside the picture where there is room for both.
 async function inOrder(page: Page) {
   const width = page.viewportSize()!.width
-  const parts = ["#home-title", ".home-hero__actions", "#home-chain-claim", "#home-spine", "#home-recent", ".regent-footer"]
+  const parts = ["#home-title", ".home-hero__actions", "#home-chain-claim", "#home-spine", "#home-recent", ".site-footer"]
   const boxes = await Promise.all(parts.map(selector => boxOf(page, selector)))
   for (const [index, box] of boxes.entries()) {
     expect(box.left, `${parts[index]} inside the screen`).toBeGreaterThanOrEqual(0)
@@ -70,7 +70,7 @@ test("without scripts the page is whole: the line, its ways on, a chain and the 
   await expect(page.locator("#home-recent a.chain-tile__claim").first()).toHaveAttribute("href", /^\/chains\/[0-9a-f-]{36}$/)
   await expect(page.locator("#home-empty")).toHaveCount(0)
 
-  await expect(page.locator(".regent-footer")).toContainText("© 2026 Regents Labs")
+  await expect(page.locator(".site-footer")).toContainText("© 2026 Regents Labs")
   await context.close()
 })
 
@@ -130,4 +130,27 @@ test("the bar holds the name and the tools agents see", async ({page, hasTouch})
   const press = page.locator("#home-agent-tools-button")
   await (hasTouch ? press.tap() : press.click())
   await expect(page.getByRole("dialog", {name: /^Agents see \d+ WebMCP Tools$/})).toBeVisible()
+})
+
+test.describe("quickstart", () => {
+  test.use({permissions: ["clipboard-read", "clipboard-write"]})
+
+  test("each mode copies the displayed command and keeps the hero inside the screen", async ({page}) => {
+    await open(page)
+    expect(await page.locator("#home-title").textContent()).toBe("Cause and effect, built from sources")
+    const modes = page.getByRole("group", {name: "Quickstart command"})
+    for (const [mode, command] of [
+      ["MCP", "regents mcp --site chainagent"],
+      ["CLI", "regents chainagent chains list"],
+      ["Skill", "curl -sL https://chainagent.ai/.well-known/agent-skills/chainagent-use.zip -o chainagent-use.zip"],
+    ] as const) {
+      const choice = modes.getByRole("button", {name: mode, exact: true})
+      await choice.click()
+      await expect(choice).toHaveAttribute("aria-pressed", "true")
+      await expect(page.locator("#home-install-command")).toHaveText(command)
+      await page.locator("#home-install-copy").click()
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(command)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
+    }
+  })
 })

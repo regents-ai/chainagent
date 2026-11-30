@@ -7,10 +7,9 @@
   color: var(--ash-ink);
 }
 
-/* Each poll in the sidebar: its question, then whether it is open and how many
+/* Each poll in the page navigation: its question, then whether it is open and how many
    voted, one line each, so every row keeps the same height. */
-/* The sidebar's own row rule lays its links out in a line; these two stack. */
-#shell-sidebar .polls-list__item {
+.page-subnav .polls-list__item {
   display: grid;
   gap: 0;
   min-width: 0;

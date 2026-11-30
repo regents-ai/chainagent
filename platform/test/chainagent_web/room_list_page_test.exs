@@ -1,12 +1,12 @@
 defmodule ChainagentWeb.RoomListPageTest do
-  # The rooms page's list in the sidebar: the 50 most recently active, with More
+  # The inline room list: the 50 most recently active, with More
   # for the next page. A room beyond them opens like any other, joins the end of
   # the list marked as the open room, and moves to its place when More reaches
   # it. A post anywhere moves its room to the top of every open page from what
   # the notice carries, with no query on any of them.
   #
   # A shell page cannot be mounted connected in a mix test, so `Host` holds the
-  # room page as the shell does: the sidebar the list is put in, and each notice
+  # room page as the shell does: each notice
   # on the rooms topic handed on to it (`ChainagentWeb.ShellLive`).
   use ExUnit.Case, async: false
 
@@ -43,7 +43,6 @@ defmodule ChainagentWeb.RoomListPageTest do
     @impl true
     def render(assigns) do
       ~H"""
-      <div id="shell-sidebar-page"></div>
       <.live_component
         module={RoomsLive}
         id="rooms"
@@ -141,7 +140,6 @@ defmodule ChainagentWeb.RoomListPageTest do
 
   defp links(html) do
     html
-    |> template_content()
     |> LazyHTML.from_fragment()
     |> LazyHTML.query("#rooms-list a")
     |> Enum.map(fn link ->
@@ -150,21 +148,7 @@ defmodule ChainagentWeb.RoomListPageTest do
     end)
   end
 
-  # A portal's content sits in a template, which a selector does not reach.
-  defp template_content(html) do
-    [content] = Regex.run(~r/<template id="rooms-sidebar"[^>]*>(.*?)<\/template>/s, html, capture: :all_but_first)
-    content
-  end
-
-  defp more?(view) do
-    view
-    |> element("#rooms-sidebar")
-    |> render()
-    |> template_content()
-    |> LazyHTML.from_fragment()
-    |> LazyHTML.query("button[phx-click=more_rooms]")
-    |> Enum.count() == 1
-  end
+  defp more?(view), do: has_element?(view, "#rooms-sidebar button[phx-click=more_rooms]")
 
   # Every room's slug, the most recently active first, read straight from the table.
   defp by_activity do

@@ -88,12 +88,12 @@ describe("choosing a theme", () => {
     expect(dataset.theme).toBe("light")
     expect(showingTheme()).toBe("light")
     expect(metas[0].content).toBe("light")
-    expect(metas.slice(1).map(m => m.content)).toEqual(["#e5e3d2", "#e5e3d2"])
+    expect(metas.slice(1).map(m => m.content)).toEqual(["#f6f4ea", "#f6f4ea"])
 
     chooseTheme("dark")
     expect(chosenTheme()).toBe("dark")
     expect(dataset.theme).toBe("dark")
-    expect(metas.slice(1).map(m => m.content)).toEqual(["#161616", "#161616"])
+    expect(metas.slice(1).map(m => m.content)).toEqual(["#070a08", "#070a08"])
   })
 
   it("keeps the cookie to secure connections on a secure page", () => {

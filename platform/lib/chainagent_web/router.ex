@@ -14,7 +14,6 @@ defmodule ChainagentWeb.Router do
     plug :enforce_session_authority
     plug :fetch_live_flash
     plug ChainagentWeb.Plugs.Theme
-    plug ChainagentWeb.Plugs.Panels
     plug :put_root_layout, html: {ChainagentWeb.Layouts, :root}
     plug ChainagentWeb.Plugs.LaunchGate
     plug :protect_from_forgery

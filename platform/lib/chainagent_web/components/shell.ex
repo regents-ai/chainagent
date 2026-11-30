@@ -1,40 +1,13 @@
 defmodule ChainagentWeb.Components.Shell do
-  @moduledoc """
-  The app shell: the top bar, the rail of sections, the open section's sidebar
-  and tabs, the page and the bottom bar, plus the search dialog, the list of tools
-  agents see, the Regents Products menu, the account control and its menu, and the
-  theme switch.
-
-  Whether the sidebar shows is the browser's (`assets/js/shell_panels.ts` and the
-  `chainagent_sidebar` cookie, read into `<html data-sidebar>`), so the server
-  never stores it. A page puts its own parts into the sidebar with `<.portal>` into
-  `#shell-sidebar-page`.
-
-  Signed in, the account's picture and name at the top right open the account menu
-  (`Regent.Account.menu`), the same on every page: the person's picture, name and
-  wallet, the agents paired with the account (the `agents` slot), Pair New Agent,
-  the theme switch, Manage Account and Sign out. Pair New Agent opens the pairing
-  window (the `pairing_panel` slot) over the page; the agents are on the Agents
-  page, and everything else about the account is on the Account page. Signed out,
-  with no account menu, the theme switch sits in the bottom bar instead.
-  """
+  @moduledoc "Shared site navigation around the current page, its local views, search and account tools."
 
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
   alias ChainagentWeb.Components.AgentTools
-  alias ChainagentWeb.Components.RegentLinks
+  alias ChainagentWeb.Components.SiteChrome
   alias ChainagentWeb.RouteCatalog
   alias Phoenix.LiveView.JS
-
-  @footer_links [
-    {"Help", "/docs"},
-    {"API", "/openapi.json"},
-    {"Changelog", "/changelog"},
-    {"For agents", "/llms.txt"},
-    {"Privacy", "/privacy"},
-    {"Terms", "/terms"}
-  ]
 
   # The Regents Products, each shown with the crown and its name.
   @regents_apps [
@@ -71,36 +44,19 @@ defmodule ChainagentWeb.Components.Shell do
     ~H"""
     <div
       id="app-shell"
-      class="rg-sheet rg-frame"
+      class="site-shell"
       phx-hook="ShellBehavior"
       data-app={@route_spec.app_id}
       data-background={@route_spec.background_slot}
-      data-menu-open="false"
       data-route-id={@route_spec.route_id}
       data-destination={@route_spec.destination}
       data-shell-instance={@shell_instance}
     >
       <a class="shell-skip" href="#route-content">Skip to content</a>
-      <header id="shell-header">
-        <.link id="shell-brand" class="shell-brand" href="/" aria-label="Chainagent home">
-          <span class="shell-brand__mark" aria-hidden="true">
-            <img class="shell-brand__mark-light" src={~p"/images/brand/mark-flat-light.svg"} alt="" />
-            <img class="shell-brand__mark-dark" src={~p"/images/brand/mark-flat-dark.svg"} alt="" />
-          </span>
-          <span class="shell-brand__name">Chainagent</span>
-        </.link>
-
-        <Regent.Primitives.button
-          variant="quiet"
-          id="mobile-menu-button"
-          class="mobile-menu-button"
-          type="button"
-          aria-controls="shell-drawer"
-          aria-expanded="false"
-        >
-          Menu
-        </Regent.Primitives.button>
-
+      <SiteChrome.top_bar
+        active={primary_section(@route_spec.route_id)}
+        patch={@account_control.kind != :preview}
+      >
         <button
           id="shell-search-button"
           class="shell-search-button"
@@ -122,7 +78,7 @@ defmodule ChainagentWeb.Components.Shell do
           </kbd>
         </button>
 
-        <span class="shell-spacer" />
+        <AgentTools.button id="shell-agent-tools-button" dialog="shell-agent-tools" />
 
         <div class="shell-tools">
           <.link
@@ -147,6 +103,7 @@ defmodule ChainagentWeb.Components.Shell do
 
         <.apps_menu />
 
+        <.theme_toggle :if={!signed_in?(@account_control)} id="shell-theme-control" />
         <.account_control account_control={@account_control} />
 
         <Regent.Account.menu
@@ -172,94 +129,9 @@ defmodule ChainagentWeb.Components.Shell do
             <.theme_toggle id="account-menu-theme" />
           </:theme>
         </Regent.Account.menu>
-      </header>
-
-      <div id="shell-drawer" data-panel="drawer" tabindex="-1">
-        <Regent.Primitives.button
-          variant="quiet"
-          type="button"
-          class="shell-menu-close"
-          data-shell-menu-close
-          data-dismiss
-        >
-          Close navigation
-        </Regent.Primitives.button>
-
-        <nav id="shell-rail" aria-label="Sections">
-          <ul>
-            <li :for={section <- RouteCatalog.sections()}>
-              <.link
-                patch={RouteCatalog.section_path(section, signed_in?(@account_control))}
-                class="shell-rail__section"
-                aria-label={section.label}
-                aria-current={@route_spec.section == section.id && "page"}
-              >
-                <Regent.Icons.icon name={section.icon} class="shell-icon" />
-                <span class="shell-rail__label">{section.label}</span>
-                <span class="shell-tool__tip" aria-hidden="true">{section.label}</span>
-              </.link>
-            </li>
-          </ul>
-          <.link
-            :if={@account_control.kind in [:signed_in, :preview]}
-            patch={~p"/account"}
-            class="shell-rail__you"
-            aria-label={"Your profile, #{@account_control.label}"}
-          >
-            <.account_picture
-              id="shell-rail-picture"
-              squares={@account_control.squares}
-              picture={@account_control.picture}
-              size={32}
-            />
-            <span :if={!@account_control.squares} aria-hidden="true">
-              {initials(@account_control.label)}
-            </span>
-          </.link>
-        </nav>
-
-        <nav id="shell-sidebar" aria-labelledby="shell-sidebar-title">
-          <div class="shell-sidebar__head">
-            <h2 id="shell-sidebar-title">{@route_spec.sidebar_model.title}</h2>
-            <button
-              id="shell-sidebar-button"
-              class="shell-tool"
-              type="button"
-              aria-controls="shell-sidebar"
-              aria-label="Hide this list"
-            >
-              <Regent.Icons.icon name="panel-left-close" class="shell-icon" />
-            </button>
-          </div>
-          <ul :if={@route_spec.sidebar_model.targets != []}>
-            <li :for={target <- @route_spec.sidebar_model.targets}>
-              <.target_link target={target} route_spec={@route_spec} />
-            </li>
-          </ul>
-          <div id="shell-sidebar-page"></div>
-        </nav>
-      </div>
-
-      <Regent.Primitives.button
-        variant="quiet"
-        type="button"
-        class="shell-menu-scrim"
-        data-shell-menu-scrim
-        data-backdrop
-        aria-label="Close navigation"
-        hidden
-      ></Regent.Primitives.button>
+      </SiteChrome.top_bar>
 
       <div id="app-shell-scroller" tabindex="-1">
-        <button
-          id="shell-sidebar-show"
-          class="shell-sidebar-show"
-          type="button"
-          aria-controls="shell-sidebar"
-        >
-          <Regent.Icons.icon name="panel-left-open" class="shell-icon" />
-          <span>Show {@route_spec.sidebar_model.title}</span>
-        </button>
         <nav
           :if={@route_spec.tabs != []}
           id="shell-tabs"
@@ -274,29 +146,26 @@ defmodule ChainagentWeb.Components.Shell do
             {tab.label}
           </.link>
         </nav>
+        <nav
+          :if={@route_spec.sidebar_model.targets != []}
+          class="page-links"
+          aria-label={@route_spec.sidebar_model.title}
+        >
+          <.target_link
+            :for={target <- @route_spec.sidebar_model.targets}
+            target={target}
+            route_spec={@route_spec}
+          />
+        </nav>
         <main id="route-content">
+          <Regent.Primitives.notice :if={!@healthy} tone="error">
+            Some data could not be loaded.
+          </Regent.Primitives.notice>
           {render_slot(@content)}
         </main>
       </div>
 
-      <footer id="shell-footer">
-        <p class="shell-footer__status" data-healthy={to_string(@healthy)}>
-          <span class="shell-footer__dot" aria-hidden="true"></span>
-          {if @healthy, do: "All systems working", else: "Some things aren’t answering"}
-        </p>
-        <AgentTools.button id="shell-agent-tools-button" dialog="shell-agent-tools" />
-        <nav class="shell-footer__links" aria-label="Site links">
-          <a :for={{label, path} <- footer_links()} href={path}>{label}</a>
-        </nav>
-        <div class="shell-footer__brand rl-header-links">
-          <RegentLinks.header_links id="shell-token-menu" />
-        </div>
-        <.theme_toggle
-          :if={@account_control.kind not in [:signed_in, :preview]}
-          id="shell-footer-theme-control"
-          class="shell-footer-theme"
-        />
-      </footer>
+      <SiteChrome.footer />
 
       <Regent.Structure.dialog
         id="shell-search"
@@ -435,7 +304,17 @@ defmodule ChainagentWeb.Components.Shell do
 
   defp escape(text), do: Phoenix.HTML.Engine.html_escape(text)
 
-  defp footer_links, do: @footer_links
+  defp primary_section(id) when id in [:board, :take], do: "Board"
+  defp primary_section(:buzz), do: "Buzz"
+  defp primary_section(:lake), do: "Lake"
+  defp primary_section(:docs), do: "Docs"
+  defp primary_section(id) when id in [:agent, :agents], do: "Agents"
+  defp primary_section(id) when id in [:feed, :feed_yours], do: "Feed"
+
+  defp primary_section(id)
+       when id in [:explore, :chain, :source, :market, :my_chains, :edit_chain], do: "Chains"
+
+  defp primary_section(_id), do: nil
 
   defp bell_label(0), do: "Activity, nothing new"
   defp bell_label(1), do: "Activity, 1 new"
@@ -445,9 +324,6 @@ defmodule ChainagentWeb.Components.Shell do
     do: Enum.find_value(RouteCatalog.sections(), "Page", &(&1.id == section && &1.label))
 
   defp signed_in?(account_control), do: account_control.kind in [:signed_in, :preview]
-
-  defp initials(label),
-    do: label |> String.trim_leading("0x") |> String.slice(0, 2) |> String.upcase()
 
   @doc "The `data-account-target` a wallet button carries: connect once signed in, sign in before."
   def account_target(%{kind: :signed_in}), do: "connect-wallet"

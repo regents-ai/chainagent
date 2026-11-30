@@ -1,6 +1,6 @@
 defmodule ChainagentWeb.PollsLive do
   @moduledoc """
-  Polls (`Chainagent.Polls`): the newest polls in the shell's sidebar, open
+  Polls (`Chainagent.Polls`): the newest polls in the page navigation, open
   ones first, and the one open on the page with its choices, or, on /polls, the
   form to start one. Anyone reads them; a signed-in person votes once in each
   and ends the polls they started.
@@ -173,38 +173,36 @@ defmodule ChainagentWeb.PollsLive do
 
     ~H"""
     <article id="polls-page" class="account-page">
-      <.portal id="polls-sidebar" target="#shell-sidebar-page">
-        <div class="shell-sidebar__page">
-          <Primitives.notice :if={@polls.state in [:error, :stale]} tone="error">
-            The polls couldn’t be loaded. Refresh the page to try again.
-          </Primitives.notice>
-          <.link patch={~p"/polls"} class="polls-new" aria-current={is_nil(@poll_id) && "page"}>
-            Start a poll
-          </.link>
-          <ul
-            id="polls-list"
-            class="shell-sidebar__list polls-list"
-            data-state={@polls.state}
-            phx-hook="MotionCount"
-            data-variant={Motion.standard("count")}
-          >
-            <li :if={@polls.value == []} class="shell-sidebar__empty">No polls yet.</li>
-            <li :for={poll <- sorted(@polls.value, @now)} id={"polls-list-#{poll.id}"}>
-              <.link
-                patch={~p"/polls/#{poll.id}"}
-                class="polls-list__item"
-                aria-current={@poll_id == poll.id && "page"}
-              >
-                <span class="polls-list__question">{poll.question}</span>
-                <span class="polls-list__state rg-muted">
-                  {if Polls.open?(poll, @now), do: "Open", else: "Closed"} ·
-                  <.votes count={poll.votes_cast} />
-                </span>
-              </.link>
-            </li>
-          </ul>
-        </div>
-      </.portal>
+      <nav id="polls-sidebar" class="page-subnav" aria-label="Polls">
+        <Primitives.notice :if={@polls.state in [:error, :stale]} tone="error">
+          The polls couldn’t be loaded. Refresh the page to try again.
+        </Primitives.notice>
+        <.link patch={~p"/polls"} class="polls-new" aria-current={is_nil(@poll_id) && "page"}>
+          Start a poll
+        </.link>
+        <ul
+          id="polls-list"
+          class="page-subnav__list polls-list"
+          data-state={@polls.state}
+          phx-hook="MotionCount"
+          data-variant={Motion.standard("count")}
+        >
+          <li :if={@polls.value == []} class="page-subnav__empty">No polls yet.</li>
+          <li :for={poll <- sorted(@polls.value, @now)} id={"polls-list-#{poll.id}"}>
+            <.link
+              patch={~p"/polls/#{poll.id}"}
+              class="polls-list__item"
+              aria-current={@poll_id == poll.id && "page"}
+            >
+              <span class="polls-list__question">{poll.question}</span>
+              <span class="polls-list__state rg-muted">
+                {if Polls.open?(poll, @now), do: "Open", else: "Closed"} ·
+                <.votes count={poll.votes_cast} />
+              </span>
+            </.link>
+          </li>
+        </ul>
+      </nav>
 
       <.page_head title={title(@poll)}>
         <:tip>

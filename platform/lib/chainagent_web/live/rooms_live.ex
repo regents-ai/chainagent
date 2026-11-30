@@ -5,7 +5,7 @@ defmodule ChainagentWeb.RoomsLive do
   for someone signed in, who is here now, the people the reader has muted, a
   form to start a room and, in a room they started, one to change its topic.
 
-  The shell's sidebar lists the rooms, the most recently active first. Its first
+  The page navigation lists the rooms, the most recently active first. Its first
   page (`Rooms.list_rooms`, 50 rooms) is read once, when the page opens, and
   More reads the next by the last one's cursor. The rooms go into a stream, so
   the page keeps only where the next page starts and which room is on top. The
@@ -346,37 +346,35 @@ defmodule ChainagentWeb.RoomsLive do
   def render(assigns) do
     ~H"""
     <article id="rooms-page" class="account-page">
-      <.portal id="rooms-sidebar" target="#shell-sidebar-page">
-        <div class="shell-sidebar__page">
-          <ul
-            id="rooms-list"
-            class="shell-sidebar__list"
-            data-state={@rooms.state}
-            phx-update="stream"
-          >
-            <li :for={{dom_id, room} <- @streams.rooms} id={dom_id}>
-              <.link patch={~p"/rooms/#{room.slug}"} aria-current={room.slug == @room.slug && "page"}>
-                {room.name}
-              </.link>
-            </li>
-          </ul>
-          <button
-            :if={@rooms_page && @rooms_page.more?}
-            type="button"
-            class="shell-sidebar__more"
-            phx-click="more_rooms"
-            phx-target={@myself}
-          >
-            More
-          </button>
-          <Primitives.notice
-            :if={@rooms.state == :error or @more_rooms.state in [:error, :stale]}
-            tone="error"
-          >
-            The rooms couldn’t be loaded. Refresh the page to try again.
-          </Primitives.notice>
-        </div>
-      </.portal>
+      <nav id="rooms-sidebar" class="page-subnav" aria-label="Rooms">
+        <ul
+          id="rooms-list"
+          class="page-subnav__list"
+          data-state={@rooms.state}
+          phx-update="stream"
+        >
+          <li :for={{dom_id, room} <- @streams.rooms} id={dom_id}>
+            <.link patch={~p"/rooms/#{room.slug}"} aria-current={room.slug == @room.slug && "page"}>
+              {room.name}
+            </.link>
+          </li>
+        </ul>
+        <button
+          :if={@rooms_page && @rooms_page.more?}
+          type="button"
+          class="page-subnav__more"
+          phx-click="more_rooms"
+          phx-target={@myself}
+        >
+          More
+        </button>
+        <Primitives.notice
+          :if={@rooms.state == :error or @more_rooms.state in [:error, :stale]}
+          tone="error"
+        >
+          The rooms couldn’t be loaded. Refresh the page to try again.
+        </Primitives.notice>
+      </nav>
       <.page_head title={@room.name}>
         <:tip>{@room.topic}</:tip>
       </.page_head>
