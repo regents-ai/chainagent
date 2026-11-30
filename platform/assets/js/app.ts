@@ -27,6 +27,7 @@ import {
 import {arriveAt, installShellPanels} from "./shell_panels"
 import {AccountPicture} from "./hooks/account_picture"
 import {Canvas} from "./hooks/canvas"
+import {ChainField} from "./hooks/chain_field"
 import {Datascape} from "./hooks/datascape"
 import {HolographicCard} from "./hooks/holographic_card"
 import {InfoDialog} from "./hooks/info_dialog"
@@ -344,6 +345,7 @@ const hooks = {
   AccountPicture,
   AutotakeChart,
   Canvas,
+  ChainField,
   Datascape,
   HolographicCard,
   InfoDialog,

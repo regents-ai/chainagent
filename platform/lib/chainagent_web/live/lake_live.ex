@@ -70,14 +70,30 @@ defmodule ChainagentWeb.LakeLive do
 
   # The shell renders this with every update of its own; the page is read once,
   # and Bring is made again only for a different person.
-  def update(%{id: id, lease: lease, account: account, time_zone: zone}, socket) do
+  def update(%{id: id, lease: lease, account: account, time_zone: zone} = assigns, socket) do
     actor = account && Human.for_account(account)
     socket = assign(socket, id: id, lease: lease, time_zone: zone)
     socket = if socket.assigns.actor == actor, do: socket, else: take_actor(socket, actor)
 
-    if socket.assigns.items.generation == 0,
-      do: {:ok, socket |> read_streams() |> read_slice()},
-      else: {:ok, socket}
+    label = Map.get(@label_names, assigns[:route_label])
+
+    cond do
+      socket.assigns.items.generation == 0 ->
+        {:ok, socket |> select_route_label(label) |> read_streams() |> read_slice()}
+
+      label != socket.assigns.route_label ->
+        {:ok, socket |> select_route_label(label) |> read_slice()}
+
+      true ->
+        {:ok, socket}
+    end
+  end
+
+  # The home intake links to today's UTC slice. Remember the link independently so
+  # later updates from the shell preserve a filter the visitor picked in the form.
+  defp select_route_label(socket, label) do
+    size = if label, do: :day, else: :hour
+    assign(socket, route_label: label, label: label, slice: Slice.at(size, DateTime.utc_now()))
   end
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).

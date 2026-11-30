@@ -6,7 +6,7 @@ defmodule ChainagentWeb.Components.AgentCopy do
   alias Regent.Primitives
 
   attr :id, :string, required: true
-  attr :kind, :atom, required: true, values: [:chain, :source, :take, :buzz]
+  attr :kind, :atom, required: true, values: [:chains, :chain, :source, :take, :buzz]
   attr :record, :map, required: true
 
   def controls(assigns) do
@@ -45,6 +45,11 @@ defmodule ChainagentWeb.Components.AgentCopy do
     </div>
     """
   end
+
+  defp operation(:chains, _record),
+    do:
+      {"chains list", "chains_list", %{},
+       "List public Chainagent chains, newest first. Summarize their claims and cite the chains you used."}
 
   defp operation(:chain, %{id: id}),
     do:

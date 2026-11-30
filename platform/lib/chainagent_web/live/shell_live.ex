@@ -142,6 +142,7 @@ defmodule ChainagentWeb.ShellLive do
        take: take,
        page_data: ChainagentWeb.ProductMetadata.take(take),
        node_id: params["node"],
+       lake_label: params["label"],
        hide: params["hide"],
        layers: params["layers"],
        full?: params["full"] == "1",
@@ -670,6 +671,7 @@ defmodule ChainagentWeb.ShellLive do
           :if={@route_spec.route_id == :lake}
           module={LakeLive}
           id="lake"
+          route_label={@lake_label}
           lease={@session_lease}
           account={current_account(@access_context)}
           time_zone={@time_zone}

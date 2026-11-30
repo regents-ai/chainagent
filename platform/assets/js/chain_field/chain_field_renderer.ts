@@ -1,0 +1,300 @@
+import {prepareShader} from "@vgpu/wgsl/prepare"
+import {draw, effect, frame, geometry, init, sampler, surface, target, uniforms, type Gpu} from "vgpu"
+import type {IslandRenderer} from "../canvas_island"
+import {fieldCamera, rayThrough} from "./camera"
+import {
+  burstOrigin, chainPosition, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, STILL_TIME,
+  type FieldCamera, type FieldNode, type FieldState, type Theme, type Vec3,
+} from "./model"
+import * as shaders from "./shaders"
+
+export type ChainFieldRenderer = IslandRenderer & {
+  nodeAt(u: number, v: number): FieldNode | null
+  setState(state: FieldState): void
+  burst(id: string, sign: 1 | -1): void
+  setTheme(theme: Theme): void
+  setCalm(calm: boolean): void
+}
+
+const STRANDS = 5
+const CURVE_STEPS = 20
+const BRIDGE_STEPS = 10
+// HomeWorkbench allows five seeded nodes plus six authored nodes.
+const MAX_ACTIVE = 11
+const AMBIENT = [6, 7] as const
+const MAX_HOUSINGS = MAX_ACTIVE + AMBIENT[0] + AMBIENT[1]
+const MAX_CONDUITS = MAX_ACTIVE * STRANDS * CURVE_STEPS + MAX_HOUSINGS * 3 * BRIDGE_STEPS
+const MAX_BURSTS = 6
+const MAX_GLYPHS = 3 * 7 + MAX_BURSTS * 8
+
+function instances(gpu: Gpu, label: string, capacity: number, attributes: string[]) {
+  const stride = attributes.length * 4
+  const data = new Float32Array(capacity * stride)
+  const mesh = geometry(gpu, {
+    buffers: [{
+      data, stride: stride * 4, stepMode: "instance",
+      attributes: Object.fromEntries(attributes.map((name, i) => [name, {format: "float32x4" as const, location: i, offset: i * 16}])),
+    }],
+    instanceCount: capacity, label: `chain-field.${label}`,
+  })
+  let count = 0
+  return {
+    mesh,
+    get count() { return count },
+    reset() { count = 0 },
+    append(...values: number[]) {
+      data.set(values, count * stride)
+      count++
+    },
+    upload() {
+      if (count) mesh.write(data.subarray(0, count * stride))
+    },
+  }
+}
+
+export async function createChainFieldRenderer(
+  canvas: HTMLCanvasElement, size: readonly [number, number], onDeviceLost: () => void,
+  camera: FieldCamera, state: FieldState, theme: Theme, calm: boolean,
+): Promise<ChainFieldRenderer> {
+  const gpu = await init()
+  let disposed = false
+  void gpu.lost.then(() => { if (!disposed) onDeviceLost() })
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    gpu.dispose()
+  }
+  try {
+    return await build(gpu, canvas, size, camera, state, theme, calm, dispose)
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}
+
+async function build(
+  gpu: Gpu, canvas: HTMLCanvasElement, size: readonly [number, number], view: FieldCamera,
+  state: FieldState, theme: Theme, calm: boolean, release: () => void,
+): Promise<ChainFieldRenderer> {
+  const stage = surface(gpu, canvas, {autoResize: false, alphaMode: "opaque", label: "chain-field"})
+  stage.resize(size)
+  const quarter = (w: number, h: number): [number, number] => [Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4))]
+  const scene = target(gpu, {size, format: "rgba16float", depth: true, msaa: true, label: "chain-field.scene"})
+  const glow = target(gpu, {size: quarter(...size), label: "chain-field.highlights"})
+  const across = target(gpu, {size: quarter(...size), label: "chain-field.horizontal"})
+  const linear = sampler(gpu, {minFilter: "linear", magFilter: "linear"})
+  let camera = fieldCamera(view, size[0] / size[1])
+  let previousView = {...view}
+  let colours = palette(theme)
+  const fieldValues = {
+    viewProjection: camera.matrix, eye: camera.eye, time: STILL_TIME, right: camera.right, light: Number(theme === "light"),
+    up: camera.up, aspect: camera.aspect, ground: colours.ground, flow: 0.32, plus: colours.plus, flashIndex: -1,
+    minus: colours.minus, flashTime: 10,
+  }
+  const field = uniforms(gpu, fieldValues)
+  const body = instances(gpu, "housings", MAX_HOUSINGS, ["body", "tint", "info"])
+  const paths = instances(gpu, "conductors", MAX_CONDUITS, ["start", "end", "colour", "info"])
+  const marks = instances(gpu, "outlets", MAX_GLYPHS, ["origin", "flight", "timing"])
+  const scenePart = (name: "backdrop" | "housing" | "conduits" | "emissions") => ({
+    shader: prepareShader(shaders[name], `chain_field_${name}.wgsl`), set: {field}, label: `chain-field.${name}`,
+  })
+  const ground = draw(gpu, {...scenePart("backdrop"), depth: false, vertices: 3})
+  const shell = draw(gpu, {...scenePart("housing"), geometry: body.mesh, vertices: shaders.HOUSING_VERTICES})
+  const translucent = {depth: {write: false}, blend: "alpha", vertices: 6} as const
+  const conductors = draw(gpu, {...scenePart("conduits"), geometry: paths.mesh, ...translucent})
+  const glyphs = draw(gpu, {...scenePart("emissions"), geometry: marks.mesh, ...translucent})
+  const paper = uniforms(gpu, {light: fieldValues.light})
+  const bright = effect(gpu, prepareShader(shaders.bright, "chain_field_bright.wgsl"), {
+    set: {src: scene, srcSampler: linear, paper},
+  })
+  // Separate bindings keep the two directions independent even when encoded in the same command buffer.
+  const kernel = prepareShader(shaders.blur, "chain_field_blur.wgsl")
+  const horizontal = effect(gpu, kernel, {set: {src: glow, srcSampler: linear, kernel: {stride: [1 / glow.size[0], 0]}}})
+  const vertical = effect(gpu, kernel, {set: {src: across, srcSampler: linear, kernel: {stride: [0, 1 / glow.size[1]]}}})
+  const finish = effect(gpu, prepareShader(shaders.finish, "chain_field_finish.wgsl"), {
+    set: {scene, glow, screenSampler: linear, paper},
+  })
+  await Promise.all([
+    ...[ground, shell, conductors, glyphs].map(pass => pass.compile(scene)),
+    bright.compile(glow), horizontal.compile(across), vertical.compile(glow), finish.compile(stage),
+  ])
+
+  let time = STILL_TIME
+  let previousTime: number | undefined
+  let flashId = ""
+  let flashedAt = -Infinity
+  let bursts: {id: string; sign: 1 | -1; born: number}[] = []
+
+  function tintOf(tag: string): Vec3 {
+    switch (tag.toLowerCase()) {
+      case "risk": return colours.minus
+      case "hype": return colours.hype
+      case "event": return colours.event
+      case "signal": return colours.signal
+      default: return colours.plus
+    }
+  }
+
+  function outlet(index: number, sign: number, born: number, strength: number) {
+    const origin = chainPosition(index, state.nodes.length)
+    const scale = nodeScale(index, state.nodes.length)
+    origin[1] += 0.79 * scale
+    origin[0] += sign * 0.38 * scale
+    origin[2] += 0.18 * scale
+    const burst = born >= 0
+    const count = burst ? 7 : strength
+    for (let k = 0; k < count; k++) {
+      const fan = (k % 3 - 1) * (burst ? 0.18 : 0.1)
+      const velocity: Vec3 = [
+        (sign > 0 ? 0.48 : 1.13) + fan,
+        (sign > 0 ? 0.82 : 0.37) + 0.14 * (k % 2),
+        (sign > 0 ? -0.45 : 0.34) + (k % 4 - 1) * 0.19,
+      ]
+      const phase = (k / count + index * 0.19) % 1
+      const size = scale * (burst ? 0.21 : 0.235) * (1 - (k % 3) * 0.12)
+      marks.append(...origin, sign, ...velocity, 0, phase, born, size, 0)
+    }
+    marks.append(...origin, sign, 0.28, 0.65, 0.05, 0, index * 0.23, born, 0.26 * scale, 1)
+  }
+
+  function writeOutlets() {
+    marks.reset()
+    for (const i of frontierIndices(state.nodes.length)) {
+      const node = state.nodes[i]!
+      const strength = node.tag === "prior" || node.tag === "risk" ? 6 : 3
+      outlet(i, outputSign(node), -1, strength)
+    }
+    for (const burst of bursts) {
+      const i = state.nodes.findIndex(n => n.id === burst.id)
+      if (i >= 0) outlet(burstOrigin(i, state.nodes.length), burst.sign, burst.born, 7)
+    }
+    marks.upload()
+  }
+
+  function writeScene() {
+    body.reset()
+    paths.reset()
+    // Draw the two distant chains first. The nearer rails can then cover them at crossings.
+    for (let lane = 2; lane >= 0; lane--) {
+      const count = lane === 0 ? state.nodes.length : AMBIENT[lane - 1]!
+      for (let i = 0; i < count; i++) {
+        const node = lane === 0 ? state.nodes[i] : undefined
+        const p = chainPosition(i, count, lane)
+        const scale = nodeScale(i, count, lane)
+        const tint = node ? tintOf(node.tag) : colours.event
+        const sign = node ? outputSign(node) : 1
+        body.append(...p, scale, ...(node?.subtracted ? colours.minus : tint), 1, lane, i, sign, 0)
+        if (node) {
+          for (let s = 0; s < STRANDS; s++) {
+            let a = intakePoint(p, s, 0)
+            for (let step = 1; step <= CURVE_STEPS; step++) {
+              const t = step / CURVE_STEPS
+              const b = intakePoint(p, s, t)
+              paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, s === 2 ? 0.031 : 0.014, lane, i, (s - 2) * 0.13, 0)
+              a = b
+            }
+          }
+        }
+        if (i + 1 === count) continue
+        const next = chainPosition(i + 1, count, lane)
+        for (const offset of [-0.22, 0, 0.22]) {
+          const rail = (t: number): Vec3 => [
+            p[0] + (next[0] - p[0]) * t,
+            p[1] + (next[1] - p[1]) * t - 0.14 * Math.sin(t * Math.PI),
+            p[2] + (next[2] - p[2]) * t + offset * scale,
+          ]
+          let a = rail(0)
+          for (let step = 1; step <= BRIDGE_STEPS; step++) {
+            const t = step / BRIDGE_STEPS
+            const b = rail(t)
+            paths.append(...a, (step - 1) / BRIDGE_STEPS, ...b, t, ...tint, offset ? 0.025 : 0.055, lane, i + 1, 0, 1)
+            a = b
+          }
+        }
+      }
+    }
+    body.upload()
+    paths.upload()
+    writeOutlets()
+    fieldValues.flow = 0.32 + 0.018 * Math.log1p(Math.max(0, state.publicCount))
+  }
+
+  writeScene()
+  return {
+    nodeAt(u, v) {
+      return nodeAtRay(camera.eye, rayThrough(camera, u, v), state.nodes)
+    },
+    setState(next) {
+      if (next === state) return
+      if (next.perspective !== state.perspective) bursts = []
+      state = next
+      writeScene()
+    },
+    burst(id, sign) {
+      flashId = id
+      flashedAt = time
+      bursts = [...bursts.filter(b => !calm && time - b.born < 1.18), {id, sign, born: calm ? time - 0.4 : time}].slice(-MAX_BURSTS)
+      writeOutlets()
+    },
+    setTheme(next) {
+      if (next === theme) return
+      theme = next
+      colours = palette(theme)
+      Object.assign(fieldValues, {ground: colours.ground, plus: colours.plus, minus: colours.minus, light: Number(theme === "light")})
+      paper.set({light: fieldValues.light})
+      writeScene()
+    },
+    setCalm(next) {
+      if (calm === next) return
+      calm = next
+      previousTime = undefined
+      bursts = []
+      flashedAt = -Infinity
+      if (calm) time = STILL_TIME
+      writeOutlets()
+    },
+    resize(w, h) {
+      stage.resize([w, h])
+      scene.resize([w, h])
+      glow.resize(quarter(w, h))
+      across.resize(quarter(w, h))
+      horizontal.set({kernel: {stride: [1 / glow.size[0], 0]}})
+      vertical.set({kernel: {stride: [0, 1 / glow.size[1]]}})
+    },
+    step() {
+      const now = performance.now() / 1000
+      time = nextTime(time, previousTime === undefined ? 0 : now - previousTime, calm)
+      previousTime = now
+      return !calm
+    },
+    present() {
+      const aspect = stage.size[0] / stage.size[1]
+      if (aspect !== camera.aspect || view.yaw !== previousView.yaw || view.pitch !== previousView.pitch || view.distance !== previousView.distance) {
+        camera = fieldCamera(view, aspect)
+        previousView = {...view}
+      }
+      Object.assign(fieldValues, {
+        viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
+        flashIndex: state.nodes.findIndex(n => n.id === flashId), flashTime: Math.min(10, Math.max(0, time - flashedAt)),
+      })
+      field.set(fieldValues)
+      frame(gpu, current => {
+        current.pass({target: scene, clear: true}, pass => {
+          pass.draw(ground)
+          pass.draw(shell, {instances: body.count})
+          pass.draw(conductors, {instances: paths.count})
+          if (marks.count) pass.draw(glyphs, {instances: marks.count})
+        })
+        current.pass(glow, bright)
+        current.pass(across, horizontal)
+        current.pass(glow, vertical)
+        current.pass(stage, finish)
+      })
+    },
+    settled: () => gpu.settled(),
+    dispose() {
+      stage.dispose()
+      release()
+    },
+  }
+}

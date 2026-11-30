@@ -1,42 +1,26 @@
 defmodule ChainagentWeb.HomeLive do
-  @moduledoc """
-  The public home page at `/`.
-
-  Combines the crisp centered product cadence of `regents.sh/cloak` with
-  Chainagent's interactive Additive & Subtractive Chain Composition workbench,
-  live public chains (`#home-chain`, `#home-spine`, `#home-canvas`,
-  `#home-recent`), live Signal Lake `Fact` / `Signal` / `Hype` breakdown, and
-  agent CLI / MCP quickstarts.
-  """
+  @moduledoc "Public causal observatory, interactive workbench and source-backed chains."
 
   use ChainagentWeb, :live_view
 
-  alias Chainagent.{Autotake, Research}
+  alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
-  alias ChainagentWeb.Components.{AgentTools, Canvas, ChainParts}
-  alias ChainagentWeb.{HomeWorkbench, Motion, PublicDocuments, Read}
+  alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts}
+  alias ChainagentWeb.{HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
   alias Regent.{Icons, Primitives}
 
   # The site's one line, on the page and in the agent copy.
   @line "Cause and effect, built from sources"
-  @subtitle "Add or subtract public nodes to form your own take."
+  @subtitle "Trace a claim to its sources. Add a prior or subtract the noise to see how the conclusion changes."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
-
-  @cli_example """
-  regents auth login --site chainagent
-  regents chainagent lake list --label signal
-  regents chainagent chains list
-  """
-
-  @mcp_example """
-  # Connect any MCP client to https://chainagent.ai/mcp
-  regents mcp --site chainagent
-  """
+  @frontier_size 3
 
   @doc "A public text representation saying what the page says, in the page's order."
   def agent_markdown do
+    skills = if Showcase.linked?(), do: "[Skills](#{PublicDocuments.url("/skills")}) · ", else: ""
+
     """
     # Chainagent
 
@@ -44,13 +28,19 @@ defmodule ChainagentWeb.HomeLive do
 
     #{@subtitle}
 
-    [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
+    [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
-    ## Three layers
+    ## Observatory
 
-    - **Signal Lake** (#{PublicDocuments.url("/lake")}): RSS, GitHub releases, and web-page streams scored across Fact, Signal, and Hype.
-    - **Additive & Subtractive Chains** (#{PublicDocuments.url("/explore")}): Dated sources on a Spine and Canvas, with non-destructive supporting and disputing attachments.
-    - **Autotake & Agent Surfaces** (#{PublicDocuments.url("/agents")}): Paper strategies, SHA-256 trade receipts, WebMCP tools, hosted `/mcp`, and `regents-cli`.
+    Compare Public, ALPHA and BETA in the ETH workbench. Each node can be included or subtracted from the example. The newest public chains follow the workbench.
+
+    ## Signal Lake
+
+    Browse the day's [facts](#{PublicDocuments.url("/lake?label=fact")}), [signals](#{PublicDocuments.url("/lake?label=signal")}) and [hype](#{PublicDocuments.url("/lake?label=hype")}).
+
+    ## Agent surfaces
+
+    Copy a chain read for the CLI, MCP or your agent. #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
 
     © 2026 Regents Labs
     """
@@ -58,6 +48,11 @@ defmodule ChainagentWeb.HomeLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket) do
+      Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:public_chains")
+      Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:lake")
+    end
+
     {:ok,
      socket
      |> assign(PublicDocuments.page("/"))
@@ -65,17 +60,11 @@ defmodule ChainagentWeb.HomeLive do
        line: @line,
        subtitle: @subtitle,
        chains: %Read{},
-       metrics: %{
-         chain_count: 0,
-         take_count: 0,
-         lake: %{arrived: 0, fact: 0, signal: 0, hype: 0}
-       },
-       workbench: HomeWorkbench.new("alpha"),
-       cli_example: String.trim(@cli_example),
-       mcp_example: String.trim(@mcp_example)
+       lake: %Read{},
+       workbench: HomeWorkbench.new("alpha")
      )
      |> read()
-     |> read_metrics()}
+     |> read_lake()}
   end
 
   @impl true
@@ -110,6 +99,8 @@ defmodule ChainagentWeb.HomeLive do
 
   # A read that fails shows here as such; the page has no bar of its own to tell.
   @impl true
+  def handle_info(%{topic: "research:public_chains"}, socket), do: {:noreply, read(socket)}
+  def handle_info(%{topic: "research:lake"}, socket), do: {:noreply, read_lake(socket)}
   def handle_info({Read, :failed}, socket), do: {:noreply, socket}
 
   @impl true
@@ -120,6 +111,8 @@ defmodule ChainagentWeb.HomeLive do
     wb_nodes = HomeWorkbench.nodes(wb)
     wb_summary = HomeWorkbench.summary(wb)
     wb_meta = HomeWorkbench.current_perspective(wb)
+    frontier = Enum.take(wb_nodes, -@frontier_size)
+    negative = Enum.count(frontier, &negative_output?/1)
 
     assigns =
       assign(assigns,
@@ -128,6 +121,9 @@ defmodule ChainagentWeb.HomeLive do
         chain_total: shown.total,
         nodes: if(chain, do: Map.new(chain.nodes, &{&1.id, &1}), else: %{}),
         wb_nodes: wb_nodes,
+        scene_nodes: scene_nodes(wb_nodes),
+        frontier_positive: length(frontier) - negative,
+        frontier_negative: negative,
         wb_summary: wb_summary,
         wb_meta: wb_meta,
         wb_dirty?: HomeWorkbench.dirty?(wb),
@@ -160,98 +156,79 @@ defmodule ChainagentWeb.HomeLive do
       </header>
 
       <main id="home-content" class="home-main">
-        <%!-- Hero: Cloak-style centered header --%>
         <section class="home-hero" aria-labelledby="home-title">
-          <p class="home-pill">
-            <span class="home-pill__dot" aria-hidden="true"></span>
-            <span>Cause-Effect Chains · Signal Lake · Autotake</span>
-          </p>
-          <h1 id="home-title" class="home-hero__title">{@line}</h1>
-          <p class="home-hero__subtitle">{@subtitle}</p>
-          <div class="home-hero__actions">
-            <.link id="home-feed" navigate={~p"/feed"} class="home-cta">
-              <Icons.icon name="activity" class="home-cta__icon" />
-              <span>Feed</span>
-            </.link>
-            <.link id="home-new" navigate={~p"/app/chains"} class="home-cta home-cta--main">
-              <Icons.icon name="plus" class="home-cta__icon" />
-              <span>New</span>
-            </.link>
-            <.link id="home-explore" navigate={~p"/explore"} class="home-cta">
-              <Icons.icon name="git-branch" class="home-cta__icon" />
-              <span>Explore</span>
-            </.link>
-            <.link id="home-agents" navigate={~p"/agents"} class="home-hero__agents">
-              Agent guide
-            </.link>
+          <div class="home-hero__masthead">
+            <p class="home-kicker"><span aria-hidden="true"></span>Causal observatory</p>
+            <h1 id="home-title" class="home-hero__title">{@line}</h1>
+            <p class="home-hero__subtitle">{@subtitle}</p>
+            <div class="home-hero__actions">
+              <.link id="home-feed" navigate={~p"/feed"} class="home-cta">
+                <Icons.icon name="activity" class="home-cta__icon" />
+                <span>Feed</span>
+              </.link>
+              <.link id="home-new" navigate={~p"/app/chains"} class="home-cta home-cta--main">
+                <Icons.icon name="plus" class="home-cta__icon" />
+                <span>New</span>
+              </.link>
+              <.link id="home-explore" navigate={~p"/explore"} class="home-cta">
+                <Icons.icon name="git-branch" class="home-cta__icon" />
+                <span>Explore</span>
+              </.link>
+              <.link id="home-agents" navigate={~p"/agents"} class="home-hero__agents">
+                Agent guide
+              </.link>
+            </div>
           </div>
-          <p class="home-hero__facts">
-            Shared Regents Privy identity · Public sources &amp; stances · WebMCP, hosted
-            <code>/mcp</code>
-            &amp; CLI
-          </p>
+          <figure class="home-instrument">
+            <figcaption class="home-instrument__head">
+              <span>{@wb_meta.chain_title}</span>
+              <span class="home-instrument__mode">{@wb_meta.label} perspective</span>
+            </figcaption>
+            <div
+              id="home-observatory"
+              class="chain-field"
+              phx-hook="ChainField"
+              phx-mounted={JS.ignore_attributes(["data-chain-ready"])}
+              data-nodes={Jason.encode!(@scene_nodes)}
+              data-perspective={@workbench.perspective}
+              data-chain-count={@chain_total}
+              role="group"
+              aria-label="Active chain in three dimensions"
+            >
+              <.field_drawing nodes={@wb_nodes} />
+              <canvas id="home-field-canvas" data-chain-canvas phx-update="ignore" aria-hidden="true"></canvas>
+              <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
+              <p class="chain-field__hint">Drag to orbit · Select a node to toggle</p>
+            </div>
+            <div class="home-instrument__foot">
+              <div class="home-perspectives" role="group" aria-label="Observatory perspective">
+                <button
+                  :for={p <- @perspectives}
+                  type="button"
+                  phx-click="select_perspective"
+                  phx-value-id={p.id}
+                  aria-pressed={to_string(@workbench.perspective == p.id)}
+                >{p.label}</button>
+              </div>
+              <div
+                id="home-frontier"
+                class="home-frontier"
+                phx-hook="MotionCount"
+                aria-label="Outputs from the three most recent nodes"
+              >
+                <span>Frontier</span>
+                <span class="home-frontier__plus"><Primitives.figure value={"+#{@frontier_positive}"} />
+                positive</span>
+                <span class="home-frontier__minus"><Primitives.figure value={"−#{@frontier_negative}"} />
+                negative</span>
+              </div>
+            </div>
+          </figure>
         </section>
 
-        <%!-- Icon-badged KPI & surface strip (Cloak integrations band cadence) --%>
-        <section class="home-kpis" aria-label="Live platform metrics">
-          <div class="home-kpis__head">
-            <h2 class="home-kpis__title">Live graph</h2>
-          </div>
-          <ul class="home-kpis__grid">
-            <li>
-              <.link navigate={~p"/explore"} class="home-kpi-card">
-                <span class="home-kpi-card__icon home-kpi-card__icon--teal" aria-hidden="true">
-                  <Icons.icon name="git-branch" />
-                </span>
-                <span class="home-kpi-card__meta">
-                  <span class="home-kpi-card__label">Chains</span>
-                  <span class="home-kpi-card__value">{@chain_total}</span>
-                </span>
-                <span class="home-kpi-card__note">Public graphs</span>
-              </.link>
-            </li>
-            <li>
-              <a href={~p"/api/v1/takes"} class="home-kpi-card">
-                <span class="home-kpi-card__icon home-kpi-card__icon--sky" aria-hidden="true">
-                  <Icons.icon name="line-chart" />
-                </span>
-                <span class="home-kpi-card__meta">
-                  <span class="home-kpi-card__label">Takes</span>
-                  <span class="home-kpi-card__value">{@metrics.take_count}</span>
-                </span>
-                <span class="home-kpi-card__note">Autotake paper</span>
-              </a>
-            </li>
-            <li>
-              <.link navigate={~p"/lake"} class="home-kpi-card">
-                <span class="home-kpi-card__icon home-kpi-card__icon--emerald" aria-hidden="true">
-                  <Icons.icon name="waves" />
-                </span>
-                <span class="home-kpi-card__meta">
-                  <span class="home-kpi-card__label">Lake (24h)</span>
-                  <span class="home-kpi-card__value">{@metrics.lake.arrived}</span>
-                </span>
-                <span class="home-kpi-card__note">Fact · Signal · Hype</span>
-              </.link>
-            </li>
-            <li>
-              <.link navigate={~p"/agents"} class="home-kpi-card">
-                <span class="home-kpi-card__icon home-kpi-card__icon--amber" aria-hidden="true">
-                  <Icons.icon name="terminal" />
-                </span>
-                <span class="home-kpi-card__meta">
-                  <span class="home-kpi-card__label">Surfaces</span>
-                  <span class="home-kpi-card__value">Web · MCP · CLI</span>
-                </span>
-                <span class="home-kpi-card__note">SIWA signed</span>
-              </.link>
-            </li>
-          </ul>
-        </section>
-
-        <%!-- Centerpiece Stage Panel: Interactive Additive & Subtractive Chain Composition --%>
         <section class="home-stage" aria-labelledby="home-workbench-title">
           <div id="home-workbench" class="home-stage__panel">
+            <p class="home-dock-label">Workbench</p>
             <div class="home-wb">
               <div class="home-wb__head">
                 <div class="home-wb__title-group">
@@ -445,7 +422,7 @@ defmodule ChainagentWeb.HomeLive do
                   </div>
 
                   <div class="home-wb__conc-foot">
-                    <span class="home-wb__conc-label">Graduate to Autotake or publish</span>
+                    <span class="home-wb__conc-label">Build a chain from your own sources</span>
                     <div class="home-wb__conc-actions">
                       <.link navigate={~p"/app/chains"} class="home-wb__conc-cta">
                         <span>Build chain</span>
@@ -465,26 +442,13 @@ defmodule ChainagentWeb.HomeLive do
               </div>
             </div>
           </div>
-
-          <nav class="home-stage__links" aria-label="Chainagent resources">
-            <.link navigate={~p"/buzz"}>Buzz</.link>
-            <span aria-hidden="true">·</span>
-            <.link navigate={~p"/explore"}>Explore chains</.link>
-            <span aria-hidden="true">·</span>
-            <.link navigate={~p"/lake"}>Signal Lake</.link>
-            <span aria-hidden="true">·</span>
-            <.link navigate={~p"/feed"}>Feed</.link>
-            <span aria-hidden="true">·</span>
-            <.link navigate={~p"/docs"}>Docs</.link>
-            <span aria-hidden="true">·</span>
-            <.link navigate={~p"/agents"}>Agent guide</.link>
-            <span aria-hidden="true">·</span>
-            <a href={~p"/openapi.json"}>OpenAPI</a>
-          </nav>
         </section>
 
-        <%!-- Live Public Chains + Empty State --%>
-        <section class="home-section" aria-label="Public chains">
+        <section class="home-section" aria-labelledby="home-public-heading">
+          <div class="home-section__rail-head" id="home-public-count" phx-hook="MotionCount">
+            <h2 id="home-public-heading">Public chains</h2>
+            <span><Primitives.figure value={to_string(@chain_total)} /> published</span>
+          </div>
           <Primitives.notice :if={@chains.state == :error} tone="error">
             The chains couldn’t be loaded. Refresh the page to try again.
           </Primitives.notice>
@@ -508,7 +472,7 @@ defmodule ChainagentWeb.HomeLive do
           >
             <div class="home-chain__head">
               <div class="home-chain__eyebrow-row">
-                <span class="home-eyebrow">Latest public chain</span>
+                <span class="home-eyebrow">Latest publication</span>
                 <span class="home-stances">
                   <span class="home-stance home-stance--up">
                     <Icons.icon name="thumbs-up" />
@@ -596,191 +560,180 @@ defmodule ChainagentWeb.HomeLive do
           </section>
         </section>
 
-        <%!-- Signal Lake Icon Cards (Fact / Signal / Hype) --%>
-        <section class="home-section" aria-labelledby="home-lake-heading">
-          <div class="home-section__head">
+        <section class="home-section home-lake" aria-labelledby="home-lake-heading">
+          <div class="home-section__rail-head" id="home-lake-total" phx-hook="MotionCount">
             <h2 id="home-lake-heading">Signal Lake</h2>
-            <p>
-              Incoming RSS feeds, GitHub releases, and web pages scored across Fact, Signal, and Hype before anyone places them on a chain.
-            </p>
+            <span :if={@lake.value}><Primitives.figure value={to_string(@lake.value.arrived)} />
+            arrivals today · UTC</span>
+            <span :if={!@lake.value}>Counts unavailable</span>
           </div>
-          <div class="home-lake-grid">
-            <.link navigate={~p"/lake?label=fact"} class="home-card home-lake-card">
-              <div class="home-lake-card__top">
-                <span class="home-tag-icon home-tag-icon--fact" aria-hidden="true">
-                  <Icons.icon name="check-circle-2" />
-                </span>
-                <span class="home-lake-card__count">{@metrics.lake.fact}</span>
-              </div>
-              <h3>Fact</h3>
-              <p>
-                Primary filings, measurements, releases, and dated events grounded in verifiable sources.
-              </p>
-            </.link>
-            <.link navigate={~p"/lake?label=signal"} class="home-card home-lake-card">
-              <div class="home-lake-card__top">
-                <span class="home-tag-icon home-tag-icon--signal" aria-hidden="true">
-                  <Icons.icon name="activity" />
-                </span>
-                <span class="home-lake-card__count">{@metrics.lake.signal}</span>
-              </div>
-              <h3>Signal</h3>
-              <p>
-                Early directional shifts, market moves, and stated plans worth tracking before consensus catches up.
-              </p>
-            </.link>
-            <.link navigate={~p"/lake?label=hype"} class="home-card home-lake-card">
-              <div class="home-lake-card__top">
-                <span class="home-tag-icon home-tag-icon--hype" aria-hidden="true">
-                  <Icons.icon name="flame" />
-                </span>
-                <span class="home-lake-card__count">{@metrics.lake.hype}</span>
-              </div>
-              <h3>Hype</h3>
-              <p>
-                Repetition, viral slogans, and unverified promotion flagged so your chains can subtract noise cleanly.
-              </p>
+          <div id="home-intake" class="home-intake" phx-hook="MotionCount">
+            <.link
+              :for={
+                {key, label, note} <- [
+                  {:fact, "Fact", "Dated releases, filings and measurements"},
+                  {:signal, "Signal", "Early changes in demand and sentiment"},
+                  {:hype, "Hype", "Repeated claims and unverified promotion"}
+                ]
+              }
+              navigate={~p"/lake?#{[label: key]}"}
+              class={"home-intake__channel home-intake__channel--#{key}"}
+            >
+              <span class="home-intake__label">{label}</span>
+              <span class="home-intake__description">{note}</span>
+              <span class="home-intake__track" aria-hidden="true"></span>
+              <Primitives.figure value={
+                if @lake.value, do: to_string(Map.fetch!(@lake.value, key)), else: "—"
+              } />
+              <Icons.icon name="arrow-up-right" />
             </.link>
           </div>
         </section>
 
-        <%!-- Three Layers Bento (Cloak 3-card grid) --%>
-        <section class="home-section" aria-labelledby="home-pillars-heading">
-          <div class="home-section__head">
-            <h2 id="home-pillars-heading">Three layers. One source-backed graph.</h2>
-            <p>
-              Collect links into the Lake, link causes to effects without overwriting anyone else’s view, and turn conviction into auditable Autotake runs.
-            </p>
+        <section class="home-section home-surfaces" aria-labelledby="home-surfaces-title">
+          <div class="home-section__rail-head">
+            <h2 id="home-surfaces-title">Agent surfaces</h2>
+            <.link navigate={~p"/agents"}>Agent guide <Icons.icon name="arrow-up-right" /></.link>
           </div>
-          <div class="home-pillars">
-            <article class="home-card home-pillar">
-              <span class="home-eyebrow">01 · Collection</span>
-              <h3>Signal Lake &amp; Streams</h3>
-              <p>
-                Conditional GET feed readers, GitHub semver release collapsing, and 3-axis Hype / Fact / Signal scoring keep noise out of your workspace.
-              </p>
-              <.link navigate={~p"/lake"} class="home-text-link">Open Signal Lake →</.link>
-            </article>
-            <article class="home-card home-pillar">
-              <span class="home-eyebrow">02 · Reasoning</span>
-              <h3>Additive &amp; Subtractive Chains</h3>
-              <p>
-                Every node carries dated citations on a Spine and interactive Canvas. Attach supporting or disputing chains while leaving the original untouched.
-              </p>
-              <.link navigate={~p"/explore"} class="home-text-link">Explore public chains →</.link>
-            </article>
-            <article class="home-card home-pillar">
-              <span class="home-eyebrow">03 · Execution</span>
-              <h3>Autotake &amp; Paper Portfolios</h3>
-              <p>
-                Graduate high-conviction chains into deterministic paper strategies with equity curves, SHA-256 trade receipts, and Buzz critiques.
-              </p>
-              <a href={~p"/api/v1/takes"} class="home-text-link">Inspect Autotake API →</a>
-            </article>
-          </div>
-        </section>
-
-        <%!-- Built for people and agents (Cloak Build section + terminals) --%>
-        <section class="home-section" aria-labelledby="home-agents-heading">
-          <div class="home-section__head">
-            <h2 id="home-agents-heading">Built for people and agents</h2>
-            <p>
-              Every action you take in the browser works identically through WebMCP, hosted <code>/mcp</code>, and
-              <code>regents-cli</code>
-              under one Regents Privy identity.
-            </p>
-          </div>
-          <div class="home-dev">
-            <div class="home-dev__copy">
-              <h3>One contract across every surface</h3>
-              <p>
-                Pair your agent once with SIWA and let it sweep the Lake, keep sources, draft chains, and run paper Autotake strategies with idempotent operation keys.
-              </p>
-              <ul class="home-checks">
-                <li>
-                  <Icons.icon name="check" />
-                  <span>WebMCP browser tools registered on every page</span>
-                </li>
-                <li>
-                  <Icons.icon name="check" />
-                  <span>Hosted <code>/mcp</code> server with SIWA wallet signatures</span>
-                </li>
-                <li>
-                  <Icons.icon name="check" />
-                  <span><code>regents-cli</code> for scripted sweeps and chain edits</span>
-                </li>
-                <li>
-                  <Icons.icon name="check" />
-                  <span>Shared Regents Privy account, profiles, and Points</span>
-                </li>
-              </ul>
-              <div class="home-links-row">
-                <.link navigate={~p"/agents"} class="home-text-link">Agent setup guide →</.link>
-                <.link navigate={~p"/docs"} class="home-text-link">Developer docs →</.link>
-              </div>
+          <div class="home-surfaces__operation">
+            <div>
+              <h3>{if @chain, do: "Read the latest chain", else: "Find public chains"}</h3>
+              <p>{if @chain, do: @chain.claim, else: "Copy a public chain search for your agent."}</p>
             </div>
-
-            <div class="home-dev__terminals">
-              <div class="home-terminal">
-                <div class="home-terminal__bar">
-                  <div class="home-terminal__dots" aria-hidden="true">
-                    <i></i><i></i><i></i>
-                  </div>
-                  <span class="home-terminal__label">CLI · regents-cli</span>
-                  <Primitives.copy_button
-                    id="home-copy-cli"
-                    variant="quiet"
-                    text={@cli_example}
-                    class="home-terminal__copy"
-                  >
-                    Copy
-                  </Primitives.copy_button>
-                </div>
-                <pre class="home-terminal__code" tabindex="0"><code>{@cli_example}</code></pre>
-              </div>
-
-              <div class="home-terminal">
-                <div class="home-terminal__bar">
-                  <div class="home-terminal__dots" aria-hidden="true">
-                    <i></i><i></i><i></i>
-                  </div>
-                  <span class="home-terminal__label">Hosted MCP · chainagent.ai/mcp</span>
-                  <Primitives.copy_button
-                    id="home-copy-mcp"
-                    variant="quiet"
-                    text={@mcp_example}
-                    class="home-terminal__copy"
-                  >
-                    Copy
-                  </Primitives.copy_button>
-                </div>
-                <pre class="home-terminal__code" tabindex="0"><code>{@mcp_example}</code></pre>
-              </div>
-            </div>
+            <AgentCopy.controls
+              id="home-agent-copy"
+              kind={if @chain, do: :chain, else: :chains}
+              record={@chain || %{}}
+            />
           </div>
-        </section>
-
-        <%!-- Closing CTA --%>
-        <section class="home-closing" aria-labelledby="home-closing-heading">
-          <h2 id="home-closing-heading">Start from real sources</h2>
-          <p class="home-closing__sub">
-            Sign in with your Regents account, publish a cause-effect chain, or pair an agent.
-          </p>
-          <div class="home-closing__actions">
-            <.link navigate={~p"/app/chains"} class="home-cta home-cta--main">
-              <Icons.icon name="plus" class="home-cta__icon" />
-              <span>New chain</span>
-            </.link>
-            <.link navigate={~p"/explore"} class="home-cta">
-              <Icons.icon name="git-branch" class="home-cta__icon" />
-              <span>Explore</span>
-            </.link>
+          <div class="home-surfaces__footer">
+            <nav aria-label="Agent skills">
+              <a href={~p"/.well-known/agent-skills/chainagent-use.zip"} download>Download skill
+              <Icons.icon name="download" /></a>
+              <.link :if={Showcase.linked?()} navigate={~p"/skills"}>Skills</.link>
+              <.link navigate={~p"/docs"}>Docs</.link>
+            </nav>
+            <nav aria-label="Research surfaces">
+              <.link navigate={~p"/board"}>Board</.link>
+              <.link navigate={~p"/buzz"}>Buzz</.link>
+              <.link navigate={~p"/lake"}>Lake</.link>
+              <.link navigate={~p"/explore"}>Explore</.link>
+              <.link navigate={~p"/feed"}>Feed</.link>
+              <.link navigate={~p"/app/chains"}>New chain</.link>
+            </nav>
           </div>
         </section>
       </main>
 
       <AgentTools.dialog id="home-agent-tools" />
     </div>
+    """
+  end
+
+  defp negative_output?(node), do: node.subtracted? or node.tag == :risk
+
+  defp scene_nodes(nodes) do
+    Enum.map(nodes, fn node ->
+      %{id: node.id, title: node.title, tag: node.tag, subtracted: node.subtracted?}
+    end)
+  end
+
+  attr :nodes, :list, required: true
+
+  defp field_drawing(assigns) do
+    count = length(assigns.nodes)
+
+    stations =
+      assigns.nodes
+      |> Enum.with_index()
+      |> Enum.map(fn {node, i} ->
+        t = i / max(count - 1, 1)
+
+        %{
+          node: node,
+          x: round(98 + t * 528),
+          y: round(256 - t * 126 + 18 * :math.sin(t * :math.pi())),
+          scale: Float.round((0.65 + t * 0.46) * min(1, 6 / count), 3),
+          recent?: i >= count - @frontier_size,
+          negative?: negative_output?(node)
+        }
+      end)
+
+    assigns =
+      assign(assigns, stations: stations, rails: Enum.map_join(stations, " ", &"#{&1.x},#{&1.y}"))
+
+    ~H"""
+    <svg aria-hidden="true" viewBox="0 0 760 388" class="chain-field__plate" focusable="false">
+      <defs>
+        <pattern id="home-field-grid" width="58" height="32" patternUnits="userSpaceOnUse">
+          <path d="M-29 0L29 32L87 0M-29 32L29 0L87 32" class="chain-field__grid" />
+        </pattern>
+        <g id="home-field-prism" stroke-linejoin="round" stroke-width="1.3">
+          <path d="M-40 5L0 25L40 5V-31L0 -51L-40 -31Z" class="chain-field__core" />
+          <path d="M-40 -31L0 -9L40 -31L0 -52Z" class="chain-field__cap" />
+          <path d="M0 -9L40 -31V5L0 27Z" class="chain-field__side" />
+          <path
+            d="M-36 -24L-5 -8M-36 -19L-5 -3M-36 -14L-5 2M-36 -9L-5 7M-36 -4L-5 12"
+            class="chain-field__engraving"
+          />
+          <path d="M-30 -31L0 -46L30 -31L0 -15Z M3 11L35 -6" fill="none" />
+          <path d="M-40 10L0 31L40 10M-36 17L0 36L36 17" class="chain-field__engraving" />
+        </g>
+      </defs>
+      <rect width="760" height="388" fill="url(#home-field-grid)" />
+      <g class="chain-field__echo" fill="none" stroke="currentColor">
+        <g
+          :for={lane <- [0, 1]}
+          transform={"translate(#{lane * 70 - 55} #{lane * 233 + 46}) scale(.65)"}
+        >
+          <path d="M-20 105L195 51L322 75L511 24L696 51L924 -6L1220 24" />
+          <use
+            :for={{x, y} <- [{195, 51}, {322, 75}, {511, 24}, {696, 51}, {924, -6}]}
+            href="#home-field-prism"
+            transform={"translate(#{x} #{y}) scale(.46)"}
+          />
+        </g>
+      </g>
+      <g
+        :for={{station, i} <- Enum.with_index(@stations)}
+        class={"chain-field__feed chain-field__feed--#{station.node.tag}"}
+      >
+        <path
+          :for={lane <- [-1, 0, 1]}
+          d={"M#{station.x - 315},#{422 + i * 6 + lane * 10} C#{station.x - 135},#{295 + lane * 10} #{station.x - 116},#{station.y + 52 + lane * 5} #{station.x},#{station.y}"}
+          stroke-width={if lane == 0, do: 1.65, else: 0.65}
+        />
+        <path
+          d={"M#{station.x - 315},#{422 + i * 6} C#{station.x - 135},295 #{station.x - 116},#{station.y + 52} #{station.x},#{station.y}"}
+          class="chain-field__packets"
+        />
+      </g>
+      <g class="chain-field__rail">
+        <polyline :for={dy <- [0, 5, 8]} transform={"translate(0 #{dy})"} points={@rails} />
+      </g>
+      <g
+        :for={station <- @stations}
+        transform={"translate(#{station.x} #{station.y}) scale(#{station.scale})"}
+        class={["chain-field__station", station.negative? && "is-negative"]}
+      >
+        <ellipse cy="46" rx="58" ry="20" class="chain-field__base" />
+        <path
+          d="M-58 46L0 16L58 46L0 76Z M-47 46L0 22L47 46L0 70Z M0 26V61"
+          class="chain-field__footprint"
+        />
+        <use href="#home-field-prism" stroke="currentColor" />
+        <g :if={station.recent?} class="chain-field__output">
+          <path d="M0 -49Q14 -73 50 -87" stroke-dasharray="2 5" />
+          <ellipse cy="-52" rx="23" ry="9" />
+          <g
+            :for={{x, y, k} <- [{23, -72, 0.6}, {48, -88, 1.0}, {73, -102, 0.7}]}
+            transform={"translate(#{x} #{y}) scale(#{k})"}
+          >
+            <path d={if station.negative?, do: "M-5 0H5", else: "M-5 0H5M0 -5V5"} stroke-width="2.7" />
+          </g>
+        </g>
+      </g>
+    </svg>
     """
   end
 
@@ -811,21 +764,8 @@ defmodule ChainagentWeb.HomeLive do
          do: {:ok, chain && %{chain: chain, others: others, total: total}}
   end
 
-  defp read_metrics(socket) do
+  defp read_lake(socket) do
     slice = Slice.at(:day, DateTime.utc_now())
-
-    lake =
-      case Lake.counts(slice, nil) do
-        {:ok, counts} -> counts
-        _error -> %{arrived: 0, fact: 0, signal: 0, hype: 0}
-      end
-
-    take_count =
-      case Autotake.list_published_takes(actor: nil) do
-        {:ok, takes} -> length(takes)
-        _error -> 0
-      end
-
-    assign(socket, :metrics, %{lake: lake, take_count: take_count})
+    Read.now(socket, :lake, slice.starts_at, fn -> Lake.counts(slice, nil) end)
   end
 end
