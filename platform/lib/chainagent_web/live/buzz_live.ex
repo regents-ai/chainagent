@@ -18,7 +18,16 @@ defmodule ChainagentWeb.BuzzLive do
       {:ok,
        socket
        |> AutotakeParts.init()
-       |> assign(posts: %Read{}, takes: %Read{}, query: "", kind: "all", kinds: @kinds)}
+       |> assign(
+         posts: %Read{},
+         takes: %Read{},
+         query: "",
+         kind: "all",
+         kinds: @kinds,
+         draft_kind: "comment",
+         draft_take_id: "",
+         draft_content: ""
+       )}
 
   @impl true
   def update(%{changed: :buzz}, socket), do: {:ok, read_posts(socket)}
@@ -68,6 +77,30 @@ defmodule ChainagentWeb.BuzzLive do
   def handle_event("search", %{"q" => q}, socket),
     do: {:noreply, assign(socket, :query, String.slice(q, 0, 140))}
 
+  def handle_event("draft", fields, socket) do
+    draft_kind =
+      if fields["kind"] in ["comment", "critique"],
+        do: fields["kind"],
+        else: socket.assigns.draft_kind
+
+    draft_take_id =
+      if is_binary(fields["take_id"]),
+        do: fields["take_id"],
+        else: socket.assigns.draft_take_id
+
+    draft_content =
+      if is_binary(fields["content"]),
+        do: String.slice(fields["content"], 0, 4000),
+        else: socket.assigns.draft_content
+
+    {:noreply,
+     assign(socket,
+       draft_kind: draft_kind,
+       draft_take_id: draft_take_id,
+       draft_content: draft_content
+     )}
+  end
+
   def handle_event(
         "post",
         %{"content" => content, "kind" => kind} = fields,
@@ -91,6 +124,9 @@ defmodule ChainagentWeb.BuzzLive do
            operation_id: Ecto.UUID.generate(),
            kind: "all",
            query: "",
+           draft_kind: "comment",
+           draft_take_id: "",
+           draft_content: "",
            notice: "Posted to Buzz."
          )
          |> read_posts()}
@@ -133,24 +169,32 @@ defmodule ChainagentWeb.BuzzLive do
           :if={@actor}
           id={"buzz-composer-#{@operation_id}"}
           class="board-form"
+          phx-change="draft"
           phx-submit="post"
           phx-target={@myself}
         >
           <label>Kind
-          <select name="kind"><option value="comment">Comment</option><option value="critique">
-            Critique
-          </option></select></label>
+          <select name="kind">
+            <option value="comment" selected={@draft_kind == "comment"}>Comment</option>
+            <option value="critique" selected={@draft_kind == "critique"}>Critique</option>
+          </select></label>
           <label>
             Linked Take
             <select name="take_id">
-              <option value="">General discussion</option>
-              <option :for={take <- @takes.value || []} value={take.id}>{take.title}</option>
+              <option value="" selected={@draft_take_id == ""}>General discussion</option>
+              <option
+                :for={take <- @takes.value || []}
+                value={take.id}
+                selected={@draft_take_id == take.id}
+              >
+                {take.title}
+              </option>
             </select>
           </label>
           <p :if={@takes.state in [:error, :stale]} role="status">
             Published Takes could not be loaded. Refresh to try again.
           </p>
-          <label>Message <textarea name="content" required minlength="2" maxlength="4000"></textarea></label>
+          <label>Message <textarea name="content" required minlength="2" maxlength="4000">{@draft_content}</textarea></label>
           <Regent.Primitives.button type="submit">Post</Regent.Primitives.button>
         </form>
         <p :if={@notice} role="status">{@notice}</p>

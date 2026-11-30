@@ -294,6 +294,7 @@ defmodule ChainagentWeb.BoardLive do
           :if={@actor}
           class="board-form"
           id="board-composer"
+          phx-update="ignore"
           phx-submit="create_take"
           phx-target={@myself}
         >
