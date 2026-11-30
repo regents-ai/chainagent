@@ -196,12 +196,15 @@ defmodule ChainagentWeb.FeedLive do
         data-part=".lake-label"
       >
         <li
-          :for={placed <- @shown}
+          :for={{placed, rank} <- Enum.with_index(@shown, 1)}
           id={"feed-#{placed.item.id}"}
           class="lake-item feed-item"
           data-swap={placed.item.label || placed.item.label_state}
         >
           <div class="lake-item__head">
+            <span class="feed-rank" aria-hidden="true">{rank
+            |> Integer.to_string()
+            |> String.pad_leading(2, "0")}</span>
             <.link navigate={~p"/sources/#{placed.item.id}"} class="lake-item__title">
               {placed.item.title}
             </.link>
@@ -288,6 +291,11 @@ defmodule ChainagentWeb.FeedLive do
                 {chain.title}
               </.link>
             </span>
+            <ChainagentWeb.Components.AgentCopy.controls
+              id={"feed-copy-#{placed.item.id}"}
+              kind={:source}
+              record={placed.item}
+            />
           </li>
         </:card>
       </Edition.columns>

@@ -37,6 +37,22 @@ defmodule ChainagentWeb.Components.AutotakeParts do
     |> String.replace(~r/([\\\[\]*_<>!`#|])/u, "\\\\\\1")
   end
 
+  def label(value), do: value |> String.replace("_", " ") |> String.capitalize()
+
+  attr :text, :string, required: true
+
+  def post_content(assigns) do
+    # Captured handles occupy the odd positions; every segment is escaped by HEEx.
+    segments = Regex.split(~r/(@[A-Za-z0-9_.-]{2,40})/, assigns.text, include_captures: true)
+    assigns = assign(assigns, :segments, Enum.with_index(segments))
+
+    ~H"""
+    <p class="board-post__content">
+      <span :for={{segment, index} <- @segments} class={rem(index, 2) == 1 && "board-mention"}>{segment}</span>
+    </p>
+    """
+  end
+
   def sign_in(assigns) do
     ~H"""
     <Regent.Primitives.button type="button" data-account-target="sign-in">Sign in</Regent.Primitives.button>
@@ -51,10 +67,12 @@ defmodule ChainagentWeb.Components.AutotakeParts do
     ~H"""
     <dl class="board-kpis">
       <div :if={@portfolio}>
-        <dt>Paper return</dt><dd>{@portfolio.total_return_pct}%</dd>
+        <dt>{if @portfolio.mode == :sandbox, do: "Sandbox return", else: "Paper return"}</dt><dd>
+          {@portfolio.total_return_pct}%
+        </dd>
       </div>
       <div :if={@portfolio}>
-        <dt>Drawdown</dt><dd>{@portfolio.max_drawdown_pct}%</dd>
+        <dt>Max drawdown</dt><dd>{@portfolio.max_drawdown_pct}%</dd>
       </div>
       <div :if={!@portfolio}>
         <dt>Portfolio</dt><dd>Forecast only</dd>

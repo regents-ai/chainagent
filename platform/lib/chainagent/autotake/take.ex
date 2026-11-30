@@ -307,6 +307,7 @@ defmodule Chainagent.Autotake.Take do
     transform & &1.data
 
     publish :publish, ["board"]
+    publish :archive, ["board"]
     publish :update, [:id]
   end
 

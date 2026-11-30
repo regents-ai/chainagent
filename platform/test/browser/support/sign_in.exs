@@ -771,6 +771,53 @@ for width <- ["Desktop", "Phone"] do
   Chainagent.Research.remove_keep!(Chainagent.Research.get_keep!(removed, as_person), as_person)
 end
 
+# One published Take exercises the Board, its valuation sparkline, and the linked Buzz feed.
+paper_take =
+  Chainagent.Autotake.create_take!(
+    %{
+      title: "A weekly Ethereum allocation",
+      description:
+        "Holding Ethereum through the weekly settlement cycle can outperform a cash reserve.",
+      category: "crypto"
+    },
+    actor: person
+  )
+
+Chainagent.Autotake.add_evidence!(
+  %{
+    take_id: paper_take.id,
+    kind: :link,
+    content: "Ethereum settlement volumes and weekly activity.",
+    url: "https://l2beat.com/scaling/activity"
+  },
+  actor: person
+)
+
+{:ok, %{portfolio: %{valuations: [_ | _]}, receipts: [_ | _]}} =
+  Chainagent.Autotake.Runner.create_and_run_strategy(
+    %{
+      "name" => "Weekly Ethereum allocation",
+      "type" => "buy_and_hold",
+      "universe" => ["ETH-USD"]
+    },
+    person,
+    take_id: paper_take.id,
+    days: 30,
+    offline: true
+  )
+
+Chainagent.Autotake.publish_take!(paper_take, %{}, actor: person)
+
+Chainagent.Autotake.create_buzz_post!(
+  %{
+    take_id: paper_take.id,
+    kind: :critique,
+    content:
+      "@WalkAgent Compare the largest drawdown with the weekly change in settlement volume."
+  },
+  actor: Human.for_account(friend)
+)
+
 options = Plug.Session.init(Application.fetch_env!(:chainagent, :session_options))
 
 File.mkdir_p!("test/browser/.auth")

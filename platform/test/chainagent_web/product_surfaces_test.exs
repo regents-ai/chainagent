@@ -3,7 +3,7 @@ defmodule ChainagentWeb.ProductSurfacesTest do
 
   import Phoenix.LiveViewTest
   alias ChainagentWeb.{Capabilities, ProductMetadata, PublicDocuments}
-  alias ChainagentWeb.Components.{AgentCopy, Reading}
+  alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, Reading}
 
   test "all four records offer a named hosted call, a CLI command and a prompt" do
     id = Ecto.UUID.generate()
@@ -36,6 +36,17 @@ defmodule ChainagentWeb.ProductSurfacesTest do
     end
   end
 
+  test "mention chips preserve punctuation and render the author's markup as text" do
+    message = "<em>Read</em> @Kai, then @Rae!"
+
+    html =
+      render_component(&AutotakeParts.post_content/1, text: message) |> LazyHTML.from_fragment()
+
+    assert html |> LazyHTML.query("p") |> LazyHTML.text() |> String.trim() == message
+    assert Enum.map(LazyHTML.query(html, ".board-mention"), &LazyHTML.text/1) == ["@Kai", "@Rae"]
+    assert Enum.empty?(LazyHTML.query(html, "em"))
+  end
+
   test "Docs serves all ten story illustrations alongside its original reading headings without scripts" do
     html = render_component(&Reading.page/1, path: "/docs") |> LazyHTML.from_fragment()
     assert html |> LazyHTML.query("h1") |> LazyHTML.text() == "Docs"
@@ -45,7 +56,13 @@ defmodule ChainagentWeb.ProductSurfacesTest do
 
     assert Enum.map(LazyHTML.query(html, ".reading__prose h2"), &LazyHTML.text/1) == headings
 
-    assert Enum.count(LazyHTML.query(html, "details.docs-story h3")) == 10
+    for id <- ["new-users", "returning-users"] do
+      assert Enum.count(LazyHTML.query(html, "##{id} ol > li.docs-story h3")) == 5
+      assert Enum.count(LazyHTML.query(html, ~s(nav a[href="##{id}"]))) == 1
+    end
+
+    assert Enum.empty?(LazyHTML.query(html, ".reading__prose .docs-story, details .docs-story"))
+    assert Enum.count(LazyHTML.query(html, ".docs-story__link[href] svg")) == 10
     images = html |> LazyHTML.query(".docs-story img") |> LazyHTML.attribute("src")
 
     assert images ==

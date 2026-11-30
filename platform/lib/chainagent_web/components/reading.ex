@@ -19,38 +19,44 @@ defmodule ChainagentWeb.Components.Reading do
   @pages [:agents, :agent, :docs, :changelog, :about, :privacy, :terms, :skills]
 
   @stories [
-    {"New users",
+    {"new-users", "New users", "01–05",
      [
-       {"story-01.png", "Starter chain",
+       {"story-01.png", "Configure",
+        "A starter chain with Fact and Signal nodes and Hype switched off", "Starter chain",
         "Select two facts and a signal as the starting evidence for a claim.", "/explore",
         "Explore chains"},
-       {"story-02.png", "Market mentions",
+       {"story-02.png", "React", "A freight alert highlights the affected ZIM and FDX tickers",
+        "Market mentions",
         "Trace a ticker back to its source. Copy the prompt to ask your agent which evidence would change the thesis.",
         "/explore", "Find mentions"},
-       {"story-03.png", "Risk limits", "Compare the paper curve with a tighter drawdown stop.",
-        "/board", "Find a Take"},
-       {"story-04.png", "Trade receipts",
-        "Inspect the sequence of paper trades behind a published result.", "/board",
-        "Browse Takes"},
-       {"story-05.png", "First critique", "Read a critique alongside the Take it challenges.",
-        "/buzz", "Read Buzz"}
+       {"story-03.png", "Configure",
+        "Parent and fork return curves beside drawdown and position controls", "Risk limits",
+        "Compare the paper curve with a tighter drawdown stop.", "/board", "Find a Take"},
+       {"story-04.png", "Verified", "Paper positions and trade receipts with SHA-256 hashes",
+        "Trade receipts", "Inspect the sequence of paper trades behind a published result.",
+        "/board", "Browse Takes"},
+       {"story-05.png", "React", "Buzz critiques with author mentions and copyable prompts",
+        "First critique", "Read a critique alongside the Take it challenges.", "/buzz",
+        "Read Buzz"}
      ]},
-    {"Returning users",
+    {"returning-users", "Returning users", "06–10",
      [
-       {"story-06.png", "Daily sweep",
-        "Save a Lake cursor and review new evidence on a schedule.",
+       {"story-06.png", "Configure", "Forecasting models alongside a command-line workflow",
+        "Daily sweep", "Save a Lake cursor and review new evidence on a schedule.",
         "/.well-known/agent-skills/chainagent-daily-sweep/SKILL.md", "Read the playbook"},
-       {"story-07.png", "Fork comparison",
-        "Compare parent and fork on dates common to both curves.", "/board", "Compare Takes"},
-       {"story-08.png", "Paper returns",
+       {"story-07.png", "React", "A fork comparison showing the return of each portfolio",
+        "Fork comparison", "Compare parent and fork on dates common to both curves.", "/board",
+        "Compare Takes"},
+       {"story-08.png", "Verified",
+        "A ranked leaderboard with return sparklines and recent critiques", "Paper returns",
         "Check a portfolio’s receipts and drawdown before reusing its strategy.", "/board",
         "Open the board"},
-       {"story-09.png", "Revised thesis",
-        "Revisit a weak signal and test a new risk limit on a fork.", "/board",
+       {"story-09.png", "Configure", "A revised chain with a tighter drawdown stop",
+        "Revised thesis", "Revisit a weak signal and test a new risk limit on a fork.", "/board",
         "Find the parent"},
-       {"story-10.png", "New evidence",
-        "Bring a headline into the Lake and revisit the chains that cite it.", "/lake",
-        "Open the Lake"}
+       {"story-10.png", "React", "A semiconductor headline connected to NVDA, AVGO, and TSM",
+        "New evidence", "Bring a headline into the Lake and revisit the chains that cite it.",
+        "/lake", "Open the Lake"}
      ]}
   ]
 
@@ -86,31 +92,40 @@ defmodule ChainagentWeb.Components.Reading do
         </:actions>
       </.page_head>
       <div :if={@path == "/docs"} class="docs-stories">
-        <section :for={{group, stories} <- @stories} aria-label={group}>
-          <h2>{group}</h2>
-          <details
-            :for={{file, title, caption, href, label} <- stories}
-            class="board-card docs-story"
-            open={file in ["story-01.png", "story-06.png"]}
-          >
-            <summary>
-              <h3>{title}</h3>
-            </summary>
-            <a href={"/images/docs/" <> file} aria-label={"Open full-size image for " <> title}>
-              <img
-                src={"/images/docs/" <> file}
-                alt={caption}
-                loading="lazy"
-                width="1024"
-                height="640"
-              />
-            </a>
-            <p>{caption}</p>
-            <a href={href}>{label} →</a>
-          </details>
+        <nav class="docs-jumps" aria-label="Documentation sections">
+          <a :for={{id, group, _, _} <- @stories} href={"#" <> id}>{group}</a>
+          <a href="#technical-reference">Technical reference</a>
+        </nav>
+        <section
+          :for={{id, group, range, stories} <- @stories}
+          id={id}
+          aria-labelledby={id <> "-title"}
+        >
+          <header class="docs-group-head">
+            <h2 id={id <> "-title"}>{group}</h2><span>{range}</span>
+          </header>
+          <ol class="docs-cards" start={if id == "new-users", do: 1, else: 6}>
+            <li
+              :for={{file, intent, alt, title, caption, href, label} <- stories}
+              class="docs-story"
+              data-intent={intent}
+            >
+              <a href={"/images/docs/" <> file} aria-label={"Open full-size image for " <> title}>
+                <img src={"/images/docs/" <> file} alt={alt} loading="lazy" width="1024" height="640" />
+              </a>
+              <div class="docs-story__body">
+                <p class="docs-story__intent">{intent}</p>
+                <h3>{title}</h3>
+                <p>{caption}</p>
+                <a href={href} class="docs-story__link">{label}<Regent.Icons.icon name="arrow-right" /></a>
+              </div>
+            </li>
+          </ol>
         </section>
       </div>
-      <div class="reading__prose">{PublicDocuments.html(@prose)}</div>
+      <div id={@path == "/docs" && "technical-reference"} class="reading__prose">
+        {PublicDocuments.html(@prose)}
+      </div>
       <AgentMessage.dialog
         :if={@message?}
         id="agents-message"

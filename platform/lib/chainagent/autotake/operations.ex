@@ -456,11 +456,18 @@ defmodule Chainagent.Autotake.Operations do
   end
 
   defp reply_take_idempotency(%Take{} = existing, attrs) do
-    same? =
-      existing.title == attrs.title and existing.description == attrs.description and
-        existing.category == attrs.category
+    # Cast the retry as the resource did on write, comparing any supplied optional
+    # forecast fields while tolerating retries that omit optional fields.
+    compared =
+      attrs
+      |> Map.delete(:operation_id)
+      |> Map.reject(fn {k, v} ->
+        k in [:forecast_value, :forecast_date, :forecast_confidence] and is_nil(v)
+      end)
 
-    if same? do
+    retry = Ash.Changeset.change_attributes(Ash.Changeset.new(existing), compared)
+
+    if is_nil(existing.parent_take_id) and retry.valid? and retry.attributes == %{} do
       success(%{take: AutotakeJSON.take(existing), duplicate: true})
     else
       refuse("idempotency_conflict")

@@ -237,7 +237,7 @@ defmodule ChainagentWeb.LakeLive do
       <dl
         :if={@counts.value}
         id="lake-counts"
-        class="lake-counts board-kpis"
+        class="lake-counts board-stats"
         phx-hook="MotionCount"
         data-variant={Motion.standard("count")}
       >

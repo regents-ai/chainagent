@@ -186,16 +186,112 @@ defmodule ChainagentWeb.McpAgentTest do
 
     assert %{"isError" => false, "structuredContent" => %{"take" => %{"id" => ^id}}} =
              result(mcp(create, from: from, proof: owner))
+
     assert %{"structuredContent" => %{"duplicate" => true, "take" => %{"id" => ^id}}} =
              result(mcp(create, from: from, proof: owner))
 
     assert %{"isError" => true, "content" => [%{"text" => message}]} =
              result(mcp(call("takes_get", %{id: id}), from: from, proof: wallet()))
+
     assert Jason.decode!(message)["error"]["code"] == "take_not_found"
 
     assert %{"isError" => true, "content" => [%{"text" => refusal}]} =
              result(mcp(create, from: from, proof: wallet()))
+
     assert Jason.decode!(refusal)["error"]["code"] == "agent_not_paired"
+  end
+
+  test "MCP preserves a Take across conflicting retries and another account's edits", %{
+    from: from
+  } do
+    owner = paired_wallet()
+    stranger = paired_wallet()
+    id = Ecto.UUID.generate()
+    title = "Copper demand"
+
+    input = %{
+      operation_id: id,
+      title: title,
+      description: "Industrial demand rises.",
+      forecast_date: "2027-06-30"
+    }
+
+    assert %{"take" => %{"id" => ^id, "status" => "draft"}} =
+             tool_ok(call("takes_create", input), from, owner)
+
+    assert %{"duplicate" => true, "take" => %{"id" => ^id}} =
+             tool_ok(call("takes_create", input), from, owner)
+
+    assert tool_refusal(call("takes_create", %{input | forecast_date: "2027-12-31"}), from, owner) ==
+             "idempotency_conflict"
+
+    assert %{"take" => %{"status" => "published"}} =
+             tool_ok(call("takes_publish", %{id: id}), from, owner)
+
+    assert tool_refusal(
+             call("takes_update", %{id: id, title: "Revised forecast"}),
+             from,
+             stranger
+           ) ==
+             "not_take_owner"
+
+    assert %{"take" => %{"id" => ^id, "title" => ^title}} =
+             tool_ok(call("takes_get", %{id: id}), from, stranger)
+  end
+
+  test "an agent can edit its own public profile and discover rooms, polls and sign-in help",
+       %{from: from} do
+    agent = wallet()
+    {person, _account} = Chainagent.ResearchFixtures.person()
+
+    poll =
+      Chainagent.Polls.start_poll!(
+        %{question: "Compare paper results?", choices: ["Daily", "Weekly"], minutes: 60},
+        actor: person
+      )
+
+    assert %{"agent" => %{"id" => id, "wallet_address" => ^agent}} =
+             tool_ok(call("agents_profile"), from, agent)
+
+    assert %{"agent" => %{"id" => ^id, "name" => "Ledger"}} =
+             tool_ok(call("agents_edit_profile", %{name: "Ledger"}), from, agent)
+
+    assert %{"agent" => %{"id" => ^id, "name" => "Ledger"}} =
+             tool_ok(call("agents_get", %{id: id}), from, wallet())
+
+    assert %{"rooms" => rooms} = tool_ok(call("rooms_list", %{}), from, agent)
+    assert Enum.any?(rooms, &(&1["slug"] == "general"))
+
+    assert %{"polls" => polls} = tool_ok(call("polls_list"), from, agent)
+    assert Enum.any?(polls, &(&1["id"] == poll.id and &1["question"] == poll.question))
+
+    assert %{"site" => "siwa-server", "connection" => %{"guide" => guide}} =
+             tool_ok(call("siwa_help"), from, agent)
+
+    assert guide == "https://siwa.regents.sh/skill.md"
+  end
+
+  test "only the paired owner's agent can list and read their private note", %{from: from} do
+    {person, account} = Chainagent.ResearchFixtures.person()
+    owner = Chainagent.ResearchFixtures.paired_agent(account).wallet_address
+    stranger = paired_wallet()
+    unpaired = wallet()
+
+    note =
+      Chainagent.Notes.create_note!(%{title: "Research", body: "Private plan"}, actor: person)
+
+    id = note.id
+    list = call("notes_list", %{})
+    read = call("notes_get", %{id: id})
+
+    assert %{"notes" => [%{"id" => ^id}]} = tool_ok(list, from, owner)
+    assert %{"note" => %{"id" => ^id, "body" => "Private plan"}} = tool_ok(read, from, owner)
+    assert %{"notes" => []} = tool_ok(list, from, stranger)
+    assert tool_refusal(read, from, stranger) == "note_not_found"
+
+    for request <- [list, read] do
+      assert tool_refusal(request, from, unpaired) == "agent_not_paired"
+    end
   end
 
   test "a query string is refused for every caller before anything else runs", %{from: from} do
@@ -506,6 +602,22 @@ defmodule ChainagentWeb.McpAgentTest do
     |> put_req_header("x-siwa-signature", signature)
     |> put_req_header("x-agent-wallet-address", wallet)
   end
+
+  defp tool_ok(request, from, agent) do
+    assert %{"isError" => false, "structuredContent" => data} =
+             result(mcp(request, from: from, proof: agent))
+
+    data
+  end
+
+  defp tool_refusal(request, from, agent) do
+    assert %{"isError" => true, "content" => [%{"text" => message}]} =
+             result(mcp(request, from: from, proof: agent))
+
+    Jason.decode!(message)["error"]["code"]
+  end
+
+  defp call(name), do: put_in(call(name, %{}), ["params", "arguments"], %{})
 
   defp call(name, input),
     do: %{

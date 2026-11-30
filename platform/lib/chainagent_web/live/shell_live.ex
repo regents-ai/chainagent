@@ -88,6 +88,7 @@ defmodule ChainagentWeb.ShellLive do
        heard_layers: [],
        hearing_lake?: false,
        hearing_public_chains?: false,
+       hearing_autotake?: false,
        time_zone: TimeZone.of(socket),
        node_id: nil,
        hide: nil,
@@ -150,6 +151,7 @@ defmodule ChainagentWeb.ShellLive do
      |> hear_board(route_spec)
      |> hear_lake(route_spec)
      |> hear_public_chains(route_spec)
+     |> hear_autotake(route_spec)
      |> load_points(route_spec)
      |> load_verified_connections(route_spec)
      |> load_notifications(route_spec)
@@ -419,6 +421,20 @@ defmodule ChainagentWeb.ShellLive do
       do: {:noreply, hear_sources(socket, source_ids)}
 
   def handle_info({:cites, _source_ids}, socket), do: {:noreply, socket}
+
+  # Public pages reread under visitor policies. The notifier payload can belong to a draft.
+  def handle_info(%{topic: topic}, socket)
+      when topic in ["autotake:buzz:feed", "autotake:takes:board"] do
+    changed = if topic == "autotake:buzz:feed", do: :buzz, else: :takes
+
+    case socket.assigns.route_spec.route_id do
+      :board -> send_update(ChainagentWeb.BoardLive, id: "board", changed: changed)
+      :buzz -> send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: changed)
+      _left -> :ok
+    end
+
+    {:noreply, socket}
+  end
 
   def handle_info(%{topic: "research:public_chains"}, socket) do
     route = socket.assigns.route_spec.route_id
@@ -1001,6 +1017,19 @@ defmodule ChainagentWeb.ShellLive do
         else: SharedReading.unsubscribe(Board.key())
 
       assign(socket, :hearing_board?, wanted?)
+    else
+      socket
+    end
+  end
+
+  defp hear_autotake(socket, %{route_id: route}) do
+    wanted? = route in [:board, :buzz]
+
+    if connected?(socket) and socket.assigns.hearing_autotake? != wanted? do
+      listen = if wanted?, do: &Phoenix.PubSub.subscribe/2, else: &Phoenix.PubSub.unsubscribe/2
+      Enum.each(["autotake:buzz:feed", "autotake:takes:board"], &listen.(Chainagent.PubSub, &1))
+
+      assign(socket, :hearing_autotake?, wanted?)
     else
       socket
     end

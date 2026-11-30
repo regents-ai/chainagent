@@ -121,6 +121,37 @@ defmodule ChainagentWeb.SourcePagesTest do
     refute has_element?(view, "#explore-found")
   end
 
+  test "Explore ranks chains by source count across the public list and a source lookup" do
+    {builder, _} = ResearchFixtures.person()
+    common = ResearchFixtures.source()
+    older = ResearchFixtures.chain!(builder)
+    ResearchFixtures.evidence!(older.id, builder, %{sources: [common, ResearchFixtures.source()]})
+    {:ok, _} = ResearchFixtures.publish(older.id, builder)
+    newer = ResearchFixtures.chain!(builder)
+    ResearchFixtures.evidence!(newer.id, builder, %{sources: [common]})
+    {:ok, _} = ResearchFixtures.publish(newer.id, builder)
+
+    {:ok, view, _} = live(visitor(), "/explore")
+
+    claims = fn selector ->
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(selector <> " .chain-tile__claim")
+      |> LazyHTML.attribute("href")
+      |> Enum.filter(&(&1 in ["/chains/#{older.id}", "/chains/#{newer.id}"]))
+    end
+
+    assert claims.("#explore-chains") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
+    view |> form("#explore-order", %{sort: "sources"}) |> render_change()
+    assert claims.("#explore-chains") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
+    view |> form("#explore-search", %{link: common.url}) |> render_change()
+    assert claims.("#explore-found-chains") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
+    assert has_element?(view, "#explore-stats div:nth-child(2) dd", "3")
+    view |> form("#explore-order", %{sort: "newest"}) |> render_change()
+    assert claims.("#explore-found-chains") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
+  end
+
   test "an open chain page and the source's own show its new state once read, without a reload",
        %{site: site} do
     {builder, _} = ResearchFixtures.person()

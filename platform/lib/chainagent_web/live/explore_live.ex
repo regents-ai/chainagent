@@ -1,6 +1,6 @@
 defmodule ChainagentWeb.ExploreLive do
   @moduledoc """
-  Explore: every public chain (`Chainagent.Research`), newest first, each as one
+  Explore: every public chain (`Chainagent.Research`), newest first by default, each as one
   tile with its claim, title, the days its nodes span, its sources, its owner and
   how many attached chains support and dispute its claim. Anyone reads it, as
   nobody in particular. It is read once for the page, and "More" adds the next
@@ -22,7 +22,7 @@ defmodule ChainagentWeb.ExploreLive do
   alias Chainagent.Research
   alias Chainagent.Research.{Node, Source, SourceUrl}
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Motion, Read}
   alias Regent.Primitives
 
   @page 24
@@ -39,6 +39,7 @@ defmodule ChainagentWeb.ExploreLive do
          found: %Read{},
          link: nil,
          typed: "",
+         sort: "newest",
          link_error: nil
        )}
 
@@ -74,6 +75,16 @@ defmodule ChainagentWeb.ExploreLive do
     end
   end
 
+  def handle_event("sort", %{"sort" => sort}, socket) when sort in ["newest", "sources"] do
+    socket = socket |> assign(:sort, sort) |> Read.clear(:chains) |> read(nil)
+
+    if socket.assigns.link,
+      do: {:noreply, socket |> Read.clear(:found) |> find(nil)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("sort", _params, socket), do: {:noreply, socket}
+
   def handle_event("more", _params, %{assigns: %{link: nil}} = socket) do
     {_shown, more} = socket.assigns.chains.value
     {:noreply, read(socket, more)}
@@ -89,8 +100,15 @@ defmodule ChainagentWeb.ExploreLive do
     {shown, more} = assigns.chains.value || {[], nil}
     {source, found, more_found} = assigns.found.value || {nil, [], nil}
 
+    visible = if assigns.link, do: found, else: shown
+
     assigns =
       assign(assigns,
+        stats: [
+          {"Chains shown", length(visible)},
+          {"Sources cited", Enum.sum_by(visible, & &1.source_count)},
+          {"Disputes", Enum.sum_by(visible, & &1.disputing_count)}
+        ],
         shown: shown,
         more: more,
         source: source,
@@ -107,37 +125,60 @@ defmodule ChainagentWeb.ExploreLive do
         </:actions>
       </.page_head>
 
-      <.live_component module={ChainagentWeb.WatchReactLive} id="explore-watch" />
-
-      <form
-        id="explore-search"
-        class="explore-search"
-        role="search"
-        phx-change="typed"
-        phx-submit="look_up"
-        phx-target={@myself}
+      <dl
+        :if={if @link, do: @found.value, else: @chains.value}
+        id="explore-stats"
+        class="board-stats"
+        aria-label="Totals for the chains shown"
+        phx-hook="MotionCount"
+        data-variant={Motion.standard("count")}
       >
-        <Primitives.field
-          :let={field}
-          id="explore-link"
-          label="Search"
-          errors={List.wrap(@link_error)}
+        <div :for={{label, value} <- @stats}>
+          <dt>{label}</dt><dd><Primitives.figure value={to_string(value)} /></dd>
+        </div>
+      </dl>
+
+      <div class="explore-controls">
+        <form
+          id="explore-search"
+          class="explore-search"
+          role="search"
+          phx-change="typed"
+          phx-submit="look_up"
+          phx-target={@myself}
         >
-          <input
-            id={field.id}
-            type="search"
-            name="link"
-            value={@typed}
-            placeholder="Paste a link"
-            inputmode="url"
-            autocomplete="off"
-            spellcheck="false"
-            phx-debounce="300"
-            aria-invalid={field.aria_invalid}
-            aria-describedby={field.described_by}
-          />
-        </Primitives.field>
-      </form>
+          <Primitives.field
+            :let={field}
+            id="explore-link"
+            label="Find by source"
+            errors={List.wrap(@link_error)}
+          >
+            <input
+              id={field.id}
+              type="search"
+              name="link"
+              value={@typed}
+              placeholder="Paste a source URL"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              phx-debounce="300"
+              aria-invalid={field.aria_invalid}
+              aria-describedby={field.described_by}
+            />
+          </Primitives.field>
+        </form>
+        <form id="explore-order" phx-change="sort" phx-target={@myself}>
+          <Primitives.field :let={field} id="explore-sort" label="Sort">
+            <select id={field.id} name="sort">
+              <option value="newest" selected={@sort == "newest"}>Newest</option>
+              <option value="sources" selected={@sort == "sources"}>Most sources</option>
+            </select>
+          </Primitives.field>
+        </form>
+      </div>
+
+      <.live_component module={ChainagentWeb.WatchReactLive} id="explore-watch" />
 
       <section
         :if={@link}
@@ -250,8 +291,10 @@ defmodule ChainagentWeb.ExploreLive do
   defp read(socket, after_keyset) do
     {shown, _more} = socket.assigns.chains.value || {[], nil}
 
+    options = page_options(socket.assigns.sort, after_keyset)
+
     Read.now(socket, :chains, :everyone, fn ->
-      with {:ok, page} <- Research.list_public_chains(page: page(after_keyset), load: @tile) do
+      with {:ok, page} <- Research.list_public_chains(Keyword.put(options, :load, @tile)) do
         {:ok, {shown ++ page.results, next(page)}}
       end
     end)
@@ -263,24 +306,32 @@ defmodule ChainagentWeb.ExploreLive do
   defp find(%{assigns: %{link: url, actor: actor}} = socket, after_keyset) do
     {_source, shown, _more} = socket.assigns.found.value || {nil, [], nil}
 
+    options = page_options(socket.assigns.sort, after_keyset)
+
     Read.now(socket, :found, url, fn ->
       with {:ok, source} <- Research.get_source_by_url(url, actor: actor),
-           {:ok, chains, more} <- citing(source, after_keyset),
+           {:ok, chains, more} <- citing(source, options),
            do: {:ok, {source, shown ++ chains, more}}
     end)
   end
 
   # A link nobody has cited has no source, and no chain cites it.
-  defp citing(nil, _after_keyset), do: {:ok, [], nil}
+  defp citing(nil, _options), do: {:ok, [], nil}
 
-  defp citing(%Source{id: id}, after_keyset) do
+  defp citing(%Source{id: id}, options) do
     with {:ok, page} <-
-           Research.list_public_chains_citing(id,
-             page: page(after_keyset),
-             load: @tile ++ [nodes: Node.citing(id)]
+           Research.list_public_chains_citing(
+             id,
+             Keyword.put(options, :load, @tile ++ [nodes: Node.citing(id)])
            ),
          do: {:ok, page.results, next(page)}
   end
+
+  # The read actions append publication date and id, making ties stable across pages.
+  defp page_options("sources", keyset),
+    do: [query: [sort: [source_count: :desc]], page: page(keyset)]
+
+  defp page_options("newest", keyset), do: [page: page(keyset)]
 
   defp page(nil), do: [limit: @page]
   defp page(after_keyset), do: [limit: @page, after: after_keyset]

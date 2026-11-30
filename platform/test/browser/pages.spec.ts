@@ -81,3 +81,26 @@ test.describe("documents", () => {
     }
   }
 })
+
+test.describe("board layouts", () => {
+  test.use(signedIn)
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`the six research pages fit the viewport in ${colorScheme} mode`, async ({page}) => {
+      await page.emulateMedia({colorScheme})
+      for (const route of ["/board", "/buzz", "/docs", "/explore", "/lake", "/feed"]) {
+        await test.step(route, async () => {
+          await page.goto(route)
+          await ready(page)
+          const content = page.locator("#route-content .board-page")
+          await expect(content).toBeVisible()
+          await expect(content).toHaveCSS("color-scheme", colorScheme)
+          await page.evaluate(() => document.fonts.ready.then(() => undefined))
+          const overflow = await page.evaluate(() =>
+            document.documentElement.scrollWidth - document.documentElement.clientWidth)
+          expect(overflow, `${route} extends past the viewport`).toBe(0)
+        })
+      }
+    })
+  }
+})

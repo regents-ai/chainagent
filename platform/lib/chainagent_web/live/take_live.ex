@@ -6,7 +6,7 @@ defmodule ChainagentWeb.TakeLive do
   import ChainagentWeb.Components.PageHead
 
   alias Chainagent.Autotake
-  alias Chainagent.Autotake.Operations
+  alias Chainagent.Autotake.{Evidence, Operations}
   alias ChainagentWeb.AutotakeJSON
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
   alias ChainagentWeb.Read
@@ -92,7 +92,9 @@ defmodule ChainagentWeb.TakeLive do
 
     evidence =
       Enum.map(take.evidence, fn item ->
-        source = if item.url, do: " · #{AutotakeParts.markdown(item.url)}", else: ""
+        source =
+          if Evidence.web_url?(item.url), do: " · #{AutotakeParts.markdown(item.url)}", else: ""
+
         "- #{AutotakeParts.markdown(item.content)}#{source}"
       end)
 
@@ -276,7 +278,10 @@ defmodule ChainagentWeb.TakeLive do
         <h2>Evidence</h2>
         <ul>
           <li :for={item <- @take.evidence}>
-            {item.content}<span :if={item.url}> · <.link href={item.url}>{item.url}</.link></span>
+            {item.content}
+            <span :if={Evidence.web_url?(item.url)}>
+              · <.link href={item.url} rel="noopener noreferrer nofollow ugc">{item.url}</.link>
+            </span>
           </li>
         </ul>
       </section>

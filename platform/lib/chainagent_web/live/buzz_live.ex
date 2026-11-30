@@ -6,24 +6,47 @@ defmodule ChainagentWeb.BuzzLive do
   import ChainagentWeb.Components.PageHead
 
   alias Chainagent.Autotake
-  alias Chainagent.Autotake.Operations
+  alias Chainagent.Autotake.{Operations, Take}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
   alias ChainagentWeb.Read
 
-  @kinds ~w(comment critique fork publish strategy_run evidence)
+  @kinds ~w(all critique strategy_run publish comment fork evidence)
 
   @impl true
   def mount(socket),
-    do: {:ok, socket |> AutotakeParts.init() |> assign(posts: %Read{}, kind: "", kinds: @kinds)}
+    do:
+      {:ok,
+       socket
+       |> AutotakeParts.init()
+       |> assign(posts: %Read{}, takes: %Read{}, query: "", kind: "all", kinds: @kinds)}
 
   @impl true
+  def update(%{changed: :buzz}, socket), do: {:ok, read_posts(socket)}
+  def update(%{changed: :takes}, socket), do: {:ok, socket |> read_posts() |> read_takes()}
+
   def update(%{id: id, account: account, lease: lease}, socket) do
     socket = socket |> assign(id: id, lease: lease) |> AutotakeParts.with_account(account)
-    {:ok, if(socket.assigns.posts.generation == 0, do: read_posts(socket), else: socket)}
+    socket = if socket.assigns.posts.generation == 0, do: read_posts(socket), else: socket
+
+    {:ok,
+     if(socket.assigns.actor && socket.assigns.takes.generation == 0,
+       do: read_takes(socket),
+       else: socket
+     )}
+  end
+
+  defp read_takes(%{assigns: %{actor: nil}} = socket), do: socket
+
+  defp read_takes(socket) do
+    Read.now(socket, :takes, :public, fn ->
+      Autotake.list_published_takes(actor: nil, query: Ash.Query.select(Take, [:title]), load: [])
+    end)
   end
 
   defp read_posts(socket), do: Read.now(socket, :posts, :public, &recent/0)
-  defp recent, do: Autotake.list_buzz_posts(actor: nil, load: [])
+
+  defp recent,
+    do: Autotake.list_buzz_posts(actor: nil, load: [take: Ash.Query.select(Take, [:title])])
 
   def agent_markdown do
     with {:ok, posts} <- recent() do
@@ -40,21 +63,36 @@ defmodule ChainagentWeb.BuzzLive do
 
   @impl true
   def handle_event("filter", %{"kind" => kind}, socket),
-    do: {:noreply, assign(socket, :kind, if(kind in @kinds, do: kind, else: ""))}
+    do: {:noreply, assign(socket, :kind, if(kind in @kinds, do: kind, else: "all"))}
+
+  def handle_event("search", %{"q" => q}, socket),
+    do: {:noreply, assign(socket, :query, String.slice(q, 0, 140))}
 
   def handle_event(
         "post",
-        %{"content" => content, "kind" => kind},
+        %{"content" => content, "kind" => kind} = fields,
         %{assigns: %{actor: actor}} = socket
       )
       when not is_nil(actor) and kind in ["comment", "critique"] do
-    input = %{"content" => content, "kind" => kind, "operation_id" => socket.assigns.operation_id}
+    take_id = if fields["take_id"] not in ["", nil], do: fields["take_id"]
+
+    input = %{
+      "take_id" => take_id,
+      "content" => content,
+      "kind" => kind,
+      "operation_id" => socket.assigns.operation_id
+    }
 
     case Operations.run(:buzz_post, input, actor) do
       {:ok, _, _} ->
         {:noreply,
          socket
-         |> assign(operation_id: Ecto.UUID.generate(), kind: "", notice: "Posted to Buzz.")
+         |> assign(
+           operation_id: Ecto.UUID.generate(),
+           kind: "all",
+           query: "",
+           notice: "Posted to Buzz."
+         )
          |> read_posts()}
 
       {:error, _, error} ->
@@ -69,12 +107,18 @@ defmodule ChainagentWeb.BuzzLive do
   def render(assigns) do
     posts = assigns.posts.value || []
 
-    assigns =
-      assign(
-        assigns,
-        :shown,
-        Enum.filter(posts, &(assigns.kind in ["", Atom.to_string(&1.kind)]))
-      )
+    query = assigns.query |> String.trim() |> String.downcase()
+
+    shown =
+      Enum.filter(posts, fn post ->
+        text =
+          Enum.join([post.content, post.author_display_name, post.take && post.take.title], " ")
+
+        assigns.kind in ["all", Atom.to_string(post.kind)] and
+          String.contains?(String.downcase(text), query)
+      end)
+
+    assigns = assign(assigns, :shown, shown)
 
     ~H"""
     <article id="buzz-page" class="account-page board-page">
@@ -96,38 +140,69 @@ defmodule ChainagentWeb.BuzzLive do
           <select name="kind"><option value="comment">Comment</option><option value="critique">
             Critique
           </option></select></label>
+          <label>
+            Linked Take
+            <select name="take_id">
+              <option value="">General discussion</option>
+              <option :for={take <- @takes.value || []} value={take.id}>{take.title}</option>
+            </select>
+          </label>
+          <p :if={@takes.state in [:error, :stale]} role="status">
+            Published Takes could not be loaded. Refresh to try again.
+          </p>
           <label>Message <textarea name="content" required minlength="2" maxlength="4000"></textarea></label>
           <Regent.Primitives.button type="submit">Post</Regent.Primitives.button>
         </form>
         <p :if={@notice} role="status">{@notice}</p>
       </section>
-      <form id="buzz-filter" class="board-toolbar" phx-change="filter" phx-target={@myself}>
-        <label>Filter
-        <select name="kind"><option value="">All posts</option><option
-          :for={kind <- @kinds}
-          value={kind}
-          selected={kind == @kind}
+      <div class="buzz-filters">
+        <form
+          id="buzz-search"
+          role="search"
+          phx-change="search"
+          phx-submit="search"
+          phx-target={@myself}
         >
-          {label(kind)}
-        </option></select></label>
-      </form>
+          <label>Search
+          <input
+            type="search"
+            name="q"
+            maxlength="140"
+            value={@query}
+            placeholder="Posts, authors or Takes"
+            phx-debounce="180"
+          /></label>
+        </form>
+        <div id="buzz-filter" class="board-pills" role="group" aria-label="Post kind">
+          <button
+            :for={kind <- @kinds}
+            type="button"
+            phx-click="filter"
+            phx-target={@myself}
+            phx-value-kind={kind}
+            aria-pressed={to_string(kind == @kind)}
+          >{AutotakeParts.label(kind)}</button>
+        </div>
+      </div>
       <p :if={@posts.state in [:stale, :error]} role="status">
         Buzz could not be loaded. Refresh to try again.
       </p>
       <p :if={@shown == [] and @posts.state in [:empty, :ready]}>No public posts match this view.</p>
-      <article :for={post <- @shown} id={"buzz-#{post.id}"} class="board-card">
-        <h2>{label(Atom.to_string(post.kind))}</h2>
+      <article
+        :for={post <- @shown}
+        id={"buzz-#{post.id}"}
+        class={["board-card board-post", post.kind == :critique && "board-post--critique"]}
+      >
+        <h2>{AutotakeParts.label(Atom.to_string(post.kind))}</h2>
         <p class="board-meta">
           {post.author_display_name || "Researcher"} ·
           <time datetime={DateTime.to_iso8601(post.inserted_at)}>{DateTime.to_date(post.inserted_at)}</time>
         </p>
-        <p>{post.content}</p>
-        <.link :if={post.take_id} navigate={~p"/takes/#{post.take_id}"}>Read Take</.link>
+        <AutotakeParts.post_content text={post.content} />
+        <.link :if={post.take} navigate={~p"/takes/#{post.take_id}"}>{post.take.title}</.link>
         <AgentCopy.controls id={"buzz-copy-#{post.id}"} kind={:buzz} record={post} />
       </article>
     </article>
     """
   end
-
-  defp label(kind), do: kind |> String.replace("_", " ") |> String.capitalize()
 end

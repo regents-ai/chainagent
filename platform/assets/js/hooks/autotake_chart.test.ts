@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest"
-import {hoverIndex, mountChart, path, project, readings, type ChartData} from "../js/hooks/autotake_chart"
+import {hoverIndex, mountChart, path, project, readings, type ChartData} from "./autotake_chart"
 
 const rows = (values: number[]) => values.map((equity_usd, i) => ({
   date: "2026-11-" + String(i + 1).padStart(2, "0"), equity_usd,
@@ -44,6 +44,23 @@ describe("daily paper equity", () => {
     const points = readings({...data, points: [data.points[0], data.points[2]]}).points
     expect(project(points, 100, neutral).sharpe).toBeNull()
     expect(project(points, 100, neutral).gain).toBeCloseTo(60)
+  })
+  it("uses the sample deviation of daily returns and leaves constant returns unscored", () => {
+    const daily = readings({...data, points: rows([110, 99])}).points
+    expect(project(daily, 100, neutral).sharpe).toBeCloseTo(0)
+    const constant = readings({...data, points: rows([110, 121])}).points
+    expect(project(constant, 100, neutral).sharpe).toBeNull()
+    const variable = readings({...data, points: rows([110, 110])}).points
+    const expected = 0.05 * Math.sqrt(365) / Math.sqrt(0.005)
+    expect(project(variable, 100, neutral).sharpe).toBeCloseTo(expected)
+  })
+  it("charges fees at capped exposure and holds cash after reaching the drawdown limit", () => {
+    const sample = {...data, points: rows([100, 80, 120]), turnover: {"2026-11-01": 100}}
+    const result = project(readings(sample).points, 100, {cap: 50, fee: 100, stop: 10})
+    expect(result.curve[0]).toBeCloseTo(99.5)
+    expect(result.curve[1]).toBeCloseTo(89.55)
+    expect(result.curve[2]).toEqual(result.curve[1])
+    expect(result.drawdown).toBeCloseTo(10.45)
   })
   it("handles total losses and a series without equity", () => {
     expect(project(readings({...data, points: rows([0, 0])}).points, 100, neutral).drawdown).toBe(100)

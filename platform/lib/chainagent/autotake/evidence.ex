@@ -81,14 +81,9 @@ defmodule Chainagent.Autotake.Evidence do
             :ok
 
           url ->
-            case URI.parse(url) do
-              %URI{scheme: scheme, host: host}
-              when scheme in ["http", "https"] and is_binary(host) and host != "" ->
-                :ok
-
-              _other ->
-                {:error, field: :url, message: "must be a full http or https link"}
-            end
+            if web_url?(url),
+              do: :ok,
+              else: {:error, field: :url, message: "must be a full http or https link"}
         end
       end
 
@@ -117,6 +112,20 @@ defmodule Chainagent.Autotake.Evidence do
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
   end
+
+  @doc "Whether a source URL can be used as a link on the public Take."
+  def web_url?(url) when is_binary(url) do
+    case URI.new(url) do
+      {:ok, %URI{scheme: scheme, host: host}}
+      when scheme in ["http", "https"] and is_binary(host) and host != "" ->
+        true
+
+      _other ->
+        false
+    end
+  end
+
+  def web_url?(_url), do: false
 
   defp verify_take_ownership(changeset, %{role: :system}), do: changeset
 

@@ -8,7 +8,7 @@ defmodule ChainagentWeb.ProductSkillsTest do
 
   setup do
     original = Application.fetch_env!(:chainagent, :showcase)
-    on_exit(fn -> Application.put_env(:chainagent, :showcase, original) end)
+    on_exit fn -> Application.put_env(:chainagent, :showcase, original) end
   end
 
   test "product archives stay public and every digest covers the bytes sent" do

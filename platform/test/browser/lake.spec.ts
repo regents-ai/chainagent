@@ -29,6 +29,18 @@ const opened = (page: Page) => expect(page.locator("[data-phx-main].phx-connecte
 const item = (list: Locator, title: string) =>
   list.locator("li").filter({has: list.page().getByRole("link", {name: title, exact: true})})
 
+async function sourceCommands(card: Locator) {
+  const href = await card.locator('a[href^="/sources/"]').first().getAttribute("href")
+  const id = href!.split("/").pop()!
+  const copy = card.getByRole("group", {name: "Copy for your agent"})
+  await expect(copy.getByRole("button", {name: "Copy CLI command"}))
+    .toHaveAttribute("data-copy-text", "regents chainagent sources get " + id)
+  const call = await copy.getByRole("button", {name: "Copy MCP call"}).getAttribute("data-copy-text")
+  expect(JSON.parse(call!).params).toEqual({name: "sources_get", arguments: {input: {source: id}}})
+  await expect(copy.getByRole("button", {name: "Copy agent prompt"}))
+    .toHaveAttribute("data-copy-text", new RegExp(id))
+}
+
 test("A visitor reads the Lake by day, Stream and label, and opens an item", async ({page, hasTouch}) => {
   const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
   const problems = watch(page)
@@ -52,6 +64,7 @@ test("A visitor reads the Lake by day, Stream and label, and opens an item", asy
   const ships = item(items, "Ships queue outside the harbour")
   await expect(ships.locator('.lake-label[data-label="signal"]')).toHaveText("Signal")
   await expect(ships.locator(".lake-label svg.rg-icon")).toBeAttached()
+  await sourceCommands(ships)
   await expect(ships.locator(".lake-item__summary")).toHaveText("Twelve vessels are waiting at anchor, the most since spring.")
   await expect(ships.locator('[id$="-chains"]')).toHaveText("2 chains")
   await expect(item(items, "Dock workers strike at the north harbour").locator(".lake-label")).toHaveAttribute("data-label", "fact")
@@ -113,6 +126,10 @@ test("A visitor reads the Feed: ranked by people, public chains only", async ({p
   const titles = await items.locator(".lake-item__title").allInnerTexts()
   expect(titles.indexOf("Ships queue outside the harbour")).toBeLessThan(titles.indexOf("Dock workers strike at the north harbour"))
 
+  await expect(items.locator(".feed-rank").nth(0)).toHaveText("01")
+  await expect(items.locator(".feed-rank").nth(1)).toHaveText("02")
+  await sourceCommands(ships)
+
   // A week holds the day.
   await press(page.locator("#feed-size label", {hasText: "Week"}))
   await expect(page.locator("#feed-slice-name")).toContainText("–")
@@ -127,6 +144,7 @@ test("A visitor reads the Feed: ranked by people, public chains only", async ({p
   const signal = item(page.locator("#feed-edition-signal"), "Ships queue outside the harbour")
   await expect(signal).toHaveCount(1)
   await expect(item(page.locator("#feed-edition-fact"), "Dock workers strike at the north harbour")).toHaveCount(1)
+  await sourceCommands(signal)
   await expect(signal.locator(".lake-label-reason")).not.toHaveText("")
   await expect(signal.locator(".edition-chip")).toHaveCount(2)
   await expect(edition).not.toContainText("Harbour diary")
