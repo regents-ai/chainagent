@@ -120,6 +120,7 @@ defmodule Chainagent.Dms.Conversation do
       upsert? true
       upsert_identity :unique_pair
       upsert_fields []
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
 
       # Between the actor's person and the person who wrote the room message
       # named. A message an agent wrote as itself has no person to write to, and
@@ -162,6 +163,7 @@ defmodule Chainagent.Dms.Conversation do
     update :block do
       accept []
       require_atomic? false
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change {BlockSide, blocked: true}
       change load([:other_person, :blocked, :last_body])
     end
@@ -169,20 +171,26 @@ defmodule Chainagent.Dms.Conversation do
     update :unblock do
       accept []
       require_atomic? false
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change {BlockSide, blocked: false}
       change load([:other_person, :blocked, :last_body])
     end
 
-    # Each new message moves it up; written by the message's own transaction.
+    # Each new message moves it up; written by the message's own transaction,
+    # keeping the later timestamp if two sends commit concurrently.
     update :touch do
-      accept [:last_message_at]
-      require_atomic? false
-    end
-  end
+      accept []
+      argument :last_message_at, :utc_datetime_usec, allow_nil?: false
 
-  # An agent's open, block or unblock rechecks its pairing inside the transaction.
-  changes do
-    change {RegentAgents.RequirePairing, repo: Chainagent.Repo}, on: [:create, :update]
+      change atomic_update(
+               :last_message_at,
+               expr(
+                 if is_nil(last_message_at) or ^arg(:last_message_at) > last_message_at,
+                   do: ^arg(:last_message_at),
+                   else: last_message_at
+               )
+             )
+    end
   end
 
   policies do

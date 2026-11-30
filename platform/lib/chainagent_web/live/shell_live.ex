@@ -22,9 +22,10 @@ defmodule ChainagentWeb.ShellLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Notes.Note
   alias Chainagent.Points.Board
+  alias Chainagent.Polls.Vote
   alias Chainagent.PublicIdentity
   alias Chainagent.Research.{Chain, Keep, Market, Source}
-  alias Chainagent.Rooms.{Message, Mute, Room}
+  alias Chainagent.Rooms.{Like, Message, Mute, Room}
   alias ChainagentWeb.Components.Edition
 
   alias ChainagentWeb.{
@@ -296,6 +297,26 @@ defmodule ChainagentWeb.ShellLive do
     {:noreply, socket}
   end
 
+  # Liking or unliking on another tab or by a paired agent syncs the heart state
+  # on the room currently open.
+  def handle_info(
+        %{topic: "likes:" <> _, payload: %{message_id: id, room: room, liked: liked?}},
+        socket
+      ) do
+    if on_room?(socket, room),
+      do: send_update(RoomsLive, id: "rooms", my_like: {id, liked?})
+
+    {:noreply, socket}
+  end
+
+  # Voting on another tab or by a paired agent syncs `my_choice` on the poll page.
+  def handle_info(%{topic: "votes:" <> _, payload: voted}, socket) do
+    if socket.assigns.route_spec.route_id == :polls,
+      do: send_update(PollsLive, id: "polls", my_vote: voted)
+
+    {:noreply, socket}
+  end
+
   # The person's own message, the assistant's reply as it starts and ends, and
   # each piece of the reply in between reach only the conversation on screen.
   def handle_info(%{topic: "chat:messages:" <> id, event: "piece", payload: piece}, socket) do
@@ -405,19 +426,25 @@ defmodule ChainagentWeb.ShellLive do
   end
 
   # One of the person's keeps changed, here or by their agent: Yours reads its
-  # slice again.
+  # slice again, and a chain page open on one of their chains reloads its bearings.
   def handle_info(%{topic: "research:keeps:" <> _}, socket) do
-    if socket.assigns.route_spec.route_id == :feed_yours,
-      do: send_update(YoursLive, id: "yours", changed: true)
+    case socket.assigns.route_spec.route_id do
+      :feed_yours -> send_update(YoursLive, id: "yours", changed: true)
+      :chain -> send_update(ChainLive, id: "chain", changed: true)
+      _other -> :ok
+    end
 
     {:noreply, socket}
   end
 
   # The person made a chain or changed one, here or by their agent: Yours offers
-  # it under Move.
+  # it under Move, and My Chains refreshes its list.
   def handle_info(%{topic: "research:chains:" <> _}, socket) do
-    if socket.assigns.route_spec.route_id == :feed_yours,
-      do: send_update(YoursLive, id: "yours", chains_changed: true)
+    case socket.assigns.route_spec.route_id do
+      :feed_yours -> send_update(YoursLive, id: "yours", chains_changed: true)
+      :my_chains -> send_update(MyChainsLive, id: "my-chains", chains_changed: true)
+      _other -> :ok
+    end
 
     {:noreply, socket}
   end
@@ -717,6 +744,8 @@ defmodule ChainagentWeb.ShellLive do
     Phoenix.PubSub.subscribe(Chainagent.PubSub, "points:#{account.id}")
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Note.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Mute.topic(account.id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, Like.topic(account.id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, Vote.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Notification.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, "chat:conversations:#{account.id}")
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Dms.topic(account.id))

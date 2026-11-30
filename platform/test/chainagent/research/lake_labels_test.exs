@@ -47,7 +47,12 @@ defmodule Chainagent.Research.LakeLabelsTest do
 
       answer = %{
         "model" => "jev-test",
-        "answers" => %{"label" => %{"choice" => choice}},
+        "answers" => %{
+          "label" => %{"choice" => choice},
+          "hype" => %{"choice" => "1"},
+          "fact" => %{"choice" => "2"},
+          "signal" => %{"choice" => "3"}
+        },
         "usage" => %{"input_tokens" => 1, "output_tokens" => 1, "cost" => 0.0001}
       }
 
@@ -91,13 +96,16 @@ defmodule Chainagent.Research.LakeLabelsTest do
                "excerpt" => "The strike ended at noon."
              }
 
-      assert Map.keys(asked["questions"]) == ["label"]
+      assert Enum.sort(Map.keys(asked["questions"])) == ["fact", "hype", "label", "signal"]
       assert map_size(asked["questions"]["label"]["criteria"]) == 9
 
       item = get(item)
 
       assert {item.label, item.label_reason, item.label_basis, item.label_model} ==
                {:signal, :market_move, :feed, "jev-test"}
+
+      assert {item.hype_score, item.fact_score, item.signal_score, item.suspect_combo} ==
+               {33, 67, 100, false}
 
       assert item.label_version == LakeLabels.version()
       assert Decimal.equal?(Decimal.sub(day_cost(), spent), "0.0001")

@@ -55,4 +55,24 @@ defmodule Chainagent.Agents.Operation do
   @spec fingerprint([String.t()]) :: String.t()
   def fingerprint(parts),
     do: :sha256 |> :crypto.hash(Jason.encode!(parts)) |> Base.encode16(case: :lower)
+
+  @doc """
+  Whether an Ash error is a unique-constraint conflict on a record's `:id`
+  primary key, used when two concurrent requests race with the same
+  `operation_id` as the record's primary key.
+  """
+  @spec pk_conflict?(term()) :: boolean()
+  def pk_conflict?(%Ash.Error.Invalid{errors: errors}),
+    do: Enum.any?(errors, &pk_error?/1)
+
+  def pk_conflict?(_error), do: false
+
+  defp pk_error?(%Ash.Error.Changes.InvalidAttribute{field: :id, private_vars: vars})
+       when is_list(vars),
+       do: Keyword.get(vars, :constraint_type) == :unique
+
+  defp pk_error?(%{errors: nested}) when is_list(nested),
+    do: Enum.any?(nested, &pk_error?/1)
+
+  defp pk_error?(_error), do: false
 end

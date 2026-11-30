@@ -57,11 +57,31 @@ defmodule Chainagent.Research.Stream do
 
     attribute :url, :string, allow_nil?: false, public?: true, constraints: [max_length: 2048]
 
+    attribute :kind, :atom,
+      allow_nil?: false,
+      default: :feed,
+      public?: true,
+      constraints: [one_of: [:feed, :github_releases, :web_page]]
+
     attribute :state, :atom,
       allow_nil?: false,
       default: :active,
       public?: true,
       constraints: [one_of: [:active, :paused]]
+
+    attribute :etag, :string, constraints: [max_length: 512]
+    attribute :last_modified, :string, constraints: [max_length: 200]
+    attribute :content_hash, :string, constraints: [max_length: 64]
+
+    attribute :last_status, :atom,
+      public?: true,
+      constraints: [one_of: [:ok, :not_modified, :unchanged, :skipped_rate_limit, :error]]
+
+    attribute :consecutive_failures, :integer,
+      allow_nil?: false,
+      default: 0,
+      public?: true,
+      constraints: [min: 0]
 
     attribute :checked_at, :utc_datetime_usec, public?: true
     attribute :collected_at, :utc_datetime_usec, public?: true
@@ -91,7 +111,7 @@ defmodule Chainagent.Research.Stream do
     end
 
     create :add do
-      accept [:name, :url]
+      accept [:name, :url, :kind]
       validate match(:name, RegentFormat.Name.pattern()), message: @shown_text
       change Chainagent.Research.Stream.FeedUrl
     end

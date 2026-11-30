@@ -24,7 +24,8 @@ defmodule ChainagentWeb.AdminStreamsLive do
   use ChainagentWeb, :live_view
 
   alias Chainagent.Research
-  alias Chainagent.Research.{Lake, Market, MarketPrice, Slice}
+  alias Chainagent.Research.{Lake, Market, MarketPrice, Slice, StreamLead}
+  alias Chainagent.Research.Stream.Discover
   alias ChainagentWeb.{FormErrors, Read}
   alias Regent.Primitives
 
@@ -39,9 +40,23 @@ defmodule ChainagentWeb.AdminStreamsLive do
     too_large: "The feed is too large to read.",
     too_many_redirects: "The address sends visitors on too many times.",
     unreadable: "The feed is broken and couldn’t be read.",
-    not_a_feed: "The address isn’t a feed."
+    not_a_feed: "The address isn’t a feed.",
+    no_feed_found: "No RSS, Atom, JSON feed, or article listing was found at that link."
+  }
+  @kinds %{
+    feed: "Feed",
+    github_releases: "GitHub releases",
+    web_page: "Listing page"
+  }
+  @statuses %{
+    ok: "Updated",
+    not_modified: "Not modified (304)",
+    unchanged: "Unchanged",
+    skipped_rate_limit: "Rate-limited skip",
+    error: "Error"
   }
   @not_changed "That Stream couldn’t be changed. Refresh the page and try again."
+  @lead_not_changed "That Stream lead couldn’t be updated. Refresh the page and try again."
   @market_not_changed "That market couldn’t be changed. Refresh the page and try again."
 
   @impl true
@@ -52,14 +67,18 @@ defmodule ChainagentWeb.AdminStreamsLive do
        page_title: "Streams",
        page_description: "The feeds the site collects into the Lake.",
        stream_list: %Read{},
+       lead_list: %Read{},
        market_list: %Read{},
        jev_cost: %Read{},
        said: nil,
+       discover_said: nil,
+       lead_said: nil,
        market_said: nil
      )
      |> fresh_form()
      |> fresh_market_form()
      |> read_streams()
+     |> read_leads()
      |> read_markets()
      |> read_jev_cost()}
   end
@@ -69,7 +88,36 @@ defmodule ChainagentWeb.AdminStreamsLive do
     do: {:noreply, update(socket, :market_form, &AshPhoenix.Form.validate(&1, typed))}
 
   def handle_event("validate", %{"form" => typed}, socket),
-    do: {:noreply, update(socket, :form, &AshPhoenix.Form.validate(&1, typed))}
+    do:
+      {:noreply,
+       socket
+       |> assign(:discover_said, nil)
+       |> update(:form, &AshPhoenix.Form.validate(&1, typed))}
+
+  def handle_event("discover", _params, socket) do
+    url = to_string(socket.assigns.form[:url].value || "") |> String.trim()
+
+    case Discover.discover(url) do
+      {:ok, found} ->
+        typed = %{
+          "name" => found.name,
+          "url" => found.url,
+          "kind" => Atom.to_string(found.kind)
+        }
+
+        form = AshPhoenix.Form.validate(socket.assigns.form, typed)
+
+        {:noreply,
+         assign(socket,
+           form: form,
+           discover_said:
+             "Found #{kind_label(found.kind)} (#{found.entries} items). Press Add to watch it."
+         )}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, :discover_said, failure(reason))}
+    end
+  end
 
   def handle_event("add", %{"market" => typed}, socket) do
     case AshPhoenix.Form.submit(socket.assigns.market_form, params: typed) do
@@ -83,8 +131,41 @@ defmodule ChainagentWeb.AdminStreamsLive do
 
   def handle_event("add", %{"form" => typed}, socket) do
     case AshPhoenix.Form.submit(socket.assigns.form, params: typed) do
-      {:ok, _stream} -> {:noreply, socket |> assign(:said, nil) |> fresh_form() |> read_streams()}
-      {:error, form} -> {:noreply, assign(socket, :form, form)}
+      {:ok, stream} ->
+        resolve_matching_lead(stream, socket.assigns.admin)
+
+        {:noreply,
+         socket
+         |> assign(said: nil, discover_said: nil)
+         |> fresh_form()
+         |> read_streams()
+         |> read_leads()}
+
+      {:error, form} ->
+        {:noreply, assign(socket, :form, form)}
+    end
+  end
+
+  def handle_event("promote_lead", %{"id" => id}, socket) do
+    admin = socket.assigns.admin
+
+    case Research.get_stream_lead(id, actor: admin) do
+      {:ok, %StreamLead{} = lead} ->
+        {:noreply, promote_lead(socket, lead, admin)}
+
+      _ ->
+        {:noreply, socket |> assign(:lead_said, @lead_not_changed) |> read_leads()}
+    end
+  end
+
+  def handle_event("skip_lead", %{"id" => id}, socket) do
+    admin = socket.assigns.admin
+
+    with {:ok, %StreamLead{} = lead} <- Research.get_stream_lead(id, actor: admin),
+         {:ok, _skipped} <- Research.skip_stream_lead(lead, %{}, actor: admin) do
+      {:noreply, socket |> assign(:lead_said, nil) |> read_leads()}
+    else
+      _ -> {:noreply, socket |> assign(:lead_said, @lead_not_changed) |> read_leads()}
     end
   end
 
@@ -195,10 +276,27 @@ defmodule ChainagentWeb.AdminStreamsLive do
                 aria-describedby={field.described_by}
               />
             </Primitives.field>
+            <input
+              type="hidden"
+              name={@form[:kind].name}
+              value={@form[:kind].value || "feed"}
+            />
             <div class="admin-streams__submit">
+              <Primitives.button
+                id="streams-discover"
+                type="button"
+                variant="secondary"
+                phx-click="discover"
+                phx-disable-with="Checking…"
+              >
+                Discover
+              </Primitives.button>
               <Primitives.button type="submit" phx-disable-with="Adding…">Add</Primitives.button>
             </div>
           </.form>
+          <div id="streams-discover-said" class="rg-field-errors" aria-live="polite">
+            <p :if={@discover_said}>{@discover_said}</p>
+          </div>
         </section>
 
         <section id="streams-list" aria-labelledby="streams-list-title">
@@ -230,8 +328,16 @@ defmodule ChainagentWeb.AdminStreamsLive do
               <p class="admin-stream__url"><bdi>{stream.url}</bdi></p>
               <dl class="admin-messages__meta">
                 <div>
+                  <dt>Kind</dt>
+                  <dd id={"stream-#{stream.id}-kind"}>{kind_label(stream.kind)}</dd>
+                </div>
+                <div>
                   <dt>Collected</dt>
                   <dd id={"stream-#{stream.id}-collected"}>{collected(stream.collected_at)}</dd>
+                </div>
+                <div :if={stream.last_status}>
+                  <dt>Last check</dt>
+                  <dd id={"stream-#{stream.id}-status"}>{status_label(stream.last_status)}</dd>
                 </div>
                 <div>
                   <dt>Items</dt>
@@ -273,6 +379,49 @@ defmodule ChainagentWeb.AdminStreamsLive do
                   phx-value-id={stream.id}
                 >
                   Remove
+                </Primitives.button>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section
+          :if={@lead_list.value not in [nil, []]}
+          id="stream-leads"
+          aria-labelledby="stream-leads-title"
+        >
+          <h2 id="stream-leads-title">Stream leads</h2>
+          <div id="stream-leads-said" class="rg-field-errors" aria-live="polite">
+            <p :if={@lead_said}>{@lead_said}</p>
+          </div>
+          <ol id="leads" class="admin-messages__list">
+            <li :for={lead <- @lead_list.value} id={"lead-#{lead.id}"} class="admin-stream">
+              <div class="admin-stream__head">
+                <h3>{lead.site}</h3>
+                <Primitives.status id={"lead-#{lead.id}-sightings"} tone="info">
+                  {lead.sightings} {if lead.sightings == 1, do: "sighting", else: "sightings"}
+                </Primitives.status>
+              </div>
+              <p class="admin-stream__url"><bdi>{lead.sample_url}</bdi></p>
+              <div class="admin-stream__actions">
+                <Primitives.button
+                  id={"lead-#{lead.id}-promote"}
+                  type="button"
+                  variant="secondary"
+                  phx-click="promote_lead"
+                  phx-value-id={lead.id}
+                  phx-disable-with="Discovering…"
+                >
+                  Discover &amp; add
+                </Primitives.button>
+                <Primitives.button
+                  id={"lead-#{lead.id}-skip"}
+                  type="button"
+                  variant="quiet"
+                  phx-click="skip_lead"
+                  phx-value-id={lead.id}
+                >
+                  Skip
                 </Primitives.button>
               </div>
             </li>
@@ -436,7 +585,59 @@ defmodule ChainagentWeb.AdminStreamsLive do
   defp collected(at), do: Calendar.strftime(at, "%-d %b %Y, %H:%M UTC")
 
   defp failure(nil), do: "None"
-  defp failure(reason), do: Map.fetch!(@failures, reason)
+  defp failure(reason), do: Map.get(@failures, reason, "The feed couldn’t be checked.")
+
+  defp kind_label(kind), do: Map.get(@kinds, kind, "Feed")
+  defp status_label(status), do: Map.get(@statuses, status, "Checked")
+
+  defp promote_lead(socket, lead, admin) do
+    streams = socket.assigns.stream_list.value || []
+
+    case Discover.watching(streams, lead.sample_url) do
+      %{id: stream_id} ->
+        _ = Research.mark_stream_lead_saved(lead, %{stream_id: stream_id}, actor: admin)
+        socket |> assign(:lead_said, nil) |> read_leads()
+
+      nil ->
+        discover_and_save_lead(socket, lead, admin)
+    end
+  end
+
+  defp discover_and_save_lead(socket, lead, admin) do
+    with {:ok, found} <- Discover.discover(lead.sample_url),
+         {:ok, stream} <-
+           Research.add_stream(
+             %{name: found.name, url: found.url, kind: found.kind},
+             actor: admin
+           ),
+         {:ok, _saved} <-
+           Research.mark_stream_lead_saved(lead, %{stream_id: stream.id}, actor: admin) do
+      socket |> assign(:lead_said, nil) |> read_streams() |> read_leads()
+    else
+      {:error, reason} when is_atom(reason) ->
+        assign(socket, :lead_said, "#{lead.site}: #{failure(reason)}")
+
+      {:error, _other} ->
+        assign(socket, :lead_said, @lead_not_changed)
+    end
+  end
+
+  defp resolve_matching_lead(stream, admin) do
+    with {:ok, site} <- Discover.site_key(stream.url),
+         {:ok, leads} <- Research.list_open_stream_leads(actor: admin),
+         %StreamLead{} = lead <- Enum.find(leads, &(&1.site == site)) do
+      _ = Research.mark_stream_lead_saved(lead, %{stream_id: stream.id}, actor: admin)
+      :ok
+    else
+      _ -> :ok
+    end
+  end
+
+  defp read_leads(socket) do
+    Read.now(socket, :lead_list, :admin, fn ->
+      Research.list_open_stream_leads(actor: socket.assigns.admin)
+    end)
+  end
 
   defp market_failure(nil, _venue), do: "None"
   defp market_failure(:not_secure, _venue), do: "Only secure addresses are read."

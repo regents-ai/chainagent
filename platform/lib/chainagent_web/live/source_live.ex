@@ -179,10 +179,27 @@ defmodule ChainagentWeb.SourceLive do
               </.link>
             </dd>
           </div>
+          <div :if={@shown_source.date_source && @shown_source.date_source != :unknown}>
+            <dt>Date from</dt>
+            <dd id="source-date-source">{ChainParts.date_source(@shown_source.date_source)}</dd>
+          </div>
+          <div :if={@shown_source.release_version}>
+            <dt>Release</dt>
+            <dd id="source-release">{@shown_source.release_version}</dd>
+          </div>
           <div :if={@shown_source.labelled_at}>
             <dt>Labelled</dt>
             <dd id="source-labelled-at">
               {TimeZone.date(@shown_source.labelled_at, @time_zone)}
+            </dd>
+          </div>
+          <div :if={
+            is_integer(@shown_source.hype_score) and is_integer(@shown_source.fact_score) and
+              is_integer(@shown_source.signal_score)
+          }>
+            <dt>Scores</dt>
+            <dd id="source-hfs-scores">
+              Hype {@shown_source.hype_score} · Fact {@shown_source.fact_score} · Signal {@shown_source.signal_score}
             </dd>
           </div>
           <div :if={@shown_source.label}>
@@ -206,6 +223,9 @@ defmodule ChainagentWeb.SourceLive do
             <dd id="source-waiting">Not read yet</dd>
           </div>
         </dl>
+        <Primitives.notice :if={@shown_source.suspect_combo} id="source-suspect-notice" tone="warning">
+          High hype and signal with low primary-source facts: verify before acting on this item.
+        </Primitives.notice>
         <p :if={@shown_source.label} id="source-label-meaning" class="source-about__note">
           {ChainParts.label_meaning()}
         </p>

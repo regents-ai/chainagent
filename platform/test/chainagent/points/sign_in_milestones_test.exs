@@ -150,7 +150,7 @@ defmodule Chainagent.Points.SignInMilestonesTest do
 
     # The new pairing is offered and checked, and records nothing more.
     assert [25_000_000] = points(account.id, "agent.activated")
-    assert [{"template", :confirmed}] = events(account.id, "agent.activated")
+    assert [{"chainagent", :confirmed}] = events(account.id, "agent.activated")
   end
 
   test "a social account another site already rewarded earns nothing more here" do
@@ -189,7 +189,7 @@ defmodule Chainagent.Points.SignInMilestonesTest do
     # The newcomer: recorded here, and held to nothing, because that X account
     # has had its award.
     assert [] = points(newcomer_id, "social.x")
-    assert [{"template", :capped}] = events(newcomer_id, "social.x")
+    assert [{"chainagent", :capped}] = events(newcomer_id, "social.x")
   end
 
   defp pair(person, agent) do

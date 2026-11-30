@@ -324,6 +324,19 @@ defmodule ChainagentWeb.Router do
     get "/markets/:market", ChainsController, :market
     get "/chains/:chain/attachments", ChainsController, :attachments
     get "/chains/:chain/attached-to", ChainsController, :attached_to
+    get "/autotake/assets", AutotakeController, :list_assets
+    get "/takes", AutotakeController, :list_takes
+    post "/takes/mine", AutotakeController, :list_my_takes
+    get "/takes/:id", AutotakeController, :show_take
+    post "/takes", AutotakeController, :create_take
+    patch "/takes/:id", AutotakeController, :update_take
+    post "/takes/:id/publish", AutotakeController, :publish_take
+    post "/takes/:id/fork", AutotakeController, :fork_take
+    post "/takes/:id/evidence", AutotakeController, :add_evidence
+    post "/strategies", AutotakeController, :create_strategy
+    get "/portfolios/:id/performance", AutotakeController, :portfolio_performance
+    get "/buzz", AutotakeController, :list_buzz
+    post "/buzz", AutotakeController, :create_buzz
   end
 
   # The person's own shared profile (RegentIdentity.HTTP), for its owner.

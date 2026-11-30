@@ -74,7 +74,8 @@ defmodule Chainagent.Research do
     Node,
     Revision,
     Source,
-    Stream
+    Stream,
+    StreamLead
   }
 
   # The forms the pages add with name the chain or node they add to, as their
@@ -143,6 +144,16 @@ defmodule Chainagent.Research do
       define :pause_stream, action: :pause
       define :resume_stream, action: :resume
       define :remove_stream, action: :remove
+    end
+
+    resource StreamLead do
+      define :list_open_stream_leads, action: :open
+      define :get_stream_lead, action: :read, get_by: [:id], not_found_error?: false
+      define :note_stream_lead, action: :note_site
+      define :bump_stream_lead, action: :bump
+      define :mark_stream_lead_saved, action: :mark_saved
+      define :skip_stream_lead, action: :skip
+      define :reopen_stream_lead, action: :reopen
     end
 
     resource Market do

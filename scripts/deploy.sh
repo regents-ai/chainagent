@@ -44,11 +44,18 @@ image="registry.fly.io/$app:$label"
 # when two releases of one app cross; this is read under the app's own lock, so
 # two deploys of one app take turns and the second reads the first's image.
 release() {
-  local live
-  live="$(fly image show --app "$app" --json | jq -r '.[0].Tag')"
-  if ! git merge-base --is-ancestor "$live" "$commit" 2>/dev/null; then
-    echo "Refusing to deploy: $label does not contain the live image's commit \"$live\". Update to origin/main first." >&2
-    exit 1
+  local live=""
+  if live_json="$(fly image show --app "$app" --json 2>/dev/null)"; then
+    live="$(printf '%s' "$live_json" | jq -r '.[0].Tag // empty')"
+  fi
+
+  if [[ -n "$live" ]]; then
+    if ! git merge-base --is-ancestor "$live" "$commit" 2>/dev/null; then
+      echo "Refusing to deploy: $label does not contain the live image's commit \"$live\". Update to origin/main first." >&2
+      exit 1
+    fi
+  else
+    echo "==> No live image yet on $app (initial deploy)"
   fi
 
   echo "==> Building $image from $commit"

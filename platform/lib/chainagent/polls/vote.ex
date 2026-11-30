@@ -12,7 +12,8 @@ defmodule Chainagent.Polls.Vote do
   use Ash.Resource,
     domain: Chainagent.Polls,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    notifiers: [Ash.Notifier.PubSub]
 
   alias Chainagent.Polls.Vote.CastVote
 
@@ -85,4 +86,21 @@ defmodule Chainagent.Polls.Vote do
       authorize_if expr(voter_id == ^actor(:human_account_id))
     end
   end
+
+  # Delivered after the transaction commits to the voter's own private topic so
+  # open poll pages sync `my_choice` when a paired agent or another tab votes,
+  # without leaking the choice on the public poll topic.
+  pub_sub do
+    module Phoenix.PubSub
+    name Chainagent.PubSub
+    prefix "votes"
+    broadcast_type :broadcast
+
+    publish :cast, [:voter_id],
+      returns: :map,
+      transform: &%{poll_id: &1.data.poll_id, choice: &1.data.choice}
+  end
+
+  @doc "The private topic every vote cast by `human_account_id` is published on."
+  def topic(human_account_id), do: "votes:#{human_account_id}"
 end

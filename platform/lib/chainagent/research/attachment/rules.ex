@@ -46,10 +46,17 @@ defmodule Chainagent.Research.Attachment.Rules do
   defp different(id, id), do: {:error, Refused.exception(code: :same_chain, ids: [id])}
   defp different(_attached, _target), do: :ok
 
+  # Lock both chain rows in deterministic id order with FOR SHARE so a
+  # concurrent unpublish or last-node removal cannot slip past the public and
+  # non-empty checks, while concurrent attaches to the same target do not block.
   defp public(ids, context) do
+    ordered = Enum.sort(ids)
+
     with {:ok, chains} <-
            Chain
-           |> Ash.Query.filter(id in ^ids and visibility == :public)
+           |> Ash.Query.filter(id in ^ordered and visibility == :public)
+           |> Ash.Query.sort(id: :asc)
+           |> Ash.Query.lock("FOR SHARE")
            |> Ash.read(scope: context) do
       case ids -- Enum.map(chains, & &1.id) do
         [] -> {:ok, chains}

@@ -233,6 +233,11 @@ defmodule Chainagent.Research.Keep do
 
     create :keep do
       accept [:source_id, :chain_id, :bearing, :reason]
+      upsert? true
+      upsert_identity :unique_keep
+      upsert_fields []
+      upsert_condition expr(false)
+      return_skipped_upsert? true
       validate match(:reason, RegentFormat.Name.pattern()), message: @shown_text
       change set_attribute(:owner_id, actor(:human_account_id))
       change set_attribute(:kept_by_agent_id, actor(:acting_agent_id))
@@ -257,6 +262,22 @@ defmodule Chainagent.Research.Keep do
       change get_and_lock_for_update()
       change transition_state(arg(:state), recheck?: true)
       change {Note, kind: :steered}
+
+      change after_transaction(fn
+               _changeset, {:ok, %{state: :approved} = keep}, _context ->
+                 case Ash.load(keep, [:source], actor: %Chainagent.Actors.System{}) do
+                   {:ok, %{source: source}} ->
+                     Chainagent.Research.StreamLead.Note.note_source(source)
+
+                   _ ->
+                     :ok
+                 end
+
+                 {:ok, keep}
+
+               _changeset, result, _context ->
+                 result
+             end)
     end
 
     update :remove do

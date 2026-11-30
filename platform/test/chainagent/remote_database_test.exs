@@ -7,7 +7,7 @@ defmodule Chainagent.RemoteDatabaseTest do
   import ExUnit.CaptureLog
 
   @remote %{
-    "CHAINAGENT_DATABASE_CLUSTER_ID" => "dzx6qo6xqzvojpv5",
+    "CHAINAGENT_DATABASE_CLUSTER_ID" => "kzpwm0j91dgr4nv3",
     "CHAINAGENT_DATABASE_CLUSTER_NAME" => "regents-platform-prod",
     "DATABASE_POOLED_URL" => "postgres://developer:stand-in@db.example.test/chainagent"
   }

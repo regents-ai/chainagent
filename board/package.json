@@ -1,0 +1,28 @@
+{
+  "name": "chainagent-board",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Read-only Next.js frontend for Chainagent public cause-effect chains, Signal Lake, Autotake board, and Buzz feed.",
+  "scripts": {
+    "dev": "next dev --port 3124",
+    "build": "next build",
+    "start": "next start --port 3124",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/edge-cases.test.ts"
+  },
+  "dependencies": {
+    "@quri/squiggle-lang": "0.10.0",
+    "lucide-react": "^0.511.0",
+    "next": "^16.4.6",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.3"
+  }
+}

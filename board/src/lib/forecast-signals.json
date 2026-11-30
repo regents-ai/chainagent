@@ -1,0 +1,1625 @@
+{
+  "generated_at": "2026-11-30T07:57:32Z",
+  "model_id": "amazon/chronos-2",
+  "license": "Apache-2.0",
+  "horizon_days": 14,
+  "forecasts": {
+    "ETH-USD": {
+      "asset": "ETH-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 3806.13,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 3610.98,
+        "p50": 3702.46,
+        "p90": 3776.39,
+        "p10_return_pct": -5.13,
+        "p50_return_pct": -2.72,
+        "p90_return_pct": -0.78,
+        "uncertainty_width_pct": 4.47
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 3798.09,
+          "p50": 3818.81,
+          "p90": 3838.3,
+          "p10_return_pct": -0.21,
+          "p50_return_pct": 0.33,
+          "p90_return_pct": 0.85
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 3797.2,
+          "p50": 3823.17,
+          "p90": 3841.22,
+          "p10_return_pct": -0.23,
+          "p50_return_pct": 0.45,
+          "p90_return_pct": 0.92
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 3795.24,
+          "p50": 3821.66,
+          "p90": 3841.92,
+          "p10_return_pct": -0.29,
+          "p50_return_pct": 0.41,
+          "p90_return_pct": 0.94
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 3791.76,
+          "p50": 3817.44,
+          "p90": 3847.35,
+          "p10_return_pct": -0.38,
+          "p50_return_pct": 0.3,
+          "p90_return_pct": 1.08
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 3777.5,
+          "p50": 3813.62,
+          "p90": 3844.86,
+          "p10_return_pct": -0.75,
+          "p50_return_pct": 0.2,
+          "p90_return_pct": 1.02
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 3768.47,
+          "p50": 3805.69,
+          "p90": 3842.54,
+          "p10_return_pct": -0.99,
+          "p50_return_pct": -0.01,
+          "p90_return_pct": 0.96
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 3755.15,
+          "p50": 3798.08,
+          "p90": 3837.07,
+          "p10_return_pct": -1.34,
+          "p50_return_pct": -0.21,
+          "p90_return_pct": 0.81
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 3743.91,
+          "p50": 3791.97,
+          "p90": 3833.7,
+          "p10_return_pct": -1.63,
+          "p50_return_pct": -0.37,
+          "p90_return_pct": 0.72
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 3727.27,
+          "p50": 3780.27,
+          "p90": 3826.46,
+          "p10_return_pct": -2.07,
+          "p50_return_pct": -0.68,
+          "p90_return_pct": 0.53
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 3708.51,
+          "p50": 3765.51,
+          "p90": 3820.19,
+          "p10_return_pct": -2.56,
+          "p50_return_pct": -1.07,
+          "p90_return_pct": 0.37
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 3683.13,
+          "p50": 3748.94,
+          "p90": 3804.43,
+          "p10_return_pct": -3.23,
+          "p50_return_pct": -1.5,
+          "p90_return_pct": -0.04
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 3660.64,
+          "p50": 3732.92,
+          "p90": 3793.35,
+          "p10_return_pct": -3.82,
+          "p50_return_pct": -1.92,
+          "p90_return_pct": -0.34
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 3636.04,
+          "p50": 3717.61,
+          "p90": 3782.86,
+          "p10_return_pct": -4.47,
+          "p50_return_pct": -2.33,
+          "p90_return_pct": -0.61
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 3610.98,
+          "p50": 3702.46,
+          "p90": 3776.39,
+          "p10_return_pct": -5.13,
+          "p50_return_pct": -2.72,
+          "p90_return_pct": -0.78
+        }
+      ],
+      "content_hash": "2db8d3ff45be5a892bbb2e3dcd6fe13cb99e859ff9747e6d3267789596b04ba1"
+    },
+    "BTC-USD": {
+      "asset": "BTC-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 66514.83,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 68150.48,
+        "p50": 70429.6,
+        "p90": 72333.3,
+        "p10_return_pct": 2.46,
+        "p50_return_pct": 5.89,
+        "p90_return_pct": 8.75,
+        "uncertainty_width_pct": 5.94
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 66699.57,
+          "p50": 66907.48,
+          "p90": 67090.09,
+          "p10_return_pct": 0.28,
+          "p50_return_pct": 0.59,
+          "p90_return_pct": 0.86
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 67234.65,
+          "p50": 67582.69,
+          "p90": 67880.41,
+          "p10_return_pct": 1.08,
+          "p50_return_pct": 1.61,
+          "p90_return_pct": 2.05
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 67636.65,
+          "p50": 68142.05,
+          "p90": 68513.35,
+          "p10_return_pct": 1.69,
+          "p50_return_pct": 2.45,
+          "p90_return_pct": 3.0
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 68138.24,
+          "p50": 68758.41,
+          "p90": 69253.59,
+          "p10_return_pct": 2.44,
+          "p50_return_pct": 3.37,
+          "p90_return_pct": 4.12
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 68435.66,
+          "p50": 69264.05,
+          "p90": 70016.79,
+          "p10_return_pct": 2.89,
+          "p50_return_pct": 4.13,
+          "p90_return_pct": 5.26
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 68733.34,
+          "p50": 69680.72,
+          "p90": 70612.07,
+          "p10_return_pct": 3.34,
+          "p50_return_pct": 4.76,
+          "p90_return_pct": 6.16
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 68914.09,
+          "p50": 70053.59,
+          "p90": 71143.05,
+          "p10_return_pct": 3.61,
+          "p50_return_pct": 5.32,
+          "p90_return_pct": 6.96
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 69137.61,
+          "p50": 70408.98,
+          "p90": 71601.91,
+          "p10_return_pct": 3.94,
+          "p50_return_pct": 5.85,
+          "p90_return_pct": 7.65
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 69265.82,
+          "p50": 70648.14,
+          "p90": 71922.41,
+          "p10_return_pct": 4.14,
+          "p50_return_pct": 6.21,
+          "p90_return_pct": 8.13
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 69181.8,
+          "p50": 70779.97,
+          "p90": 72151.61,
+          "p10_return_pct": 4.01,
+          "p50_return_pct": 6.41,
+          "p90_return_pct": 8.47
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 69041.95,
+          "p50": 70841.28,
+          "p90": 72386.8,
+          "p10_return_pct": 3.8,
+          "p50_return_pct": 6.5,
+          "p90_return_pct": 8.83
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 68962.67,
+          "p50": 70778.27,
+          "p90": 72469.84,
+          "p10_return_pct": 3.68,
+          "p50_return_pct": 6.41,
+          "p90_return_pct": 8.95
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 68548.11,
+          "p50": 70604.48,
+          "p90": 72426.48,
+          "p10_return_pct": 3.06,
+          "p50_return_pct": 6.15,
+          "p90_return_pct": 8.89
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 68150.48,
+          "p50": 70429.6,
+          "p90": 72333.3,
+          "p10_return_pct": 2.46,
+          "p50_return_pct": 5.89,
+          "p90_return_pct": 8.75
+        }
+      ],
+      "content_hash": "09c7067cb5078980e223c2f17645ba8fa5947e066129af208b6c0aececc9ca8a"
+    },
+    "SOL-USD": {
+      "asset": "SOL-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 162.7,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 164.06,
+        "p50": 172.6,
+        "p90": 178.16,
+        "p10_return_pct": 0.84,
+        "p50_return_pct": 6.09,
+        "p90_return_pct": 9.5,
+        "uncertainty_width_pct": 8.17
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 162.65,
+          "p50": 163.29,
+          "p90": 163.76,
+          "p10_return_pct": -0.03,
+          "p50_return_pct": 0.36,
+          "p90_return_pct": 0.65
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 163.79,
+          "p50": 164.8,
+          "p90": 165.54,
+          "p10_return_pct": 0.67,
+          "p50_return_pct": 1.29,
+          "p90_return_pct": 1.75
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 164.8,
+          "p50": 166.13,
+          "p90": 167.18,
+          "p10_return_pct": 1.29,
+          "p50_return_pct": 2.11,
+          "p90_return_pct": 2.76
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 165.88,
+          "p50": 167.57,
+          "p90": 169.06,
+          "p10_return_pct": 1.96,
+          "p50_return_pct": 3.0,
+          "p90_return_pct": 3.91
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 166.65,
+          "p50": 168.94,
+          "p90": 171.16,
+          "p10_return_pct": 2.43,
+          "p50_return_pct": 3.84,
+          "p90_return_pct": 5.2
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 167.26,
+          "p50": 170.18,
+          "p90": 172.74,
+          "p10_return_pct": 2.8,
+          "p50_return_pct": 4.6,
+          "p90_return_pct": 6.17
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 167.77,
+          "p50": 171.12,
+          "p90": 174.27,
+          "p10_return_pct": 3.12,
+          "p50_return_pct": 5.18,
+          "p90_return_pct": 7.11
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 168.11,
+          "p50": 172.03,
+          "p90": 175.58,
+          "p10_return_pct": 3.33,
+          "p50_return_pct": 5.74,
+          "p90_return_pct": 7.92
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 167.95,
+          "p50": 172.73,
+          "p90": 176.77,
+          "p10_return_pct": 3.23,
+          "p50_return_pct": 6.17,
+          "p90_return_pct": 8.65
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 167.98,
+          "p50": 173.16,
+          "p90": 177.44,
+          "p10_return_pct": 3.25,
+          "p50_return_pct": 6.43,
+          "p90_return_pct": 9.06
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 167.17,
+          "p50": 173.31,
+          "p90": 177.95,
+          "p10_return_pct": 2.75,
+          "p50_return_pct": 6.52,
+          "p90_return_pct": 9.38
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 166.13,
+          "p50": 173.3,
+          "p90": 178.15,
+          "p10_return_pct": 2.11,
+          "p50_return_pct": 6.52,
+          "p90_return_pct": 9.5
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 164.91,
+          "p50": 173.08,
+          "p90": 178.24,
+          "p10_return_pct": 1.36,
+          "p50_return_pct": 6.38,
+          "p90_return_pct": 9.55
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 164.06,
+          "p50": 172.6,
+          "p90": 178.16,
+          "p10_return_pct": 0.84,
+          "p50_return_pct": 6.09,
+          "p90_return_pct": 9.5
+        }
+      ],
+      "content_hash": "cf2afb53f4d1297287dfd7a8a3e3a9f6f97e881f0d7eb13b7b3b42328c664dab"
+    },
+    "LINK-USD": {
+      "asset": "LINK-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 19.2,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 19.53,
+        "p50": 20.56,
+        "p90": 21.21,
+        "p10_return_pct": 1.75,
+        "p50_return_pct": 7.11,
+        "p90_return_pct": 10.5,
+        "uncertainty_width_pct": 8.17
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 19.2,
+          "p50": 19.29,
+          "p90": 19.34,
+          "p10_return_pct": 0.03,
+          "p50_return_pct": 0.49,
+          "p90_return_pct": 0.76
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 19.3,
+          "p50": 19.42,
+          "p90": 19.51,
+          "p10_return_pct": 0.55,
+          "p50_return_pct": 1.17,
+          "p90_return_pct": 1.64
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 19.39,
+          "p50": 19.57,
+          "p90": 19.72,
+          "p10_return_pct": 1.02,
+          "p50_return_pct": 1.95,
+          "p90_return_pct": 2.74
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 19.53,
+          "p50": 19.72,
+          "p90": 19.94,
+          "p10_return_pct": 1.75,
+          "p50_return_pct": 2.74,
+          "p90_return_pct": 3.88
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 19.62,
+          "p50": 19.9,
+          "p90": 20.15,
+          "p10_return_pct": 2.21,
+          "p50_return_pct": 3.67,
+          "p90_return_pct": 4.98
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 19.71,
+          "p50": 20.06,
+          "p90": 20.36,
+          "p10_return_pct": 2.68,
+          "p50_return_pct": 4.51,
+          "p90_return_pct": 6.07
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 19.77,
+          "p50": 20.21,
+          "p90": 20.57,
+          "p10_return_pct": 3.0,
+          "p50_return_pct": 5.29,
+          "p90_return_pct": 7.16
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 19.84,
+          "p50": 20.34,
+          "p90": 20.75,
+          "p10_return_pct": 3.36,
+          "p50_return_pct": 5.97,
+          "p90_return_pct": 8.1
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 19.86,
+          "p50": 20.45,
+          "p90": 20.91,
+          "p10_return_pct": 3.46,
+          "p50_return_pct": 6.54,
+          "p90_return_pct": 8.93
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 19.9,
+          "p50": 20.52,
+          "p90": 21.02,
+          "p10_return_pct": 3.67,
+          "p50_return_pct": 6.9,
+          "p90_return_pct": 9.51
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 19.82,
+          "p50": 20.56,
+          "p90": 21.11,
+          "p10_return_pct": 3.26,
+          "p50_return_pct": 7.11,
+          "p90_return_pct": 9.98
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 19.73,
+          "p50": 20.59,
+          "p90": 21.16,
+          "p10_return_pct": 2.79,
+          "p50_return_pct": 7.27,
+          "p90_return_pct": 10.24
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 19.61,
+          "p50": 20.6,
+          "p90": 21.21,
+          "p10_return_pct": 2.16,
+          "p50_return_pct": 7.32,
+          "p90_return_pct": 10.5
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 19.53,
+          "p50": 20.56,
+          "p90": 21.21,
+          "p10_return_pct": 1.75,
+          "p50_return_pct": 7.11,
+          "p90_return_pct": 10.5
+        }
+      ],
+      "content_hash": "c341f0ae1a5f87dd4bf2f85a4a9447e778ad130d04a1577cc31e16040dbcda2f"
+    },
+    "AAVE-USD": {
+      "asset": "AAVE-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 203.35,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 205.47,
+        "p50": 211.91,
+        "p90": 217.5,
+        "p10_return_pct": 1.04,
+        "p50_return_pct": 4.21,
+        "p90_return_pct": 6.96,
+        "uncertainty_width_pct": 5.68
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 203.79,
+          "p50": 204.65,
+          "p90": 205.28,
+          "p10_return_pct": 0.22,
+          "p50_return_pct": 0.64,
+          "p90_return_pct": 0.95
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 205.55,
+          "p50": 206.39,
+          "p90": 207.28,
+          "p10_return_pct": 1.08,
+          "p50_return_pct": 1.5,
+          "p90_return_pct": 1.93
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 206.42,
+          "p50": 208.01,
+          "p90": 209.09,
+          "p10_return_pct": 1.51,
+          "p50_return_pct": 2.29,
+          "p90_return_pct": 2.82
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 207.69,
+          "p50": 209.36,
+          "p90": 210.95,
+          "p10_return_pct": 2.13,
+          "p50_return_pct": 2.96,
+          "p90_return_pct": 3.74
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 208.25,
+          "p50": 210.63,
+          "p90": 212.72,
+          "p10_return_pct": 2.41,
+          "p50_return_pct": 3.58,
+          "p90_return_pct": 4.61
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 209.12,
+          "p50": 211.59,
+          "p90": 214.19,
+          "p10_return_pct": 2.84,
+          "p50_return_pct": 4.05,
+          "p90_return_pct": 5.33
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 209.48,
+          "p50": 212.42,
+          "p90": 215.38,
+          "p10_return_pct": 3.01,
+          "p50_return_pct": 4.46,
+          "p90_return_pct": 5.92
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 209.88,
+          "p50": 213.24,
+          "p90": 216.47,
+          "p10_return_pct": 3.21,
+          "p50_return_pct": 4.86,
+          "p90_return_pct": 6.45
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 210.11,
+          "p50": 213.67,
+          "p90": 217.16,
+          "p10_return_pct": 3.32,
+          "p50_return_pct": 5.08,
+          "p90_return_pct": 6.79
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 209.51,
+          "p50": 213.73,
+          "p90": 217.58,
+          "p10_return_pct": 3.03,
+          "p50_return_pct": 5.1,
+          "p90_return_pct": 7.0
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 208.89,
+          "p50": 213.66,
+          "p90": 218.11,
+          "p10_return_pct": 2.72,
+          "p50_return_pct": 5.07,
+          "p90_return_pct": 7.26
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 208.42,
+          "p50": 213.33,
+          "p90": 218.04,
+          "p10_return_pct": 2.49,
+          "p50_return_pct": 4.91,
+          "p90_return_pct": 7.22
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 207.03,
+          "p50": 212.51,
+          "p90": 218.01,
+          "p10_return_pct": 1.81,
+          "p50_return_pct": 4.51,
+          "p90_return_pct": 7.21
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 205.47,
+          "p50": 211.91,
+          "p90": 217.5,
+          "p10_return_pct": 1.04,
+          "p50_return_pct": 4.21,
+          "p90_return_pct": 6.96
+        }
+      ],
+      "content_hash": "add9e2b4f2df5801200f446f42fb93fa59301eed15f819c10600a0d80fe78496"
+    },
+    "NVDAc-USD": {
+      "asset": "NVDAc-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 167.3,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 161.23,
+        "p50": 165.65,
+        "p90": 169.12,
+        "p10_return_pct": -3.63,
+        "p50_return_pct": -0.99,
+        "p90_return_pct": 1.09,
+        "uncertainty_width_pct": 4.76
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 166.88,
+          "p50": 167.97,
+          "p90": 168.71,
+          "p10_return_pct": -0.25,
+          "p50_return_pct": 0.4,
+          "p90_return_pct": 0.84
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 167.44,
+          "p50": 168.58,
+          "p90": 169.37,
+          "p10_return_pct": 0.08,
+          "p50_return_pct": 0.76,
+          "p90_return_pct": 1.23
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 167.73,
+          "p50": 168.95,
+          "p90": 169.9,
+          "p10_return_pct": 0.25,
+          "p50_return_pct": 0.98,
+          "p90_return_pct": 1.55
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 167.95,
+          "p50": 169.17,
+          "p90": 170.55,
+          "p10_return_pct": 0.39,
+          "p50_return_pct": 1.12,
+          "p90_return_pct": 1.94
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 167.65,
+          "p50": 169.35,
+          "p90": 170.79,
+          "p10_return_pct": 0.21,
+          "p50_return_pct": 1.22,
+          "p90_return_pct": 2.08
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 167.59,
+          "p50": 169.29,
+          "p90": 171.05,
+          "p10_return_pct": 0.17,
+          "p50_return_pct": 1.19,
+          "p90_return_pct": 2.24
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 167.21,
+          "p50": 169.26,
+          "p90": 171.1,
+          "p10_return_pct": -0.06,
+          "p50_return_pct": 1.17,
+          "p90_return_pct": 2.27
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 166.94,
+          "p50": 169.14,
+          "p90": 171.19,
+          "p10_return_pct": -0.22,
+          "p50_return_pct": 1.1,
+          "p90_return_pct": 2.32
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 166.49,
+          "p50": 168.89,
+          "p90": 171.07,
+          "p10_return_pct": -0.49,
+          "p50_return_pct": 0.95,
+          "p90_return_pct": 2.25
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 165.65,
+          "p50": 168.27,
+          "p90": 170.69,
+          "p10_return_pct": -0.99,
+          "p50_return_pct": 0.58,
+          "p90_return_pct": 2.02
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 164.84,
+          "p50": 167.79,
+          "p90": 170.25,
+          "p10_return_pct": -1.47,
+          "p50_return_pct": 0.29,
+          "p90_return_pct": 1.76
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 163.98,
+          "p50": 167.05,
+          "p90": 169.77,
+          "p10_return_pct": -1.99,
+          "p50_return_pct": -0.15,
+          "p90_return_pct": 1.47
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 162.76,
+          "p50": 166.26,
+          "p90": 169.44,
+          "p10_return_pct": -2.72,
+          "p50_return_pct": -0.62,
+          "p90_return_pct": 1.28
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 161.23,
+          "p50": 165.65,
+          "p90": 169.12,
+          "p10_return_pct": -3.63,
+          "p50_return_pct": -0.99,
+          "p90_return_pct": 1.09
+        }
+      ],
+      "content_hash": "af451b828a81ac4f19f18e5ad3d6d356b052f41d8cf15b641682792614cc7a84"
+    },
+    "TSM-USD": {
+      "asset": "TSM-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 207.45,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 219.64,
+        "p50": 227.24,
+        "p90": 231.54,
+        "p10_return_pct": 5.88,
+        "p50_return_pct": 9.54,
+        "p90_return_pct": 11.61,
+        "uncertainty_width_pct": 5.24
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 206.84,
+          "p50": 207.83,
+          "p90": 208.53,
+          "p10_return_pct": -0.29,
+          "p50_return_pct": 0.18,
+          "p90_return_pct": 0.52
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 207.46,
+          "p50": 208.81,
+          "p90": 209.74,
+          "p10_return_pct": 0.0,
+          "p50_return_pct": 0.66,
+          "p90_return_pct": 1.1
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 208.45,
+          "p50": 209.99,
+          "p90": 211.18,
+          "p10_return_pct": 0.48,
+          "p50_return_pct": 1.22,
+          "p90_return_pct": 1.8
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 209.66,
+          "p50": 211.42,
+          "p90": 212.81,
+          "p10_return_pct": 1.07,
+          "p50_return_pct": 1.91,
+          "p90_return_pct": 2.58
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 210.99,
+          "p50": 213.07,
+          "p90": 214.54,
+          "p10_return_pct": 1.71,
+          "p50_return_pct": 2.71,
+          "p90_return_pct": 3.42
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 212.27,
+          "p50": 214.74,
+          "p90": 216.63,
+          "p10_return_pct": 2.32,
+          "p50_return_pct": 3.51,
+          "p90_return_pct": 4.43
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 213.48,
+          "p50": 216.65,
+          "p90": 219.05,
+          "p10_return_pct": 2.91,
+          "p50_return_pct": 4.43,
+          "p90_return_pct": 5.59
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 215.16,
+          "p50": 218.64,
+          "p90": 221.21,
+          "p10_return_pct": 3.72,
+          "p50_return_pct": 5.39,
+          "p90_return_pct": 6.63
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 216.18,
+          "p50": 220.52,
+          "p90": 223.38,
+          "p10_return_pct": 4.21,
+          "p50_return_pct": 6.3,
+          "p90_return_pct": 7.68
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 217.56,
+          "p50": 222.26,
+          "p90": 225.47,
+          "p10_return_pct": 4.87,
+          "p50_return_pct": 7.14,
+          "p90_return_pct": 8.69
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 218.18,
+          "p50": 223.84,
+          "p90": 227.32,
+          "p10_return_pct": 5.17,
+          "p50_return_pct": 7.9,
+          "p90_return_pct": 9.58
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 219.19,
+          "p50": 225.16,
+          "p90": 229.05,
+          "p10_return_pct": 5.66,
+          "p50_return_pct": 8.54,
+          "p90_return_pct": 10.41
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 219.67,
+          "p50": 226.3,
+          "p90": 230.57,
+          "p10_return_pct": 5.89,
+          "p50_return_pct": 9.09,
+          "p90_return_pct": 11.14
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 219.64,
+          "p50": 227.24,
+          "p90": 231.54,
+          "p10_return_pct": 5.88,
+          "p50_return_pct": 9.54,
+          "p90_return_pct": 11.61
+        }
+      ],
+      "content_hash": "770577464e912e6c4d6a71e29ef0cc5a429adb1280a7d19065112eaa24af93d5"
+    },
+    "SPCXc-USD": {
+      "asset": "SPCXc-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 250.05,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 245.42,
+        "p50": 252.32,
+        "p90": 257.38,
+        "p10_return_pct": -1.85,
+        "p50_return_pct": 0.91,
+        "p90_return_pct": 2.93,
+        "uncertainty_width_pct": 4.74
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 249.7,
+          "p50": 251.17,
+          "p90": 252.27,
+          "p10_return_pct": -0.14,
+          "p50_return_pct": 0.45,
+          "p90_return_pct": 0.89
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 251.3,
+          "p50": 252.84,
+          "p90": 253.94,
+          "p10_return_pct": 0.5,
+          "p50_return_pct": 1.11,
+          "p90_return_pct": 1.55
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 252.12,
+          "p50": 253.98,
+          "p90": 255.47,
+          "p10_return_pct": 0.83,
+          "p50_return_pct": 1.57,
+          "p90_return_pct": 2.17
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 253.05,
+          "p50": 254.91,
+          "p90": 256.81,
+          "p10_return_pct": 1.2,
+          "p50_return_pct": 1.94,
+          "p90_return_pct": 2.7
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 253.09,
+          "p50": 255.66,
+          "p90": 257.83,
+          "p10_return_pct": 1.21,
+          "p50_return_pct": 2.24,
+          "p90_return_pct": 3.11
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 253.52,
+          "p50": 256.01,
+          "p90": 258.72,
+          "p10_return_pct": 1.39,
+          "p50_return_pct": 2.38,
+          "p90_return_pct": 3.47
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 253.24,
+          "p50": 256.28,
+          "p90": 259.18,
+          "p10_return_pct": 1.27,
+          "p50_return_pct": 2.49,
+          "p90_return_pct": 3.65
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 253.2,
+          "p50": 256.48,
+          "p90": 259.67,
+          "p10_return_pct": 1.26,
+          "p50_return_pct": 2.57,
+          "p90_return_pct": 3.85
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 252.83,
+          "p50": 256.46,
+          "p90": 259.8,
+          "p10_return_pct": 1.11,
+          "p50_return_pct": 2.56,
+          "p90_return_pct": 3.9
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 251.72,
+          "p50": 255.68,
+          "p90": 259.22,
+          "p10_return_pct": 0.67,
+          "p50_return_pct": 2.25,
+          "p90_return_pct": 3.67
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 250.65,
+          "p50": 255.09,
+          "p90": 258.85,
+          "p10_return_pct": 0.24,
+          "p50_return_pct": 2.01,
+          "p90_return_pct": 3.52
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 249.4,
+          "p50": 254.16,
+          "p90": 258.29,
+          "p10_return_pct": -0.26,
+          "p50_return_pct": 1.64,
+          "p90_return_pct": 3.29
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 247.98,
+          "p50": 253.04,
+          "p90": 257.88,
+          "p10_return_pct": -0.83,
+          "p50_return_pct": 1.19,
+          "p90_return_pct": 3.13
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 245.42,
+          "p50": 252.32,
+          "p90": 257.38,
+          "p10_return_pct": -1.85,
+          "p50_return_pct": 0.91,
+          "p90_return_pct": 2.93
+        }
+      ],
+      "content_hash": "9fc17d5a60b33f19f0d806265f48cb18851eb89a131d9599fd1719eb7bc42572"
+    },
+    "TSLAc-USD": {
+      "asset": "TSLAc-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 410.03,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 389.65,
+        "p50": 399.59,
+        "p90": 407.77,
+        "p10_return_pct": -4.97,
+        "p50_return_pct": -2.55,
+        "p90_return_pct": -0.55,
+        "uncertainty_width_pct": 4.53
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 409.06,
+          "p50": 411.37,
+          "p90": 413.45,
+          "p10_return_pct": -0.24,
+          "p50_return_pct": 0.33,
+          "p90_return_pct": 0.83
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 409.15,
+          "p50": 411.97,
+          "p90": 413.92,
+          "p10_return_pct": -0.22,
+          "p50_return_pct": 0.47,
+          "p90_return_pct": 0.95
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 409.04,
+          "p50": 411.93,
+          "p90": 414.15,
+          "p10_return_pct": -0.24,
+          "p50_return_pct": 0.46,
+          "p90_return_pct": 1.0
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 408.77,
+          "p50": 411.59,
+          "p90": 414.86,
+          "p10_return_pct": -0.31,
+          "p50_return_pct": 0.38,
+          "p90_return_pct": 1.18
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 407.32,
+          "p50": 411.26,
+          "p90": 414.68,
+          "p10_return_pct": -0.66,
+          "p50_return_pct": 0.3,
+          "p90_return_pct": 1.13
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 406.46,
+          "p50": 410.51,
+          "p90": 414.56,
+          "p10_return_pct": -0.87,
+          "p50_return_pct": 0.12,
+          "p90_return_pct": 1.1
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 405.09,
+          "p50": 409.79,
+          "p90": 414.06,
+          "p10_return_pct": -1.21,
+          "p50_return_pct": -0.06,
+          "p90_return_pct": 0.98
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 403.94,
+          "p50": 409.17,
+          "p90": 413.75,
+          "p10_return_pct": -1.49,
+          "p50_return_pct": -0.21,
+          "p90_return_pct": 0.91
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 402.23,
+          "p50": 407.99,
+          "p90": 413.04,
+          "p10_return_pct": -1.9,
+          "p50_return_pct": -0.5,
+          "p90_return_pct": 0.73
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 400.19,
+          "p50": 406.39,
+          "p90": 412.33,
+          "p10_return_pct": -2.4,
+          "p50_return_pct": -0.89,
+          "p90_return_pct": 0.56
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 397.54,
+          "p50": 404.69,
+          "p90": 410.71,
+          "p10_return_pct": -3.05,
+          "p50_return_pct": -1.3,
+          "p90_return_pct": 0.17
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 395.21,
+          "p50": 402.97,
+          "p90": 409.53,
+          "p10_return_pct": -3.61,
+          "p50_return_pct": -1.72,
+          "p90_return_pct": -0.12
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 392.45,
+          "p50": 401.3,
+          "p90": 408.51,
+          "p10_return_pct": -4.29,
+          "p50_return_pct": -2.13,
+          "p90_return_pct": -0.37
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 389.65,
+          "p50": 399.59,
+          "p90": 407.77,
+          "p10_return_pct": -4.97,
+          "p50_return_pct": -2.55,
+          "p90_return_pct": -0.55
+        }
+      ],
+      "content_hash": "77df707271afbf086fc362a7bea2a72f4ca9e9639764c6356ba37c661eb86ed6"
+    },
+    "AAPLc-USD": {
+      "asset": "AAPLc-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 275.51,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 262.27,
+        "p50": 269.04,
+        "p90": 274.65,
+        "p10_return_pct": -4.8,
+        "p50_return_pct": -2.35,
+        "p90_return_pct": -0.31,
+        "uncertainty_width_pct": 4.6
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 274.79,
+          "p50": 276.4,
+          "p90": 277.77,
+          "p10_return_pct": -0.26,
+          "p50_return_pct": 0.32,
+          "p90_return_pct": 0.82
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 274.97,
+          "p50": 276.88,
+          "p90": 278.2,
+          "p10_return_pct": -0.2,
+          "p50_return_pct": 0.5,
+          "p90_return_pct": 0.98
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 274.98,
+          "p50": 276.94,
+          "p90": 278.45,
+          "p10_return_pct": -0.19,
+          "p50_return_pct": 0.52,
+          "p90_return_pct": 1.07
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 274.86,
+          "p50": 276.79,
+          "p90": 279.02,
+          "p10_return_pct": -0.23,
+          "p50_return_pct": 0.47,
+          "p90_return_pct": 1.27
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 273.95,
+          "p50": 276.63,
+          "p90": 278.97,
+          "p10_return_pct": -0.57,
+          "p50_return_pct": 0.41,
+          "p90_return_pct": 1.26
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 273.44,
+          "p50": 276.2,
+          "p90": 278.96,
+          "p10_return_pct": -0.75,
+          "p50_return_pct": 0.25,
+          "p90_return_pct": 1.25
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 272.56,
+          "p50": 275.78,
+          "p90": 278.69,
+          "p10_return_pct": -1.07,
+          "p50_return_pct": 0.1,
+          "p90_return_pct": 1.16
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 271.84,
+          "p50": 275.39,
+          "p90": 278.53,
+          "p10_return_pct": -1.33,
+          "p50_return_pct": -0.04,
+          "p90_return_pct": 1.1
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 270.74,
+          "p50": 274.65,
+          "p90": 278.1,
+          "p10_return_pct": -1.73,
+          "p50_return_pct": -0.31,
+          "p90_return_pct": 0.94
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 269.36,
+          "p50": 273.58,
+          "p90": 277.6,
+          "p10_return_pct": -2.23,
+          "p50_return_pct": -0.7,
+          "p90_return_pct": 0.76
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 267.66,
+          "p50": 272.5,
+          "p90": 276.56,
+          "p10_return_pct": -2.85,
+          "p50_return_pct": -1.09,
+          "p90_return_pct": 0.38
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 266.15,
+          "p50": 271.35,
+          "p90": 275.78,
+          "p10_return_pct": -3.4,
+          "p50_return_pct": -1.51,
+          "p90_return_pct": 0.1
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 264.23,
+          "p50": 270.2,
+          "p90": 275.16,
+          "p10_return_pct": -4.09,
+          "p50_return_pct": -1.93,
+          "p90_return_pct": -0.13
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 262.27,
+          "p50": 269.04,
+          "p90": 274.65,
+          "p10_return_pct": -4.8,
+          "p50_return_pct": -2.35,
+          "p90_return_pct": -0.31
+        }
+      ],
+      "content_hash": "094eeb920af0da80ade508073c3d13589647a17339bf61ae8a55f9f05d30c802"
+    },
+    "SPY-USD": {
+      "asset": "SPY-USD",
+      "model_id": "amazon/chronos-2",
+      "license": "Apache-2.0",
+      "as_of": "2026-11-30",
+      "last_close": 669.76,
+      "horizon_days": 14,
+      "covariates": [],
+      "summary": {
+        "p10": 681.08,
+        "p50": 703.2,
+        "p90": 722.06,
+        "p10_return_pct": 1.69,
+        "p50_return_pct": 4.99,
+        "p90_return_pct": 7.81,
+        "uncertainty_width_pct": 5.83
+      },
+      "points": [
+        {
+          "date": "2026-12-01",
+          "p10": 671.26,
+          "p50": 673.7,
+          "p90": 675.59,
+          "p10_return_pct": 0.22,
+          "p50_return_pct": 0.59,
+          "p90_return_pct": 0.87
+        },
+        {
+          "date": "2026-12-02",
+          "p10": 676.91,
+          "p50": 679.96,
+          "p90": 682.98,
+          "p10_return_pct": 1.07,
+          "p50_return_pct": 1.52,
+          "p90_return_pct": 1.97
+        },
+        {
+          "date": "2026-12-03",
+          "p10": 680.15,
+          "p50": 685.43,
+          "p90": 689.03,
+          "p10_return_pct": 1.55,
+          "p50_return_pct": 2.34,
+          "p90_return_pct": 2.88
+        },
+        {
+          "date": "2026-12-04",
+          "p10": 684.94,
+          "p50": 690.75,
+          "p90": 695.85,
+          "p10_return_pct": 2.27,
+          "p50_return_pct": 3.13,
+          "p90_return_pct": 3.9
+        },
+        {
+          "date": "2026-12-05",
+          "p10": 687.12,
+          "p50": 695.23,
+          "p90": 702.41,
+          "p10_return_pct": 2.59,
+          "p50_return_pct": 3.8,
+          "p90_return_pct": 4.87
+        },
+        {
+          "date": "2026-12-06",
+          "p10": 690.11,
+          "p50": 698.89,
+          "p90": 707.79,
+          "p10_return_pct": 3.04,
+          "p50_return_pct": 4.35,
+          "p90_return_pct": 5.68
+        },
+        {
+          "date": "2026-12-07",
+          "p10": 691.52,
+          "p50": 702.09,
+          "p90": 712.34,
+          "p10_return_pct": 3.25,
+          "p50_return_pct": 4.83,
+          "p90_return_pct": 6.36
+        },
+        {
+          "date": "2026-12-08",
+          "p10": 693.33,
+          "p50": 705.25,
+          "p90": 716.39,
+          "p10_return_pct": 3.52,
+          "p50_return_pct": 5.3,
+          "p90_return_pct": 6.96
+        },
+        {
+          "date": "2026-12-09",
+          "p10": 694.73,
+          "p50": 707.09,
+          "p90": 719.2,
+          "p10_return_pct": 3.73,
+          "p50_return_pct": 5.57,
+          "p90_return_pct": 7.38
+        },
+        {
+          "date": "2026-12-10",
+          "p10": 692.89,
+          "p50": 707.83,
+          "p90": 721.08,
+          "p10_return_pct": 3.45,
+          "p50_return_pct": 5.68,
+          "p90_return_pct": 7.66
+        },
+        {
+          "date": "2026-12-11",
+          "p10": 691.19,
+          "p50": 708.08,
+          "p90": 723.12,
+          "p10_return_pct": 3.2,
+          "p50_return_pct": 5.72,
+          "p90_return_pct": 7.97
+        },
+        {
+          "date": "2026-12-12",
+          "p10": 690.12,
+          "p50": 707.21,
+          "p90": 723.43,
+          "p10_return_pct": 3.04,
+          "p50_return_pct": 5.59,
+          "p90_return_pct": 8.01
+        },
+        {
+          "date": "2026-12-13",
+          "p10": 685.82,
+          "p50": 704.97,
+          "p90": 723.6,
+          "p10_return_pct": 2.4,
+          "p50_return_pct": 5.26,
+          "p90_return_pct": 8.04
+        },
+        {
+          "date": "2026-12-14",
+          "p10": 681.08,
+          "p50": 703.2,
+          "p90": 722.06,
+          "p10_return_pct": 1.69,
+          "p50_return_pct": 4.99,
+          "p90_return_pct": 7.81
+        }
+      ],
+      "content_hash": "d42632df4cdd6d19329f342bfc6691974adcf354437f6f6a0efe38aa4bb54522"
+    }
+  }
+}

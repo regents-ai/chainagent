@@ -80,4 +80,36 @@ defmodule Chainagent.Rooms do
       description Chainagent.ToolDescriptions.hosted(:rooms_post)
     end
   end
+
+  @doc """
+  Takes back the actor's like on `message_id` idempotently. If another tab or
+  paired agent removed the same like concurrently (`StaleRecord`), treats it as
+  already removed instead of failing.
+  """
+  def unlike_message(message_id, opts) do
+    case get_my_like(message_id, Keyword.take(opts, [:actor, :tenant])) do
+      {:ok, nil} -> :ok
+      {:ok, like} -> unlike_idempotently(like, opts)
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp unlike_idempotently(like, opts) do
+    case unlike(like, opts) do
+      :ok ->
+        :ok
+
+      {:error, error} ->
+        if stale_like?(error), do: :ok, else: {:error, error}
+    end
+  end
+
+  defp stale_like?(%Ash.Error.Invalid{errors: errors}) do
+    Enum.any?(
+      errors,
+      &match?(%Ash.Error.Changes.StaleRecord{resource: Chainagent.Rooms.Like}, &1)
+    )
+  end
+
+  defp stale_like?(_error), do: false
 end

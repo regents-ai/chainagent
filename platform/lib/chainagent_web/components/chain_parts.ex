@@ -85,6 +85,15 @@ defmodule ChainagentWeb.Components.ChainParts do
     stated_plan: "Stated plan"
   }
   @label_bases %{page: "The page", feed: "The feed", supplied: "The link as given"}
+  @date_sources %{
+    supplied: "Supplied with the link",
+    feed: "Feed entry",
+    meta: "Page metadata",
+    jsonld: "Structured data (JSON-LD)",
+    time: "Page timestamp",
+    url: "Link path",
+    unknown: "Unknown"
+  }
   @label_states %{waiting: "Waiting", unlabelled: "Unlabelled", private: "Private"}
   @label_meaning "Fact means it reads as a report of fact, not that it has been checked. Signal is a reading, not a forecast."
 
@@ -629,7 +638,24 @@ defmodule ChainagentWeb.Components.ChainParts do
   def lake_label(assigns) do
     {name, icon, tone} = Keyword.fetch!(@lake_labels, assigns.source.label)
     why = label_reason(assigns.source.label_reason)
-    assigns = assign(assigns, name: name, icon: icon, tone: tone, why: why)
+    hype = Map.get(assigns.source, :hype_score)
+    fact = Map.get(assigns.source, :fact_score)
+    signal = Map.get(assigns.source, :signal_score)
+    scored? = is_integer(hype) and is_integer(fact) and is_integer(signal)
+    suspect? = Map.get(assigns.source, :suspect_combo) == true
+
+    assigns =
+      assign(assigns,
+        name: name,
+        icon: icon,
+        tone: tone,
+        why: why,
+        hype: hype,
+        fact: fact,
+        signal: signal,
+        scored?: scored?,
+        suspect?: suspect?
+      )
 
     ~H"""
     <span class="lake-label-group">
@@ -641,16 +667,32 @@ defmodule ChainagentWeb.Components.ChainParts do
             tone={@tone}
             data-label={@source.label}
             data-reason={@source.label_reason}
+            data-suspect-combo={if @suspect?, do: "true"}
           >
             <Icons.icon name={@icon} />{@name}
           </Primitives.status>
         </:figure>
-        <strong>{@why}.</strong> {label_meaning()}
+        <strong>{@why}.</strong>
+        <span :if={@scored?}>
+          Hype {@hype} · Fact {@fact} · Signal {@signal}.
+        </span>
+        {label_meaning()}
       </Primitives.tip>
+      <Primitives.status
+        :if={@suspect?}
+        id={"#{@id}-suspect"}
+        class="lake-label-suspect"
+        tone="warning"
+      >
+        Needs check
+      </Primitives.status>
       <span :if={@reason} id={"#{@id}-reason"} class="lake-label-reason">{@why}</span>
     </span>
     """
   end
+
+  @doc "Where a source's publish date came from, in plain words."
+  def date_source(source), do: Map.fetch!(@date_sources, source)
 
   @doc "Jev's label as `{word, mark, tone}`: Hype, Fact or Signal, its icon and its tone."
   def label_parts(label), do: Keyword.fetch!(@lake_labels, label)

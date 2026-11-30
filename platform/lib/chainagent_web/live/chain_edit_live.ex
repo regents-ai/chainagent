@@ -110,29 +110,34 @@ defmodule ChainagentWeb.ChainEditLive do
 
   @impl true
   def handle_event("validate", %{"form" => name} = params, socket) do
-    key = Map.fetch!(@forms, name)
-
-    {:noreply,
-     update(socket, :forms, fn forms ->
-       Map.update!(forms, key, &AshPhoenix.Form.validate(&1, Map.get(params, name, %{})))
-     end)}
+    with {:ok, key} <- Map.fetch(@forms, name),
+         {:ok, form} <- Map.fetch(socket.assigns.forms, key) do
+      updated = AshPhoenix.Form.validate(form, Map.get(params, name, %{}))
+      {:noreply, update(socket, :forms, &Map.put(&1, key, updated))}
+    else
+      :error -> {:noreply, reload(socket)}
+    end
   end
 
   # The date the node's sources were published, put in its open form; saved only
   # when the person saves the form.
   def handle_event("use_date", %{"date" => date}, socket) do
-    {:noreply,
-     update(socket, :forms, fn forms ->
-       Map.update!(
-         forms,
-         :node,
-         &AshPhoenix.Form.validate(&1, Map.put(&1.params, "event_on", date))
-       )
-     end)}
+    case Map.fetch(socket.assigns.forms, :node) do
+      {:ok, form} ->
+        updated = AshPhoenix.Form.validate(form, Map.put(form.params, "event_on", date))
+        {:noreply, update(socket, :forms, &Map.put(&1, :node, updated))}
+
+      :error ->
+        {:noreply, reload(socket)}
+    end
   end
 
-  def handle_event("submit", %{"form" => name} = params, socket),
-    do: {:noreply, submit(socket, Map.fetch!(@forms, name), Map.get(params, name, %{}))}
+  def handle_event("submit", %{"form" => name} = params, socket) do
+    case Map.fetch(@forms, name) do
+      {:ok, key} -> {:noreply, submit(socket, key, Map.get(params, name, %{}))}
+      :error -> {:noreply, reload(socket)}
+    end
+  end
 
   def handle_event("open", %{"node" => node_id, "form" => form}, socket) do
     what = Map.fetch!(%{"node" => :node, "source" => :source}, form)
@@ -169,23 +174,31 @@ defmodule ChainagentWeb.ChainEditLive do
     do: {:noreply, write(socket, :market, &Research.untie_chain(chain, &1, actor: &2))}
 
   def handle_event("remove_node", %{"node" => id}, socket) do
-    node = find(socket, :nodes, id)
-    {:noreply, write(socket, {:node, id}, &Research.remove_node(node, &1, actor: &2))}
+    case find(socket, :nodes, id) do
+      nil -> {:noreply, reload(socket)}
+      node -> {:noreply, write(socket, {:node, id}, &Research.remove_node(node, &1, actor: &2))}
+    end
   end
 
   def handle_event("remove_source", %{"node" => node_id, "citation" => id}, socket) do
-    citation =
-      socket |> find(:nodes, node_id) |> Map.fetch!(:citations) |> Enum.find(&(&1.id == id))
-
-    {:noreply,
-     write(socket, {:node, node_id}, &Research.remove_citation(citation, &1, actor: &2))}
+    with %{citations: citations} <- find(socket, :nodes, node_id),
+         %{} = citation <- Enum.find(citations, &(&1.id == id)) do
+      {:noreply,
+       write(socket, {:node, node_id}, &Research.remove_citation(citation, &1, actor: &2))}
+    else
+      _gone -> {:noreply, reload(socket)}
+    end
   end
 
   def handle_event("remove_link", %{"link" => id}, socket) do
-    link = find(socket, :links, id)
+    case find(socket, :links, id) do
+      nil ->
+        {:noreply, reload(socket)}
 
-    {:noreply,
-     write(socket, {:node, link.from_node_id}, &Research.remove_link(link, &1, actor: &2))}
+      link ->
+        {:noreply,
+         write(socket, {:node, link.from_node_id}, &Research.remove_link(link, &1, actor: &2))}
+    end
   end
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
@@ -1046,10 +1059,16 @@ defmodule ChainagentWeb.ChainEditLive do
   end
 
   defp submit(socket, key, params) do
-    %Chain{revision: revision} = socket.assigns.chain.value
-    form = Map.fetch!(socket.assigns.forms, key)
+    with %Chain{revision: revision} <- socket.assigns.chain.value,
+         {:ok, form} <- Map.fetch(socket.assigns.forms, key) do
+      run_submit(socket, key, form, Map.put(params, "expected_revision", revision))
+    else
+      _stale -> reload(socket)
+    end
+  end
 
-    case AshPhoenix.Form.submit(form, params: Map.put(params, "expected_revision", revision)) do
+  defp run_submit(socket, key, form, params) do
+    case AshPhoenix.Form.submit(form, params: params) do
       {:ok, _written} ->
         socket
         |> said(key, nil)

@@ -119,16 +119,28 @@ defmodule ChainagentWeb.RoomsController do
   # that room (200), and starts nothing.
   def create(conn, _params) do
     actor = conn.assigns.actor
+    name = conn.body_params["name"]
 
-    with {:ok, nil} <- earlier_room(conn.body_params["name"], actor),
+    with {:ok, nil} <- earlier_room(name, actor),
          {:ok, room} <-
            Rooms.create_room(Map.take(conn.body_params, ["name", "topic"]), actor: actor) do
       conn |> put_status(:created) |> json(%{room: Room.public(room)})
     else
       {:ok, %Room{} = earlier} -> json(conn, %{room: Room.public(earlier)})
-      {:error, error} -> refuse_room(conn, error)
+      {:error, error} -> reconcile_room(conn, error, name, actor)
     end
   end
+
+  defp reconcile_room(conn, %Ash.Error.Invalid{} = error, name, actor) do
+    with true <- Room.name_taken?(error),
+         {:ok, %Room{} = earlier} <- earlier_room(name, actor) do
+      json(conn, %{room: Room.public(earlier)})
+    else
+      _other -> refuse_room(conn, error)
+    end
+  end
+
+  defp reconcile_room(conn, error, _name, _actor), do: refuse_room(conn, error)
 
   def topic(conn, %{"room" => slug}) do
     with {:ok, room} <- room(slug),
@@ -310,10 +322,8 @@ defmodule ChainagentWeb.RoomsController do
     actor = conn.assigns.actor
 
     with_any_message(conn, slug, id, fn conn, message ->
-      with {:ok, like} <- Rooms.get_my_like(message.id, actor: actor),
-           :ok <- take_back(like, actor, like_context(conn)) do
-        answer_like(conn, message)
-      else
+      case Rooms.unlike_message(message.id, actor: actor, context: like_context(conn)) do
+        :ok -> answer_like(conn, message)
         {:error, %Ash.Error.Invalid{} = error} -> refuse_like(conn, error)
         {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("rooms_unavailable")
       end
@@ -351,9 +361,6 @@ defmodule ChainagentWeb.RoomsController do
       seconds -> WriteLimit.refuse(conn, seconds)
     end
   end
-
-  defp take_back(nil, _actor, _context), do: :ok
-  defp take_back(like, actor, context), do: Rooms.unlike(like, actor: actor, context: context)
 
   defp with_any_message(conn, slug, id, respond) do
     with {:ok, room} <- room(slug),

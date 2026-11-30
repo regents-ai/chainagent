@@ -16,7 +16,8 @@ defmodule Chainagent.Rooms.Like do
   use Ash.Resource,
     domain: Chainagent.Rooms,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    notifiers: [Ash.Notifier.PubSub]
 
   alias Chainagent.Accounts.HumanAccount
   alias Chainagent.Limits.LimitWrites
@@ -120,4 +121,25 @@ defmodule Chainagent.Rooms.Like do
       authorize_if expr(liker_id == ^actor(:human_account_id))
     end
   end
+
+  # Delivered after the transaction commits to the liker's own private topic so
+  # open pages sync `liked` state when another tab or a paired agent likes or
+  # unlikes a message, without leaking who liked it on the public room topic.
+  pub_sub do
+    module Phoenix.PubSub
+    name Chainagent.PubSub
+    prefix "likes"
+    broadcast_type :broadcast
+
+    publish :like, [:liker_id],
+      returns: :map,
+      transform: &%{message_id: &1.data.message_id, room: &1.data.room, liked: true}
+
+    publish :destroy, [:liker_id],
+      returns: :map,
+      transform: &%{message_id: &1.data.message_id, room: &1.data.room, liked: false}
+  end
+
+  @doc "The private topic every like and unlike by `human_account_id` is published on."
+  def topic(human_account_id), do: "likes:#{human_account_id}"
 end

@@ -60,6 +60,9 @@ defmodule Chainagent.RealCommits do
           [tables]
         )
 
+      # Keep only the site's migration-seeded rooms (`created_by_id IS NULL`),
+      # removing any rooms created during a RealCommits test before deleting accounts.
+      Repo.query!("delete from chainagent_app.rooms where created_by_id is not null")
       Repo.query!("truncate " <> Enum.join(tables -- referred, ", "))
       for table <- referred, do: Repo.query!("delete from #{table}")
     end)

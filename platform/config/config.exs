@@ -24,12 +24,13 @@ config :ash, default_string_length_count: :codepoints
 
 # The name this site goes by in the shared Regent libraries. A site copied
 # from the template changes it here and nowhere else.
-site = "template"
+site = "chainagent"
 
 config :chainagent,
   site: site,
   ash_domains: [
     Chainagent.Activity,
+    Chainagent.Autotake,
     Chainagent.Chat,
     Chainagent.Accounts,
     Chainagent.Agents,
@@ -98,6 +99,7 @@ config :chainagent, Oban,
     source_reads: 2,
     stream_reads: 2,
     market_reads: 1,
+    autotake_runs: 2,
     outside_calls: 3
   ],
   # Regents alone runs RegentPoints.TallyPeriods, the shared NFT bonus tally at each period end.
@@ -242,7 +244,10 @@ config :chainagent, :limits,
   source: [limit: 200, window_seconds: 86_400],
   source_retry: [limit: 20, window_seconds: 86_400],
   source_host: [limit: 10, window_seconds: 60],
-  wallet_read: [limit: 30, window_seconds: 60]
+  wallet_read: [limit: 30, window_seconds: 60],
+  autotake_take: [limit: 30, window_seconds: 60],
+  autotake_strategy: [limit: 30, window_seconds: 60],
+  autotake_buzz: [limit: 30, window_seconds: 60]
 
 # The build /capabilities.json names. Only a deployed image has one (config/runtime.exs).
 config :chainagent, :build, %{commit: nil, release: nil}

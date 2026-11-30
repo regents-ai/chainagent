@@ -69,12 +69,44 @@ defmodule Chainagent.Research.StreamFeed do
           published_at: DateTime.t() | nil
         }
   @type feed :: %{publisher: String.t() | nil, entries: [entry()]}
+  @type fetched :: %{
+          publisher: String.t() | nil,
+          entries: [entry()],
+          etag: String.t() | nil,
+          last_modified: String.t() | nil
+        }
 
   @doc "Reads the feed at `url` and keeps its first `limit` entries."
   @spec read(String.t(), pos_integer()) ::
           {:ok, feed()} | {:unavailable, atom()} | {:again, atom()}
   def read(url, limit) do
-    with {:ok, %{body: body}} <- OutsideRead.get(url, @accept), do: parse(body, url, limit)
+    with {:ok, %{body: body, final_url: final_url}} <- OutsideRead.get(url, @accept),
+         do: parse(body, final_url, limit)
+  end
+
+  @doc """
+  Fetches the feed at `url` with optional conditional GET headers (`:if_none_match`,
+  `:if_modified_since`) and returns its parsed entries plus updated validators, or
+  `{:not_modified, validators}` on HTTP 304.
+  """
+  @spec fetch(String.t(), pos_integer(), keyword()) ::
+          {:ok, fetched()}
+          | {:not_modified, OutsideRead.validators()}
+          | {:unavailable, atom()}
+          | {:again, atom()}
+  def fetch(url, limit, opts \\ []) do
+    case OutsideRead.get(url, @accept, :site, opts) do
+      {:not_modified, validators} ->
+        {:not_modified, validators}
+
+      {:ok, %{body: body, final_url: final_url, etag: etag, last_modified: lm}} ->
+        with {:ok, feed} <- parse(body, final_url, limit) do
+          {:ok, Map.merge(feed, %{etag: etag, last_modified: lm})}
+        end
+
+      error ->
+        error
+    end
   end
 
   @doc "The feed in `body`, read from `url`: its publisher and its first `limit` entries."
@@ -82,12 +114,54 @@ defmodule Chainagent.Research.StreamFeed do
   def parse(body, url, limit) do
     body = String.replace_prefix(body, "\uFEFF", "")
 
-    case String.trim_leading(body) do
-      "{" <> _ -> json(body, url, limit)
-      "<" <> _ -> xml(body, url, limit)
-      _other -> {:unavailable, :not_a_feed}
+    result =
+      case String.trim_leading(body) do
+        "{" <> _ -> json(body, url, limit)
+        "<" <> _ -> xml(body, url, limit)
+        _other -> {:unavailable, :not_a_feed}
+      end
+
+    with {:ok, feed} <- result do
+      {:ok, enrich_github_releases(feed, url)}
     end
   end
+
+  defp enrich_github_releases(feed, url) do
+    case github_releases_repo(url) do
+      nil ->
+        feed
+
+      {owner, repo} ->
+        down_repo = String.downcase(repo)
+        prefix = "#{owner}/#{repo} "
+        %{feed | entries: Enum.map(feed.entries, &enrich_github_entry(&1, down_repo, prefix))}
+    end
+  end
+
+  defp enrich_github_entry(entry, down_repo, prefix) do
+    if String.contains?(String.downcase(entry.title), down_repo) do
+      entry
+    else
+      %{entry | title: line(prefix <> entry.title, @title_length)}
+    end
+  end
+
+  defp github_releases_repo(url) when is_binary(url) do
+    case URI.parse(url) do
+      %URI{host: host, path: path} when is_binary(host) and is_binary(path) ->
+        clean_host = host |> String.downcase() |> String.replace_prefix("www.", "")
+
+        case {clean_host, Regex.run(~r/\A\/([^\/]+)\/([^\/]+)\/releases\.atom\/?\z/i, path)} do
+          {"github.com", [_, owner, repo]} -> {owner, repo}
+          _ -> nil
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  defp github_releases_repo(_), do: nil
 
   defp json(body, url, limit) do
     case Jason.decode(body) do

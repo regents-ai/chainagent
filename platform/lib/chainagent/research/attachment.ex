@@ -180,10 +180,13 @@ defmodule Chainagent.Research.Attachment do
       # is written; the allowance is spent before the transaction (`LimitWrites`),
       # so an attach refused that way still uses one.
       allow_post_action_authorization? true
-      # Two identical attaches at once both land on the one row.
+      # Two identical attaches at once both land on the one row; the skipped
+      # upsert hands back the existing row so ReturnExisting marks it duplicate.
       upsert? true
       upsert_identity :pair
       upsert_fields []
+      upsert_condition expr(false)
+      return_skipped_upsert? true
 
       change set_attribute(:attached_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))

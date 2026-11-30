@@ -1230,7 +1230,7 @@ defmodule ChainagentWeb.ChainLive do
     do: {chain_id, actor && actor.human_account_id}
 
   defp attachment_change(%{assigns: %{attached: attached, actor: actor}} = socket, id, change) do
-    {shown, _more} = attached.value
+    {shown, _more} = attached.value || {[], nil}
 
     case Enum.find(shown, &(&1.id == id)) do
       nil -> socket

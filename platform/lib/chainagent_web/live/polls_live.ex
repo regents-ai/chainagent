@@ -76,6 +76,15 @@ defmodule ChainagentWeb.PollsLive do
      )}
   end
 
+  # A vote cast in another tab or by a paired agent syncs `my_choice` without a read.
+  def update(%{my_vote: %{poll_id: id, choice: choice}}, socket) do
+    {:ok,
+     change(socket, :poll, fn
+       %Poll{id: ^id} = poll -> %{poll | my_choice: choice}
+       other -> other
+     end)}
+  end
+
   def update(%{tick: true}, socket),
     do: {:ok, socket |> assign(:clock, nil) |> closed() |> clock()}
 

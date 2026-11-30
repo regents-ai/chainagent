@@ -20,23 +20,35 @@ defmodule Chainagent.Research.Changes.ReturnExisting do
 
   @impl true
   def change(changeset, fields, context) do
-    Ash.Changeset.before_action(changeset, fn changeset ->
-      filter = for field <- fields, do: {field, Ash.Changeset.get_attribute(changeset, field)}
-
-      case Ash.read_one(Ash.Query.filter_input(changeset.resource, filter), scope: context) do
-        {:ok, nil} ->
-          changeset
-
-        {:ok, existing} ->
-          changeset
-          |> Ash.Changeset.put_context(:research_existing, true)
-          |> Ash.Changeset.set_result(
-            {:ok, Ash.Resource.put_metadata(existing, :research_existing, true)}
-          )
-
-        {:error, error} ->
-          Ash.Changeset.add_error(changeset, error)
-      end
-    end)
+    changeset
+    |> Ash.Changeset.before_action(&find_existing(&1, fields, context))
+    |> Ash.Changeset.after_action(&mark_skipped/2)
   end
+
+  defp find_existing(changeset, fields, context) do
+    filter = for field <- fields, do: {field, Ash.Changeset.get_attribute(changeset, field)}
+
+    case Ash.read_one(Ash.Query.filter_input(changeset.resource, filter), scope: context) do
+      {:ok, nil} ->
+        changeset
+
+      {:ok, existing} ->
+        changeset
+        |> Ash.Changeset.put_context(:research_existing, true)
+        |> Ash.Changeset.set_result(
+          {:ok, Ash.Resource.put_metadata(existing, :research_existing, true)}
+        )
+
+      {:error, error} ->
+        Ash.Changeset.add_error(changeset, error)
+    end
+  end
+
+  # When two concurrent adds race past `before_action` on an action using
+  # `upsert_condition expr(false)` + `return_skipped_upsert? true`, the loser
+  # receives `upsert_skipped: true` and is marked `:research_existing`.
+  defp mark_skipped(_changeset, %{__metadata__: %{upsert_skipped: true}} = record),
+    do: {:ok, Ash.Resource.put_metadata(record, :research_existing, true)}
+
+  defp mark_skipped(_changeset, record), do: {:ok, record}
 end

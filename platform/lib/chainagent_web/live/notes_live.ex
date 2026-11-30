@@ -461,30 +461,42 @@ defmodule ChainagentWeb.NotesLive do
 
   defp apply_change(socket, "destroy", %Note{} = note) do
     socket = socket |> stream_delete(:notes, note) |> stream_delete(:note_links, note)
-    if socket.assigns.editing == note.id, do: new_form(socket), else: socket
+
+    if socket.assigns.editing == note.id,
+      do: socket |> new_form() |> assign(:notice, "That note was deleted."),
+      else: socket
   end
 
   defp apply_change(socket, event, %Note{})
-       when event in ["pin", "unpin", "archive", "unarchive"],
+       when event in ["create", "pin", "unpin", "archive", "unarchive"],
        do: reread(socket)
+
+  defp apply_change(socket, "update", %Note{id: id}) do
+    socket = refresh(socket, id)
+
+    if socket.assigns.editing == id,
+      do: assign(socket, :notice, "This note was updated elsewhere. Review before saving."),
+      else: socket
+  end
 
   defp apply_change(socket, _event, %Note{id: id}), do: refresh(socket, id)
   # A decision that outlived its note has nothing on this page to redraw.
   defp apply_change(socket, _event, %Decision{note_id: nil}), do: socket
   defp apply_change(socket, _event, %Decision{note_id: id}), do: refresh(socket, id)
 
-  # A note already on the page is updated where it stands; a new one goes on
-  # top. One deleted since the change leaves the page as it is.
+  # A note already on the page is updated in place (`update_only: true`) so an
+  # unpinned edit or label never jumps above pinned notes. One deleted since the
+  # change leaves the page as it is.
   defp refresh(socket, id) do
     case Notes.get_my_note(id, actor: socket.assigns.actor) do
       {:ok, %Note{archived_at: nil} = note} ->
         socket
-        |> stream_insert(:notes, shown(note), at: 0)
-        |> stream_insert(:note_links, shown(note), at: 0)
+        |> stream_insert(:notes, shown(note), update_only: true)
+        |> stream_insert(:note_links, shown(note), update_only: true)
 
       {:ok, %Note{} = note} ->
         socket
-        |> stream_insert(:notes, shown(note))
+        |> stream_insert(:notes, shown(note), update_only: true)
         |> stream_delete(:note_links, note)
 
       {:ok, nil} ->

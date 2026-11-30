@@ -61,9 +61,9 @@ defmodule Chainagent.Polls.Vote.CastVote do
       Ash.Resource.get_metadata(vote, :upsert_skipped) != true ->
         changeset.context.poll
         |> Ash.Changeset.for_update(:count_vote, %{choice: vote.choice}, actor: %System{})
-        |> Ash.update()
+        |> Ash.update(return_notifications?: true)
         |> case do
-          {:ok, _poll} -> {:ok, vote}
+          {:ok, _poll, notifications} -> {:ok, vote, notifications}
           error -> error
         end
 

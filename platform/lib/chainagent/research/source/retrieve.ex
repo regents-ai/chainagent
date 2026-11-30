@@ -39,6 +39,13 @@ defmodule Chainagent.Research.Source.Retrieve do
   defp record(changeset, {:ok, page}) do
     source = changeset.data
 
+    {published_on, date_source} =
+      if is_nil(source.published_on) do
+        {page.published_on, page.date_source}
+      else
+        {source.published_on, source.date_source}
+      end
+
     changeset
     |> AshStateMachine.transition_state(:retrieved)
     |> Ash.Changeset.force_change_attributes(%{
@@ -46,7 +53,8 @@ defmodule Chainagent.Research.Source.Retrieve do
       title: page.title || source.title,
       publisher: page.publisher || source.publisher,
       excerpt: page.excerpt,
-      published_on: source.published_on || page.published_on
+      published_on: published_on,
+      date_source: date_source
     })
   end
 

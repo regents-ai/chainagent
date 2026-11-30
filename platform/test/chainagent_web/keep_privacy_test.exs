@@ -47,7 +47,12 @@ defmodule ChainagentWeb.KeepPrivacyTest do
 
       answer = %{
         "model" => "jev-test",
-        "answers" => %{"label" => %{"choice" => "signal_early_sign"}},
+        "answers" => %{
+          "label" => %{"choice" => "signal_early_sign"},
+          "hype" => %{"choice" => "0"},
+          "fact" => %{"choice" => "2"},
+          "signal" => %{"choice" => "3"}
+        },
         "usage" => %{"input_tokens" => 1, "output_tokens" => 1, "cost" => 0.0001}
       }
 

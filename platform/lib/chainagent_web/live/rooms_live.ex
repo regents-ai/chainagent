@@ -51,7 +51,7 @@ defmodule ChainagentWeb.RoomsLive do
   alias Chainagent.Actors.Human
   alias Chainagent.{Dms, Rooms}
   alias Chainagent.PublicIdentity
-  alias Chainagent.Rooms.{Like, Message, Mute, Room}
+  alias Chainagent.Rooms.{Message, Mute, Room}
   alias ChainagentWeb.Components.Shell
   alias ChainagentWeb.{FormErrors, Presence}
   alias ChainagentWeb.Live.Session
@@ -111,6 +111,19 @@ defmodule ChainagentWeb.RoomsLive do
   @impl true
   def update(%{change: {event, message}}, socket), do: {:ok, apply_change(socket, event, message)}
   def update(%{mutes_changed: true}, socket), do: {:ok, load(socket)}
+
+  # A like or unlike made in another tab or by a paired agent keeps this page's
+  # heart and message menu in sync without a database read.
+  def update(%{my_like: {id, liked?}}, socket) do
+    send_update(Heart, id: heart_id(id), liked: liked?)
+
+    liked =
+      if liked?,
+        do: MapSet.put(socket.assigns.liked, id),
+        else: MapSet.delete(socket.assigns.liked, id)
+
+    {:ok, assign(socket, :liked, liked)}
+  end
 
   # Who arrived and who left, worked out once on this machine
   # (`ChainagentWeb.Presence`). A person already listed keeps their place. A
@@ -253,7 +266,12 @@ defmodule ChainagentWeb.RoomsLive do
       # Why it could not be saved, in the like's own words: the message is gone,
       # or the reader is going too quickly.
       {:error, %Ash.Error.Invalid{} = error} ->
-        [%{message: why} | _] = FormErrors.details(error)
+        why =
+          case FormErrors.details(error) do
+            [%{message: message} | _] -> message
+            [] -> "That like couldn’t be saved. Try again."
+          end
+
         {:noreply, assign(socket, :notice, why)}
 
       {:error, _failure} ->
@@ -1108,13 +1126,8 @@ defmodule ChainagentWeb.RoomsLive do
          do: :ok
   end
 
-  defp press_like(message_id, false, actor, key) do
-    case Rooms.get_my_like(message_id, actor: actor) do
-      {:ok, %Like{} = like} -> Rooms.unlike(like, actor: actor, context: %{client_key: key})
-      {:ok, nil} -> :ok
-      failure -> failure
-    end
-  end
+  defp press_like(message_id, false, actor, key),
+    do: Rooms.unlike_message(message_id, actor: actor, context: %{client_key: key})
 
   defp via_agent(%{via_agent_name: nil} = message),
     do: "Written by an agent #{words(message)} paired with their account."

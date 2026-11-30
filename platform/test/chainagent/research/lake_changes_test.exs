@@ -29,7 +29,12 @@ defmodule Chainagent.Research.LakeChangesTest do
     def call(conn, _opts) do
       answer = %{
         "model" => "jev-test",
-        "answers" => %{"label" => %{"choice" => "fact_event"}},
+        "answers" => %{
+          "label" => %{"choice" => "fact_event"},
+          "hype" => %{"choice" => "0"},
+          "fact" => %{"choice" => "3"},
+          "signal" => %{"choice" => "1"}
+        },
         "usage" => %{"input_tokens" => 1, "output_tokens" => 1, "cost" => 0.0001}
       }
 

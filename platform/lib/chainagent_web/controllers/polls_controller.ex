@@ -13,6 +13,7 @@ defmodule ChainagentWeb.PollsController do
   use ChainagentWeb, :controller
 
   alias Chainagent.Actors.Agent
+  alias Chainagent.Agents.Operation
   alias Chainagent.Polls
   alias Chainagent.Polls.Poll
   alias ChainagentWeb.{FormErrors, WriteLimit}
@@ -62,8 +63,9 @@ defmodule ChainagentWeb.PollsController do
   # answers that poll (200), and starts nothing.
   def create(conn, _params) do
     actor = conn.assigns.actor
+    operation_id = conn.body_params["operation_id"]
 
-    with {:ok, nil} <- earlier_start(conn.body_params["operation_id"], actor),
+    with {:ok, nil} <- earlier_start(operation_id, actor),
          {:ok, poll} <-
            Polls.start_poll(
              Map.take(conn.body_params, ["question", "choices", "minutes", "operation_id"]),
@@ -72,8 +74,17 @@ defmodule ChainagentWeb.PollsController do
       conn |> put_status(:created) |> json(%{poll: present(poll)})
     else
       {:ok, %Poll{} = earlier} -> json(conn, %{poll: present(earlier)})
-      {:error, %Ash.Error.Invalid{} = error} -> refuse_start(conn, error)
+      {:error, %Ash.Error.Invalid{} = error} -> reconcile_start(conn, error, operation_id, actor)
       {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("polls_unavailable")
+    end
+  end
+
+  defp reconcile_start(conn, error, operation_id, actor) do
+    with true <- Operation.pk_conflict?(error),
+         {:ok, %Poll{} = earlier} <- earlier_start(operation_id, actor) do
+      json(conn, %{poll: present(earlier)})
+    else
+      _other -> refuse_start(conn, error)
     end
   end
 

@@ -559,12 +559,15 @@ defmodule Chainagent.Research.AgentRead do
       title: source.title,
       publisher: source.publisher,
       published_on: source.published_on,
+      date_source: source.date_source,
       fetch_state: source.fetch_state,
       read_at: source.read_at,
       unavailable_reason: source.unavailable_reason,
       excerpt: source.excerpt,
       summary: source.summary,
       published_at: source.published_at,
+      release_key: source.release_key,
+      release_version: source.release_version,
       market_id: source.market_id,
       label: source.label,
       label_reason: source.label_reason,
@@ -572,7 +575,11 @@ defmodule Chainagent.Research.AgentRead do
       label_basis: source.label_basis,
       label_model: source.label_model,
       labelled_at: source.labelled_at,
-      label_state: source.label_state
+      label_state: source.label_state,
+      hype_score: source.hype_score,
+      fact_score: source.fact_score,
+      signal_score: source.signal_score,
+      suspect_combo: source.suspect_combo
     }
   end
 

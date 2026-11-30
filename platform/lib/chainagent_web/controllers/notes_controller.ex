@@ -9,6 +9,7 @@ defmodule ChainagentWeb.NotesController do
 
   use ChainagentWeb, :controller
 
+  alias Chainagent.Agents.Operation
   alias Chainagent.Notes
   alias Chainagent.Notes.Note
   alias ChainagentWeb.{FormErrors, NotesJSON, WriteLimit}
@@ -71,15 +72,27 @@ defmodule ChainagentWeb.NotesController do
   def show(conn, %{"id" => id}), do: with_note(conn, id, &json(&1, %{note: NotesJSON.note(&2)}))
 
   # A retry with the operation_id of a note already made answers that note (200).
+  # If two concurrent calls race past `earlier_note/2`, the loser catches the PK
+  # conflict and reconciles to the committed row instead of returning 422.
   def create(conn, _params) do
     actor = conn.assigns.actor
+    operation_id = conn.body_params["operation_id"]
 
-    with {:ok, nil} <- earlier_note(conn.body_params["operation_id"], actor),
+    with {:ok, nil} <- earlier_note(operation_id, actor),
          {:ok, note} <- Notes.create_note(conn.body_params, actor: actor) do
       conn |> put_status(:created) |> json(%{note: NotesJSON.note(note)})
     else
       {:ok, %Note{} = earlier} -> json(conn, %{note: NotesJSON.note(earlier)})
-      {:error, error} -> refuse_change(conn, error)
+      {:error, error} -> reconcile_create(conn, error, operation_id, actor)
+    end
+  end
+
+  defp reconcile_create(conn, error, operation_id, actor) do
+    with true <- Operation.pk_conflict?(error),
+         {:ok, %Note{} = earlier} <- earlier_note(operation_id, actor) do
+      json(conn, %{note: NotesJSON.note(earlier)})
+    else
+      _other -> refuse_change(conn, error)
     end
   end
 

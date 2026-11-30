@@ -56,7 +56,7 @@ defmodule Chainagent.MixProject do
       # Parses a source's page when the site reads it (Chainagent.Research.SourcePage),
       # and whole pages in LiveView tests.
       {:lazy_html, "~> 0.1"},
-      {:ash, "~> 3.37"},
+      {:ash, "~> 3.38"},
       # The v2.16.0 release includes #910: upserts use the repo's prefix, which
       # picks each site's schema on the shared database. Keep the Git pin so the
       # required-fixes check can verify the patch in its history; it stands in for
@@ -244,7 +244,10 @@ defmodule Chainagent.MixProject do
         # Jev's answers add one: the Research domain's new resource, LabelAnswer.
         # Markets add three: the Research domain's two new resources (Market and MarketPrice),
         # and Market's generic reads (AgentRead).
-        "xref graph --label compile-connected --fail-above 76",
+        # Autotake V2 adds six: the Autotake domain's six resources (Take, Strategy, Portfolio,
+        # TradeReceipt, Evidence, and BuzzPost).
+        # Stream leads add one: the Research domain's new resource, StreamLead.
+        "xref graph --label compile-connected --fail-above 83",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

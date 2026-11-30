@@ -137,6 +137,17 @@ defmodule Chainagent.Research.Source do
             AND labelled_at IS NOT NULL AND label_asked_at IS NOT NULL)
         """
       )
+
+      # 3-axis H/F/S scores (added in label version 2) are either all absent
+      # (unlabelled or legacy v1 rows, with suspect_combo false) or all 0..100 on
+      # a labelled row.
+      check_constraint(:hype_score, "research_sources_hfs_scores",
+        check: """
+        (hype_score IS NULL AND fact_score IS NULL AND signal_score IS NULL AND suspect_combo = false)
+        OR (label IS NOT NULL AND hype_score BETWEEN 0 AND 100
+            AND fact_score BETWEEN 0 AND 100 AND signal_score BETWEEN 0 AND 100)
+        """
+      )
     end
 
     custom_indexes do
@@ -148,6 +159,8 @@ defmodule Chainagent.Research.Source do
       index([:label_asked_at])
       # A market's large moves, newest first.
       index([:market_id, :inserted_at], where: "market_id IS NOT NULL")
+      # GitHub package release heads by canonical release key.
+      index([:release_key, :inserted_at], where: "release_key IS NOT NULL")
     end
   end
 
@@ -157,6 +170,10 @@ defmodule Chainagent.Research.Source do
     attribute :title, :string, allow_nil?: false, public?: true, constraints: [max_length: 300]
     attribute :publisher, :string, public?: true, constraints: [max_length: 200]
     attribute :published_on, :date, public?: true
+
+    attribute :date_source, :atom,
+      public?: true,
+      constraints: [one_of: [:supplied, :feed, :meta, :jsonld, :time, :url, :unknown]]
 
     attribute :fetch_state, :atom,
       allow_nil?: false,
@@ -169,6 +186,9 @@ defmodule Chainagent.Research.Source do
     attribute :excerpt, :string, public?: true, constraints: [max_length: 300]
     attribute :summary, :string, public?: true, constraints: [max_length: 1_000]
     attribute :published_at, :utc_datetime_usec, public?: true
+
+    attribute :release_key, :string, public?: true, constraints: [max_length: 200]
+    attribute :release_version, :string, public?: true, constraints: [max_length: 80]
 
     attribute :label, :atom, public?: true, constraints: [one_of: [:hype, :fact, :signal]]
 
@@ -195,6 +215,13 @@ defmodule Chainagent.Research.Source do
     attribute :labelled_at, :utc_datetime_usec, public?: true
     attribute :label_asked_at, :utc_datetime_usec
     attribute :unlabelled_at, :utc_datetime_usec, public?: true
+
+    # 3-axis Hype / Fact / Signal scores (0..100) and suspect-combo flag
+    # (high hype + high signal without primary-source facts).
+    attribute :hype_score, :integer, public?: true, constraints: [min: 0, max: 100]
+    attribute :fact_score, :integer, public?: true, constraints: [min: 0, max: 100]
+    attribute :signal_score, :integer, public?: true, constraints: [min: 0, max: 100]
+    attribute :suspect_combo, :boolean, allow_nil?: false, default: false, public?: true
 
     # When a Stream, a person or an agent first brought it to the Lake; nil for a
     # link only ever cited.
@@ -441,6 +468,16 @@ defmodule Chainagent.Research.Source do
       validate match(:publisher, RegentFormat.Name.pattern()), message: @shown_text
 
       change Chainagent.Research.Source.NormalizeUrl
+      change Chainagent.Research.Source.SetRelease
+
+      change fn changeset, _context ->
+        if match?(%Date{}, Ash.Changeset.get_attribute(changeset, :published_on)) do
+          Ash.Changeset.force_change_attribute(changeset, :date_source, :supplied)
+        else
+          changeset
+        end
+      end
+
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change Chainagent.Research.Source.ReadOnce
     end
@@ -462,11 +499,15 @@ defmodule Chainagent.Research.Source do
       validate match(:publisher, RegentFormat.Name.pattern()), message: @shown_text
 
       change Chainagent.Research.Source.NormalizeUrl
+      change Chainagent.Research.Source.SetRelease
 
       change fn changeset, _context ->
         case Ash.Changeset.get_attribute(changeset, :published_at) do
           %DateTime{} = at ->
-            Ash.Changeset.force_change_attribute(changeset, :published_on, DateTime.to_date(at))
+            Ash.Changeset.force_change_attributes(changeset, %{
+              published_on: DateTime.to_date(at),
+              date_source: :feed
+            })
 
           nil ->
             changeset
@@ -502,6 +543,7 @@ defmodule Chainagent.Research.Source do
 
       validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
       change transition_state(:retrieved)
+      change set_attribute(:date_source, :feed)
       change set_attribute(:brought_at, &DateTime.utc_now/0)
       change {Chainagent.Research.LakeChange.Note, kind: :arrived}
     end
@@ -516,12 +558,25 @@ defmodule Chainagent.Research.Source do
 
     # A link already here but not yet brought, brought to the Lake now
     # (`Chainagent.Research.Source.Bring`, its one caller).
-    # Only one not brought yet is: of two brought at once, the second changes
-    # nothing (`Ash.Error.Changes.StaleRecord`) and writes no second arrival.
+    # Locks the row and rechecks `brought_at`, so of two brings racing on an
+    # already-cited source, only the first sets `brought_at` and writes an
+    # `:arrived` entry; the second marks `:already_brought` metadata and changes nothing.
     update :mark_brought do
       accept []
       require_atomic? false
-      change set_attribute(:brought_at, &DateTime.utc_now/0)
+      change get_and_lock_for_update()
+
+      change before_action(fn
+               %{data: %{brought_at: %DateTime{}}} = changeset, _context ->
+                 changeset
+                 |> Ash.Changeset.set_result(
+                   {:ok, Ash.Resource.put_metadata(changeset.data, :already_brought, true)}
+                 )
+
+               changeset, _context ->
+                 Ash.Changeset.force_change_attribute(changeset, :brought_at, DateTime.utc_now())
+             end)
+
       change {Chainagent.Research.LakeChange.Note, kind: :arrived}
     end
 
@@ -817,7 +872,15 @@ defmodule Chainagent.Research.Source do
   @doc false
   def lake_label(%{data: source}) do
     source
-    |> Map.take([:id, :label, :label_reason])
+    |> Map.take([
+      :id,
+      :label,
+      :label_reason,
+      :hype_score,
+      :fact_score,
+      :signal_score,
+      :suspect_combo
+    ])
     |> Map.put(:label_state, Ash.calculate!(source, :label_state, reuse_values?: true))
   end
 

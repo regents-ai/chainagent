@@ -31,15 +31,25 @@ defmodule Chainagent.Research.Source.AskJev do
   alias Chainagent.Actors.System
   alias Chainagent.Research
   alias Chainagent.Research.LakeLabels
+  alias Chainagent.Research.StreamLead
   alias RegentJev.Error
 
   @impl true
   def change(changeset, _opts, _context) do
-    Ash.Changeset.before_transaction(changeset, fn changeset ->
+    changeset
+    |> Ash.Changeset.before_transaction(fn changeset ->
       case Research.take_label_question(changeset.data, actor: %System{}) do
         {:ok, source} -> decide(changeset, source)
         {:error, full} -> Ash.Changeset.add_error(changeset, full)
       end
+    end)
+    |> Ash.Changeset.after_transaction(fn
+      _changeset, {:ok, %{label: :signal} = source} ->
+        StreamLead.Note.note_source(source)
+        {:ok, source}
+
+      _changeset, result ->
+        result
     end)
   end
 
@@ -48,19 +58,19 @@ defmodule Chainagent.Research.Source.AskJev do
     item = %{title: source.title, publisher: source.publisher, excerpt: excerpt}
 
     case RegentJev.decide(item, LakeLabels.questions(), model: LakeLabels.model()) do
-      {:ok, %{answers: %{"label" => %{choice: choice}}, model: model, cost_usd: cost}} ->
-        {label, reason} = LakeLabels.answer(choice)
+      {:ok, %{answers: answers, model: model, cost_usd: cost}} ->
+        parsed = LakeLabels.parse_answers(answers)
 
         changeset
-        |> Ash.Changeset.force_change_attributes(%{
-          label: label,
-          label_reason: reason,
-          label_version: LakeLabels.version(),
-          label_basis: basis,
-          label_model: model,
-          labelled_at: DateTime.utc_now(),
-          unlabelled_at: nil
-        })
+        |> Ash.Changeset.force_change_attributes(
+          Map.merge(parsed, %{
+            label_version: LakeLabels.version(),
+            label_basis: basis,
+            label_model: model,
+            labelled_at: DateTime.utc_now(),
+            unlabelled_at: nil
+          })
+        )
         |> record(model, cost, :labelled)
 
       {:error, %Error{usage: %{}, cost_usd: cost}} ->

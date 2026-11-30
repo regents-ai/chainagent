@@ -1,0 +1,213 @@
+{
+  "schema_version": "chainagent-tools/1",
+  "protocol": {
+    "webmcp": {
+      "entry_point": "document.modelContext",
+      "permissions_policy": "tools=(self)",
+      "status_attribute": "data-webmcp-status"
+    },
+    "mcp": {
+      "endpoint": "/api/mcp",
+      "transport": "streamable-http-jsonrpc-2.0",
+      "read_only": true
+    },
+    "cli": {
+      "chronos_script": "uv run scripts/chronos_signal_agent.py --asset ETH-USD --horizon 14 --pipe-cli",
+      "forecasts_http": "/api/forecasts",
+      "assets_http": "/api/assets",
+      "capabilities_http": "/api/capabilities",
+      "llms_txt": "/llms.txt"
+    }
+  },
+  "tools": [
+    {
+      "name": "chainagent_list_assets",
+      "title": "List Coinbase spot pairs and Autolaunch onchain stocks",
+      "scope": "site",
+      "mcp_exposed": true,
+      "route": "/api/assets",
+      "description": "List supported Coinbase crypto spot pairs, Autolaunch onchain stocks on Base (8453, Coinbase *c tokens with Aerodrome USDC pools and Chainlink feeds) and Robinhood Chain (4663, USDG pools), plus Coinbase MCP candle ingestion specs. Reads only; needs no sign-in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["all", "crypto", "onchain_stocks"],
+            "description": "Filter asset class (defaults to all)."
+          },
+          "chain": {
+            "type": "string",
+            "enum": ["all", "base", "robinhood"],
+            "description": "Optional chain filter for onchain stocks (base or robinhood)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false
+      }
+    },
+    {
+      "name": "chainagent_get_forecasts",
+      "title": "Get Chronos-2 quantile forecasts",
+      "scope": "site",
+      "mcp_exposed": true,
+      "route": "/api/forecasts",
+      "description": "Read version-pinned Amazon Chronos-2 (Apache 2.0) 14-day p10/p50/p90 quantile forecasts, as_of cutoff, and SHA-256 content hashes for Coinbase crypto pairs and Autolaunch onchain stocks. Reads only; needs no sign-in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Optional asset ticker (e.g. ETH-USD, BTC-USD, NVDAc-USD, TSM-USD, SPCXc-USD, TSLAc-USD, AAPLc-USD, SPY-USD). Omit to return all assets."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false
+      }
+    },
+    {
+      "name": "chainagent_eval_squiggle_prior",
+      "title": "Evaluate Squiggle prior distribution",
+      "scope": "site",
+      "mcp_exposed": true,
+      "route": "/api/mcp",
+      "description": "Evaluate a Squiggle probability distribution expression (e.g. '3800 to 5600' or 'normal(5000, 600)') into p10/p50/p90 quantiles, mean, and probability above an optional target threshold. Pure computation; no side effects.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "expression": {
+            "type": "string",
+            "description": "Squiggle expression up to 240 chars (e.g. '3800 to 5600')."
+          },
+          "target": {
+            "type": "number",
+            "description": "Optional numeric threshold to compute P(X >= target)."
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["$", "%", ""],
+            "description": "Display unit for summary formatting."
+          }
+        },
+        "required": ["expression"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": false
+      }
+    },
+    {
+      "name": "chainagent_get_watch_prompts",
+      "title": "Get Watch & React agent prompts",
+      "scope": "site",
+      "mcp_exposed": true,
+      "route": "/api/mcp",
+      "description": "Return active Watch & React alerts, inferred impacted tickers, and ready-to-run agent prompts for a persona or an incoming headline. Reads only; returns user/market text as untrusted data.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "persona": {
+            "type": "string",
+            "enum": ["blank", "user_1", "user_2", "user_3"],
+            "description": "Demo persona context (defaults to user_1)."
+          },
+          "headline": {
+            "type": "string",
+            "description": "Optional breaking headline or chain event text to map to affected tickers and an agent prompt."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true
+      }
+    },
+    {
+      "name": "chainagent_preview_chain_conclusion",
+      "title": "Preview additive/subtractive chain conclusion",
+      "scope": "site",
+      "mcp_exposed": true,
+      "route": "/api/mcp",
+      "description": "Compute conviction %, headline, Strategy DSL summary, and regents-cli command for a persona chain with optional added nodes or subtracted node IDs. Pure simulation; writes nothing to any database.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "persona": {
+            "type": "string",
+            "enum": ["blank", "user_1", "user_2", "user_3"]
+          },
+          "add_nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tag": {
+                  "type": "string",
+                  "enum": ["fact", "signal", "hype", "event", "prior", "constraint"]
+                },
+                "polarity": {
+                  "type": "string",
+                  "enum": ["bullish", "bearish", "risk_cap", "noise"]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": ["tag", "title"],
+              "additionalProperties": false
+            }
+          },
+          "subtract_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true
+      }
+    },
+    {
+      "name": "chainagent_add_sandbox_node",
+      "title": "Add node to live browser sandbox chain",
+      "scope": "page",
+      "mcp_exposed": false,
+      "route": "/chains",
+      "description": "Add a Fact, Signal, Hype, Prior, or Risk Cap node directly into the active in-memory browser sandbox chain on /chains. Ephemeral client UI state only; never writes to a database.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "enum": ["fact", "signal", "hype", "prior", "constraint"]
+          },
+          "polarity": {
+            "type": "string",
+            "enum": ["bullish", "bearish", "risk_cap", "noise"]
+          },
+          "title": {
+            "type": "string",
+            "description": "Short node statement (1 to 140 chars)."
+          }
+        },
+        "required": ["tag", "title"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "untrustedContentHint": true
+      }
+    }
+  ]
+}

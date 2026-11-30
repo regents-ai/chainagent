@@ -24,6 +24,7 @@ defmodule Chainagent.Research.LakeChange.Note do
   end
 
   defp noted?(_kind, %{__metadata__: %{upsert_skipped: true}}), do: false
+  defp noted?(_kind, %{__metadata__: %{already_brought: true}}), do: false
   defp noted?(:labelled, source), do: not is_nil(source.label)
   defp noted?(_kind, _record), do: true
 

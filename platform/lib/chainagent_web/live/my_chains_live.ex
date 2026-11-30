@@ -30,9 +30,13 @@ defmodule ChainagentWeb.MyChainsLive do
      |> assign(actor: nil, shown: :nobody, chains: %Read{}, form: nil)}
   end
 
+  # The person or a paired agent created or changed a chain: reload from page 1.
+  @impl true
+  def update(%{chains_changed: true}, socket),
+    do: {:ok, socket |> Read.clear(:chains) |> read(nil)}
+
   # The shell renders this with every update of its own, so the list and the
   # form are made again only for a different person.
-  @impl true
   def update(%{id: id, lease: lease, account: account}, socket) do
     actor = account && Human.for_account(account)
     socket = assign(socket, id: id, lease: lease, actor: actor)

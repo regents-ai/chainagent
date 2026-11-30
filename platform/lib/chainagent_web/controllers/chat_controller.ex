@@ -15,6 +15,7 @@ defmodule ChainagentWeb.ChatController do
   use ChainagentWeb, :controller
 
   alias Chainagent.Actors.Agent
+  alias Chainagent.Agents.Operation
   alias Chainagent.Chat
   alias Chainagent.Chat.{Conversation, Message}
   alias ChainagentWeb.{FormErrors, WriteLimit}
@@ -93,9 +94,18 @@ defmodule ChainagentWeb.ChatController do
       conn |> put_status(:created) |> json(%{message: message(message)})
     else
       {:ok, %Message{} = earlier} -> json(conn, %{message: message(earlier)})
-      {:error, %Ash.Error.Invalid{} = error} -> refuse_send(conn, error)
+      {:error, %Ash.Error.Invalid{} = error} -> reconcile_send(conn, error, operation_id, actor)
       {:error, %Ash.Error.Forbidden{}} -> refuse(conn, "agent_not_paired")
       {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
+    end
+  end
+
+  defp reconcile_send(conn, error, operation_id, actor) do
+    with true <- Operation.pk_conflict?(error),
+         {:ok, %Message{} = earlier} <- earlier_send(operation_id, actor) do
+      json(conn, %{message: message(earlier)})
+    else
+      _other -> refuse_send(conn, error)
     end
   end
 

@@ -13,6 +13,7 @@ defmodule ChainagentWeb.DmsController do
   use ChainagentWeb, :controller
 
   alias Chainagent.Actors.Agent
+  alias Chainagent.Agents.Operation
   alias Chainagent.Dms
   alias Chainagent.Dms.{Conversation, Message}
   alias ChainagentWeb.{FormErrors, WriteLimit}
@@ -86,9 +87,10 @@ defmodule ChainagentWeb.DmsController do
   # answers that message (200), and sends nothing.
   def send_message(conn, %{"conversation" => id}) do
     actor = conn.assigns.actor
+    operation_id = conn.body_params["operation_id"]
 
     with_conversation(conn, id, fn conn, conversation ->
-      with {:ok, nil} <- earlier_send(conn.body_params["operation_id"], actor),
+      with {:ok, nil} <- earlier_send(operation_id, actor),
            {:ok, message} <-
              Dms.send_dm(conversation.id, Map.take(conn.body_params, ["body", "operation_id"]),
                actor: actor
@@ -96,10 +98,19 @@ defmodule ChainagentWeb.DmsController do
         conn |> put_status(:created) |> json(%{message: message(message)})
       else
         {:ok, %Message{} = earlier} -> json(conn, %{message: message(earlier)})
-        {:error, %Ash.Error.Invalid{} = error} -> refuse_send(conn, error)
+        {:error, %Ash.Error.Invalid{} = error} -> reconcile_send(conn, error, operation_id, actor)
         {:error, error} -> conn |> UnexpectedFailure.log(error) |> refuse("unavailable")
       end
     end)
+  end
+
+  defp reconcile_send(conn, error, operation_id, actor) do
+    with true <- Operation.pk_conflict?(error),
+         {:ok, %Message{} = earlier} <- earlier_send(operation_id, actor) do
+      json(conn, %{message: message(earlier)})
+    else
+      _other -> refuse_send(conn, error)
+    end
   end
 
   # Past the person's allowance, the refusal says how many seconds are left of it.
