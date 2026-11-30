@@ -76,7 +76,7 @@ defmodule ChainagentWeb.ProductMetadata do
           })
         ]
 
-      "/docs" ->
+      "/agents" ->
         [
           node("WebAPI", metadata, %{
             "@id" => PublicDocuments.url("/api/v1#api"),

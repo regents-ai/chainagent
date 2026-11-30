@@ -77,7 +77,7 @@ defmodule ChainagentWeb.ProductSurfacesTest do
           {"/", "SoftwareApplication"},
           {"/board", "Dataset"},
           {"/explore", "Dataset"},
-          {"/docs", "WebAPI"},
+          {"/agents", "WebAPI"},
           {"/buzz", "CollectionPage"}
         ] do
       meta = PublicDocuments.metadata(path, "Research", "Public evidence")
