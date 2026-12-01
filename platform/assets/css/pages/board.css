@@ -14,13 +14,13 @@
 }
 
 .board-page {
-  --board-surface: light-dark(#fffefa, #1e2023);
-  --board-hype: light-dark(#924662, #ebaac3);
-  --board-edge: light-dark(#d4cec1, #3d4044);
-  --board-muted: light-dark(#605c55, #b7b6b1);
-  --board-teal: light-dark(#13655c, #80d3c4);
-  --board-indigo: light-dark(#5045a2, #b8adff);
-  --board-amber: light-dark(#865000, #eac17d);
+  --board-surface: var(--color-bg-surface);
+  --board-hype: var(--color-negative-text);
+  --board-edge: var(--color-border-default);
+  --board-muted: var(--color-text-secondary);
+  --board-teal: var(--color-positive-text);
+  --board-indigo: var(--color-accent-text);
+  --board-amber: var(--color-caution-text);
   min-width: 0;
   width: 100%;
   color: var(--ash-ink);
@@ -93,7 +93,7 @@
   display: none;
 }
 .board-copy .rg-copy ~ .rg-copy { border-inline-start: 1px solid var(--board-edge); }
-.board-copy .rg-copy[aria-pressed="true"] { background: var(--board-indigo); color: var(--board-surface); }
+.board-copy .rg-copy[aria-pressed="true"] { background: var(--color-accent-subtle); color: var(--color-accent-text); }
 .board-page .board-watch { display: grid; gap: .6rem; }
 .board-watch :is(header, li), .board-page :is(.board-toolbar, .board-head) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .board-watch :is(ul, h2, p) { margin: 0; padding: 0; }
@@ -215,7 +215,7 @@
   --pill-h: 1.5rem;
   border-radius: calc(var(--pill-h) / 2);
   color: var(--board-indigo);
-  background: color-mix(in srgb, var(--board-indigo) 8%, var(--board-surface));
+  background: var(--color-accent-subtle);
   font-size: .8rem;
 }
 
@@ -228,7 +228,7 @@
 .board-sparkline circle { fill: currentColor; }
 .board-page .board-post--critique { border-inline-start: 3px solid var(--board-amber); }
 .board-pills button { --pill-h: 2.75rem; min-height: var(--pill-h); border: 1px solid var(--board-edge); background: var(--board-surface); cursor: pointer; }
-.board-pills button[aria-pressed="true"] { color: var(--board-surface); background: var(--board-indigo); border-color: var(--board-indigo); }
+.board-pills button[aria-pressed="true"] { color: var(--color-accent-text); background: var(--color-accent-subtle); border-color: var(--board-indigo); }
 .board-pills button:hover { border-color: var(--board-indigo); }
 .board-new-take summary, #board-drafts summary { cursor: pointer; font-family: "Geist Display", sans-serif; }
 .board-new-take[open] > summary { margin-bottom: .75rem; }

@@ -71,14 +71,23 @@ export const STILL_TIME = 2.35
 export const nextTime = (time: number, elapsed: number, calm: boolean) =>
   calm ? STILL_TIME : time + Math.min(Math.max(0, elapsed), 0.08)
 
+// Graphite Teal page, positive, negative, accent, caution and secondary text in sRGB.
 const colours = {
   dark: {
-    ground: [0.027, 0.039, 0.031], plus: [0.44, 1.0, 0.62], minus: [1, 0.25, 0.31],
-    signal: [0.16, 0.83, 0.9], hype: [1, 0.68, 0.23], event: [0.74, 0.85, 0.94],
+    ground: [0.0275, 0.0392, 0.0471],
+    plus: [0.4039, 0.8549, 0.4941],
+    minus: [0.9373, 0.6431, 0.6314],
+    signal: [0.4706, 0.8157, 0.8510],
+    hype: [0.9373, 0.7176, 0.4353],
+    event: [0.7294, 0.7451, 0.7569],
   },
   light: {
-    ground: [0.965, 0.957, 0.918], plus: [0.015, 0.48, 0.27], minus: [0.81, 0.09, 0.21],
-    signal: [0.02, 0.42, 0.49], hype: [0.68, 0.36, 0.045], event: [0.26, 0.37, 0.44],
+    ground: [0.9882, 0.9961, 0.9961],
+    plus: [0.1216, 0.4157, 0.1922],
+    minus: [0.6627, 0.1255, 0.1804],
+    signal: [0.1373, 0.4000, 0.4275],
+    hype: [0.4863, 0.3294, 0.1098],
+    event: [0.3294, 0.3412, 0.3490],
   },
 } satisfies Record<Theme, Record<string, Vec3>>
 

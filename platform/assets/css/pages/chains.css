@@ -1451,7 +1451,7 @@ a.chain-node__title:hover {
   background: var(--ash-ground);
 }
 
-.private-preview > svg { width: 1.5rem; height: 1.5rem; color: var(--ash-signal); }
+.private-preview > svg { width: 1.5rem; height: 1.5rem; color: var(--color-accent-text); }
 .private-preview h2 { margin: 0; font-size: 1.25rem; }
 .private-preview p { max-width: 56ch; margin-block: .5rem 1rem; color: var(--ash-quiet); }
 .private-preview a { color: var(--ash-ink); text-underline-offset: .2em; }

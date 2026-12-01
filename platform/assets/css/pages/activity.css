@@ -10,7 +10,7 @@
 /* Beside the button, so the list below never moves. */
 .activity-panel__failed {
   margin: 0 0 0 auto;
-  color: var(--ash-signal);
+  color: var(--color-negative-text);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
 }
@@ -51,7 +51,7 @@
 .activity-list__new {
   padding: 0 var(--space-1);
   background: var(--ash-signal);
-  color: var(--ash-ground);
+  color: var(--color-text-on-accent);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
 }

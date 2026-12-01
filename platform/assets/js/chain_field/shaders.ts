@@ -51,10 +51,10 @@ struct Screen { @builtin(position) p: vec4f, @location(0) ndc: vec2f }
   let fade = exp(-length(plane * vec2f(0.065,0.11))) * smoothstep(0.0,0.15,-ray.y);
   let r = length((plane - vec2f(1.0,0.0)) * vec2f(0.85,1.0));
   let ring = 1.0 - smoothstep(0.2,1.4,abs(r-5.9)/max(fwidth(r),0.0001));
-  let mark = vec3f(0.41,0.55,0.52);
+  let mark = vec3f(0.44,0.46,0.47);
   let ink = (0.15*grid + 0.33*dotMark + 0.12*ring) * fade;
   let wash = 0.034 * exp(-0.035*r*r) * (1.0-field.light);
-  return vec4f(mix(field.ground,mark,ink) + wash * vec3f(0.3,1,0.78),1);
+  return vec4f(mix(field.ground,mark,ink) + wash * vec3f(0.28,0.74,0.80),1);
 }`
 
 // Each monolith is one machined octagonal housing. Its foot, recessed shaft, seal and lid
@@ -104,7 +104,7 @@ struct Shell {
   let powered = in.colour.a;
   let energy = (0.25 + 0.58*arrival(in.params.y))*powered + flash;
   let light = 0.46 + 0.54*max(0.0,dot(in.normal,normalize(vec3f(-0.4,0.85,0.52))));
-  let metal = mix(vec3f(0.16,0.24,0.24),vec3f(0.45,0.55,0.52),field.light);
+  let metal = mix(vec3f(0.16,0.19,0.20),vec3f(0.45,0.48,0.50),field.light);
   let lines = abs(fract(in.local.y * 12.0)-0.5);
   let grooves = smoothstep(0.28,0.47,lines) * (1.0-smoothstep(0.38,0.5,abs(in.local.y)));
   let seal = smoothstep(0.58,0.61,in.local.y)*(1.0-smoothstep(0.65,0.7,in.local.y));

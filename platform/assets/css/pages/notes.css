@@ -101,5 +101,5 @@
 .notes-notice {
   min-block-size: 1lh;
   margin: 0;
-  color: var(--ash-signal);
+  color: var(--color-negative-text);
 }

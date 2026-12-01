@@ -1,6 +1,6 @@
 // Invariant: a theme chosen on any switch is written to the cookie the server
 // reads and shown on the page at once; the page reads back only the two themes
-// it offers; the homepage stays dark whatever was chosen; and every switch
+// it offers; browser chrome follows that choice; and every switch
 // hears each change of the theme on screen once, whoever made it.
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest"
 import {chooseTheme, chosenTheme, showingTheme, syncTheme, watchTheme, type Theme} from "../js/theme"
@@ -88,12 +88,12 @@ describe("choosing a theme", () => {
     expect(dataset.theme).toBe("light")
     expect(showingTheme()).toBe("light")
     expect(metas[0].content).toBe("light")
-    expect(metas.slice(1).map(m => m.content)).toEqual(["#f6f4ea", "#f6f4ea"])
+    expect(metas.slice(1).map(m => m.content)).toEqual(["#fcfefe", "#fcfefe"])
 
     chooseTheme("dark")
     expect(chosenTheme()).toBe("dark")
     expect(dataset.theme).toBe("dark")
-    expect(metas.slice(1).map(m => m.content)).toEqual(["#070a08", "#070a08"])
+    expect(metas.slice(1).map(m => m.content)).toEqual(["#070a0c", "#070a0c"])
   })
 
   it("keeps the cookie to secure connections on a secure page", () => {
@@ -118,6 +118,7 @@ describe("reading the theme", () => {
     syncTheme()
     expect(dataset.theme).toBeUndefined()
     expect(metas[0].content).toBe("dark light")
+    expect(metas.slice(1).map(m => m.content)).toEqual(["#070a0c", "#fcfefe"])
     expect(showingTheme()).toBe("dark")
     deviceLight = true
     expect(showingTheme()).toBe("light")

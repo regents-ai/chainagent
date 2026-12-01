@@ -13,7 +13,7 @@ export type Theme = "light" | "dark"
 
 export const THEME_COOKIE = "regent_theme"
 const themeMaxAge = 60 * 60 * 24 * 365
-const themeColors: Record<Theme, string> = {dark: "#070a08", light: "#f6f4ea"}
+const themeColors: Record<Theme, string> = {dark: "#070a0c", light: "#fcfefe"}
 const deviceLight = "(prefers-color-scheme: light)"
 
 /** The theme the visitor chose, from the cookie; none until they choose. */

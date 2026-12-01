@@ -1,5 +1,5 @@
 /* The product's whole visual vocabulary: the design system's spacing and type
-   scales, and five colours.
+   scales and the Graphite Teal palette.
 
    Spacing: --space-0 to --space-8 (0, 8, 16, 24, 32, 40, 48, 56 and 64px). Every
    margin, padding and gap is one of them. Borders, outlines and the sizes of
@@ -10,15 +10,8 @@
    --type-code (14/20). One weight, so hierarchy comes from size, colour and room:
    page title, section, body, label, caption.
 
-   Colour: the five below, and no gradients. Each clears 4.5:1 for text wherever
-   it meets another, except where noted:
-     ground  the page, panels, inputs and cards
-     raised  rules, the hovered or chosen row, buttons and menus' fill
-     ink     text, icons and the focus ring
-     quiet   secondary text and the edge of every control (4.9:1 on raised)
-     signal  errors, the current page's mark and counts; ground is its text
-             (ink on signal is 2.4:1, so it is never used)
-   The canvas alone adds the eight chain colours further down. */
+   Colour: shared roles select a swatch for each appearance. The canvas keeps
+   eight additional categorical colours so neighbouring chains stay distinct. */
 
 /* RegentUI states one colour scheme per product, at a weight that would
    otherwise decide the document's for it, so the shell's own statement is made
@@ -52,17 +45,96 @@
 }
 
 :root {
-  --ash-ground: light-dark(#F6F4EA, #0B0B0B);
-  --ash-raised: light-dark(#DAD8C7, #2A2A2A);
-  --ash-ink: light-dark(var(--palette-charcoal), var(--palette-platinum));
-  --ash-quiet: light-dark(
-    color-mix(in srgb, var(--palette-charcoal) 72%, #F6F4EA),
-    color-mix(in srgb, var(--palette-platinum) 65%, #0B0B0B)
-  );
-  --ash-signal: light-dark(
-    color-mix(in oklab, var(--palette-tangerine-tango) 58%, var(--palette-charcoal)),
-    var(--palette-tangerine-tango)
-  );
+  /* Graphite Teal swatches, from light to dark. */
+  --graphite-0: #ffffff;
+  --graphite-10: #fdfefe;
+  --graphite-20: #fcfefe;
+  --graphite-50: #f2f4f5;
+  --graphite-60: #f1f3f4;
+  --graphite-100: #eaecee;
+  --graphite-150: #dde0e2;
+  --graphite-250: #c6c9cb;
+  --graphite-300: #babec1;
+  --graphite-400: #95999b;
+  --graphite-500: #707579;
+  --graphite-600: #545759;
+  --graphite-610: #515659;
+  --graphite-720: #303538;
+  --graphite-820: #1c1f22;
+  --graphite-900: #111517;
+  --graphite-910: #111314;
+  --graphite-950: #070a0c;
+  --graphite-975: #040506;
+
+  --teal-50: #e0f2f4;
+  --teal-150: #b1e8ed;
+  --teal-250: #88c7ce;
+  --teal-300: #78d0d9;
+  --teal-500: #3e8087;
+  --teal-600: #336f76;
+  --teal-610: #216e76;
+  --teal-650: #23666d;
+  --teal-670: #3c6266;
+  --teal-700: #1f5b61;
+  --teal-800: #19484c;
+  --teal-900: #182324;
+
+  --emerald-50: #e5f2e6;
+  --emerald-350: #67da7e;
+  --emerald-700: #1f6a31;
+  --emerald-950: #19221a;
+
+  --crimson-50: #f2ecec;
+  --crimson-300: #efa4a1;
+  --crimson-700: #a9202e;
+  --crimson-950: #2b1a19;
+
+  --amber-50: #f2ede7;
+  --amber-300: #efb76f;
+  --amber-700: #7c541c;
+  --amber-950: #251f18;
+
+  /* Roles used by pages, controls and status labels. */
+  --color-bg-page: light-dark(var(--graphite-20), var(--graphite-950));
+  --color-bg-surface: light-dark(var(--graphite-50), var(--graphite-900));
+  --color-bg-raised: light-dark(var(--graphite-10), var(--graphite-820));
+  --color-bg-sunken: light-dark(var(--graphite-100), var(--graphite-975));
+  --color-border-subtle: light-dark(var(--graphite-150), var(--graphite-720));
+  --color-border-default: light-dark(var(--graphite-250), var(--graphite-610));
+  --color-border-strong: light-dark(var(--graphite-400), var(--graphite-500));
+  --color-text-primary: light-dark(var(--graphite-910), var(--graphite-60));
+  --color-text-secondary: light-dark(var(--graphite-600), var(--graphite-300));
+  --color-accent-solid: light-dark(var(--teal-610), var(--teal-600));
+  --color-accent-solid-hover: light-dark(var(--teal-700), var(--teal-500));
+  --color-accent-text: light-dark(var(--teal-650), var(--teal-300));
+  --color-accent-subtle: light-dark(var(--teal-50), var(--teal-900));
+  --color-accent-border: light-dark(var(--teal-250), var(--teal-670));
+  --color-positive-subtle: light-dark(var(--emerald-50), var(--emerald-950));
+  --color-positive-text: light-dark(var(--emerald-700), var(--emerald-350));
+  --color-negative-subtle: light-dark(var(--crimson-50), var(--crimson-950));
+  --color-negative-text: light-dark(var(--crimson-700), var(--crimson-300));
+  --color-caution-subtle: light-dark(var(--amber-50), var(--amber-950));
+  --color-caution-text: light-dark(var(--amber-700), var(--amber-300));
+  --color-text-on-accent: var(--graphite-0);
+  --color-scrim: color-mix(in srgb, var(--graphite-975) 58%, transparent);
+
+  --ash-ground: var(--color-bg-page);
+  --ash-raised: var(--color-bg-surface);
+  --ash-ink: var(--color-text-primary);
+  --ash-quiet: var(--color-text-secondary);
+  --ash-signal: var(--color-accent-solid);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-text-primary: light-dark(var(--graphite-975), var(--graphite-0));
+    --color-text-secondary: light-dark(var(--graphite-720), var(--graphite-100));
+    --color-border-subtle: light-dark(var(--graphite-500), var(--graphite-400));
+    --color-border-default: light-dark(var(--graphite-610), var(--graphite-300));
+    --color-border-strong: light-dark(var(--graphite-720), var(--graphite-100));
+    --color-accent-text: light-dark(var(--teal-800), var(--teal-150));
+    --color-accent-border: light-dark(var(--teal-650), var(--teal-300));
+  }
 }
 
 /* Chain colours: the canvas gives each chain in its Layers list one of eight,
@@ -98,42 +170,47 @@
   --chain-8-line: light-dark(oklch(0.56 0.126 115), oklch(0.7 0.13 115));
 }
 
-/* The shared pieces (buttons, fields, notices, addresses, Points, the account
-   pages) read the design system's colour roles; on the product's pages every
-   role is one of the five. */
+/* Shared Regent UI components also appear on standalone pages and in the footer. */
+body,
 #app-shell,
 .legal-root {
-  --color-bg: var(--ash-ground);
-  --color-surface: var(--ash-ground);
-  --color-surface-elevated: var(--ash-ground);
-  --color-border: var(--ash-raised);
-  --color-fg: var(--ash-ink);
-  --color-fg-muted: var(--ash-quiet);
-  --color-muted: var(--ash-quiet);
-  --color-accent: var(--ash-raised);
-  --color-accent-secondary: var(--ash-signal);
-  --color-fg-on-accent: var(--ash-ink);
-  --color-primary-shade: var(--ash-raised);
-  --color-success: var(--ash-ink);
-  --color-info: var(--ash-ink);
-  --color-warning: var(--ash-signal);
-  --color-error: var(--ash-signal);
-  --color-focus: var(--ash-ink);
-  --color-link: var(--ash-ink);
-  --brand-accent: var(--ash-signal);
-  --support-figure-surface: var(--ash-raised);
-  --support-figure-ink: var(--ash-ink);
-  --support-band-surface: var(--ash-signal);
-  --support-band-ink: var(--ash-ground);
-  --support-panel-surface: var(--ash-raised);
-  --support-panel-ink: var(--ash-ink);
-  --rg-button-border-color: var(--ash-signal);
-  --rg-button-mark-color: var(--ash-signal);
-  --rg-shimmer-color: var(--ash-signal);
-  /* The account pages (`.rg-utility`) set the roles above from their own palette. */
-  --utility-bg: var(--ash-ground);
-  --utility-surface: var(--ash-ground);
-  --utility-ink: var(--ash-ink);
-  --utility-muted: var(--ash-quiet);
-  --utility-rule: var(--ash-raised);
+  --color-bg: var(--color-bg-page);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-elevated: var(--color-bg-raised);
+  --color-border: var(--color-border-default);
+  --color-fg: var(--color-text-primary);
+  --color-fg-muted: var(--color-text-secondary);
+  --color-muted: var(--color-text-secondary);
+  --color-accent: var(--color-accent-solid);
+  --color-accent-secondary: var(--color-accent-text);
+  --color-fg-on-accent: var(--color-text-on-accent);
+  --color-button: var(--color-accent-solid);
+  --color-fg-on-button: var(--color-text-on-accent);
+  --color-button-mark: var(--color-text-on-accent);
+  --color-chosen: var(--color-accent-subtle);
+  --color-fg-on-chosen: var(--color-accent-text);
+  --color-chart-line: var(--color-accent-text);
+  --hairline: var(--color-border-subtle);
+  --color-primary-shade: var(--color-accent-solid-hover);
+  --color-success: var(--color-positive-text);
+  --color-info: var(--color-accent-text);
+  --color-warning: var(--color-caution-text);
+  --color-error: var(--color-negative-text);
+  --color-focus: var(--color-accent-text);
+  --color-link: var(--color-accent-text);
+  --brand-accent: var(--color-accent-text);
+  --support-figure-surface: var(--color-bg-surface);
+  --support-figure-ink: var(--color-text-primary);
+  --support-band-surface: var(--color-accent-solid);
+  --support-band-ink: var(--color-text-on-accent);
+  --support-panel-surface: var(--color-bg-raised);
+  --support-panel-ink: var(--color-text-primary);
+  --rg-button-border-color: var(--color-accent-border);
+  --rg-button-mark-color: var(--color-text-on-accent);
+  --rg-shimmer-color: var(--color-accent-text);
+  --utility-bg: var(--color-bg-page);
+  --utility-surface: var(--color-bg-surface);
+  --utility-ink: var(--color-text-primary);
+  --utility-muted: var(--color-text-secondary);
+  --utility-rule: var(--color-border-default);
 }

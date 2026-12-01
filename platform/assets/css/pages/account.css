@@ -127,7 +127,7 @@
 }
 
 .verified-connections__notice--error {
-  border-inline-start-color: var(--ash-signal);
+  border-inline-start-color: var(--color-negative-text);
 }
 
 @media (max-width: 30rem) {

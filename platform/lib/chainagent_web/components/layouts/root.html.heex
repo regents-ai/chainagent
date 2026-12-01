@@ -55,15 +55,15 @@
     <meta
       :if={@theme}
       name="theme-color"
-      content={if @theme == "dark", do: "#070a08", else: "#f6f4ea"}
+      content={if @theme == "dark", do: "#070a0c", else: "#fcfefe"}
     />
     <meta
       :if={!@theme}
       name="theme-color"
       media="(prefers-color-scheme: light)"
-      content="#f6f4ea"
+      content="#fcfefe"
     />
-    <meta :if={!@theme} name="theme-color" media="(prefers-color-scheme: dark)" content="#070a08" />
+    <meta :if={!@theme} name="theme-color" media="(prefers-color-scheme: dark)" content="#070a0c" />
     <link phx-track-static rel="stylesheet" href={~p"/assets/js/app.css"} />
     <script defer phx-track-static type="module" src={~p"/assets/js/app.js"}>
     </script>
