@@ -189,8 +189,8 @@
 /* A face's card: what it lists, in a column that scrolls, closed
    with its X or Escape. */
 .code-card {
-  --code-card-ink: #e5e3d2;
-  --code-card-accent: #2ff07a;
+  --code-card-ink: var(--color-text-primary);
+  --code-card-accent: var(--color-accent-text);
   --rg-dialog-size: 46rem;
 }
 
@@ -198,6 +198,10 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+}
+
+.code-card[data-face] {
+  color-scheme: dark;
 }
 
 .code-card[data-face="0"] {
@@ -214,6 +218,10 @@
 
 .code-card[data-face="3"] {
   --code-card-accent: #f4b63a;
+}
+
+.code-card[data-face="4"] {
+  --code-card-accent: #2ff07a;
 }
 
 .code-card[data-face="5"] {
@@ -365,8 +373,8 @@
    it, and its body's edge-to-edge padding, sit outside one too. The head stays
    put and the list scrolls, clipped to the frame's cut corners. */
 :root .code-card.rg-dialog {
-  --rg-dialog-fill: #0a0c11;
-  --rg-dialog-edge: color-mix(in srgb, var(--code-card-accent) 45%, #0a0c11);
+  --rg-dialog-fill: var(--color-bg-surface);
+  --rg-dialog-edge: var(--color-border-default);
   --rg-dialog-cut-ink: var(--code-card-accent);
   --rg-dialog-mark-ink: var(--code-card-accent);
   color: var(--code-card-ink);

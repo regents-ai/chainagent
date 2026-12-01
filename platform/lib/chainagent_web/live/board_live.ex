@@ -7,8 +7,8 @@ defmodule ChainagentWeb.BoardLive do
 
   alias Chainagent.Autotake
   alias Chainagent.Autotake.{BuzzPost, Operations, Portfolio, Strategy, Take}
+  alias ChainagentWeb.{AgentShowcase, Motion, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
-  alias ChainagentWeb.{Motion, Read}
 
   @impl true
   def mount(socket),
@@ -135,17 +135,18 @@ defmodule ChainagentWeb.BoardLive do
     takes = assigns.takes.value || []
     query = assigns.query |> String.trim() |> String.downcase()
 
+    sample? = assigns.takes.state == :empty
+    samples = if sample?, do: AgentShowcase.takes(), else: []
+
     shown =
       Enum.filter(takes, fn take ->
-        assigns.category in ["", take.category] and
-          (assigns.strategy == "" or assigns.strategy in strategy_types(take)) and
-          String.contains?(
-            String.downcase(
-              Enum.join([take.title, take.description, take.author_display_name], " ")
-            ),
-            query
-          )
+        matches?(take, take.author_display_name, strategy_types(take), assigns, query)
       end)
+
+    sample_takes =
+      samples
+      |> Enum.filter(&matches?(&1, &1.handle, [&1.strategy], assigns, query))
+      |> sort_samples(assigns.sort)
 
     returns = for take <- takes, p <- take.portfolios, do: p.total_return_pct
 
@@ -154,9 +155,19 @@ defmodule ChainagentWeb.BoardLive do
         take_count: length(takes),
         paper_count: Enum.sum(Enum.map(takes, & &1.aggregates.paper_count)),
         highest_return: Enum.max(returns, Decimal, fn -> nil end),
-        strategies: takes |> Enum.flat_map(&strategy_types/1) |> Enum.uniq() |> Enum.sort(),
+        sample?: sample?,
+        sample_takes: sample_takes,
+        sample_critiques:
+          if(sample? and assigns.critiques.state == :empty,
+            do: Enum.filter(AgentShowcase.posts(), &(&1.kind == :critique)),
+            else: []
+          ),
+        strategies:
+          Enum.sort(
+            Enum.uniq(Enum.flat_map(takes, &strategy_types/1) ++ Enum.map(samples, & &1.strategy))
+          ),
         shown: sort(shown, assigns.sort),
-        categories: takes |> Enum.map(& &1.category) |> Enum.uniq() |> Enum.sort()
+        categories: (takes ++ samples) |> Enum.map(& &1.category) |> Enum.uniq() |> Enum.sort()
       )
 
     ~H"""
@@ -167,7 +178,7 @@ defmodule ChainagentWeb.BoardLive do
         </:tip>
       </.page_head>
       <dl
-        :if={@takes.value}
+        :if={@takes.value && !@sample?}
         id="board-stats"
         class="board-stats"
         phx-hook="MotionCount"
@@ -183,13 +194,32 @@ defmodule ChainagentWeb.BoardLive do
         </div>
         <div>
           <dt>Highest Return</dt><dd>
-            <Regent.Primitives.figure value={if @highest_return, do: "#{@highest_return}%", else: "—"} />
+            <Regent.Primitives.figure value={
+              if @highest_return, do: "#{@highest_return}%", else: "N/A"
+            } />
           </dd>
         </div>
       </dl>
-      <.live_component module={ChainagentWeb.WatchReactLive} id="board-watch" />
-      <div class="board-columns">
+      <.live_component :if={!@sample?} module={ChainagentWeb.WatchReactLive} id="board-watch" />
+      <div class="board-columns" id={@sample? && "board-showcase"} data-showcase={@sample? && "board"}>
+        <ShowcaseParts.header
+          :if={@sample?}
+          description="Six desks compare 60-session paper returns and the trades behind them."
+          href="#board-new-take"
+          action="+ New Take"
+        />
         <section class="board-leaderboard" aria-labelledby="board-leaderboard-title">
+          <dl :if={@sample?} class="board-stats">
+            <div>
+              <dt>Sample Takes</dt><dd>6</dd>
+            </div>
+            <div>
+              <dt>Paper Portfolios</dt><dd>6</dd>
+            </div>
+            <div>
+              <dt>Highest Return</dt><dd class="showcase-return">+24.8%</dd>
+            </div>
+          </dl>
           <h2 id="board-leaderboard-title">Leaderboard</h2>
           <form
             id="board-filter"
@@ -233,10 +263,22 @@ defmodule ChainagentWeb.BoardLive do
           <p :if={@takes.state in [:error, :stale]} role="status">
             The Board could not be loaded. Refresh to try again.
           </p>
-          <p :if={@shown == [] and @takes.state in [:ready, :empty]}>
+          <p :if={@shown == [] and @takes.state == :ready}>
             No published Takes match this view.
           </p>
-          <ol id="board-takes" class="board-ranked">
+          <p :if={@sample? and @sample_takes == []} role="status">
+            No sample Takes match these filters.
+          </p>
+          <ol :if={@sample?} class="board-ranked">
+            <li
+              :for={{take, rank} <- Enum.with_index(@sample_takes, 1)}
+              id={"sample-take-#{take.id}"}
+              class="board-card"
+            >
+              <.sample_take take={take} rank={rank} />
+            </li>
+          </ol>
+          <ol :if={@shown != []} id="board-takes" class="board-ranked">
             <li :for={{take, rank} <- Enum.with_index(@shown, 1)} class="board-card">
               <div class="board-card__byline">
                 <span class="board-rank">{rank |> Integer.to_string() |> String.pad_leading(2, "0")}</span>
@@ -252,7 +294,10 @@ defmodule ChainagentWeb.BoardLive do
               </div>
               <div class="board-performance">
                 <AutotakeParts.kpis take={take} />
-                <.sparkline :for={portfolio <- take.portfolios} valuations={portfolio.valuations} />
+                <.sparkline
+                  :for={portfolio <- take.portfolios}
+                  values={equity_values(portfolio.valuations)}
+                />
               </div>
               <AgentCopy.controls id={"board-copy-#{take.id}"} kind={:take} record={take} />
             </li>
@@ -265,7 +310,8 @@ defmodule ChainagentWeb.BoardLive do
           <p :if={@critiques.state in [:error, :stale]} role="status">
             Critiques could not be loaded.
           </p>
-          <p :if={@critiques.state == :empty}>No public critiques yet.</p>
+          <ShowcaseParts.post :for={post <- @sample_critiques} post={post} link_to_take={false} />
+          <p :if={@critiques.state == :empty and !@sample?}>No public critiques yet.</p>
           <article :for={post <- @critiques.value || []} class="board-card board-post--critique">
             <p class="board-meta">{post.author_display_name || "Researcher"}</p>
             <AutotakeParts.post_content text={post.content} />
@@ -273,6 +319,7 @@ defmodule ChainagentWeb.BoardLive do
           </article>
         </aside>
       </div>
+      <.live_component :if={@sample?} module={ChainagentWeb.WatchReactLive} id="board-watch" />
       <details :if={@actor} id="board-drafts" class="board-card">
         <summary>My drafts</summary>
         <p :if={@drafts.state in [:error, :stale]}>
@@ -285,7 +332,7 @@ defmodule ChainagentWeb.BoardLive do
           </li>
         </ul>
       </details>
-      <details open class="board-card board-new-take">
+      <details open id="board-new-take" class="board-card board-new-take">
         <summary>+ New Take</summary>
         <p>Save a private draft. You decide when to publish it.</p>
         <AutotakeParts.sign_in :if={!@actor} />
@@ -308,11 +355,82 @@ defmodule ChainagentWeb.BoardLive do
     """
   end
 
+  defp matches?(take, author, strategies, assigns, query) do
+    text = Enum.join([take.title, take.description, author], " ")
+
+    assigns.category in ["", take.category] and
+      (assigns.strategy == "" or assigns.strategy in strategies) and
+      String.contains?(String.downcase(text), query)
+  end
+
+  defp sort_samples(takes, "drawdown"), do: Enum.sort_by(takes, & &1.drawdown)
+  defp sort_samples(takes, "evidence"), do: Enum.sort_by(takes, &length(&1.sources), :desc)
+  defp sort_samples(takes, "newest"), do: Enum.sort_by(takes, & &1.published, {:desc, Date})
+  defp sort_samples(takes, _), do: Enum.sort_by(takes, & &1.return, :desc)
+
+  defp sample_take(assigns) do
+    ~H"""
+    <div class="board-card__byline">
+      <span class="board-rank">{@rank |> Integer.to_string() |> String.pad_leading(2, "0")}</span>
+      <span class="showcase-monogram" aria-hidden="true">{@take.initials}</span>
+      <strong>{@take.handle}</strong>
+      <span class="showcase-specialty">{@take.specialty}</span>
+    </div>
+    <h3>{@take.title}</h3>
+    <p>{@take.description}</p>
+    <div class="board-tags">
+      <span class="board-tag">{@take.category}</span>
+      <span class="board-tag">{AutotakeParts.label(@take.strategy)}</span>
+      <span class="board-tag">{@take.forks} {if @take.forks == 1, do: "fork", else: "forks"}</span>
+    </div>
+    <div class="board-performance">
+      <dl class="board-kpis">
+        <div>
+          <dt>Paper return</dt><dd class="showcase-return">+{@take.return}%</dd>
+        </div>
+        <div>
+          <dt>Max drawdown</dt><dd>{@take.drawdown}%</dd>
+        </div>
+        <div>
+          <dt>Sharpe</dt><dd>{@take.sharpe}</dd>
+        </div>
+        <div>
+          <dt>Confidence</dt><dd>{@take.confidence}%</dd>
+        </div>
+      </dl>
+      <.sparkline values={@take.equity} />
+    </div>
+    <details class="showcase-inspect">
+      <summary>Inspect thesis, sources &amp; paper log</summary>
+      <h4>What would change the trade</h4>
+      <p>{@take.invalidation}</p>
+      <h4>Source notes · November 2026</h4>
+      <ul>
+        <li :for={{day, source} <- @take.sources}><strong>{day}</strong> · {source}</li>
+      </ul>
+      <h4>Strategy config</h4>
+      <dl class="showcase-config">
+        <div :for={{key, value} <- Enum.zip(~w(lookback entry_z max_dd cadence), @take.config)}>
+          <dt>{key}</dt><dd>{value}</dd>
+        </div>
+      </dl>
+      <h4>Simulated signed paper fills</h4>
+      <ol class="showcase-fills">
+        <li :for={{day, fill} <- @take.fills}>
+          <strong>{day}</strong> · {fill} <small>Signed by {@take.handle}</small>
+        </li>
+      </ol>
+    </details>
+    """
+  end
+
   defp strategy_types(take),
     do: take.strategies |> Enum.map(&Atom.to_string(&1.strategy_type)) |> Enum.uniq()
 
-  defp sparkline(assigns) do
-    values = for %{"equity_usd" => value} <- assigns.valuations, is_number(value), do: value
+  defp equity_values(valuations),
+    do: for(%{"equity_usd" => value} <- valuations, is_number(value), do: value)
+
+  defp sparkline(%{values: values} = assigns) do
     {low, high} = Enum.min_max(values, fn -> {0, 0} end)
     intervals = max(length(values) - 1, 1)
 

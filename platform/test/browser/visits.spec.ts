@@ -1,6 +1,7 @@
 import {randomUUID} from "node:crypto"
 import {existsSync, readFileSync} from "node:fs"
 import {expect, test} from "./support/test"
+import {withPageTools} from "./support/page_tools"
 import {signedIn, watch} from "./support/person"
 
 // A visit can be told again from its lines alone (ChainagentWeb.VisitLog). The
@@ -83,21 +84,19 @@ test("opening Notes and saving a note replays in order from the visit's lines", 
   await problems.expect()
 })
 
-// A page's own script reading the API joins its visit: the agent tools list on the
-// home page reads each site's tools without cookies, and the reads are the visit's.
-// The home page has no handle_params of its own, and its opening is still a line.
-test("the agent tools list's reads belong to the page's visit", async ({page, context, hasTouch}) => {
+// A browser tool sends its visit id even though its public read omits cookies.
+test("a browser tool call belongs to the page's visit", async ({page, context}) => {
+  await page.addInitScript(withPageTools)
   await page.goto("/")
-  const button = page.locator("#home-agent-tools-button")
-  await (hasTouch ? button.tap() : button.click())
-  await expect(page.getByRole("dialog", {name: /^Agents see/})).toBeVisible()
+  await expect(page.locator("html[data-webmcp-status='connected']")).toBeAttached()
+  const reply = await page.evaluate(() =>
+    (window as unknown as {pageTools: Map<string, {execute: Function}>}).pageTools.get("chains_list")!.execute({}, {}))
+  expect(reply).toMatchObject({ok: true})
 
   const visit = (await context.cookies()).find(cookie => cookie.name === "_visit")!.value
-  await expect.poll(() => lines(visit).map(step)).toContain("tool.call /api/v1/sites/:site/tools")
-  // The page's line is written once its live connection opens, which on a busy
-  // machine can come after the list's reads.
+  await expect.poll(() => lines(visit).map(step)).toContain("tool.call chains_list")
   await expect.poll(() => lines(visit).map(step)).toContain("page /")
-  const read = lines(visit).find(line => step(line) === "tool.call /api/v1/sites/:site/tools")!
-  expect(read.metadata.surface).toBe("page")
-  expect(read.metadata.event!.client).toBe("none")
+  const read = lines(visit).find(line => step(line) === "tool.call chains_list")!
+  expect(read.metadata.surface).toBe("webmcp")
+  expect(read.metadata.event!.client).toBe("webmcp")
 })

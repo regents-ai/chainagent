@@ -35,9 +35,10 @@ defmodule ChainagentWeb.MessagesPagesTest do
         |> Enum.map(&LazyHTML.text/1)
 
       assert texts == Enum.map(AgentMessage.texts(unquote(topic)), & &1.text)
-      assert [cli, mcp, webmcp] = texts
+      assert [cli, mcp, api] = texts
       assert cli =~ "messages leave #{unquote(topic)}"
-      assert mcp =~ "messages_leave" and webmcp =~ "messages_leave"
+      assert mcp =~ "messages_leave"
+      assert api =~ "/api/v1/messages/#{unquote(topic)}"
 
       copied =
         signed_out

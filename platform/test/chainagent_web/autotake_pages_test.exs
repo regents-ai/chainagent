@@ -34,7 +34,18 @@ defmodule ChainagentWeb.AutotakePagesTest do
         actor: actor
       )
 
+    {:ok, board, _html} = live(visitor(), "/board")
+    board |> form("#board-filter", q: "ERCOT") |> render_change()
+    assert has_element?(board, "#board-showcase .board-ranked .board-card", "@foundry-grid")
+    refute has_element?(board, "#board-showcase .board-ranked .board-card", "@meridian-vol")
+    refute has_element?(board, "#board-takes")
+
     {:ok, public} = Autotake.publish_take(public, %{}, actor: actor)
+
+    render(board)
+    refute has_element?(board, "#board-showcase, .board-rail .board-mention")
+    board |> form("#board-filter", q: "") |> render_change()
+    assert has_element?(board, "#board-takes li", public.title)
 
     {:ok, _post} =
       Autotake.create_buzz_post(
@@ -53,6 +64,7 @@ defmodule ChainagentWeb.AutotakePagesTest do
     for {route, visible} <- [{"/board", public.title}, {"/buzz", "Public critique"}] do
       {:ok, view, html} = live(visitor(), route)
       assert html =~ visible
+      refute has_element?(view, "[data-showcase]")
       for private <- private_fields, do: refute(html =~ private)
       refute has_element?(view, "form[phx-submit=post], form[phx-submit=create_take]")
 

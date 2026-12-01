@@ -6,10 +6,10 @@
   gap: var(--space-1);
   min-height: 2.75rem;
   padding: 0 var(--space-1);
-  border: 1px solid var(--ash-quiet);
+  border: 1px solid var(--color-border-default);
   border-radius: 0;
   background: transparent;
-  color: var(--ash-ink);
+  color: var(--color-text-primary);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
@@ -17,7 +17,7 @@
 
 @media (hover: hover) {
   .agent-tools-button:hover {
-    background: var(--ash-raised);
+    background: var(--color-bg-raised);
   }
 }
 
@@ -27,29 +27,12 @@
   }
 }
 
-/* The list itself wears a face's card (`code_cube.css`), which keeps its own
-   ink and accent in either theme, so its copy press and note take the card's. */
 .code-card__copy {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
   gap: var(--space-2);
   margin-inline-start: auto;
-}
-
-/* The copy-all button and the line under it saying how the read stands. The
-   line always holds words, so nothing moves when they change. */
-.agent-tools__every-site {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
-}
-
-.agent-tools__note {
-  margin: 0;
-  color: var(--code-card-ink);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
 }
 
 .code-card__copy .rg-button {
@@ -63,4 +46,162 @@
 
 .code-card__copy .rg-button:is(:hover, :focus-visible) {
   --rg-local-ink: var(--code-card-accent);
+}
+
+.agent-tools {
+  font-family: "Geist Sans", sans-serif;
+  --catalog-gutter: clamp(var(--space-2), 4vw, var(--space-4));
+}
+
+.agent-tools .code-card__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--catalog-gutter) var(--space-2);
+  border-color: var(--color-border-subtle);
+  background: var(--color-bg-surface);
+}
+
+.agent-tools__intro {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.agent-tools :is(h2, h3) {
+  font-family: "Geist Display", sans-serif;
+}
+
+.agent-tools__intro h2 {
+  order: 0;
+}
+
+.agent-tools__intro p,
+.agent-tools .code-card__tool p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.agent-tools__intro p {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.agent-tools .code-card__body {
+  min-height: 0;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--catalog-gutter);
+}
+
+.agent-tools__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.agent-tools__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  padding: 0 var(--space-1);
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-raised);
+  color: var(--color-text-primary);
+}
+
+.agent-tools__filter span {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-tools__filter[aria-pressed="true"] {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+}
+
+.agent-tools__filter[aria-pressed="true"] span {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .agent-tools__filter:hover,
+  .agent-tools .code-card__close:hover {
+    border-color: var(--color-accent-text);
+    color: var(--color-accent-text);
+  }
+}
+
+.agent-tools .code-card__list {
+  gap: 0;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-raised);
+}
+
+.agent-tools .code-card__tool {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: transparent;
+}
+
+.agent-tools .code-card__tool[hidden] {
+  display: none;
+}
+
+.agent-tools .code-card__tool code {
+  font-family: var(--font-family-mono);
+}
+
+.agent-tools__footer {
+  flex: none;
+  justify-content: flex-end;
+  width: 100%;
+  padding: var(--space-1) var(--catalog-gutter);
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+}
+
+.agent-tools__footer .rg-button {
+  --rg-local-ink: var(--color-accent-text);
+  --rg-local-fill: var(--color-accent-subtle);
+}
+
+@media (min-width: 40rem) {
+  .agent-tools .code-card__tool {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .agent-tools .code-card__tool p {
+    grid-column: 1 / -1;
+  }
+}
+
+
+@media (max-width: 40rem) {
+  .agent-tools__filters {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .375rem;
+  }
+
+  .agent-tools__filter {
+    justify-content: center;
+    gap: .25rem;
+    padding-inline: .125rem;
+    font-size: .8125rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .agent-tools__filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

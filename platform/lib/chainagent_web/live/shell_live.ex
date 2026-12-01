@@ -87,7 +87,7 @@ defmodule ChainagentWeb.ShellLive do
        heard_sources: [],
        heard_layers: [],
        hearing_lake?: false,
-       hearing_public_chains?: false,
+       public_research_topic: nil,
        hearing_autotake?: false,
        time_zone: TimeZone.of(socket),
        node_id: nil,
@@ -151,7 +151,7 @@ defmodule ChainagentWeb.ShellLive do
      |> assign(:pair_start, PairLive.start(params))
      |> hear_board(route_spec)
      |> hear_lake(route_spec)
-     |> hear_public_chains(route_spec)
+     |> hear_public_research(route_spec)
      |> hear_autotake(route_spec)
      |> load_points(route_spec)
      |> load_verified_connections(route_spec)
@@ -442,6 +442,18 @@ defmodule ChainagentWeb.ShellLive do
 
     if route in [:board, :explore],
       do: send_update(ChainagentWeb.WatchReactLive, id: "#{route}-watch", refresh: true)
+
+    if route == :explore, do: send_update(ExploreLive, id: "explore", public_activity: true)
+
+    {:noreply, socket}
+  end
+
+  def handle_info(%{topic: "research:arrivals", payload: kind}, socket) do
+    case socket.assigns.route_spec.route_id do
+      :lake -> send_update(LakeLive, id: "lake", public_activity: true)
+      :feed when kind == :placement -> send_update(FeedLive, id: "feed", public_activity: true)
+      _other -> :ok
+    end
 
     {:noreply, socket}
   end
@@ -1037,15 +1049,20 @@ defmodule ChainagentWeb.ShellLive do
     end
   end
 
-  defp hear_public_chains(socket, %{route_id: route}) do
-    wanted? = route in [:board, :explore]
+  defp hear_public_research(socket, %{route_id: route}) do
+    topic =
+      cond do
+        route in [:board, :explore] -> "research:public_chains"
+        route in [:lake, :feed] -> "research:arrivals"
+        true -> nil
+      end
 
-    if connected?(socket) and socket.assigns.hearing_public_chains? != wanted? do
-      if wanted?,
-        do: Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:public_chains"),
-        else: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, "research:public_chains")
+    previous = socket.assigns.public_research_topic
 
-      assign(socket, :hearing_public_chains?, wanted?)
+    if connected?(socket) and previous != topic do
+      if previous, do: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, previous)
+      if topic, do: Phoenix.PubSub.subscribe(Chainagent.PubSub, topic)
+      assign(socket, :public_research_topic, topic)
     else
       socket
     end

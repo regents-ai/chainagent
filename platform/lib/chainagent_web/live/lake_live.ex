@@ -26,8 +26,8 @@ defmodule ChainagentWeb.LakeLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice, Source}
+  alias ChainagentWeb.{AgentShowcase, FormErrors, Motion, Read, ShowcaseParts, TimeZone}
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.{FormErrors, Motion, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -49,14 +49,20 @@ defmodule ChainagentWeb.LakeLive do
        label: nil,
        route_label: nil,
        stream_id: nil,
+       sample_stream: nil,
        stream_list: %Read{},
        counts: %Read{},
        items: %Read{}
      )}
   end
 
-  # An item Jev labelled: shown in place if it is on screen, and the counts read again.
   @impl true
+  def update(%{public_activity: true}, socket) do
+    empty? = socket.assigns.items.value == {[], nil} and Slice.current?(socket.assigns.slice)
+    {:ok, if(empty?, do: read_slice(socket), else: socket)}
+  end
+
+  # An item Jev labelled: shown in place if it is on screen, and the counts read again.
   def update(%{labelled: %{id: id} = labelled}, socket) do
     {shown, more} = socket.assigns.items.value || {[], nil}
 
@@ -124,7 +130,12 @@ defmodule ChainagentWeb.LakeLive do
         do: socket.assigns.slice,
         else: Slice.at(size, latest(socket.assigns.slice))
 
-    {:noreply, socket |> assign(slice: slice, label: label, stream_id: stream_id) |> read_slice()}
+    sample_stream = Enum.find(AgentShowcase.streams(), &(&1 == params["stream"]))
+
+    {:noreply,
+     socket
+     |> assign(slice: slice, label: label, stream_id: stream_id, sample_stream: sample_stream)
+     |> read_slice()}
   end
 
   def handle_event("earlier", _params, socket),
@@ -165,8 +176,18 @@ defmodule ChainagentWeb.LakeLive do
   def render(assigns) do
     {shown, more} = assigns.items.value || {[], nil}
 
+    showcase? =
+      shown == [] and assigns.items.state == :ready and assigns.stream_id == nil and
+        match?(%Read{state: :ready, value: %{arrived: 0}}, assigns.counts) and
+        Slice.current?(assigns.slice)
+
     assigns =
-      assign(assigns, shown: shown, more: more, streams_shown: assigns.stream_list.value || [])
+      assign(assigns,
+        shown: shown,
+        more: more,
+        showcase?: showcase?,
+        streams_shown: assigns.stream_list.value || []
+      )
 
     ~H"""
     <article id="lake-page" class="account-page lake-page board-page">
@@ -236,7 +257,9 @@ defmodule ChainagentWeb.LakeLive do
         />
         <Primitives.field :let={field} id="lake-stream" label="Stream">
           <select id={field.id} name="stream" aria-describedby={field.described_by}>
-            <option value="" selected={@stream_id == nil}>All</option>
+            <option value="" selected={is_nil(@stream_id) and (!@showcase? or is_nil(@sample_stream))}>
+              All
+            </option>
             <option
               :for={stream <- @streams_shown}
               value={stream.id}
@@ -244,6 +267,15 @@ defmodule ChainagentWeb.LakeLive do
             >
               {stream.name}
             </option>
+            <optgroup :if={@showcase?} label="Sample streams">
+              <option
+                :for={name <- AgentShowcase.streams()}
+                value={name}
+                selected={@sample_stream == name}
+              >
+                {name}
+              </option>
+            </optgroup>
           </select>
         </Primitives.field>
       </form>
@@ -254,7 +286,7 @@ defmodule ChainagentWeb.LakeLive do
         The counts couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
       <dl
-        :if={@counts.value}
+        :if={@counts.value && !@showcase?}
         id="lake-counts"
         class="lake-counts board-stats"
         phx-hook="MotionCount"
@@ -288,8 +320,10 @@ defmodule ChainagentWeb.LakeLive do
         The Input Lake couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
 
+      <ShowcaseParts.lake :if={@showcase?} stream={@sample_stream} label={@label} />
+
       <Primitives.empty_state
-        :if={@items.state in [:ready, :empty] and @shown == []}
+        :if={!@showcase? and @items.state in [:ready, :empty] and @shown == []}
         id="lake-empty"
         title="No items"
       >

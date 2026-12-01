@@ -861,6 +861,9 @@ defmodule Chainagent.Research.Source do
     publish :label, ["source", :id], transform: &state/1
 
     publish :label, ["lake"], transform: &lake_label/1
+    publish :collect, ["arrivals"], transform: fn _ -> :source end
+    publish :mark_brought, ["arrivals"], transform: fn _ -> :source end
+    publish :market_move, ["arrivals"], transform: fn _ -> :source end
   end
 
   @doc "The topic each change of the source `id`'s state is told on."

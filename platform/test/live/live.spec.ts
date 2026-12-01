@@ -157,6 +157,7 @@ test("the home page's WebMCP tools answer every read, public and signed", async 
   )
   // The live page offers the same reads this checkout does, no more and no fewer.
   const offered = tools.filter(tool => tool.annotations?.readOnlyHint && !tool.inputSchema?.required?.length)
+  expect(reads.has("chains_mine")).toBe(true)
   expect(offered.map(tool => tool.name).sort()).toEqual([...reads.keys()].sort())
 
   const answers: Record<string, string> = {}
@@ -166,17 +167,12 @@ test("the home page's WebMCP tools answer every read, public and signed", async 
       name => (window as unknown as {pageTools: Map<string, {execute: Function}>}).pageTools.get(name)!.execute({}, {}),
       tool.name,
     )
+    if (tool.name === "chains_mine") {
+      expect(reply).toMatchObject({ok: true, data: {chains: expect.any(Array), pagination: {has_more: expect.any(Boolean)}}})
+    }
     answers[tool.name] = reply.ok ? `${reply.status}` : `${reply.status ?? "-"} ${reply.error?.code}`
   }
   console.log(`WebMCP: ${tools.length} tools registered, ${reads.size} reads called`)
   console.log(JSON.stringify(answers))
   expect(Object.entries(answers).filter(([, answer]) => !answer.startsWith("2"))).toEqual([])
-
-  calling = reads.get("agents_whoami")
-  const whoami: Reply = await page.evaluate(
-    () => (window as unknown as {pageTools: Map<string, {execute: Function}>}).pageTools.get("agents_whoami")!.execute({}, {}),
-  )
-  const {data} = whoami.data as {data: {status: string; agent: {wallet: string}}}
-  console.log(`agent ${data.agent.wallet}: ${data.status}`)
-  expect(data.status).toBe("paired")
 })

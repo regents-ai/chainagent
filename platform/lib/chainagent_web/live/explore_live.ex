@@ -22,7 +22,7 @@ defmodule ChainagentWeb.ExploreLive do
   alias Chainagent.Research
   alias Chainagent.Research.{Node, Source, SourceUrl}
   alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.{Motion, Read}
+  alias ChainagentWeb.{Motion, Read, ShowcaseParts}
   alias Regent.Primitives
 
   @page 24
@@ -45,6 +45,10 @@ defmodule ChainagentWeb.ExploreLive do
 
   # The shell renders this with every update of its own; the list is read once.
   @impl true
+  def update(%{public_activity: true}, socket) do
+    {:ok, if(socket.assigns.chains.value == {[], nil}, do: read(socket, nil), else: socket)}
+  end
+
   def update(%{id: id, account: account}, socket) do
     socket =
       assign(socket,
@@ -124,7 +128,7 @@ defmodule ChainagentWeb.ExploreLive do
       </.page_head>
 
       <dl
-        :if={if @link, do: @found.value, else: @chains.value}
+        :if={if @link, do: @found.value, else: @shown != []}
         id="explore-stats"
         class="board-stats"
         aria-label="Totals for the chains shown"
@@ -176,6 +180,8 @@ defmodule ChainagentWeb.ExploreLive do
         </form>
       </div>
 
+      <ShowcaseParts.explore :if={!@link and @chains.state == :ready and @shown == []} sort={@sort} />
+
       <.live_component module={ChainagentWeb.WatchReactLive} id="explore-watch" />
 
       <section
@@ -219,12 +225,6 @@ defmodule ChainagentWeb.ExploreLive do
       <Primitives.notice :if={!@link and @chains.state in [:error, :stale]} tone="error">
         The chains couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
-
-      <Primitives.empty_state
-        :if={!@link and @chains.state == :ready and @shown == []}
-        id="explore-empty"
-        title="No chains"
-      />
 
       <ul :if={!@link and @shown != []} id="explore-chains" class="chain-tiles">
         <li :for={chain <- @shown}>

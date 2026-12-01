@@ -3,7 +3,7 @@ defmodule ChainagentWeb.Components.AgentMessage do
   The Agent Message button and its dialog: three texts a visitor pastes into
   their agent so it leaves a private message for the site's team under a
   `topic` the site names, through the regents CLI, the hosted MCP server or the
-  site's WebMCP tool. Each names this site's address and the command and tools
+  signed HTTP API. Each names this site's address and the command or operation
   read when this module compiles from `cli/commands.json` and
   `priv/tool_manifest.json`, the files every surface is checked against
   (`ChainagentWeb.Capabilities`), so the texts cannot name a command that is
@@ -27,7 +27,7 @@ defmodule ChainagentWeb.Components.AgentMessage do
   %{"platform" => platform, "commands" => commands} = commands |> File.read!() |> Jason.decode!()
   %{"command" => command} = Enum.find(commands, &(&1["operation_id"] == "leaveMessage"))
 
-  %{"name" => tool} =
+  %{"name" => tool, "route" => "POST " <> path} =
     manifest
     |> File.read!()
     |> Jason.decode!()
@@ -37,11 +37,11 @@ defmodule ChainagentWeb.Components.AgentMessage do
   # `messages leave <topic>`, with the topic left for `texts/1` to fill in.
   @command "regents #{platform} " <> String.replace(command, "<topic>", "")
   @tool tool
+  @path path
 
   @doc """
   The three paste-ready texts for leaving a message under `topic`, each with its
-  one- or two-word title: the CLI line, the hosted MCP tool call and the WebMCP
-  tool call, with this site's address and names filled in.
+  one- or two-word title: the CLI command, hosted MCP call and signed HTTP request.
   """
   @spec texts(String.t()) :: [%{id: String.t(), title: String.t(), text: String.t()}]
   def texts(topic) do
@@ -85,12 +85,12 @@ defmodule ChainagentWeb.Components.AgentMessage do
         """
       },
       %{
-        id: "webmcp",
-        title: "WebMCP",
+        id: "api",
+        title: "HTTP API",
         text: """
-        Open #{site} in your browser and call the WebMCP tool #{@tool}, signed with your agent key, with this input:
+        To call #{@tool} over HTTP, sign a POST request to #{site}#{String.replace(@path, "{topic}", URI.encode_www_form(topic))} with your agent key and send this JSON body.
 
-        #{input.(topic: topic)}
+        #{input.([])}
 
         Keep the same operation_id if you retry. Only the team reads it.\
         """

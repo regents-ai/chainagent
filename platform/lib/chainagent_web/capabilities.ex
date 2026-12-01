@@ -37,6 +37,7 @@ defmodule ChainagentWeb.Capabilities do
 
   @source files.source
   @manifest files.manifest
+  @browser_tools Enum.filter(@manifest["tools"], &(&1["scope"] == "site"))
   @agents ~w(signed_agent paired_agent)
   @changes_nothing ~w(read quote)
   @to_person ~w(owner_only wallet)
@@ -125,6 +126,7 @@ defmodule ChainagentWeb.Capabilities do
                    openapi[id] || %{http: nil, title: hosted_tool && hosted_tool.title}
 
                  tool = tools[id]
+                 browser_tool? = match?(%{"scope" => "site"}, tool)
                  command = commands[id]
                  surfaces = row["surfaces"]
                  hosted_input = tool && hosted[tool["name"]][:input]
@@ -194,7 +196,8 @@ defmodule ChainagentWeb.Capabilities do
                          ) ->
                        "a surface left out with no reason"
 
-                     surfaces["webmcp"] == true != !!tool or surfaces["cli"] == true != !!command or
+                     surfaces["webmcp"] == true != browser_tool? or
+                       surfaces["cli"] == true != !!command or
                          surfaces["http"] == true != !!http ->
                        "a surface listed differently from its tool, command or route"
 
@@ -239,7 +242,7 @@ defmodule ChainagentWeb.Capabilities do
                    switch: row["switch"],
                    person_page: row["person_page"],
                    interfaces: %{
-                     browser_tool: tool && tool["name"],
+                     browser_tool: if(browser_tool?, do: tool["name"]),
                      hosted_mcp:
                        if(surfaces["hosted_mcp"] == true, do: hosted_only || tool["name"]),
                      cli:
@@ -389,7 +392,7 @@ defmodule ChainagentWeb.Capabilities do
     """
     | Tool | Operation | Allowed |
     | --- | --- | --- |
-    #{Enum.map_join(@manifest["tools"], "\n", &tool_row(&1, rows[&1["operation_id"]]))}\
+    #{Enum.map_join(@browser_tools, "\n", &tool_row(&1, rows[&1["operation_id"]]))}\
     """
   end
 

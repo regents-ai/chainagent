@@ -120,6 +120,29 @@ defmodule ChainagentWeb.LakePagesTest do
     refute has_element?(view, "#lake-more")
   end
 
+  test "the first public citation replaces previews on pages already open" do
+    {owner, _account} = person()
+    item = source(%{title: "A dispatch record"})
+    chain = chain!(owner)
+    evidence!(chain.id, owner, %{sources: [item]})
+
+    pages =
+      for {route, rows} <- [lake: "#lake-items", feed: "#feed-items", explore: "#explore-chains"] do
+        {:ok, page, _html} = live(visitor(), "/#{route}")
+        assert has_element?(page, "##{route}-showcase")
+        refute has_element?(page, rows)
+        {page, rows}
+      end
+
+    {:ok, _public} = publish(chain.id, owner)
+
+    for {page, rows} <- pages do
+      render(page)
+      assert has_element?(page, rows <> " > li")
+      refute has_element?(page, "[data-showcase]")
+    end
+  end
+
   test "the Feed ranks by the people who placed each item, never a private chain, and takes a new label in place" do
     {owner, _account} = person()
     {other, _account} = person()

@@ -574,6 +574,13 @@ defmodule Chainagent.Research.Chain do
     publish :publish, ["public_chains"], transform: fn _notification -> :changed end
     publish :unpublish, ["public_chains"], transform: fn _notification -> :changed end
 
+    # A newly public citation can be the first item in either the Lake or Feed.
+    publish :publish, ["arrivals"], transform: fn _ -> :placement end
+
+    publish :advance, ["arrivals"],
+      filter: &(&1.data.visibility == :public),
+      transform: fn _ -> :placement end
+
     # Each new chain and each accepted change, told to its owner's own pages.
     publish_all :create, ["chains", :owner_id], transform: &%{id: &1.data.id}
     publish_all :update, ["chains", :owner_id], transform: &%{id: &1.data.id}

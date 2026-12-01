@@ -1,22 +1,6 @@
 import type {Page, Request} from "@playwright/test"
 import {expect, test} from "./support/test"
-
-// The page's browser tools as an agent's browser host sees them. Chromium here has
-// no WebMCP, so a stand-in document.modelContext holds what the page registers; a
-// stand-in window.regentsSign plays the agent's signer (regents browser in use).
-// A signed tool takes only its input: the host signs the exact request the page
-// built, and the page sends those bytes, or nothing at all.
-const withPageTools = `
-  const held = new Map()
-  Object.defineProperty(document, "modelContext", {value: {
-    registerTool: async (tool, {signal}) => {
-      held.set(tool.name, tool)
-      signal.addEventListener("abort", () => held.delete(tool.name))
-    },
-    getTools: async () => [...held.values()],
-  }})
-  window.pageTools = held
-`
+import {withPageTools} from "./support/page_tools"
 
 // A signed tool sends only from the site's own address (its agent-request-origin),
 // which is localhost in development; the rest of the walk opens 127.0.0.1.
@@ -64,20 +48,28 @@ const toApi = (page: Page) => {
   return sent
 }
 
-const post = {room: "general", body: "Hello from the page", operation_id: "6f1c1f43-4b8a-4d3b-9d2f-0c6a2b7e9a10"}
+const point = {
+  chain: "66da5ae7-2c55-4be3-bf36-16a19fd01dcc",
+  title: "Peak load reached the reserve threshold",
+  expected_revision: 2,
+  operation_id: "6f1c1f43-4b8a-4d3b-9d2f-0c6a2b7e9a10",
+}
 
 test("a signed tool lists only its own input", async ({page}) => {
   await open(page, "none")
   const tools = await page.evaluate(() =>
     [...(window as unknown as {pageTools: Map<string, {name: string; inputSchema: {properties: object}}>}).pageTools.values()]
       .map(tool => ({name: tool.name, fields: Object.keys(tool.inputSchema.properties).sort()})))
-  expect(tools.find(tool => tool.name === "rooms_post")!.fields).toEqual(["body", "operation_id", "room"])
+  expect(tools).toHaveLength(54)
+  expect(tools.map(tool => tool.name).filter(name =>
+    !/^(chains_|takes_|lake_|keeps_|sources_|markets_|buzz_|strategies_run$|portfolios_performance$)/.test(name))).toEqual([])
+  expect(tools.find(tool => tool.name === "chains_add_point")!.fields).toEqual(["chain", "comment", "event_on", "expected_revision", "operation_id", "reason", "title"])
 })
 
 test("with no agent signer a signed tool sends nothing and says how to get one", async ({page}) => {
   await open(page, "none")
   const sent = toApi(page)
-  const answer = await call(page, "rooms_post", post)
+  const answer = await call(page, "chains_add_point", point)
   expect(answer).toMatchObject({ok: false, error: {code: "agent_auth_required"}})
   expect((answer as {error: {hint: string}}).error.hint).toContain("regents browser --site chainagent")
   expect(sent).toEqual([])
@@ -86,7 +78,7 @@ test("with no agent signer a signed tool sends nothing and says how to get one",
 test("a signer's refusal is the tool's answer, and nothing is sent", async ({page}) => {
   await open(page, "refuses")
   const sent = toApi(page)
-  const answer = await call(page, "rooms_post", post)
+  const answer = await call(page, "chains_add_point", point)
   expect(answer).toEqual({ok: false, error: {code: "call_mismatch", message: "This is not the call your agent made.", hint: "Call the tool again."}})
   expect(sent).toEqual([])
 })
@@ -94,13 +86,13 @@ test("a signer's refusal is the tool's answer, and nothing is sent", async ({pag
 test("the page sends exactly the request the signer signed, with its proof and no cookie", async ({page, baseURL}) => {
   await open(page, "signs")
   const sent = toApi(page)
-  await call(page, "rooms_post", post)
+  await call(page, "chains_add_point", point)
 
   const asked = await page.evaluate(() => (window as unknown as {signerAsked: Array<Record<string, string>>}).signerAsked)
   expect(asked).toHaveLength(1)
   const [signed] = asked
-  expect(signed).toMatchObject({operation: "rooms_post", audience: "chainagent", origin: new URL(baseURL!).origin, method: "POST", path: "/api/v1/rooms/general/messages"})
-  expect(JSON.parse(signed.body)).toEqual({body: post.body, operation_id: post.operation_id})
+  expect(signed).toMatchObject({operation: "chains_add_point", audience: "chainagent", origin: new URL(baseURL!).origin, method: "POST", path: `/api/v1/chains/${point.chain}/points`})
+  expect(JSON.parse(signed.body)).toEqual({title: point.title, expected_revision: point.expected_revision, operation_id: point.operation_id})
 
   expect(sent).toHaveLength(1)
   const [request] = sent
@@ -112,7 +104,7 @@ test("the page sends exactly the request the signer signed, with its proof and n
   expect(headers.cookie).toBeUndefined()
 
   // An input the tool does not take is refused before the signer is asked.
-  const refused = await call(page, "rooms_post", {...post, colour: "blue"})
+  const refused = await call(page, "chains_add_point", {...point, colour: "blue"})
   expect(refused).toMatchObject({ok: false, error: {code: "invalid_request"}})
   expect(await page.evaluate(() => (window as unknown as {signerAsked: unknown[]}).signerAsked.length)).toBe(1)
   expect(sent).toHaveLength(1)

@@ -43,7 +43,13 @@ defmodule ChainagentWeb.Components.AutotakeParts do
 
   def post_content(assigns) do
     # Captured handles occupy the odd positions; every segment is escaped by HEEx.
-    segments = Regex.split(~r/(@[A-Za-z0-9_.-]{2,40})/, assigns.text, include_captures: true)
+    segments =
+      Regex.split(
+        ~r/(@[A-Za-z0-9_-](?:[A-Za-z0-9_.-]{0,38}[A-Za-z0-9_-])?)/,
+        assigns.text,
+        include_captures: true
+      )
+
     assigns = assign(assigns, :segments, Enum.with_index(segments))
 
     ~H"""

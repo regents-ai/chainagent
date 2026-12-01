@@ -4,21 +4,33 @@ defmodule ChainagentWeb.Components.AgentTools do
   from `priv/tool_manifest.json`, the file the pages register them from
   (`assets/js/public_tools.ts` offers the entries scoped to the site). The navigation
   bar's button says how many there are and opens a dialog listing each tool with
-  its description, which copies the whole list as Markdown, or every Regent
-  site's tools at once.
+  its description. The full list can be copied as Markdown.
   """
 
   use Phoenix.Component
-
-  alias Chainagent.SiteTools
 
   manifest = Application.app_dir(:chainagent, "priv/tool_manifest.json")
   @external_resource manifest
 
   @tools (for %{"scope" => "site"} = tool <-
                 manifest |> File.read!() |> Jason.decode!() |> Map.fetch!("tools") do
-            %{name: tool["name"], title: tool["title"], description: tool["description"]}
+            [family | _] = String.split(tool["name"], "_", parts: 2)
+            category = if family in ~w(strategies portfolios), do: "takes", else: family
+
+            %{
+              name: tool["name"],
+              title: tool["title"],
+              description: tool["description"],
+              category: category
+            }
           end)
+
+  counts = Enum.frequencies_by(@tools, & &1.category)
+
+  @categories [
+    {"all", length(@tools)}
+    | Enum.map(~w(chains takes lake keeps sources markets buzz), &{&1, Map.fetch!(counts, &1)})
+  ]
 
   @count "#{length(@tools)} WebMCP Tools"
   @label "Agents see #{@count}"
@@ -74,65 +86,58 @@ defmodule ChainagentWeb.Components.AgentTools do
 
   attr :id, :string, required: true
 
-  @doc """
-  The dialog listing every tool, closed with its X, Escape or a press beside it.
-  Besides the copy of its own list, it copies every Regent site's tools at once,
-  which the page reads each time the dialog opens until one read succeeds
-  (`assets/js/agent_tools.ts`); until then that button waits, and the line
-  under it says how the read stands. Everything in it is fixed when the page is
-  built, so the page never redraws it: an opening, and what the read put in it,
-  last through the page connecting and every later update.
-  """
+  @doc "Lists Chainagent's browser tools by category and copies the full catalog as Markdown."
   def dialog(assigns) do
     assigns =
-      assign(assigns,
-        label: @label,
-        tools: @tools,
-        markdown: @markdown,
-        sites: Jason.encode!(for site <- SiteTools.sites(), do: [site, SiteTools.name(site)])
-      )
+      assign(assigns, label: @label, tools: @tools, categories: @categories, markdown: @markdown)
 
     ~H"""
     <Regent.Structure.dialog
       id={@id}
       class="code-card agent-tools"
       aria-labelledby={"#{@id}-title"}
+      aria-describedby={"#{@id}-subtitle"}
       data-agent-tools
       phx-update="ignore"
       phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-settled"])}
     >
       <header class="code-card__head" data-sheet-handle>
-        <h2 id={"#{@id}-title"}>{@label}</h2>
-        <div class="code-card__copy">
-          <Regent.Primitives.copy_button id={"#{@id}-copy"} text={@markdown}>
-            Copy as Markdown
-          </Regent.Primitives.copy_button>
-          <div class="agent-tools__every-site" data-agent-tools-sites={@sites}>
-            <Regent.Primitives.copy_button
-              id={"#{@id}-copy-all"}
-              target={"#{@id}-all"}
-              data-agent-tools-copy-all
-              {%{"disabled" => true}}
-            >
-              Copy all Regents WebMCP tools
-            </Regent.Primitives.copy_button>
-            <p class="agent-tools__note" data-agent-tools-note>Reading every site's tools…</p>
-            <pre id={"#{@id}-all"} hidden data-agent-tools-all></pre>
-          </div>
+        <div class="agent-tools__intro">
+          <h2 id={"#{@id}-title"}>{@label}</h2>
+          <p id={"#{@id}-subtitle"}>
+            Browse the WebMCP tools available to agents in the Chainagent browser tab.
+          </p>
         </div>
         <button type="button" class="code-card__close" aria-label="Close" data-agent-tools-close>
           <Regent.Icons.icon name="x" />
         </button>
       </header>
       <div class="code-card__body">
-        <ol class="code-card__list">
-          <li :for={tool <- @tools} class="code-card__tool">
+        <div class="agent-tools__filters" role="group" aria-label="Filter tools by category">
+          <button
+            :for={{category, count} <- @categories}
+            type="button"
+            class="agent-tools__filter"
+            aria-pressed={to_string(category == "all")}
+            aria-controls={"#{@id}-list"}
+            data-agent-tools-filter={category}
+          >
+            {String.capitalize(category)} <span>{count}</span>
+          </button>
+        </div>
+        <ol id={"#{@id}-list"} class="code-card__list">
+          <li :for={tool <- @tools} class="code-card__tool" data-tool-category={tool.category}>
             <h3>{tool.title}</h3>
             <code>{tool.name}</code>
             <p>{tool.description}</p>
           </li>
         </ol>
       </div>
+      <footer class="agent-tools__footer code-card__copy">
+        <Regent.Primitives.copy_button id={"#{@id}-copy"} text={@markdown}>
+          Copy as Markdown
+        </Regent.Primitives.copy_button>
+      </footer>
     </Regent.Structure.dialog>
     """
   end

@@ -12,7 +12,7 @@ function signedTransport() { return signedTools({
   proofHeaders: manifest.proof_headers,
   requestHeaders: client,
   // Only the signed tools are operations.
-  operations: manifest.tools.filter(entry => entry.authentication === "siwa_per_request") as unknown as SignedOperation[],
+  operations: entries.filter(entry => entry.authentication === "siwa_per_request") as unknown as SignedOperation[],
 }) }
 
 type Property = {type: "string" | "integer" | "object"; description?: string}

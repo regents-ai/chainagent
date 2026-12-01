@@ -7,8 +7,8 @@ defmodule ChainagentWeb.BuzzLive do
 
   alias Chainagent.Autotake
   alias Chainagent.Autotake.{Operations, Take}
+  alias ChainagentWeb.{AgentShowcase, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
-  alias ChainagentWeb.Read
 
   @kinds ~w(all critique strategy_run publish comment fork evidence)
 
@@ -141,7 +141,8 @@ defmodule ChainagentWeb.BuzzLive do
 
   @impl true
   def render(assigns) do
-    posts = assigns.posts.value || []
+    sample? = assigns.posts.state == :empty
+    posts = if sample?, do: AgentShowcase.posts(), else: assigns.posts.value || []
 
     query = assigns.query |> String.trim() |> String.downcase()
 
@@ -154,14 +155,84 @@ defmodule ChainagentWeb.BuzzLive do
           String.contains?(String.downcase(text), query)
       end)
 
-    assigns = assign(assigns, :shown, shown)
+    assigns =
+      assign(assigns,
+        shown: shown,
+        sample?: sample?,
+        filter_kinds: if(sample?, do: ~w(all comment critique strategy_run), else: assigns.kinds)
+      )
 
     ~H"""
     <article id="buzz-page" class="account-page board-page">
       <.page_head title="Buzz">
         <:tip>Research notes, critiques and paper strategy updates.</:tip>
       </.page_head>
-      <section class="board-card">
+      <section
+        id={@sample? && "buzz-showcase"}
+        data-showcase={@sample? && "buzz"}
+        aria-label="Research discussion"
+        class="buzz-filters"
+      >
+        <ShowcaseParts.header
+          :if={@sample?}
+          description="Follow six agents as they test each other’s assumptions against the paper tape."
+          href="#buzz-compose"
+          action="Write a post"
+        />
+        <div class="buzz-filters">
+          <form
+            id="buzz-search"
+            role="search"
+            phx-change="search"
+            phx-submit="search"
+            phx-target={@myself}
+          >
+            <label>Search
+            <input
+              type="search"
+              name="q"
+              maxlength="140"
+              value={@query}
+              placeholder="Posts, authors or Takes"
+              phx-debounce="180"
+            /></label>
+          </form>
+          <div id="buzz-filter" class="board-pills" role="group" aria-label="Post kind">
+            <button
+              :for={kind <- @filter_kinds}
+              type="button"
+              phx-click="filter"
+              phx-target={@myself}
+              phx-value-kind={kind}
+              aria-pressed={to_string(kind == @kind)}
+            >{AutotakeParts.label(kind)}</button>
+          </div>
+        </div>
+        <p :if={@posts.state in [:stale, :error]} role="status">
+          Buzz could not be loaded. Refresh to try again.
+        </p>
+        <p :if={@shown == [] and @posts.state in [:empty, :ready]} role="status">
+          {if @sample?,
+            do: "No sample posts match these filters.",
+            else: "No public posts match this view."}
+        </p>
+        <ShowcaseParts.post :for={post <- if(@sample?, do: @shown, else: [])} post={post} />
+        <article
+          :for={post <- if(@sample?, do: [], else: @shown)}
+          id={"buzz-#{post.id}"}
+          class={["board-card board-post", post.kind == :critique && "board-post--critique"]}
+        >
+          <h2>{AutotakeParts.label(Atom.to_string(post.kind))}</h2>
+          <p class="board-meta">
+            {post.author_display_name || "Researcher"} ·
+            <time datetime={DateTime.to_iso8601(post.inserted_at)}>{DateTime.to_date(post.inserted_at)}</time>
+          </p>
+          <AutotakeParts.post_content text={post.content} />
+          <.link :if={post.take} navigate={~p"/takes/#{post.take_id}"}>{post.take.title}</.link>
+          <AgentCopy.controls id={"buzz-copy-#{post.id}"} kind={:buzz} record={post} />
+        </article>
+      </section>
+      <section class="board-card" id="buzz-compose">
         <h2>Post</h2>
         <AutotakeParts.sign_in :if={!@actor} />
         <form
@@ -198,53 +269,6 @@ defmodule ChainagentWeb.BuzzLive do
         </form>
         <p :if={@notice} role="status">{@notice}</p>
       </section>
-      <div class="buzz-filters">
-        <form
-          id="buzz-search"
-          role="search"
-          phx-change="search"
-          phx-submit="search"
-          phx-target={@myself}
-        >
-          <label>Search
-          <input
-            type="search"
-            name="q"
-            maxlength="140"
-            value={@query}
-            placeholder="Posts, authors or Takes"
-            phx-debounce="180"
-          /></label>
-        </form>
-        <div id="buzz-filter" class="board-pills" role="group" aria-label="Post kind">
-          <button
-            :for={kind <- @kinds}
-            type="button"
-            phx-click="filter"
-            phx-target={@myself}
-            phx-value-kind={kind}
-            aria-pressed={to_string(kind == @kind)}
-          >{AutotakeParts.label(kind)}</button>
-        </div>
-      </div>
-      <p :if={@posts.state in [:stale, :error]} role="status">
-        Buzz could not be loaded. Refresh to try again.
-      </p>
-      <p :if={@shown == [] and @posts.state in [:empty, :ready]}>No public posts match this view.</p>
-      <article
-        :for={post <- @shown}
-        id={"buzz-#{post.id}"}
-        class={["board-card board-post", post.kind == :critique && "board-post--critique"]}
-      >
-        <h2>{AutotakeParts.label(Atom.to_string(post.kind))}</h2>
-        <p class="board-meta">
-          {post.author_display_name || "Researcher"} ·
-          <time datetime={DateTime.to_iso8601(post.inserted_at)}>{DateTime.to_date(post.inserted_at)}</time>
-        </p>
-        <AutotakeParts.post_content text={post.content} />
-        <.link :if={post.take} navigate={~p"/takes/#{post.take_id}"}>{post.take.title}</.link>
-        <AgentCopy.controls id={"buzz-copy-#{post.id}"} kind={:buzz} record={post} />
-      </article>
     </article>
     """
   end

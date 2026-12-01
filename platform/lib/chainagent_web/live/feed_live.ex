@@ -39,7 +39,7 @@ defmodule ChainagentWeb.FeedLive do
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.FeedPicture
   alias ChainagentWeb.Components.{Canvas, ChainParts, Edition, River}
-  alias ChainagentWeb.{FeedChains, LakeLive, Read}
+  alias ChainagentWeb.{FeedChains, LakeLive, Read, ShowcaseParts}
   alias Regent.{Icons, Primitives}
 
   @page 24
@@ -63,9 +63,14 @@ defmodule ChainagentWeb.FeedLive do
          full?: false
        )}
 
+  @impl true
+  def update(%{public_activity: true}, socket) do
+    empty? = socket.assigns.items.value == {[], nil} and Slice.current?(socket.assigns.slice)
+    {:ok, if(empty?, do: read_slice(socket), else: socket)}
+  end
+
   # An item Jev was asked about takes its label, or its state, in place if it
   # is on screen.
-  @impl true
   def update(%{labelled: %{id: id} = labelled}, socket) do
     {shown, more} = socket.assigns.items.value || {[], nil}
 
@@ -137,7 +142,12 @@ defmodule ChainagentWeb.FeedLive do
   @impl true
   def render(assigns) do
     {shown, more} = assigns.items.value || {[], nil}
-    assigns = assign(assigns, shown: shown, more: more)
+
+    showcase? =
+      shown == [] and assigns.items.state == :ready and
+        assigns.view in [:list, :edition] and Slice.current?(assigns.slice)
+
+    assigns = assign(assigns, shown: shown, more: more, showcase?: showcase?)
 
     assigns =
       case assigns.view do
@@ -179,8 +189,10 @@ defmodule ChainagentWeb.FeedLive do
         The Feed couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
 
+      <ShowcaseParts.feed :if={@showcase?} view={@view} />
+
       <Primitives.empty_state
-        :if={@items.state in [:ready, :empty] and @shown == []}
+        :if={!@showcase? and @items.state in [:ready, :empty] and @shown == []}
         id="feed-empty"
         title="No placements"
       >
