@@ -61,8 +61,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  padding-block: var(--space-1);
-  border-block-end: 1px solid var(--ash-raised);
+  padding: var(--space-1);
+  border-block-end: 1px solid var(--hairline);
 }
 
 .river .river__title {
@@ -74,6 +74,8 @@
   color: var(--ash-quiet);
 }
 
+/* Layers and Steer are secondary buttons: the surface, a firm edge and a soft
+   shadow, a small step down while held. */
 .river__layers-toggle,
 .river-row__steer {
   display: inline-flex;
@@ -81,9 +83,10 @@
   gap: calc(var(--space-1) / 2);
   min-block-size: 2rem;
   padding: 0 var(--space-1);
-  border: 1px solid var(--ash-quiet);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-label-size);
@@ -93,11 +96,21 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .river__layers-toggle:active,
 .river-row__steer:active {
-  background: var(--ash-raised);
+  transform: scale(var(--active-scale));
+}
+
+@media (pointer: coarse) {
+  .river__layers-toggle,
+  .river-row__steer {
+    min-block-size: 2.75rem;
+  }
 }
 
 .river__layers-toggle:focus-visible,
@@ -114,9 +127,10 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--canvas-edge, var(--ash-raised));
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
   color: var(--ash-ink);
 }
 
@@ -143,8 +157,9 @@
   align-content: start;
   gap: calc(var(--space-1) / 2) var(--space-1);
   min-width: 0;
-  padding: var(--space-1) var(--space-2) var(--space-1) 0;
-  border-block-end: 1px solid var(--ash-raised);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border-block-end: 1px solid var(--hairline);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .river-row__head {
@@ -279,12 +294,12 @@
   }
 
   .river-row:hover {
-    background: color-mix(in srgb, var(--ash-raised) 28%, var(--ash-ground));
+    background: var(--color-surface-hover);
   }
 
   .river__layers-toggle:hover,
   .river-row__steer:hover {
-    background: var(--ash-raised);
+    background: var(--color-surface-hover);
   }
 
   .river-card__link:hover .river-card__title {
@@ -384,7 +399,7 @@
   gap: calc(var(--space-1) / 2);
   padding: calc(var(--space-1) / 2) var(--space-1);
   border: 1px solid var(--tone-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--tone-tint);
   color: var(--tone-text);
   font-size: var(--type-caption-size);
@@ -487,7 +502,7 @@
   padding: 0 var(--space-1);
   overflow: hidden;
   border: 1px solid var(--tone-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   background: var(--tone-tint);
   color: var(--tone-text);
   font-size: var(--type-caption-size);

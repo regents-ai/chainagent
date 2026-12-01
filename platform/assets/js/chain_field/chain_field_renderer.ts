@@ -1,6 +1,7 @@
 import {prepareShader} from "@vgpu/wgsl/prepare"
-import {draw, effect, frame, geometry, init, sampler, surface, target, uniforms, type Gpu} from "vgpu"
+import {draw, effect, frame, geometry, sampler, surface, target, uniforms, type Gpu} from "vgpu"
 import type {IslandRenderer} from "../canvas_island"
+import {pageDevice, release} from "../value_cards/shared_device"
 import {fieldCamera, rayThrough} from "./camera"
 import {
   HEIGHT, burstOrigin, chainPosition, convergencePoint, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, project, STILL_TIME,
@@ -186,200 +187,209 @@ export async function createChainFieldRenderer(
   canvas: HTMLCanvasElement, size: readonly [number, number], onDeviceLost: () => void,
   camera: FieldCamera, state: FieldState, theme: Theme, calm: boolean,
 ): Promise<ChainFieldRenderer> {
-  const gpu = await init()
   let disposed = false
-  void gpu.lost.then(() => { if (!disposed) onDeviceLost() })
-  const dispose = () => {
+  const onLost = () => { if (!disposed) onDeviceLost() }
+  const shared = await pageDevice.join(onLost)
+  const leave = () => {
     if (disposed) return
     disposed = true
-    gpu.dispose()
+    pageDevice.leave(shared, onLost)
   }
   try {
-    return await build(gpu, canvas, size, camera, state, theme, calm, dispose)
+    return await build(shared.gpu, canvas, size, camera, state, theme, calm, leave)
   } catch (error) {
-    dispose()
+    leave()
     throw error
   }
 }
 
 async function build(
   gpu: Gpu, canvas: HTMLCanvasElement, size: readonly [number, number], view: FieldCamera,
-  state: FieldState, theme: Theme, calm: boolean, release: () => void,
+  state: FieldState, theme: Theme, calm: boolean, leave: () => void,
 ): Promise<ChainFieldRenderer> {
-  const stage = surface(gpu, canvas, {autoResize: false, alphaMode: "opaque", label: "chain-field"})
-  stage.resize(size)
-  const quarter = (w: number, h: number): [number, number] => [Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4))]
-  const scene = target(gpu, {size, format: "rgba16float", depth: true, msaa: true, label: "chain-field.scene"})
-  const glow = target(gpu, {size: quarter(...size), label: "chain-field.highlights"})
-  const across = target(gpu, {size: quarter(...size), label: "chain-field.horizontal"})
-  const linear = sampler(gpu, {minFilter: "linear", magFilter: "linear"})
-  let camera = fieldCamera(view, size[0] / size[1])
-  let previousView = {...view}
-  let colours = palette(theme)
-  const fieldValues = {
-    viewProjection: camera.matrix, eye: camera.eye, time: STILL_TIME, right: camera.right, light: Number(theme === "light"),
-    up: camera.up, aspect: camera.aspect, ground: colours.ground, flow: 0.32, plus: colours.plus, flashIndex: -1,
-    minus: colours.minus, flashTime: 10, hoveredLane: -1, hoveredIndex: -1, hoveredChain: -1, selectedChain: state.selectedChain,
+  // The device is the page's, so everything made on it here is given back on dispose.
+  const owned: unknown[] = []
+  const own = <T,>(resource: T): T => {
+    owned.push(resource)
+    return resource
   }
-  const field = uniforms(gpu, fieldValues)
-  const body = instances(gpu, "housings", MAX_HOUSINGS, ["body", "tint", "info"])
-  const paths = instances(gpu, "conductors", MAX_CONDUITS, ["start", "end", "colour", "info"])
-  const marks = instances(gpu, "outlets", MAX_GLYPHS, ["origin", "flight", "timing"])
-  const scenePart = (name: "backdrop" | "housing" | "conduits" | "emissions") => ({
-    shader: prepareShader(shaders[name], `chain_field_${name}.wgsl`), set: {field}, label: `chain-field.${name}`,
-  })
-  const ground = draw(gpu, {...scenePart("backdrop"), depth: false, vertices: 3})
-  const shell = draw(gpu, {...scenePart("housing"), geometry: body.mesh, vertices: shaders.HOUSING_VERTICES})
-  const translucent = {depth: {write: false}, blend: "alpha", vertices: 6} as const
-  const conductors = draw(gpu, {...scenePart("conduits"), geometry: paths.mesh, ...translucent})
-  const glyphs = draw(gpu, {...scenePart("emissions"), geometry: marks.mesh, ...translucent})
-  const paper = uniforms(gpu, {light: fieldValues.light})
-  const bright = effect(gpu, prepareShader(shaders.bright, "chain_field_bright.wgsl"), {
-    set: {src: scene, srcSampler: linear, paper},
-  })
-  // Separate bindings keep the two directions independent even when encoded in the same command buffer.
-  const kernel = prepareShader(shaders.blur, "chain_field_blur.wgsl")
-  const horizontal = effect(gpu, kernel, {set: {src: glow, srcSampler: linear, kernel: {stride: [1 / glow.size[0], 0]}}})
-  const vertical = effect(gpu, kernel, {set: {src: across, srcSampler: linear, kernel: {stride: [0, 1 / glow.size[1]]}}})
-  const finish = effect(gpu, prepareShader(shaders.finish, "chain_field_finish.wgsl"), {
-    set: {scene, glow, screenSampler: linear, paper},
-  })
-  await Promise.all([
-    ...[ground, shell, conductors, glyphs].map(pass => pass.compile(scene)),
-    bright.compile(glow), horizontal.compile(across), vertical.compile(glow), finish.compile(stage),
-  ])
-
-  let time = STILL_TIME
-  let activeNodes = state.nodes.slice(0, MAX_ACTIVE)
-  let previousTime: number | undefined
-  let hoveredLane = -1
-  let hoveredIndex = -1
-  let hoveredChain = -1
-  let flashId = ""
-  let flashedAt = -Infinity
-  let bursts: Burst[] = []
-
-  function writeOutlets() {
-    marks.reset()
-    writeOutletGeometry(activeNodes, state.terminalEffect, bursts, marks, state.feedingChains)
-    marks.upload()
-  }
-
-  function writeScene() {
-    body.reset()
-    paths.reset()
-    writeChainGeometry(activeNodes, state.feedingChains, state.terminalEffect, colours, body, paths)
-    body.upload()
-    paths.upload()
-    writeOutlets()
-    fieldValues.flow = 0.32 + 0.018 * Math.log1p(Math.max(0, state.publicCount))
-  }
-
-  function locate(id: string | undefined) {
-    for (const nodes of [activeNodes, ...state.feedingChains.map(chain => chain.nodes)]) {
-      const index = nodes.findIndex(node => node.id === id)
-      if (index >= 0) return {index, count: nodes.length, lane: nodes[index]!.lane}
+  const cleanup = () => release(...owned.splice(0).reverse())
+  try {
+    const stage = own(surface(gpu, canvas, {autoResize: false, alphaMode: "opaque", label: "chain-field"}))
+    stage.resize(size)
+    const quarter = (w: number, h: number): [number, number] => [Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4))]
+    const scene = own(target(gpu, {size, format: "rgba16float", depth: true, msaa: true, label: "chain-field.scene"}))
+    const glow = own(target(gpu, {size: quarter(...size), label: "chain-field.highlights"}))
+    const across = own(target(gpu, {size: quarter(...size), label: "chain-field.horizontal"}))
+    const linear = sampler(gpu, {minFilter: "linear", magFilter: "linear"})
+    let camera = fieldCamera(view, size[0] / size[1])
+    let previousView = {...view}
+    let colours = palette(theme)
+    const fieldValues = {
+      viewProjection: camera.matrix, eye: camera.eye, time: STILL_TIME, right: camera.right, light: Number(theme === "light"),
+      up: camera.up, aspect: camera.aspect, ground: colours.ground, flow: 0.32, plus: colours.plus, flashIndex: -1,
+      minus: colours.minus, flashTime: 10, hoveredLane: -1, hoveredIndex: -1, hoveredChain: -1, selectedChain: state.selectedChain,
     }
-  }
+    const field = own(uniforms(gpu, fieldValues))
+    const body = instances(gpu, "housings", MAX_HOUSINGS, ["body", "tint", "info"])
+    const paths = instances(gpu, "conductors", MAX_CONDUITS, ["start", "end", "colour", "info"])
+    const marks = instances(gpu, "outlets", MAX_GLYPHS, ["origin", "flight", "timing"])
+    for (const each of [body, paths, marks]) own(each.mesh)
+    const scenePart = (name: "backdrop" | "housing" | "conduits" | "emissions") => ({
+      shader: prepareShader(shaders[name], `chain_field_${name}.wgsl`), set: {field}, label: `chain-field.${name}`,
+    })
+    const ground = own(draw(gpu, {...scenePart("backdrop"), depth: false, vertices: 3}))
+    const shell = own(draw(gpu, {...scenePart("housing"), geometry: body.mesh, vertices: shaders.HOUSING_VERTICES}))
+    const translucent = {depth: {write: false}, blend: "alpha", vertices: 6} as const
+    const conductors = own(draw(gpu, {...scenePart("conduits"), geometry: paths.mesh, ...translucent}))
+    const glyphs = own(draw(gpu, {...scenePart("emissions"), geometry: marks.mesh, ...translucent}))
+    const paper = own(uniforms(gpu, {light: fieldValues.light}))
+    const bright = own(effect(gpu, prepareShader(shaders.bright, "chain_field_bright.wgsl"), {
+      set: {src: scene, srcSampler: linear, paper},
+    }))
+    // Separate bindings keep the two directions independent even when encoded in the same command buffer.
+    const kernel = prepareShader(shaders.blur, "chain_field_blur.wgsl")
+    const horizontal = own(effect(gpu, kernel, {set: {src: glow, srcSampler: linear, kernel: {stride: [1 / glow.size[0], 0]}}}))
+    const vertical = own(effect(gpu, kernel, {set: {src: across, srcSampler: linear, kernel: {stride: [0, 1 / glow.size[1]]}}}))
+    const finish = own(effect(gpu, prepareShader(shaders.finish, "chain_field_finish.wgsl"), {
+      set: {scene, glow, screenSampler: linear, paper},
+    }))
+    await Promise.all([
+      ...[ground, shell, conductors, glyphs].map(pass => pass.compile(scene)),
+      bright.compile(glow), horizontal.compile(across), vertical.compile(glow), finish.compile(stage),
+    ])
 
-  writeScene()
-  return {
-    nodeAt(u, v) {
-      return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes, state.feedingChains)
-    },
-    setHovered(id) {
-      const hit = locate(id)
-      hoveredLane = hit?.lane ?? -1
-      hoveredIndex = hit?.index ?? -1
-    },
-    setHoveredChain(lane) { hoveredChain = lane ?? -1 },
-    nodeAnchor(id) {
-      const hit = locate(id)
-      if (!hit) return
-      const {index, count, lane} = hit
-      const roof = chainPosition(index, count, lane)
-      roof[1] += HEIGHT * nodeScale(index, count, lane)
-      return project(camera.matrix, roof)
-    },
-    setState(next) {
-      if (next === state) return
-      if (next.perspective !== state.perspective) bursts = []
-      fieldValues.selectedChain = next.selectedChain
-      state = next
-      activeNodes = state.nodes.slice(0, MAX_ACTIVE)
-      writeScene()
-    },
-    burst(id, sign) {
-      flashId = id
-      flashedAt = time
-      bursts = [...bursts.filter(b => !calm && time - b.born < 1.18), {id, sign, born: calm ? time - 0.4 : time}].slice(-MAX_BURSTS)
+    let time = STILL_TIME
+    let activeNodes = state.nodes.slice(0, MAX_ACTIVE)
+    let previousTime: number | undefined
+    let hoveredLane = -1
+    let hoveredIndex = -1
+    let hoveredChain = -1
+    let flashId = ""
+    let flashedAt = -Infinity
+    let bursts: Burst[] = []
+
+    function writeOutlets() {
+      marks.reset()
+      writeOutletGeometry(activeNodes, state.terminalEffect, bursts, marks, state.feedingChains)
+      marks.upload()
+    }
+
+    function writeScene() {
+      body.reset()
+      paths.reset()
+      writeChainGeometry(activeNodes, state.feedingChains, state.terminalEffect, colours, body, paths)
+      body.upload()
+      paths.upload()
       writeOutlets()
-    },
-    setTheme(next) {
-      if (next === theme) return
-      theme = next
-      colours = palette(theme)
-      Object.assign(fieldValues, {ground: colours.ground, plus: colours.plus, minus: colours.minus, light: Number(theme === "light")})
-      paper.set({light: fieldValues.light})
-      writeScene()
-    },
-    setCalm(next) {
-      if (calm === next) return
-      calm = next
-      previousTime = undefined
-      bursts = []
-      flashedAt = -Infinity
-      if (calm) time = STILL_TIME
-      writeOutlets()
-    },
-    resize(w, h) {
-      stage.resize([w, h])
-      scene.resize([w, h])
-      glow.resize(quarter(w, h))
-      across.resize(quarter(w, h))
-      horizontal.set({kernel: {stride: [1 / glow.size[0], 0]}})
-      vertical.set({kernel: {stride: [0, 1 / glow.size[1]]}})
-    },
-    step() {
-      const now = performance.now() / 1000
-      time = nextTime(time, previousTime === undefined ? 0 : now - previousTime, calm)
-      previousTime = now
-      return !calm
-    },
-    present() {
-      const aspect = stage.size[0] / stage.size[1]
-      if (aspect !== camera.aspect || view.yaw !== previousView.yaw || view.pitch !== previousView.pitch || view.distance !== previousView.distance) {
-        camera = fieldCamera(view, aspect)
-        previousView = {...view}
+      fieldValues.flow = 0.32 + 0.018 * Math.log1p(Math.max(0, state.publicCount))
+    }
+
+    function locate(id: string | undefined) {
+      for (const nodes of [activeNodes, ...state.feedingChains.map(chain => chain.nodes)]) {
+        const index = nodes.findIndex(node => node.id === id)
+        if (index >= 0) return {index, count: nodes.length, lane: nodes[index]!.lane}
       }
-      Object.assign(fieldValues, {
-        viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
-        hoveredLane, hoveredIndex, hoveredChain,
-        flashIndex: activeNodes.findIndex(n => n.id === flashId),
-        flashTime: Math.min(10, Math.max(0, time - flashedAt)),
-      })
-      field.set(fieldValues)
-      frame(gpu, current => {
-        current.pass({target: scene, clear: true}, pass => {
-          pass.draw(ground)
-          pass.draw(shell, {instances: body.count})
-          pass.draw(conductors, {instances: paths.count})
-          if (marks.count) pass.draw(glyphs, {instances: marks.count})
+    }
+
+    writeScene()
+    return {
+      nodeAt(u, v) {
+        return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes, state.feedingChains)
+      },
+      setHovered(id) {
+        const hit = locate(id)
+        hoveredLane = hit?.lane ?? -1
+        hoveredIndex = hit?.index ?? -1
+      },
+      setHoveredChain(lane) { hoveredChain = lane ?? -1 },
+      nodeAnchor(id) {
+        const hit = locate(id)
+        if (!hit) return
+        const {index, count, lane} = hit
+        const roof = chainPosition(index, count, lane)
+        roof[1] += HEIGHT * nodeScale(index, count, lane)
+        return project(camera.matrix, roof)
+      },
+      setState(next) {
+        if (next === state) return
+        if (next.perspective !== state.perspective) bursts = []
+        fieldValues.selectedChain = next.selectedChain
+        state = next
+        activeNodes = state.nodes.slice(0, MAX_ACTIVE)
+        writeScene()
+      },
+      burst(id, sign) {
+        flashId = id
+        flashedAt = time
+        bursts = [...bursts.filter(b => !calm && time - b.born < 1.18), {id, sign, born: calm ? time - 0.4 : time}].slice(-MAX_BURSTS)
+        writeOutlets()
+      },
+      setTheme(next) {
+        if (next === theme) return
+        theme = next
+        colours = palette(theme)
+        Object.assign(fieldValues, {ground: colours.ground, plus: colours.plus, minus: colours.minus, light: Number(theme === "light")})
+        paper.set({light: fieldValues.light})
+        writeScene()
+      },
+      setCalm(next) {
+        if (calm === next) return
+        calm = next
+        previousTime = undefined
+        bursts = []
+        flashedAt = -Infinity
+        if (calm) time = STILL_TIME
+        writeOutlets()
+      },
+      resize(w, h) {
+        stage.resize([w, h])
+        scene.resize([w, h])
+        glow.resize(quarter(w, h))
+        across.resize(quarter(w, h))
+        horizontal.set({kernel: {stride: [1 / glow.size[0], 0]}})
+        vertical.set({kernel: {stride: [0, 1 / glow.size[1]]}})
+      },
+      step() {
+        const now = performance.now() / 1000
+        time = nextTime(time, previousTime === undefined ? 0 : now - previousTime, calm)
+        previousTime = now
+        return !calm
+      },
+      present() {
+        const aspect = stage.size[0] / stage.size[1]
+        if (aspect !== camera.aspect || view.yaw !== previousView.yaw || view.pitch !== previousView.pitch || view.distance !== previousView.distance) {
+          camera = fieldCamera(view, aspect)
+          previousView = {...view}
+        }
+        Object.assign(fieldValues, {
+          viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
+          hoveredLane, hoveredIndex, hoveredChain,
+          flashIndex: activeNodes.findIndex(n => n.id === flashId),
+          flashTime: Math.min(10, Math.max(0, time - flashedAt)),
         })
-        current.pass(glow, bright)
-        current.pass(across, horizontal)
-        current.pass(glow, vertical)
-        current.pass(stage, finish)
-      })
-    },
-    settled: () => gpu.settled(),
-    dispose() {
-      // vGPU 0.6 offscreen targets implement destroy() on the concrete target.
-      for (const target of [scene, glow, across]) {
-        if ("destroy" in target && typeof target.destroy === "function") target.destroy()
-      }
-      stage.dispose()
-      release()
-    },
+        field.set(fieldValues)
+        frame(gpu, current => {
+          current.pass({target: scene, clear: true}, pass => {
+            pass.draw(ground)
+            pass.draw(shell, {instances: body.count})
+            pass.draw(conductors, {instances: paths.count})
+            if (marks.count) pass.draw(glyphs, {instances: marks.count})
+          })
+          current.pass(glow, bright)
+          current.pass(across, horizontal)
+          current.pass(glow, vertical)
+          current.pass(stage, finish)
+        })
+      },
+      settled: () => gpu.settled(),
+      dispose() {
+        cleanup()
+        leave()
+      },
+    }
+  } catch (error) {
+    cleanup()
+    throw error
   }
 }

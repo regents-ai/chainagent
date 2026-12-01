@@ -1,23 +1,26 @@
-/* How many tools agents see (`AgentTools.button`), which opens their list. A
-   phone shows only the count. */
+/* How many tools agents see (`AgentTools.button`), which opens their list: a
+   quiet press among the bottom bar's words. A phone shows only the count. */
 .agent-tools-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: 2.75rem;
   padding: 0 var(--space-1);
-  border: 1px solid var(--color-border-default);
-  border-radius: 0;
+  border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-primary);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .agent-tools-button:hover {
-    background: var(--color-bg-raised);
+    background: var(--color-surface-hover);
   }
 }
 
@@ -44,8 +47,14 @@
   line-height: var(--type-label-line);
 }
 
-.code-card__copy .rg-button:is(:hover, :focus-visible) {
+.code-card__copy .rg-button:focus-visible {
   --rg-local-ink: var(--code-card-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .code-card__copy .rg-button:hover {
+    --rg-local-ink: var(--code-card-accent);
+  }
 }
 
 .agent-tools {
@@ -59,7 +68,7 @@
   align-items: start;
   gap: var(--space-2);
   padding: var(--space-3) var(--catalog-gutter) var(--space-2);
-  border-color: var(--color-border-subtle);
+  border-color: var(--hairline);
   background: var(--color-bg-surface);
 }
 
@@ -101,46 +110,48 @@
   line-height: var(--type-label-line);
 }
 
+/* The category filter: quiet words, the chosen one on a tinted pill. */
 .agent-tools__filter {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: 2.75rem;
-  padding: 0 var(--space-1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-raised);
-  color: var(--color-text-primary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.agent-tools__filter:active {
+  transform: scale(var(--active-scale));
 }
 
 .agent-tools__filter span {
-  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .agent-tools__filter[aria-pressed="true"] {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-tint);
   color: var(--color-accent-text);
 }
 
-.agent-tools__filter[aria-pressed="true"] span {
-  color: inherit;
-}
-
-@media (hover: hover) {
-  .agent-tools__filter:hover,
-  .agent-tools .code-card__close:hover {
-    border-color: var(--color-accent-text);
-    color: var(--color-accent-text);
+@media (hover: hover) and (pointer: fine) {
+  .agent-tools__filter[aria-pressed="false"]:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
   }
 }
 
+/* The tools: each one a well, a small gap between them. */
 .agent-tools .code-card__list {
-  gap: 0;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-raised);
+  gap: var(--space-1);
 }
 
 .agent-tools .code-card__tool {
@@ -149,8 +160,7 @@
   gap: var(--space-1);
   padding: var(--space-2);
   border: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: transparent;
+  background: var(--color-surface-sunken);
 }
 
 .agent-tools .code-card__tool[hidden] {
@@ -166,13 +176,13 @@
   justify-content: flex-end;
   width: 100%;
   padding: var(--space-1) var(--catalog-gutter);
-  border-top: 1px solid var(--color-border-default);
+  border-top: 1px solid var(--hairline);
   background: var(--color-bg-surface);
 }
 
 .agent-tools__footer .rg-button {
   --rg-local-ink: var(--color-accent-text);
-  --rg-local-fill: var(--color-accent-subtle);
+  --rg-local-fill: var(--color-accent-tint);
 }
 
 @media (min-width: 40rem) {
@@ -197,7 +207,7 @@
   .agent-tools__filter {
     justify-content: center;
     gap: .25rem;
-    padding-inline: .125rem;
+    padding-inline: .25rem;
     font-size: .8125rem;
   }
 }

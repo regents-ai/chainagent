@@ -11956,3 +11956,89 @@ Tests only; no code changed.
   page; each roll, fade, shake and list move ending with nothing written on the page; fast
   repeated presses on Approve, Vote and the heart; less motion (nothing moves); 34 pages at
   1280, 390 and 320 with no page error and no sideways scroll. No test was added.
+
+## 2026-12-01 — Rounded look
+
+- Moved `regent_ui` from design-system `c9071e2c` to `c6156438`, 22 commits. The ones this
+  site's own files answer to: the shared-core polish (`86407cfe`: hover only with a mouse, a
+  press that scales, one picture device a page shares) and the four that put rounded
+  corners, soft shadows and tints in place of cut corners. `platform/mix.lock` moved for
+  `regent_ui` alone.
+- Converted every site style, script and component off the names that library deleted
+  (bare `--radius`, `--pill-h`, the `--rg-cut-*` family, the button corner marks,
+  `--rg-shimmer-color`): none is left under `platform/`, and the design system's style
+  check is clean. The pages and scripts shared with ash-template take its conversion
+  (`bb4a0c36`), merged file by file; Chainagent's own pages are converted here.
+- `platform/assets/css/tokens/root.css` keeps the Graphite Teal palette and its mapping
+  block. The library's new names are mapped onto it there (`--color-accent-tint`, the four
+  status tints, `--color-surface-sunken`, `--color-surface-hover`, `--hairline-strong`), and
+  `--color-button-mark`, `--rg-button-border-color`, `--rg-button-mark-color` and
+  `--rg-shimmer-color` are gone. `html` now takes the page colour, so the page is one colour
+  past the first screen; before, the library's cream showed below it.
+- Board, Buzz, Explore, the Input Lake, Feed, Private, a Take, a chain, a source and a
+  market (`pages/board.css`, `pages/chains.css`, `components/canvas.css`,
+  `components/river.css`): every item is a padded card with a hairline and a soft shadow,
+  a step off the page; the coloured side and top stripes are gone and colour stays on
+  labels and figures. Tags, relation chips and starter templates are pills, the chosen
+  filter is a tinted pill, Timeline nodes and previews are sunken wells, and a chain's
+  inspector is a card on a wide screen and a sheet with rounded top corners on a phone. A
+  Take's cards keep the page's gap, and its risk scenario has a rounded frame.
+- Home (`pages/home.css`): the instrument, the workbench and the recent tiles are cards,
+  chain tabs and install modes are pills, workbench rows are rounded with a tint on hover
+  in place of rules, and the composer's fields take the shared field's edge and one focus
+  ring.
+- The agents' tools list and the sample previews on Board, Buzz, Explore, the Input Lake
+  and Feed, which reached main while this change was in flight (`7180830d`), take the same
+  look (`components/agent_tools.css`, `components/code_cube.css`, `pages/board.css`): the
+  category filters are quiet words with the chosen one on a tinted pill, each tool is a
+  rounded well, the sample banner is a tinted card without its side stripe, and
+  monograms, stances and metrics are pills. The sample filters lost their own field rule
+  and use the site's shared field.
+- The Why Chains section on Home, Docs' opening card and the Workspace tiles, which
+  reached main after that (`479d1611`), take it too (`pages/home.css`, `pages/board.css`,
+  `pages/overview.css`): the three Why cards are rounded cards with a soft shadow and no
+  top stripe, their links and the Workspace tiles answer a hover only with a mouse, and
+  Docs opens on a tinted card. That card's rule now names the page twice
+  (`.board-page.docs-page .docs-framing`): as written it lost to the shared card rule, so
+  neither its padding nor its stripe ever showed.
+- The top bar, page links and the phone menu (`components/shell.css`) are rounded, with
+  the current link a tinted pill. The phone menu still opens across the top, edge to
+  edge, now raised and with rounded lower corners.
+- The buttons lab (`/animations/buttons`) freezes its "Hover" by repeating the shared
+  button's own hover rules. Those now apply only where there is a mouse, and the copy
+  kept that condition, so on a phone the frozen "Hover" was the button at rest; the copy
+  drops it (`platform/assets/js/site_buttons_lab.ts`, the template's `a3f56e82`).
+- A view has one filled button. The header's Sign in and the account chip are secondary,
+  as are Start room and each row's Connect on `/account/connections`; in a chain's editor
+  only Publish stays filled (Save, Add and Tie are secondary), and on a Take only Fork
+  Take or Publish Take (Post critique, Save changes, Add evidence and Run simulation are
+  secondary).
+- The picture scripts take the template's versions and draw on the one device a page
+  shares (`platform/assets/js/canvas_island.ts` and the renderers beside it); the home
+  page's chain picture (`platform/assets/js/chain_field/chain_field_renderer.ts`) joins
+  and leaves that device the same way. The theme switch's knob and the layers picture on
+  `/showcase/grammar/layers` draw rounded shapes.
+- Removed with their last use: the showcase's shimmer colour control (markup, script,
+  styles and its sentence in `platform/docs/showcase.md`), the home page's token menu and
+  header-link styles, `.chain-field__packets`, `.board-grid`, `.board-toolbar`, the
+  stripe rules, and the grammar page's separate underline under its tabs.
+- Left as they are: the shared library's own tabs and segmented control, the chain
+  colours (`--chain-N-*`), and the world cube's frosted panels (Sean, 12 Nov).
+- Markup changes are classes and button variants only: no event, query, sign-in, wallet or
+  Points code changed. No migration. No test was added;
+  `platform/assets/test/theme.test.ts` gained the one stub the template's theme script
+  needs, and `platform/test/browser/site_buttons.spec.ts` reads what the rounded button
+  draws on hover and keyboard focus (the arrow's nudge and a solid outline) in place of
+  the cut ring and corner marks.
+- Checked on a local copy in headless Chromium, signed out: 72 pages (the 27 public ones,
+  two chains, two Takes, a source, a market and the lab pages) at 1280 and 390 wide in
+  light and dark, 288 pictures, with no sideways scroll; the only console messages are
+  Privy's sign-in frame refusing the local address on the three lab pages that load it.
+  The agents' tools list and the phone menu were opened and photographed at both widths
+  and themes.
+- `make check`: style, precommit with the browser walk, tests, required fixes, CLI and
+  contracts are clean. `check-siwa-latest` fails exactly as it does on main (`479d1611`):
+  it asks for regents-cli 1.15.0 and a newer elixir-utils pin, which is sign-in work
+  outside this change. The walk's first run on this change failed five cases, all fixed
+  here: the workbench's 44px presses at phone width, the phone menu's place, and the
+  buttons lab's frozen "Hover" on a phone.

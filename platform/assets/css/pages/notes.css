@@ -51,7 +51,7 @@
   gap: var(--space-1);
   min-width: 0;
   padding-block: var(--space-2);
-  border-block-start: 1px solid var(--ash-raised);
+  border-block-start: 1px solid var(--hairline);
 }
 
 .notes-item h3 {

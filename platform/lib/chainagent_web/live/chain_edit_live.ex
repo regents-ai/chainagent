@@ -389,6 +389,7 @@ defmodule ChainagentWeb.ChainEditLive do
                 <Primitives.button
                   :if={@markets.value not in [nil, []]}
                   type="submit"
+                  variant="secondary"
                   phx-disable-with="Saving…"
                 >
                   Tie
@@ -879,7 +880,9 @@ defmodule ChainagentWeb.ChainEditLive do
   defp actions(assigns) do
     ~H"""
     <fieldset id={"#{@id}-actions"} class="chain-form__actions">
-      <Primitives.button type="submit" phx-disable-with="Saving…">{render_slot(@inner_block)}</Primitives.button>
+      <Primitives.button type="submit" variant="secondary" phx-disable-with="Saving…">
+        {render_slot(@inner_block)}
+      </Primitives.button>
       <Primitives.button
         :if={@close}
         type="button"

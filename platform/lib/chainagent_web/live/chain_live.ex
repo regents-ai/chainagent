@@ -432,7 +432,7 @@ defmodule ChainagentWeb.ChainLive do
             </Canvas.canvas>
           </div>
 
-          <section id="chain-timeline" class="chain-section" aria-labelledby="chain-timeline-title">
+          <section id="chain-timeline" class="chain-panel" aria-labelledby="chain-timeline-title">
             <h2 id="chain-timeline-title">Timeline</h2>
             <Primitives.empty_state
               :if={@shown_chain.nodes == []}

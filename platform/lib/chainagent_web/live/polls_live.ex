@@ -369,7 +369,7 @@ defmodule ChainagentWeb.PollsLive do
             :for={%{choice: choice, votes: votes} <- @poll.value.totals}
             class="polls-count"
             data-mine={to_string(choice == @poll.value.my_choice)}
-            style={"--share: #{share(votes, @poll.value.votes_cast)}%"}
+            style={"--share: #{share(votes, @poll.value.votes_cast)}"}
           >
             <span class="polls-count__choice">{choice}</span>
             <span class="polls-count__votes"><.votes count={votes} /></span>

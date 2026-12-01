@@ -11,7 +11,6 @@
     color-mix(in srgb, var(--ash-ground), white 70%),
     color-mix(in srgb, var(--ash-ground), var(--ash-raised) 45%)
   );
-  --canvas-edge: color-mix(in srgb, var(--ash-raised), var(--ash-ink) 22%);
 }
 
 /* Each layer's colour: its cards' fill, its words, and its spine, lines, card
@@ -51,8 +50,8 @@
   min-width: 0;
   block-size: clamp(26rem, 78dvh, 64rem);
   overflow: auto;
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   background: var(--ash-ground);
   outline: none;
 }
@@ -145,7 +144,7 @@ html:has(.canvas[data-full="true"]) {
   inset: 0 auto 0 0;
   inline-size: 96px;
   overflow: hidden;
-  border-inline-end: 1px solid var(--ash-raised);
+  border-inline-end: 1px solid var(--hairline);
   background: var(--ash-ground);
 }
 
@@ -181,7 +180,7 @@ html:has(.canvas[data-full="true"]) {
   inset: 0 0 auto 0;
   block-size: 3.25rem;
   overflow: hidden;
-  border-block-end: 1px solid var(--ash-raised);
+  border-block-end: 1px solid var(--hairline);
   background: var(--ash-ground);
 }
 
@@ -251,9 +250,11 @@ a.canvas__lane-name:focus-visible {
   text-decoration: none;
 }
 
-.canvas__price-venue:hover {
-  color: var(--ash-ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .canvas__price-venue:hover {
+    color: var(--ash-ink);
+    text-decoration: underline;
+  }
 }
 
 .canvas__price-venue:focus-visible {
@@ -261,7 +262,7 @@ a.canvas__lane-name:focus-visible {
   outline-offset: 1px;
 }
 
-/* ---- Controls: at the foot, on a solid ground of their own ---- */
+/* ---- Controls: at the foot, a raised bar of their own ---- */
 
 .canvas__tools {
   position: absolute;
@@ -269,9 +270,12 @@ a.canvas__lane-name:focus-visible {
   z-index: var(--rg-layer-card);
   display: flex;
   flex-wrap: wrap;
-  border: 1px solid var(--canvas-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
 .canvas[data-full="true"] .canvas__tools {
@@ -292,6 +296,7 @@ a.canvas__lane-name:focus-visible {
   min-block-size: 2.75rem;
   padding: 0 var(--space-1);
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--ash-ink);
   font: inherit;
@@ -301,15 +306,14 @@ a.canvas__lane-name:focus-visible {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
-.canvas__tool + .canvas__tool {
-  border-inline-start: 1px solid var(--ash-raised);
-}
-
+/* Layers and Expand or Close stand a step apart from the zoom controls. */
 .canvas__tool + .canvas__tool--gap {
-  border-inline-start-color: var(--canvas-edge);
+  margin-inline-start: var(--space-1);
 }
 
 .canvas__tool:active {
@@ -327,7 +331,7 @@ a.canvas__lane-name:focus-visible {
 }
 
 .canvas__tool[aria-expanded="true"] {
-  background: var(--ash-raised);
+  background: var(--color-accent-tint);
 }
 
 /* ---- The claim at the top of the chain's own lane ---- */
@@ -343,8 +347,9 @@ a.canvas__lane-name:focus-visible {
   padding: 0.5rem 0.75rem;
   overflow: hidden;
   border: 1px solid var(--ash-ink);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--ash-ground);
+  box-shadow: var(--shadow-sm);
   color: var(--ash-ink);
 }
 
@@ -383,16 +388,15 @@ a.canvas__lane-name:focus-visible {
   padding: 0.375rem 0.625rem;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--tone-line), transparent 55%);
-  border-inline-start: 3px solid var(--tone-line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--tone-tint);
+  box-shadow: var(--shadow-sm);
   color: var(--ash-ink);
   text-decoration: none;
 }
 
 .canvas-card[data-tone="ink"] .canvas-card__link {
-  border-color: var(--canvas-edge);
-  border-inline-start-color: var(--ash-ink);
+  border-color: var(--hairline-strong);
   background: var(--ash-ground);
 }
 
@@ -478,9 +482,9 @@ a.canvas__lane-name:focus-visible {
   inset: auto 0.25rem 0.25rem auto;
   min-block-size: 1.5rem;
   padding: 0 0.5rem;
-  border: 1px solid var(--canvas-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-caption-size);
@@ -558,10 +562,11 @@ a.canvas__lane-name:focus-visible {
   gap: 0.125rem;
   inline-size: max-content;
   max-inline-size: 16rem;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid var(--canvas-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--rg-layer-tip-shadow);
   color: var(--ash-ink);
   opacity: 0;
   translate: -50% 4px;
@@ -753,9 +758,17 @@ a.canvas__lane-name:focus-visible {
   inline-size: min(18rem, calc(100% - 2 * var(--space-1)));
   max-block-size: calc(100% - 3.25rem - var(--space-2) - 3.5rem);
   overflow: hidden;
-  border: 1px solid var(--canvas-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 1px solid var(--hairline);
+  background: var(--color-surface);
+  box-shadow: var(--rg-layer-panel-shadow);
+}
+
+/* Floating beside the picture it is rounded all round; as a phone's sheet only
+   its top corners are. */
+@media (min-width: 48rem) {
+  .canvas__panel {
+    border-radius: var(--radius-lg);
+  }
 }
 
 .canvas[data-full="true"] .canvas__panel {
@@ -789,6 +802,8 @@ a.canvas__lane-name:focus-visible {
     max-block-size: 70dvh;
     border-inline: 0;
     border-block-end: 0;
+    border-start-start-radius: var(--radius-xl);
+    border-start-end-radius: var(--radius-xl);
     padding-block-end: env(safe-area-inset-bottom);
   }
 
@@ -830,7 +845,7 @@ a.canvas__lane-name:focus-visible {
   margin-block-start: calc(-1 * var(--space-1));
   padding-block-start: var(--space-1);
   padding-inline-start: 0.375rem;
-  background: var(--ash-ground);
+  background: var(--color-surface);
 }
 
 .canvas-layers .canvas-layers__title {
@@ -855,10 +870,12 @@ a.canvas__lane-name:focus-visible {
   inline-size: 2.75rem;
   block-size: 2.75rem;
   border: 0;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--ash-ink);
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .canvas-layers__close svg {
@@ -874,15 +891,24 @@ a.canvas__lane-name:focus-visible {
 .canvas-layers__pick {
   min-block-size: 2rem;
   padding: 0 var(--space-1);
-  border: 1px solid var(--canvas-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-caption-size);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+@media (pointer: coarse) {
+  .canvas-layers__pick {
+    min-block-size: 2.75rem;
+  }
 }
 
 .canvas-layers__pick:active {
@@ -933,14 +959,16 @@ a.canvas__lane-name:focus-visible {
   min-block-size: 2.75rem;
   padding: 0.25rem 0.375rem;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: none;
   color: var(--ash-ink);
   font: inherit;
   text-align: start;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .canvas-layer:active {
@@ -949,7 +977,7 @@ a.canvas__lane-name:focus-visible {
 
 @media (hover: hover) and (pointer: fine) {
   :is(.canvas-layer, .canvas__tool, .canvas-layers__pick, .canvas-layers__close):hover {
-    background: color-mix(in srgb, var(--ash-raised), transparent 50%);
+    background: var(--color-surface-hover);
   }
 }
 
@@ -1009,9 +1037,9 @@ a.canvas__lane-name:focus-visible {
   inline-size: 2.25rem;
   block-size: 1.25rem;
   box-sizing: border-box;
-  border: 1px solid var(--canvas-edge);
-  border-radius: var(--radius);
-  background: var(--ash-raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
 }
 
 .canvas-layer__switch::after {
@@ -1020,6 +1048,7 @@ a.canvas__lane-name:focus-visible {
   inset: 0.125rem auto auto 0.125rem;
   inline-size: 0.875rem;
   block-size: 0.875rem;
+  border-radius: 50%;
   background: var(--ash-quiet);
   transition: transform var(--duration-fast) var(--ease-out);
 }

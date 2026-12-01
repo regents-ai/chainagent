@@ -644,7 +644,7 @@ defmodule ChainagentWeb.RoomsLive do
               controls="#room-start-actions"
             />
             <fieldset id="room-start-actions" class="rooms-start__actions">
-              <Primitives.button type="submit" phx-disable-with="Starting…">
+              <Primitives.button type="submit" variant="secondary" phx-disable-with="Starting…">
                 Start room
               </Primitives.button>
             </fieldset>

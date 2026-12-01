@@ -2,6 +2,12 @@
 
 Changes to Chainagent, newest first.
 
+## 1 December 2026
+
+- **Look.** Rounded corners, soft shadows and padded cards on every page. The tab or
+  filter you chose is a tinted pill, a box you type in shows one ring, and each view has
+  one main button. The page keeps its colour all the way down.
+
 ## 30 November 2026
 
 - **Home.** Select an evidence row or its node in the observatory to see how conviction changes.

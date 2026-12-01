@@ -57,7 +57,6 @@
 
 :root {
   color-scheme: light dark;
-  --radius-sm: 0px;
   font-family: var(--font-family-ui);
   font-synthesis: none;
 }
@@ -115,29 +114,62 @@ h6 {
   font-synthesis: none;
 }
 
-/* Native fallback controls; actual application actions use Regent.Primitives.
-   In the lowest layer, so any component's own button or field rule wins. */
+/* Native controls; actual application actions use Regent.Primitives. In the
+   lowest layer, so any component's own button or field rule wins. A bare button
+   reads as a flat secondary button and a bare field as the shared field:
+   rounded, on the surface, edged, 44px tall. */
 @layer regents-base {
   button:not(.rg-button),
-  input {
-    border: 1px solid var(--ash-quiet);
-    border-radius: 0;
-    background: var(--ash-ground);
-    color: var(--ash-ink);
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]),
+  select,
+  textarea {
+    min-height: 2.75rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-fg);
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]),
+  select,
+  textarea {
+    padding: 10px 12px;
+  }
+
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea):focus-visible {
+    border-color: var(--color-focus);
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-focus) 28%, transparent); /* style-check: allow shadow — the field's one focus ring */
   }
 
   button:not(.rg-button) {
-    min-height: 2.75rem;
     padding: var(--space-1) var(--space-2);
+    border-color: var(--hairline-strong);
     cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(button:not(.rg-button), select):not(:disabled):hover {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  button:not(.rg-button):not(:disabled):active {
+    transform: scale(var(--active-scale));
   }
 }
 
+/* Fields show focus with their own edge and ring (above); everything else that
+   takes focus gets the ring outside it. */
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
+input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--ash-ink);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

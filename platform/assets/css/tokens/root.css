@@ -10,6 +10,9 @@
    --type-code (14/20). One weight, so hierarchy comes from size, colour and room:
    page title, section, body, label, caption.
 
+   Shape: corners come from the design system's radius scale and raised things
+   from its shadow scale.
+
    Colour: shared roles select a swatch for each appearance. The canvas keeps
    eight additional categorical colours so neighbouring chains stay distinct. */
 
@@ -170,6 +173,12 @@
   --chain-8-line: light-dark(oklch(0.56 0.126 115), oklch(0.7 0.13 115));
 }
 
+/* The page colour covers the whole page, past the first screen: the design system
+   paints `html` from its own ground, which this site's roles below never reach. */
+html {
+  background: var(--color-bg-page);
+}
+
 /* Shared Regent UI components also appear on standalone pages and in the footer. */
 body,
 #app-shell,
@@ -177,6 +186,8 @@ body,
   --color-bg: var(--color-bg-page);
   --color-surface: var(--color-bg-surface);
   --color-surface-elevated: var(--color-bg-raised);
+  --color-surface-sunken: var(--color-bg-sunken);
+  --color-surface-hover: color-mix(in oklab, var(--color-text-primary) 6%, var(--color-bg-surface));
   --color-border: var(--color-border-default);
   --color-fg: var(--color-text-primary);
   --color-fg-muted: var(--color-text-secondary);
@@ -186,16 +197,21 @@ body,
   --color-fg-on-accent: var(--color-text-on-accent);
   --color-button: var(--color-accent-solid);
   --color-fg-on-button: var(--color-text-on-accent);
-  --color-button-mark: var(--color-text-on-accent);
   --color-chosen: var(--color-accent-subtle);
   --color-fg-on-chosen: var(--color-accent-text);
+  --color-accent-tint: var(--color-accent-subtle);
   --color-chart-line: var(--color-accent-text);
   --hairline: var(--color-border-subtle);
+  --hairline-strong: var(--color-border-default);
   --color-primary-shade: var(--color-accent-solid-hover);
   --color-success: var(--color-positive-text);
+  --color-success-tint: var(--color-positive-subtle);
   --color-info: var(--color-accent-text);
+  --color-info-tint: var(--color-accent-subtle);
   --color-warning: var(--color-caution-text);
+  --color-warning-tint: var(--color-caution-subtle);
   --color-error: var(--color-negative-text);
+  --color-error-tint: var(--color-negative-subtle);
   --color-focus: var(--color-accent-text);
   --color-link: var(--color-accent-text);
   --brand-accent: var(--color-accent-text);
@@ -205,9 +221,6 @@ body,
   --support-band-ink: var(--color-text-on-accent);
   --support-panel-surface: var(--color-bg-raised);
   --support-panel-ink: var(--color-text-primary);
-  --rg-button-border-color: var(--color-accent-border);
-  --rg-button-mark-color: var(--color-text-on-accent);
-  --rg-shimmer-color: var(--color-accent-text);
   --utility-bg: var(--color-bg-page);
   --utility-surface: var(--color-bg-surface);
   --utility-ink: var(--color-text-primary);

@@ -342,7 +342,7 @@ defmodule ChainagentWeb.MyChainsLive do
         </.form>
       </section>
 
-      <section :if={@actor} id="my-chains" class="account-panel" aria-labelledby="my-chains-title">
+      <section :if={@actor} id="my-chains" class="chain-section" aria-labelledby="my-chains-title">
         <h2 id="my-chains-title">My Chains</h2>
         <Primitives.notice :if={@chains.state in [:error, :stale]} tone="error">
           Saved chains couldn’t be loaded. Refresh the page to try again.

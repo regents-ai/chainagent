@@ -34,6 +34,11 @@ export function showingTheme(): Theme {
   return window.matchMedia(deviceLight).matches ? "light" : "dark"
 }
 
+function activeBackground(fallback: string): string {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim()
+  return bg || fallback
+}
+
 /**
  * Live navigation keeps the document, so each page restates its theme: the
  * visitor's choice, or none so the device decides.
@@ -41,11 +46,19 @@ export function showingTheme(): Theme {
 export function syncTheme(): void {
   const root = document.documentElement
   const theme = chosenTheme()
+  const prev = root.dataset.theme
+  const changing = prev !== theme
+  if (changing) root.dataset.themeSwitching = ""
   if (theme) root.dataset.theme = theme
   else delete root.dataset.theme
+  if (changing) {
+    void getComputedStyle(root).backgroundColor
+    delete root.dataset.themeSwitching
+  }
   document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme ?? "dark light")
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
-    meta.content = themeColors[theme ?? (meta.media.includes("light") ? "light" : "dark")]
+    const mode = theme ?? (meta.media.includes("light") ? "light" : "dark")
+    meta.content = theme ? activeBackground(themeColors[mode]) : themeColors[mode]
   })
 }
 

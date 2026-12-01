@@ -1,13 +1,15 @@
 @layer regents-product {
 /* Chains: Explore, the person's chains, a chain's page and its editor. They stand
    on the Account page's type and panels and on the design system's primitives;
-   only their own arrangement is here. Lists are cards with a rule between rows;
-   the inspector on a narrow screen is a panel that rises from the bottom edge. */
+   only their own arrangement is here. Each item in a list is a card, or a well
+   inside one; the inspector on a narrow screen is a sheet that rises from the
+   bottom edge. */
 
 /* ---- Tiles: a chain at a glance ---- */
 
 .chain-tiles {
   display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -15,11 +17,11 @@
 
 .chain-tiles > li {
   min-width: 0;
-  border-block-start: 1px solid var(--ash-raised);
-}
-
-.chain-tiles > li:last-child {
-  border-block-end: 1px solid var(--ash-raised);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .chain-tile {
@@ -38,8 +40,10 @@
   overflow-wrap: anywhere;
 }
 
-.chain-tile__claim:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .chain-tile__claim:hover {
+    text-decoration: underline;
+  }
 }
 
 .chain-tile__title,
@@ -86,14 +90,9 @@
   display: flex;
 }
 
-/* Tiles in a row, as many across as fit, each under its own rule. */
+/* Tiles in a row, as many across as fit. */
 .chain-tiles--row {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  column-gap: var(--space-4);
-}
-
-.chain-tiles--row > li:last-child {
-  border-block-end: 0;
 }
 
 /* The reader's own controls on a tile, under its line; the answer to a change
@@ -112,10 +111,9 @@
 
 /* ---- A chain's page ---- */
 
-/* The firmer rule and the three inks the Links row draws its lines in, the
-   same lines the canvas draws between cards. */
+/* The faint ink the Links row draws a related line in, as the canvas draws it
+   between cards. */
 .chain-page {
-  --chain-edge: color-mix(in srgb, var(--ash-raised), var(--ash-ink) 28%);
   --chain-faint: color-mix(in srgb, var(--ash-quiet), var(--ash-ground) 50%);
 }
 
@@ -168,7 +166,7 @@
 
 .chain-spine + .chain-spine {
   padding-block-start: var(--space-1);
-  border-block-start: 1px solid var(--ash-raised);
+  border-block-start: 1px solid var(--hairline);
 }
 
 .chain-spine a[aria-current="true"] {
@@ -186,7 +184,8 @@
 }
 
 /* ---- Links: each relation a press that turns its links off and on again,
-   wearing the line the canvas draws it with, so the row is the canvas's key too ---- */
+   wearing the line the canvas draws it with, so the row is the canvas's key too.
+   A relation shown is a tinted pill; one turned off is quiet words. ---- */
 
 .chain-relations {
   display: flex;
@@ -206,16 +205,19 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-block-size: 2.75rem;
+  min-block-size: 2.25rem;
   padding: 0 var(--space-2);
-  border: 1px solid var(--chain-edge);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-tint);
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-label-size);
   cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .chain-relation:active {
@@ -223,8 +225,20 @@
 }
 
 .chain-relation[aria-pressed="false"] {
-  border-style: dashed;
+  background: transparent;
   color: var(--ash-quiet);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chain-relation[aria-pressed="false"]:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+@media (pointer: coarse) {
+  .chain-relation {
+    min-block-size: 2.75rem;
+  }
 }
 
 .chain-relation__line {
@@ -331,24 +345,25 @@
 
 .chain-nodes {
   display: grid;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-/* A node is a card: a rule above it, and an edge on its start side that turns
-   to ink while the inspector shows it, in a width it always keeps. */
+/* A node is a well in the Timeline's card, tinted while the inspector shows it. */
 .chain-node {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--space-2) - 2px);
-  border-block-start: 1px solid var(--ash-raised);
-  border-inline-start: 2px solid transparent;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
   scroll-margin-block-start: var(--space-8);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .chain-node[data-selected="true"],
 .chain-node:target {
-  border-inline-start-color: var(--ash-ink);
+  background: var(--color-accent-tint);
 }
 
 .chain-node__head {
@@ -369,8 +384,10 @@ a.chain-node__title {
   text-decoration: none;
 }
 
-a.chain-node__title:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  a.chain-node__title:hover {
+    text-decoration: underline;
+  }
 }
 
 .chain-node__comment {
@@ -423,7 +440,7 @@ a.chain-node__title:hover {
 }
 
 /* A chain node's tile: the claim of the chain it refers to, its revision, and
-   that chain's own Timeline when it is open, set in from the edge. */
+   that chain's own Timeline when it is open. */
 .chain-reference {
   display: grid;
   gap: var(--space-1);
@@ -451,12 +468,15 @@ a.chain-node__title:hover {
   line-height: var(--type-caption-line);
 }
 
+/* Its own Timeline's nodes stand on the surface inside this node's well. */
 .chain-reference__body {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
-  padding-inline-start: var(--space-2);
-  border-inline-start: 1px solid var(--ash-raised);
+}
+
+.chain-reference__body .chain-node:not([data-selected="true"], :target) {
+  background: var(--color-surface);
 }
 
 .chain-reference__gone {
@@ -471,9 +491,9 @@ a.chain-node__title:hover {
   align-content: start;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--ash-quiet);
-  background: var(--ash-ground);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  background: var(--color-surface);
   overflow-wrap: anywhere;
 }
 
@@ -490,7 +510,15 @@ a.chain-node__title:hover {
   min-block-size: 2.75rem;
   padding-inline: var(--space-1);
   margin-inline-end: calc(-1 * var(--space-1));
+  border-radius: var(--radius-md);
   color: var(--ash-ink);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chain-inspector__close:hover {
+    background: var(--color-surface-hover);
+  }
 }
 
 .chain-inspector__title {
@@ -527,7 +555,7 @@ a.chain-node__title:hover {
   overflow-wrap: anywhere;
 }
 
-/* Wide: the inspector stands beside the Timeline and stays in view. */
+/* Wide: the inspector is a card beside the Timeline and stays in view. */
 @media (min-width: 64rem) {
   .chain-page[data-inspecting="true"] .chain-body {
     grid-template-columns: minmax(0, 1fr) 20rem;
@@ -539,6 +567,8 @@ a.chain-node__title:hover {
     inset-block-start: var(--space-2);
     max-block-size: calc(100dvh - var(--space-4));
     overflow-y: auto;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
   }
 }
 
@@ -564,9 +594,11 @@ a.chain-node__title:hover {
     inset: auto 0 0;
     z-index: var(--rg-layer-panel);
     max-block-size: 70dvh;
-    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
     border: 0;
-    border-block-start: 1px solid var(--ash-quiet);
+    border-block-start: 1px solid var(--hairline);
+    border-start-start-radius: var(--radius-xl);
+    border-start-end-radius: var(--radius-xl);
     box-shadow: var(--rg-layer-panel-shadow);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -603,6 +635,7 @@ a.chain-node__title:hover {
     inset: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-2) auto auto;
     inline-size: 20rem;
     max-block-size: calc(100dvh - var(--space-4));
+    box-shadow: var(--rg-layer-panel-shadow);
   }
 }
 
@@ -664,10 +697,17 @@ a.chain-node__title:hover {
   visibility: visible;
 }
 
+/* Each of the editor's parts, and a source's or a market's details, is a card. */
 .chain-panel {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .chain-publish {
@@ -700,8 +740,8 @@ a.chain-node__title:hover {
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
 }
 
 .chain-preview h3 {
@@ -772,7 +812,6 @@ a.chain-node__title:hover {
   gap: var(--space-0);
   margin: 0;
   padding-inline-start: var(--space-2);
-  border-inline-start: 2px solid var(--ash-raised);
   list-style: none;
 }
 
@@ -862,7 +901,7 @@ a.chain-node__title:hover {
   min-block-size: 2.75rem;
   padding: 0 var(--space-1);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ash-ink);
   font: inherit;
@@ -914,13 +953,20 @@ a.chain-node__title:hover {
   display: contents;
 }
 
+/* Wide, the form is a well under the title; on a phone, a sheet (below). */
 .chain-attach__panel {
   display: grid;
   flex-basis: 100%;
   gap: var(--space-2);
   min-width: 0;
-  padding-block: var(--space-2);
-  border-block: 1px solid var(--ash-raised);
+  padding: var(--space-3);
+  background: var(--color-surface-sunken);
+}
+
+@media (min-width: 48rem) {
+  .chain-attach__panel {
+    border-radius: var(--radius-md);
+  }
 }
 
 .chain-attach__panel > * {
@@ -978,11 +1024,16 @@ a.chain-node__title:hover {
   }
 }
 
+/* Each way's items in one card, a hairline between them. */
 .chain-bearing__items {
   display: grid;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-3);
   list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .chain-bearing__item {
@@ -990,11 +1041,10 @@ a.chain-node__title:hover {
   gap: var(--space-0);
   min-width: 0;
   padding-block: var(--space-2);
-  border-block-start: 1px solid var(--ash-raised);
 }
 
-.chain-bearing__item:last-child {
-  border-block-end: 1px solid var(--ash-raised);
+.chain-bearing__item + .chain-bearing__item {
+  border-block-start: 1px solid var(--hairline);
 }
 
 .chain-bearing__head {
@@ -1016,8 +1066,10 @@ a.chain-node__title:hover {
   overflow-wrap: anywhere;
 }
 
-.chain-bearing__title:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .chain-bearing__title:hover {
+    text-decoration: underline;
+  }
 }
 
 .chain-bearing__meta {
@@ -1039,8 +1091,9 @@ a.chain-node__title:hover {
 
 .chain-bearing__empty {
   margin: 0;
-  padding-block: var(--space-2);
-  border-block: 1px solid var(--ash-raised);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
   color: var(--ash-quiet);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
@@ -1070,10 +1123,11 @@ a.chain-node__title:hover {
     inset: auto 0 0;
     z-index: var(--rg-layer-panel);
     max-block-size: 80dvh;
-    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
-    border: 0;
-    border-block-start: 1px solid var(--ash-quiet);
-    background: var(--ash-ground);
+    padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--hairline);
+    border-start-start-radius: var(--radius-xl);
+    border-start-end-radius: var(--radius-xl);
+    background: var(--color-surface);
     box-shadow: var(--rg-layer-panel-shadow);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1113,9 +1167,11 @@ a.chain-node__title:hover {
   text-decoration: none;
 }
 
-.chain-source__out:hover {
-  color: var(--ash-ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .chain-source__out:hover {
+    color: var(--ash-ink);
+    text-decoration: underline;
+  }
 }
 
 .chain-source__out .rg-icon {
@@ -1165,12 +1221,13 @@ a.chain-node__title:hover {
   color: var(--ash-quiet);
 }
 
-/* A source's page: the excerpt its own page gave, set off as a quotation. */
+/* A source's page: the excerpt its own page gave, set off in a well. */
 .source-excerpt {
   max-width: 44rem;
   margin: 0;
-  padding-inline-start: var(--space-2);
-  border-inline-start: 2px solid var(--ash-raised);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
   color: var(--ash-ink);
   overflow-wrap: anywhere;
 }
@@ -1274,9 +1331,11 @@ a.chain-node__title:hover {
   display: grid;
   gap: var(--space-0);
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .lake-count dt {
@@ -1300,9 +1359,10 @@ a.chain-node__title:hover {
   }
 }
 
-/* The items: rows under a rule, as the chain tiles are. */
+/* The items: cards, as the chain tiles are. */
 .lake-items {
   display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1312,12 +1372,11 @@ a.chain-node__title:hover {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  padding-block: var(--space-2);
-  border-block-start: 1px solid var(--ash-raised);
-}
-
-.lake-item:last-child {
-  border-block-end: 1px solid var(--ash-raised);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .lake-item__head {
@@ -1340,8 +1399,10 @@ a.chain-node__title:hover {
   overflow-wrap: anywhere;
 }
 
-.lake-item__title:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .lake-item__title:hover {
+    text-decoration: underline;
+  }
 }
 
 /* A feed's summary, three lines at most. */
@@ -1408,14 +1469,20 @@ a.chain-node__title:hover {
   min-width: 0;
 }
 
-.lake-label-tip .rg-tip-button.rg-tip-button--figure,
-.lake-label-tip .rg-tip-button.rg-tip-button--figure:hover {
+.lake-label-tip .rg-tip-button.rg-tip-button--figure {
   text-decoration: none;
   cursor: pointer;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .lake-label-tip .rg-tip-button.rg-tip-button--figure:hover {
+    text-decoration: none;
+    cursor: pointer;
+  }
+}
+
 .lake-label-tip .rg-tip-button.rg-tip-button--figure:focus-visible {
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   outline: 2px solid var(--ash-ink);
   outline-offset: 2px;
 }
@@ -1444,11 +1511,11 @@ a.chain-node__title:hover {
   align-items: start;
   gap: 1rem;
   max-width: 48rem;
-  padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid var(--ash-raised);
-  border-inline-start: 3px solid var(--ash-signal);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  padding: clamp(var(--space-2), 3vw, var(--space-4));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .private-preview > svg { width: 1.5rem; height: 1.5rem; color: var(--color-accent-text); }
@@ -1562,8 +1629,8 @@ a.chain-node__title:hover {
   gap: var(--space-1);
   min-width: 0;
   padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
 }
 
 .yours-item__ask {
@@ -1662,8 +1729,6 @@ a.chain-node__title:hover {
   justify-content: space-between;
   gap: var(--space-1);
   margin: 0;
-  padding-block-end: var(--space-1);
-  border-block-end: 1px solid var(--ash-raised);
   color: var(--ash-ink);
   font-family: var(--font-family-ui);
   font-size: var(--type-label-size);
@@ -1698,13 +1763,15 @@ a.chain-node__title:hover {
   align-content: start;
   justify-items: start;
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .edition-card[data-label="hype"] {
+  border-color: var(--hairline-strong);
   border-style: dashed;
 }
 
@@ -1721,8 +1788,10 @@ a.chain-node__title:hover {
   overflow-wrap: anywhere;
 }
 
-.edition-card__title:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .edition-card__title:hover {
+    text-decoration: underline;
+  }
 }
 
 .edition-card .lake-label-group,
@@ -1738,23 +1807,31 @@ a.chain-node__title:hover {
 
 /* A chain an item is on, as a small pill that opens it. */
 .edition-chip {
-  --pill-h: 1.75rem;
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  min-height: var(--pill-h);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--ash-raised);
-  border-radius: calc(var(--pill-h) / 2);
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-full);
   color: var(--ash-ink);
   font-size: var(--type-caption-size);
   line-height: var(--type-label-line);
   text-decoration: none;
   overflow-wrap: anywhere;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.edition-chip:hover {
-  border-color: var(--ash-quiet);
+@media (hover: hover) and (pointer: fine) {
+  .edition-chip:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+@media (pointer: coarse) {
+  .edition-chip {
+    min-height: 2.75rem;
+  }
 }
 
 /* An item's keeps on Yours, one row each: the chain it is for, its state, the
@@ -1775,9 +1852,8 @@ a.chain-node__title:hover {
   gap: var(--space-0);
   min-width: 0;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--ash-raised) 22%, var(--ash-ground));
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
 }
 
 .yours-keep__head {
@@ -1800,7 +1876,7 @@ a.chain-node__title:hover {
   display: flex;
   gap: var(--space-2);
   margin: 0;
-  padding: 0 0 var(--space-1);
+  padding: 2px 2px var(--space-1);
   overflow-x: auto;
   list-style: none;
   overscroll-behavior-inline: contain;
@@ -1811,23 +1887,34 @@ a.chain-node__title:hover {
   display: flex;
 }
 
+/* Each chain is a card to press; the one folded open below is tinted. */
 .edition-chain {
   display: grid;
   gap: var(--space-0);
   width: 14rem;
   min-width: 0;
   padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
-  border-radius: var(--radius);
-  background: var(--ash-ground);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   color: var(--ash-ink);
   font: inherit;
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
-.edition-chain:hover {
-  border-color: var(--ash-quiet);
+.edition-chain:active {
+  transform: scale(var(--active-scale));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .edition-chain:hover {
+    background: var(--color-surface-hover);
+  }
 }
 
 .edition-chain:focus-visible {
@@ -1836,7 +1923,7 @@ a.chain-node__title:hover {
 }
 
 .edition-chain[aria-expanded="true"] {
-  border-color: var(--ash-ink);
+  background: var(--color-accent-tint);
 }
 
 .edition-chain--loose {
@@ -1871,8 +1958,10 @@ a.chain-node__title:hover {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--ash-ink);
-  border-radius: var(--radius);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .edition-open__head {
@@ -1896,8 +1985,10 @@ a.chain-node__title:hover {
   text-decoration: none;
 }
 
-.edition-open__title a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .edition-open__title a:hover {
+    text-decoration: underline;
+  }
 }
 
 .edition-planes {
@@ -2022,8 +2113,11 @@ a.chain-node__title:hover {
   gap: var(--space-1);
   max-width: 44rem;
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--ash-raised);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   overflow-wrap: anywhere;
 }
 
@@ -2060,8 +2154,10 @@ a.chain-node__title:hover {
   line-height: var(--type-caption-line);
 }
 
-.chain-market__venue:hover {
-  color: var(--ash-ink);
+@media (hover: hover) and (pointer: fine) {
+  .chain-market__venue:hover {
+    color: var(--ash-ink);
+  }
 }
 
 .chain-market__venue .rg-icon {
@@ -2095,8 +2191,10 @@ a.chain-node__title:hover {
   color: var(--ash-quiet);
 }
 
-.chain-spark__venue:hover {
-  color: var(--ash-ink);
+@media (hover: hover) and (pointer: fine) {
+  .chain-spark__venue:hover {
+    color: var(--ash-ink);
+  }
 }
 
 .chain-spark__plot {
@@ -2104,7 +2202,7 @@ a.chain-node__title:hover {
   inline-size: 100%;
   block-size: 3rem;
   overflow: visible;
-  border-block-end: 1px solid var(--ash-raised);
+  border-block-end: 1px solid var(--hairline);
 }
 
 .chain-spark__line {
@@ -2115,7 +2213,7 @@ a.chain-node__title:hover {
 }
 
 .chain-spark__tick {
-  stroke: var(--ash-raised);
+  stroke: var(--hairline-strong);
   stroke-width: 1;
 }
 
@@ -2173,12 +2271,17 @@ a.chain-node__title:hover {
   color: var(--ash-ink);
 }
 
+/* The moves in one card, a hairline between them. */
 .market-moves {
   display: grid;
   max-width: 44rem;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-3);
   list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .market-move {
@@ -2186,13 +2289,11 @@ a.chain-node__title:hover {
   gap: var(--space-1);
   min-width: 0;
   padding-block: var(--space-2);
-  border-block-start: 1px solid var(--ash-raised);
   overflow-wrap: anywhere;
 }
 
-.market-moves li:first-child .market-move {
-  padding-block-start: 0;
-  border-block-start: 0;
+.market-moves li + li .market-move {
+  border-block-start: 1px solid var(--hairline);
 }
 
 .market-move__title {
@@ -2240,9 +2341,9 @@ a.chain-node__title:hover {
     margin: 0;
     list-style: none;
   }
-  .chain-workflow li { padding-block-start: .65rem; border-block-start: 1px solid var(--ash-raised); }
-  .chain-workflow li:first-child { border-color: var(--ash-ink); }
-  .chain-workflow h2 { font-size: var(--type-label-size); line-height: var(--type-label-line); }
+  .chain-workflow li { padding: var(--space-2); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+  .chain-workflow li:first-child { background: var(--color-accent-tint); }
+  .chain-workflow h2 { margin: 0; font-size: var(--type-label-size); line-height: var(--type-label-line); }
   .chain-workflow p, .draft-preview__note {
     margin-block-start: .3rem;
     color: var(--ash-quiet);
@@ -2257,48 +2358,64 @@ a.chain-node__title:hover {
   .chain-studio__templates legend, .chain-studio__evidence h3 {
     margin: 0 0 .4rem; padding: 0; color: var(--ash-quiet); font: inherit; font-size: var(--type-label-size);
   }
+  /* The starter templates: quiet words, the chosen one on a tinted pill. */
   .chain-studio__templates button {
-    padding: .4rem .65rem; border: 1px solid var(--ash-raised); border-radius: var(--radius);
-    background: transparent; color: var(--ash-ink); font: inherit; font-size: var(--type-label-size); cursor: pointer;
+    min-height: 2.25rem; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-full);
+    background: transparent; color: var(--ash-quiet); font: inherit; font-size: var(--type-label-size); cursor: pointer;
   }
-  .chain-studio__templates button:hover, .chain-studio__templates button[aria-pressed="true"] { border-color: var(--ash-ink); }
-  .chain-studio__templates button[aria-pressed="true"] { background: var(--ash-ink); color: var(--ash-ground); }
+  .chain-studio__templates button[aria-pressed="true"] { background: var(--color-accent-tint); color: var(--ash-ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .chain-studio__templates button[aria-pressed="false"]:hover { background: var(--color-surface-hover); color: var(--ash-ink); }
+  }
+  @media (pointer: coarse) {
+    .chain-studio__templates button { min-height: 2.75rem; }
+  }
   .chain-studio__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7.5rem, .4fr); gap: var(--space-2); }
   .chain-studio__evidence-head { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; }
   .chain-studio__evidence-head a { color: var(--ash-quiet); font-size: var(--type-caption-size); text-underline-offset: .18em; }
   .chain-studio__nodes { display: grid; margin: 0 0 var(--space-1); padding: 0; list-style: none; }
-  .chain-studio__nodes li { border-block-start: 1px solid var(--ash-raised); }
+  .chain-studio__nodes li + li { border-block-start: 1px solid var(--hairline); }
   .chain-studio__nodes button {
     display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) 1rem; align-items: baseline;
-    gap: .4rem; width: 100%; min-height: 2.4rem; padding: .5rem .35rem; border: 0;
+    gap: .4rem; width: 100%; min-height: 2.4rem; padding: .5rem; border: 0; border-radius: var(--radius-md);
     background: transparent; color: var(--ash-ink); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer;
   }
-  .chain-studio__nodes button:hover { background: color-mix(in oklch, var(--ash-raised) 34%, transparent); }
+  @media (hover: hover) and (pointer: fine) {
+    .chain-studio__nodes button:hover { background: var(--color-surface-hover); }
+  }
+  @media (pointer: coarse) {
+    .chain-studio__nodes button { min-height: 2.75rem; }
+  }
   .chain-studio__nodes button[aria-pressed="false"] { color: var(--ash-quiet); }
   .chain-studio__nodes button[aria-pressed="false"] > :nth-child(2) { text-decoration: line-through; }
   .chain-studio__kind, .draft-preview__mode, .draft-preview__path {
     font-family: var(--font-family-mono); font-size: var(--type-caption-size); color: var(--ash-quiet);
   }
   .chain-studio__composer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; }
-  .chain-studio__composer :is(select, input) { min-width: 0; padding: .4rem; border: 1px solid var(--ash-raised); background: var(--ash-ground); color: var(--ash-ink); font: inherit; }
+  .chain-studio__composer :is(select, input) { min-width: 0; }
   .draft-preview {
-    padding: clamp(1rem, 2.2vw, 1.75rem);
-    background: color-mix(in oklch, var(--ash-raised) 23%, var(--ash-ground));
-    border: 1px solid var(--ash-raised);
-    border-block-start: 2px solid var(--ash-ink);
+    padding: clamp(var(--space-2), 2.2vw, var(--space-3));
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
     overflow-wrap: anywhere;
   }
   .draft-preview header, .draft-preview__save { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
   .draft-preview header a { font-size: var(--type-caption-size); }
-  .draft-preview__card { display: grid; gap: .6rem; border-block: 1px solid var(--ash-raised); padding-block: var(--space-3); }
+  .draft-preview__card { display: grid; gap: .6rem; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
   .draft-preview__card h3 { margin: 0; font-weight: 400; font-size: clamp(1.55rem, 2.4vw, 2.25rem); line-height: 1.12; }
-  .draft-preview__card h3:hover { text-decoration: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .draft-preview__card h3:hover { text-decoration: none; }
+  }
   .draft-preview__outline { font-size: var(--type-label-size); }
   .draft-preview__outline summary { cursor: pointer; }
   .draft-preview__outline p { padding-block-start: .5rem; color: var(--ash-quiet); white-space: pre-line; }
   .draft-preview__destinations { display: grid; gap: .45rem; }
   .draft-preview__destinations a { display: flex; gap: .65rem; font-size: var(--type-label-size); color: var(--ash-quiet); text-decoration: none; }
-  .draft-preview__destinations a:hover { text-decoration: underline; }
+  @media (hover: hover) and (pointer: fine) {
+    .draft-preview__destinations a:hover { text-decoration: underline; }
+  }
   .draft-preview__destinations span { min-width: 3rem; color: var(--ash-ink); }
   .draft-preview__copy { margin: 0; padding: 0; border: 0; }
   .draft-preview__save { justify-content: start; }

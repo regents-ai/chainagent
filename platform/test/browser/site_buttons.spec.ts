@@ -43,20 +43,17 @@ const contrast = (a: number[], b: number[]) => {
   return (x + 0.05) / (y + 0.05)
 }
 
-// What hover or keyboard focus draws on a button: its outline when it draws one, and the
-// paint skin's ring (its width, reach and cut) and marks. The skin's own fill and edge
-// colour, and an undrawn outline's colour, are left out: a secondary button takes those
-// from the panel it sits on.
+// What hover or keyboard focus draws on a button: its outline when it draws one, and its
+// arrow's nudge. The skin's own fill, and an undrawn outline's colour, are left out: a
+// secondary button takes its fill from the panel it sits on.
 const statePaint = (button: Locator) =>
   button.evaluate(element => {
     const own = getComputedStyle(element)
-    const skin = getComputedStyle(element, "::before")
     return {
       outline: own.outlineStyle === "none"
         ? "none"
         : `${own.outlineStyle} ${own.outlineWidth} ${own.outlineColor} ${own.outlineOffset}`,
-      ring: skin.borderTopWidth,
-      skin: [skin.inset, skin.clipPath, skin.backgroundSize, skin.backgroundImage].join(" | "),
+      arrow: getComputedStyle(element, "::after").transform,
     }
   })
 
@@ -83,7 +80,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.keyboard.press("Tab")
       await expect(button).toBeFocused()
       expect(await button.evaluate(element => element.matches(":focus-visible"))).toBe(true)
-      // Both grow their marks in over 150 ms, the frozen one once the page has dressed it.
+      // The frozen one wears its ring once the page has dressed it.
       const specimen = page.locator(`#sb-${site} .sb-today li[data-show="focus"] .sb-button`)
       const both = async () => {
         const [real, frozen] = await Promise.all([statePaint(button), statePaint(specimen)])
@@ -91,8 +88,8 @@ for (const theme of ["light", "dark"] as const) {
       }
       await expect.poll(async () => (await both()).same, {message: site}).toBe(true)
       const {real} = await both()
-      // The ring is drawn: an outline, or the cut ring, at least the shared 2px, on the skin.
-      expect(real.outline.startsWith("solid") || parseFloat(real.ring) >= 2, site).toBe(true)
+      // The ring is drawn: a solid outline.
+      expect(real.outline.startsWith("solid"), site).toBe(true)
     }
   })
 
@@ -102,8 +99,9 @@ for (const theme of ["light", "dark"] as const) {
     const same = async (a: Locator, b: Locator) =>
       JSON.stringify(await statePaint(a)) === JSON.stringify(await statePaint(b))
     if (hasTouch) {
-      // No mouse on a phone, yet the frozen hover still wears the marks a mouse brings.
-      // Techtree's Copy is a secondary button, which the shared button leaves as it is on hover.
+      // No mouse on a phone, yet the frozen hover still shows what a mouse brings: the
+      // arrow's nudge. Techtree's Copy is a secondary button with no arrow: a hover changes
+      // only its fill, which this reading leaves out.
       for (const site of sites.filter(site => site !== "techtree")) {
         await expect.poll(() => same(specimen(site, "hover"), specimen(site, "rest")), {message: site}).toBe(false)
       }
@@ -113,7 +111,7 @@ for (const theme of ["light", "dark"] as const) {
       const button = stageButton(page, site)
       await button.hover()
       expect(await button.evaluate(element => element.matches(":hover"))).toBe(true)
-      // Both grow their marks in over 150 ms, the frozen one once the page has dressed it.
+      // Both nudge the arrow over 150 ms, the frozen one once the page has dressed it.
       await expect.poll(() => same(button, specimen(site, "hover")), {message: site}).toBe(true)
     }
   })

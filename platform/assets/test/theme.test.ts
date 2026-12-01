@@ -76,6 +76,7 @@ beforeEach(() => {
     observe() { pageObservers.add(this.seen) }
     disconnect() { pageObservers.delete(this.seen) }
   })
+  vi.stubGlobal("getComputedStyle", () => ({backgroundColor: "", getPropertyValue: () => ""}))
 })
 
 afterEach(() => vi.unstubAllGlobals())

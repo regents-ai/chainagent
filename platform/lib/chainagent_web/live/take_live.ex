@@ -324,7 +324,7 @@ defmodule ChainagentWeb.TakeLive do
           phx-target={@myself}
         >
           <label>Critique <textarea name="content" required minlength="2" maxlength="4000"></textarea></label>
-          <Regent.Primitives.button type="submit">Post critique</Regent.Primitives.button>
+          <Regent.Primitives.button type="submit" variant="secondary">Post critique</Regent.Primitives.button>
         </form>
       </section>
     </section>
@@ -341,7 +341,7 @@ defmodule ChainagentWeb.TakeLive do
           <input name="title" value={@take.title} minlength="3" maxlength="160" required /></label>
           <label>Thesis <textarea name="description" minlength="5" maxlength="10000" required>{@take.description}</textarea></label>
           <label>Category <input name="category" value={@take.category} maxlength="40" required /></label>
-          <Regent.Primitives.button type="submit">Save changes</Regent.Primitives.button>
+          <Regent.Primitives.button type="submit" variant="secondary">Save changes</Regent.Primitives.button>
         </form>
       </details>
       <details>
@@ -355,7 +355,7 @@ defmodule ChainagentWeb.TakeLive do
           </option></select></label>
           <label>Evidence <textarea name="content" minlength="2" maxlength="4000" required></textarea></label>
           <label>Source URL <input type="url" name="url" maxlength="2048" /></label>
-          <Regent.Primitives.button type="submit">Add evidence</Regent.Primitives.button>
+          <Regent.Primitives.button type="submit" variant="secondary">Add evidence</Regent.Primitives.button>
         </form>
       </details>
       <details>
@@ -370,7 +370,7 @@ defmodule ChainagentWeb.TakeLive do
           </option><option value="momentum">Momentum</option></select></label>
           <label>Trading pair
           <input name="asset" placeholder="BTC-USD" value="BTC-USD" maxlength="32" required /></label>
-          <Regent.Primitives.button type="submit">Run simulation</Regent.Primitives.button>
+          <Regent.Primitives.button type="submit" variant="secondary">Run simulation</Regent.Primitives.button>
         </form>
       </details>
     </section>
