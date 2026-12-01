@@ -89,5 +89,16 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
     end
 
     assert Workbench.summary(Workbench.new("beta")).stance == :risk_capped
+
+    partial =
+      Workbench.new()
+      |> Workbench.toggle_node("eth-n4")
+      |> Workbench.toggle_node("alpha-n5")
+      |> Workbench.toggle_chain("drag")
+      |> Workbench.summary()
+
+    assert partial.stance == :partial
+    assert partial.tone == :neutral
+    assert partial.headline =~ "Partial thesis"
   end
 end

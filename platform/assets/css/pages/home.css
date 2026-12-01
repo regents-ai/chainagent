@@ -711,7 +711,8 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 }
 
 .home-wb__conc-score--bull { color: var(--home-fact-ink); }
-.home-wb__conc-score--neutral { color: var(--home-risk-ink); }
+.home-wb__conc-score--neutral { color: var(--home-hype-ink); }
+.home-wb__conc-score--neutral[data-stance="thin"],
 .home-wb__conc-score--bear { color: var(--home-risk-ink); }
 
 .home-wb__conc-title {
@@ -753,7 +754,8 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 }
 
 .home-wb__meter-fill--bull { background: var(--home-fact-ink); }
-.home-wb__meter-fill--neutral { background: var(--home-risk-ink); }
+.home-wb__meter-fill--neutral { background: var(--home-hype-ink); }
+.home-wb__meter-fill--neutral[data-stance="thin"],
 .home-wb__meter-fill--bear { background: var(--home-risk-ink); }
 
 .home-wb__conc-foot {
@@ -793,6 +795,9 @@ a.home-wb__conc-cta:hover {
   .home-wb__feeders button { gap: .25rem; min-height: 2.75rem; padding-inline: .3rem; }
   .home-wb__full-name { display: none; }
   .home-wb__short-name { display: inline; }
+}
+@media (max-width: 24rem) {
+  .home-wb__feeders > span { flex-basis: 100%; }
 }
 @media (max-width: 40rem) {
   .home-wb__grid { padding: .65rem; }

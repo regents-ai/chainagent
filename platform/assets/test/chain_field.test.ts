@@ -166,7 +166,7 @@ describe("the observatory", () => {
     expect(bodies.find(r => r[8] === 0 && r[9] === count - 1)!.slice(10)).toEqual([-1, 1])
   })
 
-  it.each(["dark", "light"] as const)("keeps muted rails red and a noisy station amber in %s mode", theme => {
+  it.each(["dark", "light"] as const)("dims muted feeding chains and keeps a noisy station amber in %s mode", theme => {
     const colours = palette(theme)
     const core = nodes(5)
     const feeding = [1, 2].map(lane => ({
@@ -180,9 +180,14 @@ describe("the observatory", () => {
     const hype = bodies.find(r => r[8] === 0 && r[9] === 2)!
     expect(hype.slice(4, 7)).toEqual(colours.hype)
     expect(hype[10]).toBe(-1)
-    for (const housing of bodies.filter(r => r[8]! > 0)) expect(housing.slice(4, 7)).toEqual(colours.minus)
+    for (const housing of bodies.filter(r => r[8]! > 0)) {
+      const [red, green] = housing.slice(4, 6)
+      expect(red!).toBeGreaterThan(green!)
+      expect(Math.abs(red! - green!)).toBeLessThan(colours.minus[0] - colours.minus[1])
+      expect(housing[7]).toBe(0)
+    }
     const muted = paths.filter(r => r[15] === 3)
-    expect(muted).toHaveLength(168)
+    expect(muted).toHaveLength(2 * (3 * 28 + 5 * 5 * 20 + 4 * 3 * 10))
     for (const rail of muted) {
       const [red, green] = rail.slice(8, 10)
       expect(red!).toBeGreaterThan(green!)

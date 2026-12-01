@@ -74,11 +74,11 @@ export function writeChainGeometry(
   }
 
   // Draw the two distant chains first. The nearer rails can then cover them at crossings.
+  const mutedTint = colours.minus.map((v, i) => v * 0.35 + colours.ground[i]! * 0.65) as Vec3
   const terminal = chainPosition(activeNodes.length - 1, activeNodes.length, 0)
   for (const chain of feedingChains) {
     const {lane, impact, nodes} = chain
-    const colour: Vec3 = impact === 0 ? colours.minus.map((v, i) => v * 0.35 + colours.ground[i]! * 0.65) as Vec3
-      : impact > 0 ? colours.plus : colours.minus
+    const colour: Vec3 = impact === 0 ? mutedTint : impact > 0 ? colours.plus : colours.minus
     const source = chainPosition(nodes.length - 1, nodes.length, lane)
     for (const strand of [-1, 0, 1]) {
       let a = source
@@ -94,22 +94,23 @@ export function writeChainGeometry(
   const lanes = [activeNodes, ...feedingChains.map(chain => chain.nodes)]
   for (let lane = lanes.length - 1; lane >= 0; lane--) {
     const nodes = lanes[lane]!
+    const chainMuted = lane > 0 && feedingChains[lane - 1]!.impact === 0
     const count = nodes.length
     for (let i = 0; i < count; i++) {
       const node = nodes[i]!
       const p = chainPosition(i, count, lane)
       const scale = nodeScale(i, count, lane)
-      const tint = node.polarity === "bearish" || node.polarity === "risk_cap" ? colours.minus : tintOf(node.tag)
-      const nodeColour = node.subtracted ? colours.minus : tint
+      const tint = chainMuted ? mutedTint : node.polarity === "bearish" || node.polarity === "risk_cap" ? colours.minus : tintOf(node.tag)
+      const nodeColour = chainMuted ? mutedTint : node.subtracted ? colours.minus : tint
       const isTerminal = lane === 0 && i === count - 1
       const sign = isTerminal ? terminalEffect : outputSign(node)
-      body.append(...p, scale, ...nodeColour, 1, lane, i, sign, Number(isTerminal))
+      body.append(...p, scale, ...nodeColour, chainMuted ? 0 : 1, lane, i, sign, Number(isTerminal))
       for (let strand = 0; strand < STRANDS; strand++) {
         let a = intakePoint(p, strand, 0, lane)
         for (let step = 1; step <= CURVE_STEPS; step++) {
           const t = step / CURVE_STEPS
           const b = intakePoint(p, strand, t, lane)
-          paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, strand === 2 ? 0.031 : 0.014, lane, i, (strand - 2) * 0.13, 0)
+          paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, strand === 2 ? 0.031 : 0.014, lane, i, (strand - 2) * 0.13, chainMuted ? 3 : 0)
           a = b
         }
       }
@@ -125,7 +126,7 @@ export function writeChainGeometry(
         for (let step = 1; step <= BRIDGE_STEPS; step++) {
           const t = step / BRIDGE_STEPS
           const b = rail(t)
-          paths.append(...a, (step - 1) / BRIDGE_STEPS, ...b, t, ...nodeColour, offset ? 0.025 : 0.055, lane, i + 1, 0, 1)
+          paths.append(...a, (step - 1) / BRIDGE_STEPS, ...b, t, ...nodeColour, offset ? 0.025 : 0.055, lane, i + 1, 0, chainMuted ? 3 : 1)
           a = b
         }
       }

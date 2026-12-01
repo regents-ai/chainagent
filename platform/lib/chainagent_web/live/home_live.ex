@@ -201,7 +201,7 @@ defmodule ChainagentWeb.HomeLive do
                 phx-hook="MotionCount"
                 data-variant={Motion.standard("count")}
               >
-                <Primitives.figure value={to_string(length(@wb_nodes))} /> core nodes
+                3 chains · <Primitives.figure value={to_string(length(@wb_nodes))} /> core nodes
               </span>
             </figcaption>
             <div
@@ -403,7 +403,10 @@ defmodule ChainagentWeb.HomeLive do
                       <Icons.icon name="target" />
                       <span>Conclusion</span>
                     </span>
-                    <span class={["home-wb__conc-score", "home-wb__conc-score--#{@wb_summary.tone}"]}>
+                    <span
+                      class={["home-wb__conc-score", "home-wb__conc-score--#{@wb_summary.tone}"]}
+                      data-stance={@wb_summary.stance}
+                    >
                       Conviction {@wb_summary.conviction}%
                     </span>
                   </div>
@@ -423,6 +426,7 @@ defmodule ChainagentWeb.HomeLive do
                   >
                     <span
                       class={["home-wb__meter-fill", "home-wb__meter-fill--#{@wb_summary.tone}"]}
+                      data-stance={@wb_summary.stance}
                       style={"width: #{@wb_summary.conviction}%"}
                     ></span>
                   </div>

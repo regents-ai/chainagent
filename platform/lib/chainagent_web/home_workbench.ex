@@ -346,7 +346,7 @@ defmodule ChainagentWeb.HomeWorkbench do
     conviction = if active == [], do: 0, else: score
 
     {stance, headline, dsl} =
-      verdict(active, pillars, bull - bear, noise, risk, conviction, feeders)
+      verdict(active, pillars, bull - bear, bear, noise, risk, conviction, feeders)
 
     tone =
       case stance do
@@ -375,39 +375,45 @@ defmodule ChainagentWeb.HomeWorkbench do
     }
   end
 
-  defp verdict([], _, _, _, _, _, _),
+  defp verdict([], _, _, _, _, _, _, _),
     do: {:empty, "No active nodes selected", "hold · waiting for cited evidence"}
 
-  defp verdict(_, _, net, _, _, _, _) when net < 0,
+  defp verdict(_, _, net, _, _, _, _, _) when net < 0,
     do: {:invalidated, "Bearish divergence invalidates the thesis", "flat_or_hedge · max_dd: 5%"}
 
-  defp verdict(_, pillars, _, _, _, _, _) when pillars <= 1,
+  defp verdict(_, pillars, _, _, _, _, _, _) when pillars <= 1,
     do:
       {:thin, "Thin evidence · too few supporting links",
        "stand_aside · insufficient_evidence · max_dd: 5%"}
 
-  defp verdict(_, _, _, noise, _, _, _) when noise > 0,
+  defp verdict(_, _, _, _, noise, _, _, _) when noise > 0,
     do:
       {:unfiltered, "Mixed consensus with unverified hype",
        "unfiltered · await_confirmation · max_dd: 5%"}
 
-  defp verdict(_, _, _, _, risk, score, _) when risk > 0 and score >= 60,
+  defp verdict(_, _, _, _, _, risk, score, _) when risk > 0 and score >= 60,
     do: {:risk_capped, "Risk-capped bullish momentum", "momentum · capped_exposure · max_dd: 10%"}
 
-  defp verdict(_, _, _, _, _, score, _) when score < 64,
-    do:
-      {:contested, "Contested thesis · support falls short",
-       "stand_aside · contested_signals · max_dd: 5%"}
+  defp verdict(_, _, _, bear, _, _, score, [_, %{active?: drag_active?}])
+       when score < 64 and (bear > 0 or drag_active?),
+       do:
+         {:contested, "Contested thesis · support falls short",
+          "stand_aside · contested_signals · max_dd: 5%"}
 
-  defp verdict(_, _, _, _, _, score, [%{active?: true}, %{active?: false}]) when score >= 82,
+  defp verdict(_, _, _, _, _, _, score, _) when score < 64,
+    do:
+      {:partial, "Partial thesis · needs corroboration",
+       "stand_aside · await_corroboration · max_dd: 5%"}
+
+  defp verdict(_, _, _, _, _, _, score, [%{active?: true}, %{active?: false}]) when score >= 82,
     do: {:aligned, "Core and macro flows align", "momentum · confirmed_flows · max_dd: 15%"}
 
-  defp verdict(_, _, _, _, _, _, [_, %{active?: true}]),
+  defp verdict(_, _, _, _, _, _, _, [_, %{active?: true}]),
     do:
       {:tempered, "Constructive thesis tempered by unlock drag",
        "momentum · measured_entry · max_dd: 10%"}
 
-  defp verdict(_, _, _, _, _, _, _),
+  defp verdict(_, _, _, _, _, _, _, _),
     do:
       {:constructive, "Constructive thesis on core evidence",
        "momentum · measured_entry · max_dd: 15%"}

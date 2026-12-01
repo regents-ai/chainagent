@@ -69,7 +69,7 @@ const W = ${WIDTH}; const D = ${DEPTH}; const C = ${CHAMFER};
 const RIM = array<vec2f,8>(vec2f(-W+C,-D),vec2f(W-C,-D),vec2f(W,-D+C),vec2f(W,D-C),vec2f(W-C,D),vec2f(-W+C,D),vec2f(-W,D-C),vec2f(-W,-D+C));
 struct Shell {
   @builtin(position) clip: vec4f, @location(0) local: vec3f, @location(1) normal: vec3f,
-  @location(2) uv: vec2f, @location(3) colour: vec3f, @location(4) params: vec4f,
+  @location(2) uv: vec2f, @location(3) colour: vec4f, @location(4) params: vec4f,
 }
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@location(0) body:vec4f,@location(1) tint:vec4f,@location(2) info:vec4f) -> Shell {
   let sideVertices = ${(rings.length - 1) * 6 * 8}u;
@@ -89,7 +89,7 @@ struct Shell {
     let base = select(RIM[(sector+corner-1u)%8u]*0.82,vec2f(0),corner==0u);
     p = vec3f(base.x,${HEIGHT},base.y); n=vec3f(0,1,0); uv=vec2f(0.5);
   }
-  return Shell(field.viewProjection*vec4f(body.xyz+p*body.w,1),p,n,uv,tint.rgb,info);
+  return Shell(field.viewProjection*vec4f(body.xyz+p*body.w,1),p,n,uv,tint,info);
 }
 @fragment fn fs_main(in:Shell)->@location(0) vec4f {
   let side = 1.0-step(0.98,in.normal.y);
@@ -99,7 +99,8 @@ struct Shell {
   let focus = select(0.0,0.42,in.params.x == field.hoveredChain)
             + select(0.0,0.65,in.params.x == field.hoveredLane && in.params.y == field.hoveredIndex);
   let flash = min(1.0,impulse + focus);
-  let energy = 0.25 + 0.58*arrival(in.params.y) + flash;
+  let powered = in.colour.a;
+  let energy = (0.25 + 0.58*arrival(in.params.y))*powered + flash;
   let light = 0.46 + 0.54*max(0.0,dot(in.normal,normalize(vec3f(-0.4,0.85,0.52))));
   let metal = mix(vec3f(0.16,0.24,0.24),vec3f(0.45,0.55,0.52),field.light);
   let lines = abs(fract(in.local.y * 12.0)-0.5);
@@ -110,12 +111,14 @@ struct Shell {
   let mark = (1.0-smoothstep(0.028,0.048,abs(in.local.z))) * step(abs(in.local.x),0.16);
   let plusMark = max(mark,(1.0-smoothstep(0.028,0.048,abs(in.local.x)))*step(abs(in.local.z),0.16));
   let etch = (lidRing+select(mark,plusMark,in.params.z>0.0))*(1.0-side);
-  let casing = mix(metal,in.colour,0.24) * light * (1.0-0.25*grooves);
-  let colour = mix(casing,in.colour,max(rim*0.77,clamp(seal*side+etch,0.0,1.0))) + in.colour*(seal*side+rim*0.3)*energy*(1.0-field.light);
+  let casing = mix(metal,in.colour.rgb,0.24*powered) * light * (1.0-0.25*grooves);
+  let colour = mix(casing,in.colour.rgb,max(rim*0.77,clamp(seal*side+etch,0.0,1.0))) + in.colour.rgb*(seal*side+rim*0.3)*energy*(1.0-field.light);
   let verdict = select(field.minus,field.plus,in.params.z > 0.0);
   let aura = in.params.w * ((1.0-side)*(0.30+0.65*etch) + 0.5*seal*side);
   let synthesis = verdict * (1.1 + 0.42*arrival(in.params.y) + impulse);
-  return vec4f(fog(mix(mix(colour,in.colour,0.48*flash),synthesis,clamp(aura,0.0,1.0)),in.params.x),1);
+  let lit = mix(mix(colour,in.colour.rgb,0.48*flash),synthesis,clamp(aura,0.0,1.0));
+  let dimmed = mix(mix(lit,field.ground,0.42*(1.0-powered)),lit,min(1.0,focus));
+  return vec4f(fog(dimmed,in.params.x),1);
 }`
 
 // Each instance is a short section of a conductor. Packet heads and their tapering tails
@@ -125,7 +128,7 @@ struct Ribbon { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(
 fn packet(t:f32,info:vec4f)->f32 {
   let clock=field.time*field.flow+info.y*0.27+info.z;
   let tail=fract(clock-t);
-  return exp(-tail*mix(19.0,30.0,min(1.0,info.w)));
+  return select(exp(-tail*mix(19.0,30.0,min(1.0,info.w))),0.0,info.w==3.0);
 }
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@location(0) start:vec4f,@location(1) end:vec4f,@location(2) colour:vec4f,@location(3) info:vec4f)->Ribbon {
   let q=QUAD[i]; let center=mix(start.xyz,end.xyz,q.x);
