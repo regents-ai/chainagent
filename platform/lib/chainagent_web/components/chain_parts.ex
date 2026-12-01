@@ -199,7 +199,7 @@ defmodule ChainagentWeb.Components.ChainParts do
           <:meta>
             <.owner id={"#{@id}-#{chain.id}-owner"} person={chain.owner_person} />
             <.standing id={"#{@id}-#{chain.id}"} chain={chain} />
-            <Primitives.status :if={@private}>Private</Primitives.status>
+            <Primitives.status :if={@private}>Draft</Primitives.status>
           </:meta>
           <:actions>
             <span class="chain-cited">
@@ -233,7 +233,7 @@ defmodule ChainagentWeb.Components.ChainParts do
     <p id={@id} class="chain-private">
       <Icons.icon name="lock" />
       <span>
-        Private to your account. Stored on Chainagent, and readable by the people who run it. Keep secrets with your agent.
+        Unpublished draft. Stored on Chainagent, and readable by the people who run it. Keep secrets with your agent.
       </span>
     </p>
     """

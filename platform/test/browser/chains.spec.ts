@@ -89,7 +89,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await expect(preview.locator("#chain-preview-private")).toBeVisible()
   await press(page.locator("#chain-publish-cancel"))
   await expect(preview).toHaveCount(0)
-  await expect(page.locator("#chain-visibility-state")).toHaveText("Private")
+  await expect(page.locator("#chain-visibility-state")).toHaveText("Draft")
 
   // The chain's own page says the same to its owner while it is private.
   await page.goto(chain)
@@ -97,11 +97,11 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await page.goto(`/app${chain}/edit`)
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
-  // The point is held up by nothing yet: refused, and the chain stays private.
+  // The point is held up by nothing yet: refused, and the chain stays draft.
   await press(page.locator("#chain-publish"))
   await press(page.locator("#chain-publish-confirm"))
   await expect(page.locator("#chain-publish-said p")).toBeVisible()
-  await expect(page.locator("#chain-visibility-state")).toHaveText("Private")
+  await expect(page.locator("#chain-visibility-state")).toHaveText("Draft")
 
   await adding("Link")
   await link("4 Mar 2026 · Harbour shut", "Supports", "9 Mar 2026 · Shelves emptied")
@@ -109,7 +109,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await press(page.locator("#chain-publish"))
   await expect(preview.locator("[id^=chain-preview-link-]")).toHaveCount(2)
   await press(page.locator("#chain-publish-confirm"))
-  await expect(page.locator("#chain-visibility-state")).toHaveText("Public")
+  await expect(page.locator("#chain-visibility-state")).toHaveText("Published")
   await expect(page.locator("#chain-edit-private")).toHaveCount(0)
   await expect(page.locator("#chain-publish-said p")).toHaveCount(0)
   await problems.expect()

@@ -301,7 +301,7 @@ defmodule ChainagentWeb.ChainEditLive do
             />
             <div class="chain-publish">
               <Primitives.status id="chain-visibility-state">
-                {if @shown_chain.visibility == :public, do: "Public", else: "Private"}
+                {if @shown_chain.visibility == :public, do: "Published", else: "Draft"}
               </Primitives.status>
               <span class="chain-publish__revision">
                 Revision <Primitives.figure value={Integer.to_string(@shown_chain.revision)} />

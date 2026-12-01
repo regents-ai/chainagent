@@ -120,13 +120,22 @@ defmodule ChainagentWeb.ExploreLive do
       )
 
     ~H"""
-    <article id="explore-page" class="account-page board-page">
+    <article id="explore-page" class="account-page board-page explore-page">
       <.page_head title="Explore">
         <:subtitle>
-          Public cause-and-effect chains. Inspect each claim's dated sources and the supporting or disputing chains attached to it, or search by source URL.
+          Cause-and-effect chains built from dated sources. Start a new chain, edit an existing one, or search by source URL.
         </:subtitle>
         <:actions>
-          <ChainParts.link_button id="explore-new" navigate={~p"/app/chains"}>New</ChainParts.link_button>
+          <.link id="explore-new" navigate={~p"/app/chains"} class="explore-cta explore-cta--primary">
+            <Regent.Icons.icon name="plus" />New
+          </.link>
+          <.link
+            id="explore-edit-existing"
+            navigate={~p"/app/chains#my-chains"}
+            class="explore-cta explore-cta--secondary"
+          >
+            <Regent.Icons.icon name="pencil" />Edit Existing
+          </.link>
         </:actions>
       </.page_head>
 

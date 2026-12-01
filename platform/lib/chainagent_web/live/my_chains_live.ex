@@ -111,7 +111,7 @@ defmodule ChainagentWeb.MyChainsLive do
         </li>
         <li>
           <h2>2. Causal Chain</h2>
-          <p>Link the evidence in a private timeline, then publish a chain page.</p>
+          <p>Link the evidence on a dated timeline, then publish a chain page.</p>
         </li>
         <li>
           <h2>3. Board &amp; Buzz</h2>
@@ -265,14 +265,14 @@ defmodule ChainagentWeb.MyChainsLive do
             </fieldset>
           </div>
           <p class="draft-preview__note">
-            Included notes carry into your private chain when you sign in.
+            Included notes carry into your draft chain when you sign in.
             <span id="draft-cli-support">Run via <code>regents-cli</code> or paired agent tools.</span>
           </p>
         </aside>
       </section>
 
       <section :if={@actor} id="chain-new" class="account-panel" aria-labelledby="chain-new-title">
-        <h2 id="chain-new-title">Create a private chain</h2>
+        <h2 id="chain-new-title">Create a chain</h2>
         <.form
           for={@form}
           id="chain-new-form"
@@ -342,17 +342,24 @@ defmodule ChainagentWeb.MyChainsLive do
         </.form>
       </section>
 
-      <section :if={@actor} id="my-chains" class="chain-section" aria-labelledby="my-chains-title">
-        <h2 id="my-chains-title">My Chains</h2>
-        <Primitives.notice :if={@chains.state in [:error, :stale]} tone="error">
+      <section id="my-chains" class="chain-section" aria-labelledby="my-chains-title">
+        <h2 id="my-chains-title">Edit Existing Chains</h2>
+        <section :if={is_nil(@actor)} class="board-card my-chains-signed-out">
+          <p>Sign in to open and edit chains you have already started.</p>
+          <div class="private-preview__actions">
+            <Primitives.button type="button" data-account-target="sign-in">Sign in</Primitives.button>
+            <.link navigate={~p"/explore"}>Back to Explore</.link>
+          </div>
+        </section>
+        <Primitives.notice :if={not is_nil(@actor) and @chains.state in [:error, :stale]} tone="error">
           Saved chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
-          :if={@chains.state == :ready and @shown == []}
+          :if={not is_nil(@actor) and @chains.state == :ready and @shown == []}
           id="my-chains-empty"
           title="No chains"
         />
-        <ul :if={@shown != []} id="my-chains-list" class="chain-tiles">
+        <ul :if={not is_nil(@actor) and @shown != []} id="my-chains-list" class="chain-tiles">
           <li :for={chain <- @shown}>
             <ChainParts.tile id={"mine-#{chain.id}"} chain={chain} href={~p"/chains/#{chain.id}"}>
               <:meta>
@@ -365,7 +372,7 @@ defmodule ChainagentWeb.MyChainsLive do
             </ChainParts.tile>
           </li>
         </ul>
-        <div :if={@more} class="chain-more">
+        <div :if={not is_nil(@actor) and not is_nil(@more)} class="chain-more">
           <Primitives.button
             id="my-chains-more"
             type="button"
@@ -405,8 +412,8 @@ defmodule ChainagentWeb.MyChainsLive do
     """
   end
 
-  defp visibility(:private), do: "Private"
-  defp visibility(:public), do: "Public"
+  defp visibility(:private), do: "Draft"
+  defp visibility(:public), do: "Published"
 
   # The person's chains on screen and where the next page starts, nil after the last.
   defp read(%{assigns: %{actor: nil}} = socket, _after), do: socket

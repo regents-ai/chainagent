@@ -187,11 +187,20 @@ defmodule ChainagentWeb.AutotakePagesTest do
           {"/feed", "Live feed of published Takes, recent public Chains"},
           {"/lake", "All incoming public data sources"},
           {"/yours", "Your private data sources and paired agent review queue"},
-          {"/explore", "Public cause-and-effect chains"}
+          {"/explore", "Cause-and-effect chains built from dated sources"}
         ] do
       {:ok, view, _html} = live(visitor(), route)
       assert has_element?(view, ".page-head__subtitle", phrase)
     end
+
+    {:ok, explore, _html} = live(visitor(), "/explore")
+    assert has_element?(explore, "#explore-new", "New")
+    assert has_element?(explore, "#explore-edit-existing", "Edit Existing")
+    refute has_element?(explore, "#shell-tabs")
+
+    {:ok, studio, _html} = live(visitor(), "/app/chains")
+    refute has_element?(studio, "#shell-tabs")
+    assert has_element?(studio, "#my-chains", "Edit Existing Chains")
   end
 
   test "unified Feed mixes public Takes, Chains, and Sources while hiding private drafts and chains" do

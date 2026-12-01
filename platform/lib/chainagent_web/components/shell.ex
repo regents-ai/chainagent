@@ -308,8 +308,6 @@ defmodule ChainagentWeb.Components.Shell do
   defp escape(text), do: Phoenix.HTML.Engine.html_escape(text)
 
   defp tab_current(id, id), do: "page"
-  defp tab_current(id, :explore) when id in [:chain, :source, :market], do: "location"
-  defp tab_current(:edit_chain, :my_chains), do: "location"
   defp tab_current(:take, :board), do: "location"
   defp tab_current(_, _), do: nil
 

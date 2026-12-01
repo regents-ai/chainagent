@@ -110,10 +110,6 @@ defmodule ChainagentWeb.RouteCatalog do
       %{route_id: :feed, label: "Feed", path: "/feed"},
       %{route_id: :lake, label: "Public Lake", path: "/lake"}
     ],
-    chains: [
-      %{route_id: :explore, label: "Public", path: "/explore"},
-      %{route_id: :my_chains, label: "Private", path: "/app/chains"}
-    ],
     board: [
       %{route_id: :board, label: "Board", path: "/board"},
       %{route_id: :buzz, label: "Buzz Chat", path: "/buzz"}

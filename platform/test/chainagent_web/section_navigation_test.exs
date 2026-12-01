@@ -10,7 +10,7 @@ defmodule ChainagentWeb.SectionNavigationTest do
     for {routes, primary, tabs, links?} <- [
           {[:feed, :feed_yours, :lake], "/feed", ~w(/feed /yours /lake), false},
           {[:explore, :my_chains, :chain, :edit_chain, :source, :market, :market_day], "/explore",
-           ~w(/explore /app/chains), false},
+           [], false},
           {[:board, :buzz, :take], "/board", ~w(/board /buzz), false},
           {[:app, :activity], nil, ~w(/app /app/activity), false},
           {[:account, :account_agents, :wallets, :connections, :points], nil,

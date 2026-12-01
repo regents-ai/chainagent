@@ -103,7 +103,7 @@ test("A person sees their private chain on a source's page, and asks for one to 
   // Their own private chain is listed apart, marked private, and never among the public ones.
   await look("https://news.example.com/walk-rain")
   await expect(page.locator("#source-private-list a.chain-tile__claim")).toHaveText(["The rain stopped in May."])
-  await expect(page.locator("#source-private-list")).toContainText("Private")
+  await expect(page.locator("#source-private-list")).toContainText("Draft")
   await expect(page.locator("#source-chains-list")).not.toContainText("The rain stopped in May.")
 
   // Asked again, the notice is read, and the page shows it without a reload.
