@@ -119,7 +119,7 @@ defmodule ChainagentWeb.Components.AgentTools do
             <Regent.Icons.icon name="search" class="agent-tools__search-icon" />
             <input
               type="search"
-              placeholder="Filter tools by name or capability (e.g. takes, buzz, lake)"
+              placeholder="Filter tools by name or topic (takes, buzz, lake)"
               autocomplete="off"
               spellcheck="false"
               data-agent-tools-search

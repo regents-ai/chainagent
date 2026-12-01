@@ -918,6 +918,15 @@
   align-items: center;
   gap: .5rem;
 }
+.inventory-bulk-actions .board-copy {
+  width: auto;
+  max-width: 100%;
+  margin-top: 0;
+  grid-template-columns: repeat(3, auto);
+}
+.inventory-bulk-actions .board-copy .rg-copy {
+  padding-inline: .65rem;
+}
 .inventory-controls {
   display: flex;
   flex-wrap: wrap;
