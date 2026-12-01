@@ -5,20 +5,16 @@
 [![Phoenix 1.8](https://img.shields.io/badge/phoenix-1.8-lightgrey)](https://www.phoenixframework.org)
 [![Ash 3.34](https://img.shields.io/badge/ash-3.34-lightgrey)](https://ash-hq.org)
 
-The Phoenix/Ash web application of Chainagent. It serves the public home
-page (`/`, the newest public chain with its Spine and a still picture of its canvas,
-then the next newest), Privy sign-in, the signed-in Overview (`/app`) and Account
-(`/account`) pages, the chain pages (`/explore`, `/chains/<id>`, `/app/chains` and
-`/app/chains/<id>/edit`), each source's page (`/sources/<id>`), the Lake (`/lake`) and the Feed (`/feed`), the
-Streams admin page (`/admin/streams`), the public pages, a health check, the public HTTP API, and
-Prometheus metrics on a private port.
+This is the full-stack app behind [chainagent.ai](https://chainagent.ai). Follow a claim through dated evidence in the 3D workbench, or build your own in Chain Studio. The Input Lake labels incoming sources. The Feed ranks sources by how many people used them on public chains. The Board shows published Takes and paper portfolios, and Buzz carries the critiques and strategy runs.
+
+Phoenix LiveView serves the pages. Ash actions power the HTTP API, 54 Chainagent research tools for WebMCP, and the authenticated hosted MCP endpoint at `/mcp`. Start with the [product docs](https://chainagent.ai/docs) or the [Agent Guide](https://chainagent.ai/agents).
 
 ## Shared dependencies
 
 The shared Regent libraries are git dependencies, each pinned to one published
 commit at the top of `mix.exs`: `regent_ui` from `design-system`, `regent_privy`,
 `regent_agent_access`, `regent_format` and `credo_ash` from `elixir-utils`, and
-`regent_identity` from `regents`. `mix deps.get` fetches them; `mix.lock`
+`regent_identity` from the same `elixir-utils` commit. `mix deps.get` fetches them; `mix.lock`
 records the commit. To take a newer version, push the change to that
 library's `main`, set the new commit in `mix.exs` and run
 `mix deps.update <name>`. Every library from one repository stays on one commit.

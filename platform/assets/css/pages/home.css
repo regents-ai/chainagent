@@ -728,6 +728,76 @@ a.home-wb__conc-cta:hover {
 }
 .home-section__rail-head > :last-child { color: var(--color-text-secondary); font-size: .9rem; }
 
+.home-why { background: var(--color-bg-surface); }
+.home-why__eyebrow { font-family: var(--home-mono); }
+.home-why__lead {
+  max-inline-size: 78ch;
+  margin: 0;
+  font-size: clamp(1.05rem, 1.4vw, 1.35rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.home-why__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0;
+  margin: .4rem 0 0;
+  list-style: none;
+}
+.home-why__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .65rem;
+  min-width: 0;
+  padding: clamp(1rem, 1.65vw, 1.5rem);
+  background: var(--color-bg-page);
+  border: 1px solid var(--color-border-subtle);
+  border-block-start: 2px solid var(--color-accent-border);
+}
+.home-why__label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  color: var(--color-accent-text);
+  font: .75rem/1.4 var(--home-mono);
+}
+.home-why__label svg { width: 1.15rem; height: 1.15rem; flex: none; }
+.home-why__card h3 {
+  margin: .45rem 0 0;
+  font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.home-why__card p {
+  margin: 0 0 .25rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+a.home-why__link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin-block-start: auto;
+  min-height: 2.75rem;
+  color: var(--color-accent-text);
+  font: .9rem var(--home-display);
+  text-decoration: none;
+}
+.home-why__link svg { width: 1em; height: 1em; flex: none; }
+a.home-why__link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+@media (min-width: 54rem) {
+  .home-why__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.home-empty__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.home-empty__actions a { min-height: 2.75rem; }
+.home-lake__note a { color: var(--color-accent-text); text-underline-offset: .2em; }
+
 .home-card {
   padding: 0;
   min-width: 0;

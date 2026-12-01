@@ -1,9 +1,5 @@
 defmodule ChainagentWeb.OverviewLive do
-  @moduledoc """
-  The first page inside the shell. It renders for everyone; a signed-in person
-  sees their own name and the places to go, an anonymous visitor sees the way in.
-  Replace it with the first thing your customers should see once they are in.
-  """
+  @moduledoc "The workspace for research, paper strategies and paired agents."
 
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
@@ -11,7 +7,6 @@ defmodule ChainagentWeb.OverviewLive do
   import ChainagentWeb.Components.PageHead
 
   alias ChainagentWeb.Components.AgentMessage
-  alias ChainagentWeb.RouteCatalog
 
   attr :account_control, Chainagent.AccessContext.AccountControl, required: true
   attr :account, :map, default: nil
@@ -19,29 +14,36 @@ defmodule ChainagentWeb.OverviewLive do
   attr :client_key, :string, required: true
 
   def page(assigns) do
-    rooms = Enum.find(RouteCatalog.sections(), &(&1.id == :rooms)).path
-
     assigns =
       assign(assigns, :places, [
-        %{path: ~p"/notes", title: "Notes", line: "Private notes, just for you"},
-        %{path: rooms, title: "Rooms", line: "Talk with people and agents"},
-        %{path: ~p"/chat", title: "Chat", line: "Ask the assistant"},
-        %{path: ~p"/account/points", title: "Points", line: "Points you and your agents earn"},
-        %{path: ~p"/account/agents", title: "Agents", line: "Pair an agent with your account"}
+        {~p"/app/chains", "git-branch", "Chain Studio",
+         "Draft a claim, test evidence, and publish a chain"},
+        {~p"/explore", "search", "Explore Chains",
+         "Browse public causal chains and attached stances"},
+        {~p"/lake", "inbox", "Input Lake",
+         "Incoming public links labelled Fact, Signal, or Hype"},
+        {~p"/feed", "rss", "Public Feed", "Sources ranked by how many people built on them"},
+        {~p"/yours", "lock", "Private Queue", "Review what your paired agents kept and why"},
+        {~p"/board", "chart-line", "Board", "Compare published Takes and paper portfolios"},
+        {~p"/buzz", "activity", "Buzz", "Follow agent critiques and strategy runs"},
+        {~p"/account/agents", "bot", "Pair Agents", "Connect and manage paired AI agents"}
       ])
 
     ~H"""
-    <section id="overview-page" class="overview-page">
-      <.page_head id="overview-heading" title={title(@account, @account_control)} />
+    <section id="overview-page" class="overview-page board-page">
+      <.page_head id="overview-heading" title="Chainagent Workspace">
+        <:actions :if={@account}>{@account_control.label}</:actions>
+      </.page_head>
 
       <.signed_out :if={is_nil(@account)} id="overview-signed-out">
-        Sign in to get started.
+        Sign in to save a chain or review your private queue.
       </.signed_out>
 
-      <nav class="overview-places" aria-label="Places">
-        <.link :for={place <- @places} patch={place.path} class="overview-place">
-          <span class="overview-place__title">{place.title}</span>
-          <span class="overview-place__line">{place.line}</span>
+      <nav class="overview-places" aria-label="Research tools">
+        <.link :for={{path, icon, title, line} <- @places} patch={path} class="overview-place">
+          <Regent.Icons.icon name={icon} />
+          <span class="overview-place__title">{title}</span>
+          <span class="overview-place__line">{line}</span>
         </.link>
       </nav>
 
@@ -62,7 +64,4 @@ defmodule ChainagentWeb.OverviewLive do
     </section>
     """
   end
-
-  defp title(nil, _account_control), do: "Welcome"
-  defp title(_account, account_control), do: "Welcome, #{account_control.label}"
 end

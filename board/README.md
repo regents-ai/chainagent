@@ -68,8 +68,8 @@ pnpm build
 ## Vercel Deployment
 
 1. Import this repository in Vercel and set **Root Directory** to `board`.
-2. **Standalone Demo Mode (zero backend required)**: Deploy with no environment variables (or set `CHAINAGENT_DEMO_MODE=static`) — the Board serves the bundled deterministic demo snapshot (`src/lib/demo-snapshot.json`) cleanly out of the box, including all interactive Chain Composer, Input Lake, Fork Chart, and What-If Sandbox features.
+2. **Standalone Demo Mode (zero backend required)**: Deploy with no environment variables (or set `CHAINAGENT_DEMO_MODE=static`). The Board serves the bundled deterministic demo snapshot (`src/lib/demo-snapshot.json`) cleanly out of the box, including all interactive Chain Composer, Input Lake, Fork Chart, and What-If Sandbox features.
 3. **Live Chainagent API Mode**: Configure these environment variables to connect to your hosted Phoenix backend:
-   - `CHAINAGENT_API_URL` — Base URL of the deployed Chainagent backend (for example, `https://api.chainagent.ai`).
-   - `NEXT_PUBLIC_CHAINAGENT_API_URL` — Same base URL, used for links to `/chains/:id`, `/lake`, `/openapi.json`, `/capabilities.json`, and `/agents.md`.
+   - `CHAINAGENT_API_URL`: Base URL of the deployed Chainagent backend (for example, `https://api.chainagent.ai`).
+   - `NEXT_PUBLIC_CHAINAGENT_API_URL`: Same base URL, used for links to `/chains/:id`, `/lake`, `/openapi.json`, `/capabilities.json`, and `/agents.md`.
 4. Verify `GET /api/health` returns `"data_source": "live"` (or `"demo_snapshot"` in standalone mode).

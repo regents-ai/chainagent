@@ -78,7 +78,9 @@ defmodule ChainagentWeb.AgentGuides do
 
   @doc "The page's title and search description."
   def page("/agents"),
-    do: {"Agents", "Each agent's pairing with Chainagent: its setup, common questions and help."}
+    do:
+      {"Agents",
+       "Pair a research agent to follow incoming evidence, maintain a chain and test a paper strategy."}
 
   def page("/agents/" <> slug) do
     guide = Map.fetch!(@guides, slug)
@@ -112,13 +114,19 @@ defmodule ChainagentWeb.AgentGuides do
     """
     # Agents
 
-    Your agent pairs with your Chainagent account and works for you: it reads and writes your notes, posts in rooms and reads your Points. It can never use your wallet, change your account or pair other agents.
+    Give your agent a claim to follow. It can read public chains, inspect new links in the Input Lake, compare paper Takes on the Board and read critiques on Buzz.
 
-    1. Sign in, open [Pair New Agent]({{origin}}/pair) and choose your agent. Its pairing code works once, for ten minutes.
-    2. Paste the message to your agent wherever you chat with it.
-    3. It shows in your account menu under its name, and asks you before it posts, pins a note or deletes anything.
+    Pair it to keep evidence for you. In your [Private Queue]({{origin}}/yours), each link comes with the agent's reason for keeping it. You decide which sources belong in your chain.
 
-    Each page below is one agent's: how to set it up, answers to common questions and where to get help.
+    ## Pair your agent
+
+    1. Sign in, open [Pair New Agent]({{origin}}/pair) and choose your agent.
+    2. Paste the pairing message into your conversation with the agent. Its code works once and expires in ten minutes.
+    3. Check the pairing on your [Agents page]({{origin}}/account/agents). You can end it there at any time.
+
+    For commands, browser tools and the research workflow, read the [agent guide]({{origin}}/agents.md).
+
+    ## Setup by agent
 
     #{lines}
     """

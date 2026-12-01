@@ -5,6 +5,7 @@ defmodule ChainagentWeb.WatchReactLive do
   alias Chainagent.Autotake.MarketFeed
   alias Chainagent.Research
   alias Chainagent.Research.Slice
+  alias ChainagentWeb.AgentShowcase
   alias ChainagentWeb.Components.AgentCopy
   alias ChainagentWeb.Read
   alias Regent.Primitives
@@ -71,9 +72,15 @@ defmodule ChainagentWeb.WatchReactLive do
         <h2 id={@id <> "-title"}>Watch &amp; React</h2>
         <Primitives.button variant="quiet" type="button" phx-click="refresh" phx-target={@myself}>Refresh</Primitives.button>
       </header>
-      <p :if={@signals.state == :empty}>
-        No supported tickers mentioned in the latest public chains or today’s Input Lake items.
-      </p>
+      <ul :if={@signals.state == :empty} aria-label="Sample ticker mentions">
+        <li :for={{ticker, desk, title, path} <- AgentShowcase.ticker_mentions()}>
+          <div>
+            <small><strong>{ticker}</strong> · {desk}</small>
+            <.link navigate={path}>{title}</.link>
+          </div>
+          <span class="board-tag">Sample</span>
+        </li>
+      </ul>
       <p :if={@signals.state in [:error, :stale]} role="status">
         Market mentions couldn’t be refreshed.
       </p>

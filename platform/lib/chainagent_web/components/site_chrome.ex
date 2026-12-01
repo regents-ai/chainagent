@@ -89,6 +89,7 @@ defmodule ChainagentWeb.Components.SiteChrome do
           <a href="/app">Workspace</a>
           <a href="/about">About</a>
           <a href="/docs">Docs</a>
+          <a href="https://github.com/regents-ai/chainagent" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="/changelog">Changelog</a>
           <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
         </nav>

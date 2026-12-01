@@ -31,7 +31,7 @@ defmodule ChainagentWeb.PublicDocuments do
   # the page alone; `metadata/3` adds the site name once.
   @pages %{
     "/" => {"Chainagent", @description},
-    "/app" => {"Overview", "Your Chainagent overview, with the wallet you signed in with."},
+    "/app" => {"Workspace", "Draft a chain, review agent research and compare published Takes."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
     "/feed" =>
       {"Feed",
@@ -141,7 +141,7 @@ defmodule ChainagentWeb.PublicDocuments do
        "A meter of small square cells that twinkle, grow with a bright edge while a total is counted, and break into sparks when a part is let go."},
     "/docs" =>
       {"Docs",
-       "Start reading Chainagent without an account: the agent guide, public reads and the service description."},
+       "Read public research with the HTTP API. Connect an agent through browser tools or hosted MCP."},
     "/about" => {"About", "Chainagent, the people who run it and how to reach them."},
     "/changelog" => {"Changelog", "Changes to Chainagent, newest first."},
     "/privacy" =>

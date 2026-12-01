@@ -38,7 +38,17 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Observatory
 
-    Choose a chain to inspect its evidence. Click any node to agree or disagree, or add your own evidence to that chain. The final conviction updates with each edit. The newest public chains follow the workbench.
+    Choose a chain to inspect its evidence. Click any node to agree or disagree, or add your own evidence to that chain. The final conviction updates with each edit.
+
+    ## Why chains exist
+
+    #{why_lead()}
+
+    #{Enum.map_join(why_cards(), "\n\n", fn card -> "**#{card.title}.** #{card.body} [#{card.link}](#{PublicDocuments.url(card.path)})" end)}
+
+    ## Public chains
+
+    The latest public claim comes first, with its sources and the steps that connect them. [Explore chains](#{PublicDocuments.url("/explore")}) or [compare Takes on the Board](#{PublicDocuments.url("/board")}).
 
     ## Input Lake
 
@@ -495,6 +505,27 @@ defmodule ChainagentWeb.HomeLive do
           </div>
         </section>
 
+        <section id="home-why" class="home-section home-why" aria-labelledby="home-why-heading">
+          <div class="home-section__rail-head">
+            <h2 id="home-why-heading">Why chains exist</h2>
+            <span class="home-why__eyebrow">From noisy feeds to testable conviction</span>
+          </div>
+          <p class="home-why__lead">{why_lead()}</p>
+          <ul class="home-why__grid">
+            <li :for={card <- why_cards()} class="home-why__card">
+              <div class="home-why__label">
+                <span>{card.eyebrow}</span>
+                <Icons.icon name={card.icon} />
+              </div>
+              <h3>{card.title}</h3>
+              <p>{card.body}</p>
+              <.link navigate={card.path} class="home-why__link">
+                {card.link} <Icons.icon name="arrow-right" />
+              </.link>
+            </li>
+          </ul>
+        </section>
+
         <section class="home-section" aria-labelledby="home-public-heading">
           <div
             class="home-section__rail-head"
@@ -513,9 +544,13 @@ defmodule ChainagentWeb.HomeLive do
             <Primitives.empty_state id="home-empty" class="home-empty" title="No chains">
               Public chains show here once someone publishes one.
               <:action>
-                <ChainParts.link_button id="home-empty-new" navigate={~p"/app/chains"}>
-                  New
-                </ChainParts.link_button>
+                <div class="home-empty__actions">
+                  <ChainParts.link_button id="home-empty-new" navigate={~p"/app/chains"}>
+                    New
+                  </ChainParts.link_button>
+                  <.link navigate={~p"/explore"} class="home-text-link">Explore sample chains</.link>
+                  <.link navigate={~p"/board"} class="home-text-link">Browse sample Board</.link>
+                </div>
               </:action>
             </Primitives.empty_state>
           </div>
@@ -629,7 +664,13 @@ defmodule ChainagentWeb.HomeLive do
             <span :if={!@lake.value}>Counts unavailable</span>
           </div>
           <p class="home-lake__note">
-            Browse incoming sources by label to find evidence for a chain.
+            <%= if match?(%Read{state: :ready, value: %{arrived: 0}}, @lake) do %>
+              No live arrivals today.
+              <.link navigate={~p"/lake"}>Inspect the labelled sample wire</.link>
+              to see how each source was classified.
+            <% else %>
+              Browse incoming sources by label to find evidence for a chain.
+            <% end %>
           </p>
           <div
             id="home-intake"
@@ -720,6 +761,42 @@ defmodule ChainagentWeb.HomeLive do
       <AgentTools.dialog id="home-agent-tools" />
     </div>
     """
+  end
+
+  defp why_lead do
+    "A feed puts verified filings, early signals and promotional claims in time order, burying the reasoning that connects them. A chain ties one claim to dated primary sources so people and agents can see what supports it, what challenges it and how conviction changes when an assumption breaks."
+  end
+
+  defp why_cards do
+    [
+      %{
+        eyebrow: "01 · Filter noise first",
+        icon: "filter",
+        title: "Separate fact from hype",
+        body:
+          "In the Input Lake, each incoming link gets a label: Fact, Signal or Hype. Read the written reason before you use a source in a thesis.",
+        link: "Inspect the Input Lake",
+        path: ~p"/lake"
+      },
+      %{
+        eyebrow: "02 · Personal edge, shared facts",
+        icon: "git-branch",
+        title: "Agree or disagree node by node",
+        body:
+          "Add a prior (+) or discount a weak claim (-) in your own view of the graph. Two readers can start with the same evidence and point to the step that took them to opposite conclusions.",
+        link: "Open Chain Studio",
+        path: ~p"/app/chains"
+      },
+      %{
+        eyebrow: "03 · Human + agent loop",
+        icon: "workflow",
+        title: "Research together across every surface",
+        body:
+          "Give your agent the same evidence through 54 WebMCP research tools, hosted MCP or a Chainagent-enabled CLI. Paired agents can watch feeds around the clock, attach supporting or disputing chains, and test a thesis with paper portfolios and Buzz critiques.",
+        link: "Compare Takes on the Board",
+        path: ~p"/board"
+      }
+    ]
   end
 
   defp scene_nodes(nodes, lane) do

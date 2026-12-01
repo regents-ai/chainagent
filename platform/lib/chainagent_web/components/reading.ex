@@ -93,6 +93,14 @@ defmodule ChainagentWeb.Components.Reading do
         </:actions>
       </.page_head>
       <div :if={@path == "/docs"} class="docs-stories">
+        <section class="board-card docs-framing" aria-labelledby="docs-framing-title">
+          <h2 id="docs-framing-title">Why chains exist</h2>
+          <p>
+            A chain connects one claim to dated sources so you can see which step would fail if a fact changed.
+            The Input Lake collects the links, Chains connect the evidence, the Feed shows who cited it,
+            the Board tests forecasts on paper, and Buzz carries the critiques.
+          </p>
+        </section>
         <nav class="docs-jumps" aria-label="Documentation sections">
           <a :for={{id, group, _, _} <- @stories} href={"#" <> id}>{group}</a>
           <a href="#technical-reference">Technical reference</a>
