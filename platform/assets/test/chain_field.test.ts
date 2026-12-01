@@ -3,14 +3,14 @@ import {describe, expect, it} from "vitest"
 import {
   CHAMFER, DEPTH, HEIGHT, STILL_TIME, WIDTH, burstOrigin, chainPosition, framing,
   frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, project,
-  type FieldNode, type Vec3,
+  type FeedingChain, type FieldNode, type Vec3,
 } from "../js/chain_field/model"
 import {fieldCamera, rayThrough} from "../js/chain_field/camera"
-import {writeChainGeometry} from "../js/chain_field/chain_field_renderer"
+import {capacity, writeChainGeometry, writeOutletGeometry} from "../js/chain_field/chain_field_renderer"
 import * as shaders from "../js/chain_field/shaders"
 
-const nodes = (count: number): FieldNode[] => Array.from({length: count}, (_, i) => ({
-  id: String(i), title: `Observation ${i + 1}`, tag: "fact", subtracted: false,
+const nodes = (count: number, lane = 0): FieldNode[] => Array.from({length: count}, (_, i) => ({
+  lane, polarity: "bullish", effect: 1, id: `${lane}-${i}`, title: `Observation ${i + 1}`, tag: "fact", subtracted: false,
 }))
 
 describe("the observatory", () => {
@@ -20,7 +20,7 @@ describe("the observatory", () => {
     const chain = nodes(tags.length).map((node, i) => ({...node, tag: tags[i]!, subtracted: i === 0 || i === 2}))
     const housings: number[][] = []
     const paths: number[][] = []
-    writeChainGeometry(chain, colours, {append: (...row) => housings.push(row)}, {append: (...row) => paths.push(row)})
+    writeChainGeometry(chain, [], 1, colours, {append: (...row) => housings.push(row)}, {append: (...row) => paths.push(row)})
 
     const tints = [colours.plus, colours.signal, colours.hype, colours.minus, colours.event]
     const active = housings.filter(row => row[8] === 0)
@@ -109,13 +109,112 @@ describe("the observatory", () => {
     }
   })
 
-  it("switches a supporting node's output sign on subtraction and gives a risk cap a minus", () => {
+  it("keeps a bearish fact, risk cap or subtraction negative regardless of tag", () => {
     const [node] = nodes(1)
-    for (const tag of ["fact", "signal", "hype", "event", "prior"]) {
+    for (const tag of ["fact", "signal", "event", "prior"]) {
       expect(outputSign({...node!, tag})).toBe(1)
       expect(outputSign({...node!, tag, subtracted: true})).toBe(-1)
+      expect(outputSign({...node!, tag, polarity: "bearish", effect: -1})).toBe(-1)
     }
-    expect(outputSign({...node!, tag: "risk"})).toBe(-1)
+    expect(outputSign({...node!, tag: "risk", polarity: "risk_cap", effect: -1})).toBe(-1)
+    expect(outputSign({...node!, tag: "hype", polarity: "noise", effect: -1})).toBe(-1)
+  })
+
+  it.each([5, 11])("builds three live lanes and six continuous convergence rails with %i core stations", count => {
+    const core = nodes(count)
+    const colours = palette("dark")
+    const feeding = [1, 2].map(lane => ({
+      id: String(lane), title: "Feeder", lane, impact: lane === 1 ? 12 : -10,
+      nodes: nodes(5, lane).map((node): FieldNode => lane === 1 ? node : {...node, polarity: "bearish", effect: -1}),
+    }))
+    const bodies: number[][] = []
+    const paths: number[][] = []
+    writeChainGeometry(core, feeding, -1, colours, {append: (...r) => bodies.push(r)}, {append: (...r) => paths.push(r)})
+    expect(bodies).toHaveLength(count + 10)
+    expect(paths).toHaveLength((count + 10) * 100 + (count + 7) * 30 + 168)
+    expect(capacity.housings).toBe(21)
+    expect(capacity.conduits).toBe(2808)
+    for (const {lane, nodes: chain} of [{lane: 0, nodes: core}, ...feeding]) {
+      for (const [i] of chain.entries()) {
+        const center = chainPosition(i, chain.length, lane)
+        const tint = lane === 2 ? colours.minus : colours.plus
+        const housing = bodies.find(r => r[8] === lane && r[9] === i)!
+        expect(housing.slice(4, 7)).toEqual(tint)
+        const intake = paths.filter(r => r[12] === lane && r[13] === i && r[15] === 0)
+        expect(intake).toHaveLength(100)
+        expect(intake.filter(row => row[7] === 1).map(r => r.slice(4, 7))).toEqual(Array(5).fill(center))
+        const exits = paths.filter(r => r[12] === lane && r[13] === i + 1 && r[15] === 1)
+        expect(exits).toHaveLength(i === chain.length - 1 ? 0 : 30)
+        for (const r of exits) expect(r.slice(8, 11)).toEqual(tint)
+      }
+    }
+    const terminal = chainPosition(count - 1, count, 0)
+    for (const {lane} of feeding) {
+      const rails = paths.filter(r => r[12] === lane && r[15] === 2)
+      expect(rails).toHaveLength(3 * 28)
+      const midpoints = new Set<string>()
+      for (let strand = 0; strand < 3; strand++) {
+        const segments = rails.slice(strand * 28, (strand + 1) * 28)
+        expect(segments[0]!.slice(0, 3)).toEqual(chainPosition(4, 5, lane))
+        expect(segments[27]!.slice(4, 7)).toEqual(terminal)
+        expect(segments[0]!.slice(8, 11)).toEqual(lane === 1 ? colours.plus : colours.minus)
+        midpoints.add(segments[14]!.slice(0, 3).join())
+        for (let i = 1; i < 28; i++) expect(segments[i]!.slice(0, 4)).toEqual(segments[i-1]!.slice(4, 8))
+      }
+      expect(midpoints.size).toBe(3)
+    }
+    expect(bodies.find(r => r[8] === 0 && r[9] === count - 1)!.slice(10)).toEqual([-1, 1])
+  })
+
+  it.each(["dark", "light"] as const)("keeps muted rails red and a noisy station amber in %s mode", theme => {
+    const colours = palette(theme)
+    const core = nodes(5)
+    const feeding = [1, 2].map(lane => ({
+      id: String(lane), title: "", lane, impact: 0,
+      nodes: nodes(5, lane).map(node => ({...node, subtracted: true})),
+    }))
+    core[2] = {...core[2]!, polarity: "noise", effect: -1, tag: "hype"}
+    const bodies: number[][] = []
+    const paths: number[][] = []
+    writeChainGeometry(core, feeding, -1, colours, {append: (...r) => bodies.push(r)}, {append: (...r) => paths.push(r)})
+    const hype = bodies.find(r => r[8] === 0 && r[9] === 2)!
+    expect(hype.slice(4, 7)).toEqual(colours.hype)
+    expect(hype[10]).toBe(-1)
+    for (const housing of bodies.filter(r => r[8]! > 0)) expect(housing.slice(4, 7)).toEqual(colours.minus)
+    const muted = paths.filter(r => r[15] === 3)
+    expect(muted).toHaveLength(168)
+    for (const rail of muted) {
+      const [red, green] = rail.slice(8, 10)
+      expect(red!).toBeGreaterThan(green!)
+      expect(Math.abs(red! - green!)).toBeLessThan(colours.minus[0] - colours.minus[1])
+    }
+  })
+
+  it("emits all six edit bursts at the terminal with its latest verdict, even on a reversal", () => {
+    const core = nodes(11).map((node): FieldNode => ({...node, effect: -1, polarity: "bearish"}))
+    const terminal = core[10]!
+    const marks: number[][] = []
+    const bursts = Array(6).fill({id: terminal.id, sign: -1, born: 2})
+    writeOutletGeometry(core, 1, bursts, {append: (...row) => marks.push(row)})
+    expect(capacity.glyphs).toBe(69)
+    expect(marks).toHaveLength(capacity.glyphs)
+    const origin = marks[14]!.slice(0, 3)
+    expect(origin[0]).toBeGreaterThan(chainPosition(10, 11)[0])
+    for (const mark of marks.slice(14)) {
+      expect(mark.slice(0, 3)).toEqual(origin)
+      expect(mark[3]).toBe(1)
+    }
+  })
+
+  it("picks every housing on all three lanes in world space", () => {
+    const core = nodes(5)
+    const feeding: FeedingChain[] = [1, 2].map(lane => ({id: String(lane), title: "", lane, impact: 0, nodes: nodes(5, lane)}))
+    for (const chain of [core, ...feeding.map(f => f.nodes)]) {
+      for (const [index, node] of chain.entries()) {
+        const [x, y, z] = chainPosition(index, chain.length, node.lane)
+        expect(nodeAtRay([x, y + 10, z], [0, -1, 0], core, feeding)).toBe(node)
+      }
+    }
   })
 
   it("projects visible monoliths back to their workbench IDs at desktop and phone aspect ratios", () => {
@@ -132,6 +231,25 @@ describe("the observatory", () => {
           expect(center.v).toBeLessThan(1)
           const ray = rayThrough(camera, center.u, center.v)
           expect(nodeAtRay(camera.eye, ray, chain)).toBe(node)
+        }
+      }
+    }
+  })
+
+  it("exposes all fifteen seeded stations to a pointer and brings each intake through the left edge", () => {
+    const core = nodes(5)
+    const feeding = [1, 2].map(lane => ({id: String(lane), title: "", lane, impact: 0, nodes: nodes(5, lane)}))
+    for (const aspect of [1.35, 1.7, 2.45, 2.7]) {
+      const camera = fieldCamera(framing("alpha"), aspect)
+      for (const chain of [core, ...feeding.map(f => f.nodes)]) {
+        for (const [i, node] of chain.entries()) {
+          const center = chainPosition(i, chain.length, node.lane)
+          const {u, v} = project(camera.matrix, center)
+          expect([u, v].every(n => n > 0 && n < 1)).toBe(true)
+          expect(nodeAtRay(camera.eye, rayThrough(camera, u, v), core, feeding)).toBe(node)
+          for (let strand = 0; strand < 5; strand++) {
+            expect(project(camera.matrix, intakePoint(center, strand, 0, node.lane)).u).toBeLessThan(0)
+          }
         }
       }
     }

@@ -16,6 +16,9 @@ struct Field {
   flashIndex: f32,
   minus: vec3f,
   flashTime: f32,
+  hoveredLane: f32,
+  hoveredIndex: f32,
+  hoveredChain: f32,
 }
 @group(0) @binding(0) var<uniform> field: Field;
 const FOCAL: f32 = ${(1 / Math.tan(FOV * Math.PI / 360)).toFixed(8)};
@@ -23,7 +26,7 @@ const QUAD = array<vec2f, 6>(
   vec2f(0,-1),vec2f(1,-1),vec2f(1,1),vec2f(0,-1),vec2f(1,1),vec2f(0,1)
 );
 fn fog(rgb: vec3f, lane: f32) -> vec3f {
-  return mix(rgb, field.ground, min(0.83, lane * 0.31));
+  return mix(rgb, field.ground, min(0.83, lane * 0.14));
 }
 fn arrival(index: f32) -> f32 {
   let pulse = fract(field.time * field.flow + index * 0.27);
@@ -92,7 +95,10 @@ struct Shell {
   let side = 1.0-step(0.98,in.normal.y);
   let edgeDist = min(in.uv,1.0-in.uv)/max(fwidth(in.uv),vec2f(0.00001));
   let rim = (1.0-smoothstep(0.25,1.3,min(edgeDist.x,edgeDist.y))) * side;
-  let flash = select(0.0, max(0.0,1.0-field.flashTime*1.5),abs(in.params.y-field.flashIndex)<0.25 && in.params.x==0.0);
+  let impulse = select(0.0, max(0.0,1.0-field.flashTime*1.5),abs(in.params.y-field.flashIndex)<0.25 && in.params.x==0.0);
+  let focus = select(0.0,0.42,in.params.x == field.hoveredChain)
+            + select(0.0,0.65,in.params.x == field.hoveredLane && in.params.y == field.hoveredIndex);
+  let flash = min(1.0,impulse + focus);
   let energy = 0.25 + 0.58*arrival(in.params.y) + flash;
   let light = 0.46 + 0.54*max(0.0,dot(in.normal,normalize(vec3f(-0.4,0.85,0.52))));
   let metal = mix(vec3f(0.16,0.24,0.24),vec3f(0.45,0.55,0.52),field.light);
@@ -104,9 +110,12 @@ struct Shell {
   let mark = (1.0-smoothstep(0.028,0.048,abs(in.local.z))) * step(abs(in.local.x),0.16);
   let plusMark = max(mark,(1.0-smoothstep(0.028,0.048,abs(in.local.x)))*step(abs(in.local.z),0.16));
   let etch = (lidRing+select(mark,plusMark,in.params.z>0.0))*(1.0-side);
-  let casing = metal * light * (1.0-0.25*grooves);
+  let casing = mix(metal,in.colour,0.24) * light * (1.0-0.25*grooves);
   let colour = mix(casing,in.colour,max(rim*0.77,clamp(seal*side+etch,0.0,1.0))) + in.colour*(seal*side+rim*0.3)*energy*(1.0-field.light);
-  return vec4f(fog(mix(colour, in.colour, 0.48 * flash),in.params.x),1);
+  let verdict = select(field.minus,field.plus,in.params.z > 0.0);
+  let aura = in.params.w * ((1.0-side)*(0.30+0.65*etch) + 0.5*seal*side);
+  let synthesis = verdict * (1.1 + 0.42*arrival(in.params.y) + impulse);
+  return vec4f(fog(mix(mix(colour,in.colour,0.48*flash),synthesis,clamp(aura,0.0,1.0)),in.params.x),1);
 }`
 
 // Each instance is a short section of a conductor. Packet heads and their tapering tails
@@ -116,24 +125,27 @@ struct Ribbon { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(
 fn packet(t:f32,info:vec4f)->f32 {
   let clock=field.time*field.flow+info.y*0.27+info.z;
   let tail=fract(clock-t);
-  return exp(-tail*mix(19.0,30.0,info.w));
+  return exp(-tail*mix(19.0,30.0,min(1.0,info.w)));
 }
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@location(0) start:vec4f,@location(1) end:vec4f,@location(2) colour:vec4f,@location(3) info:vec4f)->Ribbon {
   let q=QUAD[i]; let center=mix(start.xyz,end.xyz,q.x);
   let normal=normalize(cross(end.xyz-start.xyz,field.eye-center));
   let t=mix(start.w,end.w,q.x);
-  let width=colour.w*(1.0+2.4*(1.0-info.w)*packet(t,info));
+  let width=colour.w*(1.0+select(2.4,0.45,info.w==1.0)*packet(t,info));
   let world=center+normal*q.y*width;
   return Ribbon(field.viewProjection*vec4f(world,1),vec2f(t,q.y),colour.rgb,info);
 }
 @fragment fn fs_main(in:Ribbon)->@location(0) vec4f {
   let light=packet(in.uv.x,in.info);
   let crossSection=sqrt(max(0.0,1.0-in.uv.y*in.uv.y));
-  let running=mix(0.38,0.64,in.info.w)+light*0.98;
+  let running=mix(0.38,0.64,min(in.info.w,1.0))+light*0.98;
   let colour=mix(field.ground,in.tint,clamp(running*crossSection,0.0,1.0))+in.tint*light*(1.0-field.light)*0.45;
-  let head=light*crossSection*(1.0-in.info.w);
+  let head=light*crossSection*select(1.0,0.25,in.info.w==1.0);
   let lit=colour+head*mix(in.tint+vec3f(0.35),-0.38*in.tint,field.light);
-  return vec4f(fog(lit,in.info.x),smoothstep(0.0,0.33,crossSection));
+  let focus = select(1.0,1.5,in.info.x==field.hoveredChain);
+  let conduit = select(1.0,1.0+light*0.9,in.info.w==2.0);
+  let opacity = select(1.0,0.35,in.info.w==3.0);
+  return vec4f(fog(lit*focus*conduit,in.info.x),opacity*smoothstep(0.0,0.33,crossSection));
 }`
 
 export const emissions = /* wgsl */ `${view}

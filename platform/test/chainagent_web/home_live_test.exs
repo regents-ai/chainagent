@@ -112,31 +112,37 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, ".home-hero #home-workbench #home-wb-conclusion")
     refute has_element?(view, ".home-hero .home-install")
     assert has_element?(view, ".home-surfaces .home-install")
-    assert has_element?(view, "#home-wb-conclusion", "Reflexive breakout toward $5,000")
-    assert has_element?(view, "#{hype}[aria-pressed=false]")
-    assert has_element?(view, "#{prior}[aria-pressed=true]")
-    assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
-    assert has_element?(view, ".chain-field__rail.chain-field__feed--risk line")
-    assert has_element?(view, ".chain-field__feed.chain-field__feed--hype path")
-
-    view |> element(hype) |> render_click()
-    assert has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
-    assert has_element?(view, "#home-wb-delta", "Added Hype · Conviction 90% → 68%")
 
     assert has_element?(
              view,
              "#home-wb-conclusion",
-             "Mixed consensus with unverified retail hype"
+             "Constructive thesis tempered by unlock drag"
            )
 
-    assert has_element?(view, ".chain-field__rail.chain-field__feed--hype line")
-    refute has_element?(view, ".chain-field__rail.chain-field__feed--risk")
+    assert has_element?(view, "#{hype}[aria-pressed=false]")
+    assert has_element?(view, "#{prior}[aria-pressed=true]")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
+    assert has_element?(view, ".chain-field__rail[data-lane='0'].chain-field__feed--risk line")
+    assert has_element?(view, ".chain-field__feed.chain-field__feed--hype path")
+
+    view |> element(hype) |> render_click()
+    assert has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
+    assert has_element?(view, "#home-wb-delta", "Added Hype · Conviction 74% → 62%")
+
+    assert has_element?(
+             view,
+             "#home-wb-conclusion",
+             "Mixed consensus with unverified hype"
+           )
+
+    assert has_element?(view, ".chain-field__rail[data-lane='0'].chain-field__feed--hype line")
+    refute has_element?(view, ".chain-field__rail[data-lane='0'].chain-field__feed--risk")
 
     view |> element(prior) |> render_click()
     assert has_element?(view, "#{prior}[aria-pressed=false]")
     refute has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
-    assert has_element?(view, "#home-wb-delta", "Subtracted Prior · Conviction 68% → 64%")
-    assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
+    assert has_element?(view, "#home-wb-delta", "Subtracted Prior · Conviction 62% → 54%")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−2")
 
     view |> form("#home-wb-composer", %{title: "Custody update"}) |> render_submit()
     assert has_element?(view, "#home-field-status", "6")
@@ -144,8 +150,12 @@ defmodule ChainagentWeb.HomeLiveTest do
     refute has_element?(view, "#home-workbench", "Custody update")
 
     view
-    |> form("#home-wb-composer", %{title: "Protocol hack forces liquidity halt"})
+    |> form("#home-wb-composer", %{title: "Protocol hack forces liquidity halt", tag: "fact"})
     |> render_submit()
+
+    assert has_element?(view, "[data-station='custom-2'].chain-field__feed--risk")
+    assert has_element?(view, "#home-wb-node-custom-2 .home-wb__toggle--sub")
+    assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
 
     view |> element("#home-wb-reset") |> render_click()
     refute has_element?(view, "#home-wb-reset")
@@ -153,7 +163,52 @@ defmodule ChainagentWeb.HomeLiveTest do
     refute has_element?(view, "#home-workbench", "Protocol hack forces liquidity halt")
     assert has_element?(view, "#{hype}[aria-pressed=false]")
     assert has_element?(view, "#{prior}[aria-pressed=true]")
-    assert has_element?(view, "#home-wb-conclusion", "Reflexive breakout toward $5,000")
+
+    assert has_element?(
+             view,
+             "#home-wb-conclusion",
+             "Constructive thesis tempered by unlock drag"
+           )
+  end
+
+  test "the feeder chips, terminal and meter follow the same verdict through a thin core" do
+    {:ok, view, _} = live(visitor(), "/")
+    macro = "#home-wb-feeders [data-chain-id=macro]"
+    drag = "#home-wb-feeders [data-chain-id=drag]"
+    assert has_element?(view, "#{macro}[data-stance=supporting]", "+12%")
+    assert has_element?(view, "#{drag}[data-stance=disputing]", "−10%")
+
+    for lane <- [1, 2] do
+      assert has_element?(view, ".chain-field__convergence[data-feeder-lane='#{lane}'] path")
+      assert has_element?(view, "[data-station][data-lane='#{lane}']")
+    end
+
+    view |> element(macro) |> render_click()
+    assert has_element?(view, "#{macro}[aria-pressed=false][data-stance=muted]", "0%")
+    assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
+    assert has_element?(view, "#home-wb-conclusion", "Contested thesis")
+    assert has_element?(view, "#home-wb-conclusion [role=meter][aria-valuenow='62']")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−2")
+    view |> element(macro) |> render_click()
+    view |> element(drag) |> render_click()
+    assert has_element?(view, "#home-wb-conclusion", "Core and macro flows align")
+    assert has_element?(view, "#home-observatory[data-terminal-effect='1']")
+    view |> element("#home-wb-reset") |> render_click()
+
+    for id <- ~w(eth-n2 eth-n4 alpha-n5),
+        do: view |> element("#home-wb-node-#{id} button") |> render_click()
+
+    assert has_element?(view, "#home-wb-conclusion", "Thin evidence")
+
+    assert has_element?(
+             view,
+             "#home-wb-conclusion",
+             "Core 1/5 · Macro Flows +12% · Unlock Drag −10%"
+           )
+
+    assert has_element?(view, "#home-wb-conclusion [role=meter][aria-valuenow='26']")
+    assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−3")
   end
 
   defp visitor do

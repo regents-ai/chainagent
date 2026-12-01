@@ -38,7 +38,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Observatory
 
-    Click a node in the ETH observatory or workbench to include or subtract it. Add your own node to see how the conclusion changes. The newest public chains follow the workbench.
+    Click a foreground node to include or subtract its evidence. Toggle a connected chain to see its contribution at the final node. Add your own node to see how the conclusion changes. The newest public chains follow the workbench.
 
     ## Input Lake
 
@@ -85,6 +85,11 @@ defmodule ChainagentWeb.HomeLive do
      assign(socket, :workbench, HomeWorkbench.toggle_node(socket.assigns.workbench, id))}
   end
 
+  def handle_event("toggle_chain", %{"id" => id}, socket) do
+    {:noreply,
+     assign(socket, :workbench, HomeWorkbench.toggle_chain(socket.assigns.workbench, id))}
+  end
+
   def handle_event("reset_workbench", _params, socket) do
     {:noreply, assign(socket, :workbench, HomeWorkbench.reset(socket.assigns.workbench))}
   end
@@ -117,8 +122,15 @@ defmodule ChainagentWeb.HomeLive do
     wb_nodes = HomeWorkbench.nodes(wb)
     wb_summary = HomeWorkbench.summary(wb)
     wb_meta = HomeWorkbench.current_perspective(wb)
-    frontier = Enum.take(wb_nodes, -@frontier_size)
-    negative = Enum.count(frontier, &negative_output?/1)
+    feeders = HomeWorkbench.feeding_chains(wb)
+    scene_nodes = scene_nodes(wb_nodes, 0)
+
+    frontier =
+      scene_nodes
+      |> List.update_at(-1, &%{&1 | effect: wb_summary.terminal_effect})
+      |> Enum.take(-@frontier_size)
+
+    negative = Enum.count(frontier, &(&1.effect < 0))
 
     assigns =
       assign(assigns,
@@ -128,7 +140,18 @@ defmodule ChainagentWeb.HomeLive do
         chain_total: shown.total,
         nodes: if(chain, do: Map.new(chain.nodes, &{&1.id, &1}), else: %{}),
         wb_nodes: wb_nodes,
-        scene_nodes: scene_nodes(wb_nodes),
+        scene_nodes: scene_nodes,
+        feeders: feeders,
+        field_chains:
+          Enum.map(feeders, fn chain ->
+            %{
+              id: chain.id,
+              title: chain.title,
+              impact: chain.impact,
+              lane: chain.lane,
+              nodes: scene_nodes(chain.nodes, chain.lane)
+            }
+          end),
         frontier_positive: length(frontier) - negative,
         frontier_negative: negative,
         wb_summary: wb_summary,
@@ -178,7 +201,7 @@ defmodule ChainagentWeb.HomeLive do
                 phx-hook="MotionCount"
                 data-variant={Motion.standard("count")}
               >
-                <Primitives.figure value={to_string(length(@wb_nodes))} /> nodes
+                <Primitives.figure value={to_string(length(@wb_nodes))} /> core nodes
               </span>
             </figcaption>
             <div
@@ -187,12 +210,18 @@ defmodule ChainagentWeb.HomeLive do
               phx-hook="ChainField"
               phx-mounted={JS.ignore_attributes(["data-chain-ready"])}
               data-nodes={Jason.encode!(@scene_nodes)}
+              data-feeding-chains={Jason.encode!(@field_chains)}
+              data-terminal-effect={@wb_summary.terminal_effect}
               data-perspective={@workbench.perspective}
               data-chain-count={@chain_total}
               role="group"
-              aria-label="Active chain in three dimensions"
+              aria-label="Three connected evidence chains"
             >
-              <.field_drawing nodes={@wb_nodes} />
+              <.field_drawing
+                nodes={@scene_nodes}
+                feeding_chains={@field_chains}
+                terminal_effect={@wb_summary.terminal_effect}
+              />
               <canvas id="home-field-canvas" data-chain-canvas phx-update="ignore" aria-hidden="true"></canvas>
               <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
               <p class="chain-field__hint">Drag to orbit</p>
@@ -202,6 +231,9 @@ defmodule ChainagentWeb.HomeLive do
                 <li :for={label <- ~w(Fact Signal Hype Event)}>
                   <span class={"chain-field__feed--#{String.downcase(label)}"} aria-hidden="true"></span>
                   {label}
+                </li>
+                <li>
+                  <span class="chain-field__feed--risk" aria-hidden="true"></span>Risk / bearish
                 </li>
               </ul>
               <div
@@ -243,6 +275,29 @@ defmodule ChainagentWeb.HomeLive do
                 </button>
               </div>
 
+              <div
+                id="home-wb-feeders"
+                class="home-wb__feeders"
+                role="group"
+                aria-label="Connected chains"
+              >
+                <span><span class="home-wb__full-name">Connected </span>Chains</span>
+                <button
+                  :for={chain <- @feeders}
+                  type="button"
+                  data-chain-id={chain.id}
+                  data-stance={chain.stance}
+                  aria-label={"#{chain.title} · #{HomeWorkbench.signed_impact(chain.impact)} · #{chain.stance}"}
+                  aria-pressed={to_string(chain.active?)}
+                  phx-click="toggle_chain"
+                  phx-value-id={chain.id}
+                >
+                  <span class="home-wb__full-name">{chain.title}</span>
+                  <span class="home-wb__short-name">{chain.label}</span>
+                  <span class="home-wb__impact">{HomeWorkbench.signed_impact(chain.impact)}</span>
+                </button>
+              </div>
+
               <div class="home-wb__grid">
                 <%!-- Left: Additive & Subtractive Node Stack --%>
                 <div class="home-wb__nodes-col">
@@ -269,7 +324,10 @@ defmodule ChainagentWeb.HomeLive do
                           aria-label={"#{if node.subtracted?, do: "Include", else: "Subtract"} #{meta.label} node: #{node.title}"}
                         >
                           <span
-                            class={["home-tag-icon", "home-tag-icon--#{meta.class}"]}
+                            class={[
+                              "home-tag-icon",
+                              "home-tag-icon--#{if node.subtracted? or node.polarity == :bearish, do: "risk", else: meta.class}"
+                            ]}
                             aria-hidden="true"
                           >
                             <Icons.icon name={meta.icon} />
@@ -279,12 +337,13 @@ defmodule ChainagentWeb.HomeLive do
                           <span
                             class={[
                               "home-wb__toggle",
-                              node.subtracted? && "home-wb__toggle--sub",
-                              !node.subtracted? && "home-wb__toggle--add"
+                              node.effect < 0 && "home-wb__toggle--sub",
+                              node.effect > 0 && "home-wb__toggle--add",
+                              node.tag == :hype && !node.subtracted? && "home-wb__toggle--noise"
                             ]}
                             aria-hidden="true"
                           >
-                            <Icons.icon name={if node.subtracted?, do: "minus", else: "plus"} />
+                            <Icons.icon name={if node.effect < 0, do: "minus", else: "plus"} />
                           </span>
                         </button>
                         <button
@@ -351,6 +410,8 @@ defmodule ChainagentWeb.HomeLive do
 
                   <h3 class="home-wb__conc-title">{@wb_summary.headline}</h3>
                   <p class="home-wb__conc-dsl"><code>{@wb_summary.dsl}</code></p>
+
+                  <p class="home-wb__drivers">{@wb_summary.drivers}</p>
 
                   <div
                     class="home-wb__meter"
@@ -545,7 +606,7 @@ defmodule ChainagentWeb.HomeLive do
               <span class="home-intake__description">{note}</span>
               <span class="home-intake__track" aria-hidden="true"></span>
               <Primitives.figure value={
-                if @lake.value, do: to_string(Map.fetch!(@lake.value, key)), else: "—"
+                if @lake.value, do: to_string(Map.fetch!(@lake.value, key)), else: "n/a"
               } />
               <Icons.icon name="arrow-up-right" />
             </.link>
@@ -615,39 +676,70 @@ defmodule ChainagentWeb.HomeLive do
     """
   end
 
-  defp negative_output?(node), do: node.subtracted? or node.tag == :risk
-
-  defp scene_nodes(nodes) do
+  defp scene_nodes(nodes, lane) do
     Enum.map(nodes, fn node ->
-      %{id: node.id, title: node.title, tag: node.tag, subtracted: node.subtracted?}
+      %{
+        id: node.id,
+        title: node.title,
+        tag: node.tag,
+        polarity: node.polarity,
+        effect: node.effect,
+        subtracted: node.subtracted?,
+        lane: lane
+      }
+    end)
+  end
+
+  defp stations(nodes, lane, terminal_effect) do
+    count = length(nodes)
+
+    nodes
+    |> Enum.with_index()
+    |> Enum.map(fn {node, i} ->
+      t = i / max(count - 1, 1)
+      terminal? = lane == 0 and i == count - 1
+
+      intake = if node.polarity in [:bearish, :risk_cap], do: :risk, else: node.tag
+
+      %{
+        node: node,
+        lane: lane,
+        intake: "chain-field__feed--#{intake}",
+        colour: "chain-field__feed--#{if node.subtracted, do: :risk, else: intake}",
+        x: round(111 + t * (506 - lane * 48) - lane * 15),
+        y: round(295 - t * (106 - lane * 15) - lane * 86 + 12 * :math.sin(t * :math.pi())),
+        scale: Float.round((0.65 + t * 0.38) * min(1, 6 / count) / (1 + 0.38 * lane), 3),
+        recent?: lane == 0 and i >= count - @frontier_size,
+        terminal?: terminal?,
+        negative?: if(terminal?, do: terminal_effect, else: node.effect) < 0
+      }
     end)
   end
 
   attr :nodes, :list, required: true
+  attr :feeding_chains, :list, required: true
+  attr :terminal_effect, :integer, required: true
 
   defp field_drawing(assigns) do
-    count = length(assigns.nodes)
+    core = stations(assigns.nodes, 0, assigns.terminal_effect)
 
-    stations =
-      assigns.nodes
-      |> Enum.with_index()
-      |> Enum.map(fn {node, i} ->
-        t = i / max(count - 1, 1)
-        negative? = negative_output?(node)
+    feeders =
+      Enum.map(assigns.feeding_chains, &stations(&1.nodes, &1.lane, assigns.terminal_effect))
 
-        %{
-          node: node,
-          colour: "chain-field__feed--#{if negative?, do: :risk, else: node.tag}",
-          x: round(98 + t * 528),
-          y: round(256 - t * 126 + 18 * :math.sin(t * :math.pi())),
-          scale: Float.round((0.65 + t * 0.46) * min(1, 6 / count), 3),
-          recent?: i >= count - @frontier_size,
-          negative?: negative?
-        }
+    lanes = Enum.reverse([core | feeders])
+
+    conduits =
+      Enum.zip_with(feeders, assigns.feeding_chains, fn stations, chain ->
+        %{source: List.last(stations), impact: chain.impact}
       end)
 
     assigns =
-      assign(assigns, stations: stations, rails: Enum.zip(stations, Enum.drop(stations, 1)))
+      assign(assigns,
+        stations: List.flatten(lanes),
+        terminal: List.last(core),
+        conduits: conduits,
+        rails: Enum.flat_map(lanes, &Enum.zip(&1, Enum.drop(&1, 1)))
+      )
 
     ~H"""
     <svg aria-hidden="true" viewBox="0 0 760 388" class="chain-field__plate" focusable="false">
@@ -668,34 +760,38 @@ defmodule ChainagentWeb.HomeLive do
         </g>
       </defs>
       <rect width="760" height="388" fill="url(#home-field-grid)" />
-      <g class="chain-field__echo" fill="none" stroke="currentColor">
-        <g
-          :for={lane <- [0, 1]}
-          transform={"translate(#{lane * 70 - 55} #{lane * 233 + 46}) scale(.65)"}
-        >
-          <path d="M-20 105L195 51L322 75L511 24L696 51L924 -6L1220 24" />
-          <use
-            :for={{x, y} <- [{195, 51}, {322, 75}, {511, 24}, {696, 51}, {924, -6}]}
-            href="#home-field-prism"
-            transform={"translate(#{x} #{y}) scale(.46)"}
-          />
-        </g>
-      </g>
       <g
-        :for={{station, i} <- Enum.with_index(@stations)}
-        class={"chain-field__feed chain-field__feed--#{station.node.tag}"}
+        :for={station <- @stations}
+        class={["chain-field__feed", station.intake]}
+        data-lane={station.lane}
       >
         <path
-          :for={lane <- [-1, 0, 1]}
-          d={"M#{station.x - 315},#{422 + i * 6 + lane * 10} C#{station.x - 135},#{295 + lane * 10} #{station.x - 116},#{station.y + 52 + lane * 5} #{station.x},#{station.y}"}
-          stroke-width={if lane == 0, do: 1.65, else: 0.65}
-        />
-        <path
-          d={"M#{station.x - 315},#{422 + i * 6} C#{station.x - 135},295 #{station.x - 116},#{station.y + 52} #{station.x},#{station.y}"}
-          class="chain-field__packets"
+          :for={strand <- [-1, 0, 1]}
+          d={"M-15,#{station.y + 45 + strand * 6} C#{station.x * 0.35},#{station.y + 52 + strand * 8} #{station.x - 52},#{station.y + 40 + strand * 4} #{station.x},#{station.y}"}
+          stroke-width={if strand == 0, do: 1.65, else: 0.65}
         />
       </g>
-      <g :for={{source, dest} <- @rails} class={["chain-field__rail", source.colour]}>
+      <g
+        :for={%{source: source, impact: impact} <- @conduits}
+        data-feeder-lane={source.lane}
+        class={[
+          "chain-field__convergence",
+          "chain-field__rail",
+          if(impact > 0, do: "chain-field__feed--fact", else: "chain-field__feed--risk")
+        ]}
+        opacity={if impact == 0, do: "0.32", else: "1"}
+      >
+        <path
+          :for={strand <- [-1, 0, 1]}
+          d={"M#{source.x},#{source.y} C#{source.x + 80 + strand * 14},#{source.y - 22} #{@terminal.x + source.lane * 58 + strand * 10},#{@terminal.y - 65} #{@terminal.x},#{@terminal.y}"}
+          stroke-width={if strand == 0, do: 2.8, else: 1}
+        />
+      </g>
+      <g
+        :for={{source, dest} <- @rails}
+        data-lane={source.lane}
+        class={["chain-field__rail", source.colour]}
+      >
         <line
           :for={dy <- [0, 5, 8]}
           x1={source.x}
@@ -706,6 +802,8 @@ defmodule ChainagentWeb.HomeLive do
       </g>
       <g
         :for={station <- @stations}
+        data-station={station.node.id}
+        data-lane={station.lane}
         transform={"translate(#{station.x} #{station.y}) scale(#{station.scale})"}
         class={["chain-field__station", station.colour]}
       >
@@ -716,6 +814,7 @@ defmodule ChainagentWeb.HomeLive do
         />
         <use href="#home-field-prism" stroke="currentColor" />
         <g :if={station.recent?} class={["chain-field__output", station.negative? && "is-negative"]}>
+          <ellipse :if={station.terminal?} cy="-52" rx="34" ry="13" stroke-width="2.4" />
           <path d="M0 -49Q14 -73 50 -87" stroke-dasharray="2 5" />
           <ellipse cy="-52" rx="23" ry="9" />
           <g

@@ -3,14 +3,15 @@ import {draw, effect, frame, geometry, init, sampler, surface, target, uniforms,
 import type {IslandRenderer} from "../canvas_island"
 import {fieldCamera, rayThrough} from "./camera"
 import {
-  HEIGHT, burstOrigin, chainPosition, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, project, STILL_TIME,
-  type FieldCamera, type FieldNode, type FieldState, type Theme, type Vec3,
+  HEIGHT, burstOrigin, chainPosition, convergencePoint, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, project, STILL_TIME,
+  type FeedingChain, type Sign, type FieldCamera, type FieldNode, type FieldState, type Theme, type Vec3,
 } from "./model"
 import * as shaders from "./shaders"
 
 export type ChainFieldRenderer = IslandRenderer & {
   nodeAt(u: number, v: number): FieldNode | null
   setHovered(id: string | undefined): void
+  setHoveredChain(lane: number | undefined): void
   nodeAnchor(id: string): {u: number; v: number} | undefined
   setState(state: FieldState): void
   burst(id: string, sign: 1 | -1): void
@@ -23,11 +24,14 @@ const CURVE_STEPS = 20
 const BRIDGE_STEPS = 10
 // HomeWorkbench allows five seeded nodes plus six authored nodes.
 const MAX_ACTIVE = 11
-const AMBIENT = [6, 7] as const
-const MAX_HOUSINGS = MAX_ACTIVE + AMBIENT[0] + AMBIENT[1]
-const MAX_CONDUITS = MAX_ACTIVE * STRANDS * CURVE_STEPS + MAX_HOUSINGS * 3 * BRIDGE_STEPS
+const CONVERGE_STEPS = 28
+const FEEDERS = 2
+const MAX_HOUSINGS = MAX_ACTIVE + FEEDERS * 5
+const MAX_CONDUITS = MAX_HOUSINGS * STRANDS * CURVE_STEPS
+  + (MAX_HOUSINGS - 3) * 3 * BRIDGE_STEPS + FEEDERS * 3 * CONVERGE_STEPS
 const MAX_BURSTS = 6
 const MAX_GLYPHS = 3 * 7 + MAX_BURSTS * 8
+export const capacity = {housings: MAX_HOUSINGS, conduits: MAX_CONDUITS, glyphs: MAX_GLYPHS}
 
 function instances(gpu: Gpu, label: string, capacity: number, attributes: string[]) {
   const stride = attributes.length * 4
@@ -57,7 +61,7 @@ function instances(gpu: Gpu, label: string, capacity: number, attributes: string
 type InstanceWriter = {append(...values: number[]): void}
 
 export function writeChainGeometry(
-  activeNodes: readonly FieldNode[], colours: ReturnType<typeof palette>, body: InstanceWriter, paths: InstanceWriter,
+  activeNodes: readonly FieldNode[], feedingChains: readonly FeedingChain[], terminalEffect: Sign, colours: ReturnType<typeof palette>, body: InstanceWriter, paths: InstanceWriter,
 ) {
   function tintOf(tag: string): Vec3 {
     switch (tag.toLowerCase()) {
@@ -70,25 +74,43 @@ export function writeChainGeometry(
   }
 
   // Draw the two distant chains first. The nearer rails can then cover them at crossings.
-  for (let lane = 2; lane >= 0; lane--) {
-    const count = lane === 0 ? activeNodes.length : AMBIENT[lane - 1]!
+  const terminal = chainPosition(activeNodes.length - 1, activeNodes.length, 0)
+  for (const chain of feedingChains) {
+    const {lane, impact, nodes} = chain
+    const colour: Vec3 = impact === 0 ? colours.minus.map((v, i) => v * 0.35 + colours.ground[i]! * 0.65) as Vec3
+      : impact > 0 ? colours.plus : colours.minus
+    const source = chainPosition(nodes.length - 1, nodes.length, lane)
+    for (const strand of [-1, 0, 1]) {
+      let a = source
+      for (let step = 1; step <= CONVERGE_STEPS; step++) {
+        const t = step / CONVERGE_STEPS
+        const b = convergencePoint(source, terminal, lane, strand, t)
+        paths.append(...a, (step - 1) / CONVERGE_STEPS, ...b, t, ...colour,
+          strand === 0 ? 0.056 : 0.024, lane, activeNodes.length - 1, strand * 0.075, impact === 0 ? 3 : 2)
+        a = b
+      }
+    }
+  }
+  const lanes = [activeNodes, ...feedingChains.map(chain => chain.nodes)]
+  for (let lane = lanes.length - 1; lane >= 0; lane--) {
+    const nodes = lanes[lane]!
+    const count = nodes.length
     for (let i = 0; i < count; i++) {
-      const node = lane === 0 ? activeNodes[i] : undefined
+      const node = nodes[i]!
       const p = chainPosition(i, count, lane)
       const scale = nodeScale(i, count, lane)
-      const tint = node ? tintOf(node.tag) : colours.event
-      const nodeColour = node?.subtracted ? colours.minus : tint
-      const sign = node ? outputSign(node) : 1
-      body.append(...p, scale, ...nodeColour, 1, lane, i, sign, 0)
-      if (node) {
-        for (let s = 0; s < STRANDS; s++) {
-          let a = intakePoint(p, s, 0)
-          for (let step = 1; step <= CURVE_STEPS; step++) {
-            const t = step / CURVE_STEPS
-            const b = intakePoint(p, s, t)
-            paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, s === 2 ? 0.031 : 0.014, lane, i, (s - 2) * 0.13, 0)
-            a = b
-          }
+      const tint = node.polarity === "bearish" || node.polarity === "risk_cap" ? colours.minus : tintOf(node.tag)
+      const nodeColour = node.subtracted ? colours.minus : tint
+      const isTerminal = lane === 0 && i === count - 1
+      const sign = isTerminal ? terminalEffect : outputSign(node)
+      body.append(...p, scale, ...nodeColour, 1, lane, i, sign, Number(isTerminal))
+      for (let strand = 0; strand < STRANDS; strand++) {
+        let a = intakePoint(p, strand, 0, lane)
+        for (let step = 1; step <= CURVE_STEPS; step++) {
+          const t = step / CURVE_STEPS
+          const b = intakePoint(p, strand, t, lane)
+          paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, strand === 2 ? 0.031 : 0.014, lane, i, (strand - 2) * 0.13, 0)
+          a = b
         }
       }
       if (i + 1 === count) continue
@@ -107,6 +129,46 @@ export function writeChainGeometry(
           a = b
         }
       }
+    }
+  }
+}
+
+type Burst = {id: string; sign: Sign; born: number}
+
+export function writeOutletGeometry(activeNodes: readonly FieldNode[], terminalEffect: Sign, bursts: readonly Burst[], marks: InstanceWriter) {
+  function outlet(index: number, sign: number, born: number, strength: number) {
+    const origin = chainPosition(index, activeNodes.length)
+    const scale = nodeScale(index, activeNodes.length)
+    const negative = sign < 0
+    origin[1] += (negative ? 0.98 : 0.79) * scale
+    origin[0] += sign * 0.38 * scale
+    origin[2] += (negative ? 0.38 : 0.18) * scale
+    const burst = born >= 0
+    const count = burst ? 7 : strength
+    for (let k = 0; k < count; k++) {
+      const fan = (k % 3 - 1) * (burst ? 0.18 : 0.1)
+      const velocity: Vec3 = [
+        negative ? -0.48 + 2 * fan : 0.48 + fan,
+        negative ? 0.98 + 0.10 * (k % 3) : 0.82 + 0.14 * (k % 2),
+        (negative ? 0.36 : -0.45) + (k % 4 - 1) * 0.19,
+      ]
+      const phase = (k / count + index * 0.19) % 1
+      const size = scale * (burst ? 0.21 : 0.235) * (negative ? 1.22 : 1) * (1 - (k % 3) * 0.12)
+      marks.append(...origin, sign, ...velocity, 0, phase, born, size, 0)
+    }
+    marks.append(...origin, sign, sign * 0.28, 0.65, 0.05, 0, index * 0.23, born, 0.26 * scale, 1)
+  }
+
+  for (const i of frontierIndices(activeNodes.length)) {
+    const node = activeNodes[i]!
+    const sign = i === activeNodes.length - 1 ? terminalEffect : outputSign(node)
+    outlet(i, sign, -1, i === activeNodes.length - 1 || sign < 0 || node.tag === "prior" ? 6 : 3)
+  }
+  for (const burst of bursts) {
+    const i = activeNodes.findIndex(n => n.id === burst.id)
+    if (i >= 0) {
+      const index = burstOrigin(i, activeNodes.length)
+      outlet(index, index === activeNodes.length - 1 ? terminalEffect : burst.sign, burst.born, 7)
     }
   }
 }
@@ -148,7 +210,7 @@ async function build(
   const fieldValues = {
     viewProjection: camera.matrix, eye: camera.eye, time: STILL_TIME, right: camera.right, light: Number(theme === "light"),
     up: camera.up, aspect: camera.aspect, ground: colours.ground, flow: 0.32, plus: colours.plus, flashIndex: -1,
-    minus: colours.minus, flashTime: 10,
+    minus: colours.minus, flashTime: 10, hoveredLane: -1, hoveredIndex: -1, hoveredChain: -1,
   }
   const field = uniforms(gpu, fieldValues)
   const body = instances(gpu, "housings", MAX_HOUSINGS, ["body", "tint", "info"])
@@ -181,69 +243,53 @@ async function build(
   let time = STILL_TIME
   let activeNodes = state.nodes.slice(0, MAX_ACTIVE)
   let previousTime: number | undefined
-  let hoveredId: string | undefined
+  let hoveredLane = -1
+  let hoveredIndex = -1
+  let hoveredChain = -1
   let flashId = ""
   let flashedAt = -Infinity
-  let bursts: {id: string; sign: 1 | -1; born: number}[] = []
-
-  function outlet(index: number, sign: number, born: number, strength: number) {
-    const origin = chainPosition(index, activeNodes.length)
-    const scale = nodeScale(index, activeNodes.length)
-    const negative = sign < 0
-    origin[1] += (negative ? 0.98 : 0.79) * scale
-    origin[0] += sign * 0.38 * scale
-    origin[2] += (negative ? 0.38 : 0.18) * scale
-    const burst = born >= 0
-    const count = burst ? 7 : strength
-    for (let k = 0; k < count; k++) {
-      const fan = (k % 3 - 1) * (burst ? 0.18 : 0.1)
-      const velocity: Vec3 = [
-        negative ? -0.48 + 2 * fan : 0.48 + fan,
-        negative ? 0.98 + 0.10 * (k % 3) : 0.82 + 0.14 * (k % 2),
-        (negative ? 0.36 : -0.45) + (k % 4 - 1) * 0.19,
-      ]
-      const phase = (k / count + index * 0.19) % 1
-      const size = scale * (burst ? 0.21 : 0.235) * (negative ? 1.22 : 1) * (1 - (k % 3) * 0.12)
-      marks.append(...origin, sign, ...velocity, 0, phase, born, size, 0)
-    }
-    marks.append(...origin, sign, sign * 0.28, 0.65, 0.05, 0, index * 0.23, born, 0.26 * scale, 1)
-  }
+  let bursts: Burst[] = []
 
   function writeOutlets() {
     marks.reset()
-    for (const i of frontierIndices(activeNodes.length)) {
-      const node = activeNodes[i]!
-      const sign = outputSign(node)
-      outlet(i, sign, -1, sign < 0 || node.tag === "prior" ? 6 : 3)
-    }
-    for (const burst of bursts) {
-      const i = activeNodes.findIndex(n => n.id === burst.id)
-      if (i >= 0) outlet(burstOrigin(i, activeNodes.length), burst.sign, burst.born, 7)
-    }
+    writeOutletGeometry(activeNodes, state.terminalEffect, bursts, marks)
     marks.upload()
   }
 
   function writeScene() {
     body.reset()
     paths.reset()
-    writeChainGeometry(activeNodes, colours, body, paths)
+    writeChainGeometry(activeNodes, state.feedingChains, state.terminalEffect, colours, body, paths)
     body.upload()
     paths.upload()
     writeOutlets()
     fieldValues.flow = 0.32 + 0.018 * Math.log1p(Math.max(0, state.publicCount))
   }
 
+  function locate(id: string | undefined) {
+    for (const nodes of [activeNodes, ...state.feedingChains.map(chain => chain.nodes)]) {
+      const index = nodes.findIndex(node => node.id === id)
+      if (index >= 0) return {index, count: nodes.length, lane: nodes[index]!.lane}
+    }
+  }
+
   writeScene()
   return {
     nodeAt(u, v) {
-      return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes)
+      return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes, state.feedingChains)
     },
-    setHovered(id) { hoveredId = id },
+    setHovered(id) {
+      const hit = locate(id)
+      hoveredLane = hit?.lane ?? -1
+      hoveredIndex = hit?.index ?? -1
+    },
+    setHoveredChain(lane) { hoveredChain = lane ?? -1 },
     nodeAnchor(id) {
-      const index = activeNodes.findIndex(node => node.id === id)
-      if (index < 0) return
-      const roof = chainPosition(index, activeNodes.length)
-      roof[1] += HEIGHT * nodeScale(index, activeNodes.length)
+      const hit = locate(id)
+      if (!hit) return
+      const {index, count, lane} = hit
+      const roof = chainPosition(index, count, lane)
+      roof[1] += HEIGHT * nodeScale(index, count, lane)
       return project(camera.matrix, roof)
     },
     setState(next) {
@@ -298,8 +344,9 @@ async function build(
       }
       Object.assign(fieldValues, {
         viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
-        flashIndex: activeNodes.findIndex(n => n.id === (hoveredId ?? flashId)),
-        flashTime: hoveredId ? 0.12 : Math.min(10, Math.max(0, time - flashedAt)),
+        hoveredLane, hoveredIndex, hoveredChain,
+        flashIndex: activeNodes.findIndex(n => n.id === flashId),
+        flashTime: Math.min(10, Math.max(0, time - flashedAt)),
       })
       field.set(fieldValues)
       frame(gpu, current => {

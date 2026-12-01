@@ -15,6 +15,8 @@ type FieldHook = {
 
 const stateOf = (root: HTMLElement): FieldState => ({
   nodes: JSON.parse(root.dataset.nodes!),
+  feedingChains: JSON.parse(root.dataset.feedingChains!),
+  terminalEffect: root.dataset.terminalEffect === "1" ? 1 : -1,
   perspective: root.dataset.perspective!,
   publicCount: Number(root.dataset.chainCount),
 })
@@ -49,9 +51,11 @@ export const ChainField = {
         const {signal} = listeners
         const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
         const rowFor = (id: string) => workbench.querySelector<HTMLElement>(`#home-wb-node-${CSS.escape(id)}`)
+        const chipFor = (id: string) => workbench.querySelector<HTMLButtonElement>(`[data-chain-id="${CSS.escape(id)}"]`)
         const eventRow = (target: EventTarget | null) =>
-          target instanceof Element ? target.closest<HTMLElement>("[data-node-id]") : null
+          target instanceof Element ? target.closest<HTMLElement>("[data-node-id], [data-chain-id]") : null
         let hovered: FieldNode | undefined
+        let chainSummary = false
         let dragged = false
         let drag: {
           id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean
@@ -60,6 +64,8 @@ export const ChainField = {
         const hideTag = () => {
           if (hovered) {
             rowFor(hovered.id)?.removeAttribute("data-hovered")
+            workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
+            island.renderer()?.setHoveredChain(undefined)
             island.renderer()?.setHovered(undefined)
             island.nudge()
           }
@@ -67,12 +73,17 @@ export const ChainField = {
           tag.hidden = true
           canvas.style.cursor = ""
         }
-        const showTag = (node: FieldNode) => {
+        const showTag = (node: FieldNode, summary = false) => {
+          const chain = state.feedingChains.find(chain => chain.lane === node.lane)
+          chainSummary = summary
           if (hovered?.id !== node.id) {
             hideTag()
             island.renderer()?.setHovered(node.id)
             island.nudge()
           }
+          island.renderer()?.setHoveredChain(chain?.lane)
+          const chip = chain && chipFor(chain.id)
+          chip?.setAttribute("data-hovered-chain", "true")
           hovered = node
           const row = rowFor(node.id)
           if (row) row.dataset.hovered = "true"
@@ -80,7 +91,11 @@ export const ChainField = {
           if (!anchor) return
           const rect = root.getBoundingClientRect()
           const label = node.tag.charAt(0).toUpperCase() + node.tag.slice(1)
-          tag.textContent = `${node.subtracted ? "− Subtracted" : "+ Active"} · ${label} · ${node.title}`
+          const status = node.subtracted ? "− Subtracted" : outputSign(node) < 0 ? "− Active" : "+ Active"
+          tag.textContent = summary && chip ? chip.ariaLabel : `${status} · ${label} · ${node.title}`
+          if (node.lane === 0 && node.id === state.nodes[state.nodes.length - 1]?.id) {
+            tag.textContent += state.terminalEffect > 0 ? " · Terminal +" : " · Terminal −"
+          }
           tag.hidden = false
           const x = clamp(anchor.u * rect.width - tag.offsetWidth / 2, 6, rect.width - tag.offsetWidth - 6)
           const y = clamp(anchor.v * rect.height - tag.offsetHeight - 5, 6, rect.height - tag.offsetHeight - 6)
@@ -88,6 +103,8 @@ export const ChainField = {
         }
         const enterRow = (event: Event) => {
           const row = eventRow(event.target)
+          const chain = state.feedingChains.find(chain => chain.id === row?.dataset.chainId)
+          if (chain) return showTag(chain.nodes[chain.nodes.length - 1]!, true)
           const node = state.nodes.find(node => node.id === row?.dataset.nodeId)
           if (node) showTag(node)
         }
@@ -129,7 +146,7 @@ export const ChainField = {
           renderer.setCalm(calm.matches)
           if (hovered) {
             renderer.setHovered(hovered.id)
-            showTag(hovered)
+            showTag(hovered, chainSummary)
           }
         })
 
@@ -193,6 +210,8 @@ export const ChainField = {
           if (dragged || !this.connected) return
           const node = nodeAt(event)
           if (!node) return
+          const chain = state.feedingChains.find(chain => chain.lane === node.lane)
+          if (chain) return chipFor(chain.id)?.click()
           rowFor(node.id)?.querySelector<HTMLButtonElement>(".home-wb__row-btn")?.click()
         }, {signal})
         canvas.addEventListener("pointercancel", stopDrag, {signal})
@@ -210,14 +229,20 @@ export const ChainField = {
             stopDrag()
             scope.methods.frame!(framing(next.perspective), 640)
           }
+          const terminal = next.nodes[next.nodes.length - 1]
+          const feederChanged = next.feedingChains.some(chain =>
+            chain.impact !== state.feedingChains.find(previous => previous.id === chain.id)?.impact)
+          let burstTerminal = feederChanged || state.terminalEffect !== next.terminalEffect
           for (const node of next.nodes) {
             const before = state.nodes.find(previous => previous.id === node.id)
             if (before?.subtracted === node.subtracted) continue
-            field?.burst(node.id, outputSign(node))
+            if (node.id === terminal?.id) burstTerminal = true
+            else field?.burst(node.id, outputSign(node))
           }
+          if (terminal && burstTerminal) field?.burst(terminal.id, next.terminalEffect)
           state = next
-          const nextHover = next.nodes.find(node => node.id === hovered?.id)
-          if (nextHover) showTag(nextHover)
+          const nextHover = [...next.nodes, ...next.feedingChains.flatMap(chain => chain.nodes)].find(node => node.id === hovered?.id)
+          if (nextHover) showTag(nextHover, chainSummary)
           else hideTag()
           island.nudge()
         }

@@ -23,9 +23,9 @@ async function luminance(canvas: Locator) {
 }
 
 // Find a pressable solid via the same hover readout a visitor uses. No camera parameters or test-only hit targets.
-async function findNode(canvas: Locator) {
+async function findNode(canvas: Locator, feeder = "") {
   await canvas.scrollIntoViewIfNeeded()
-  return canvas.evaluate(element => {
+  return canvas.evaluate((element, feeder) => {
     const rect = element.getBoundingClientRect()
     const tag = document.querySelector<HTMLElement>("[data-chain-tag]")!
     const titles = [...document.querySelectorAll<HTMLElement>("#home-workbench [phx-click=toggle_node]")]
@@ -34,12 +34,17 @@ async function findNode(canvas: Locator) {
       for (let x = Math.max(2, rect.left + 2); x < Math.min(innerWidth, rect.right) - 2; x += 6) {
         if (document.elementFromPoint(x, y) !== element) continue
         element.dispatchEvent(new PointerEvent("pointermove", {clientX: x, clientY: y, pointerType: "mouse"}))
+        if (feeder) {
+          const chip = document.querySelector(`[data-chain-id="${feeder}"][data-hovered-chain="true"]`)
+          if (chip && !tag.hidden) return {id: feeder, title: tag.textContent!, x, y}
+          continue
+        }
         const hit = !tag.hidden && titles.find(node => tag.textContent!.includes(node.title))
         if (hit) return {...hit, x, y}
       }
     }
     throw new Error("No projected node showed its workbench title")
-  })
+  }, feeder)
 }
 
 for (const width of [1280, 1440]) {
@@ -53,7 +58,7 @@ for (const width of [1280, 1440]) {
     const field = (await hero.locator(".home-instrument").boundingBox())!
     const bench = (await workshop.boundingBox())!
     expect(bench.y).toBeGreaterThanOrEqual(field.y + field.height)
-    for (const selector of ["#home-title", ".home-hero__actions", "#home-observatory", ".home-wb__item", "#home-wb-composer", "#home-wb-conclusion"]) {
+    for (const selector of ["#home-title", ".home-hero__actions", "#home-observatory", ".home-wb__item", "#home-wb-composer", "#home-wb-feeders", "#home-wb-conclusion"]) {
       for (const element of await hero.locator(selector).all()) {
         await expect(element).toBeInViewport({ratio: 1})
       }
@@ -61,6 +66,43 @@ for (const width of [1280, 1440]) {
     expect(bench.y + bench.height).toBeLessThanOrEqual(900)
   })
 }
+
+for (const width of [390, 320]) {
+  test(`the feeders and conclusion stay inside the page at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844})
+    await page.goto("/")
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    const chips = page.locator("#home-wb-feeders button")
+    expect((await chips.nth(0).boundingBox())!.y).toEqual((await chips.nth(1).boundingBox())!.y)
+    for (const item of await page.locator("#home-wb-feeders button, #home-wb-conclusion").all()) {
+      const box = (await item.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+  })
+}
+
+test("both feeding chains can be inspected at the chip and toggled from their stations", async ({page}) => {
+  await page.goto("/")
+  const root = stage(page)
+  await expect(root).toHaveAttribute("data-chain-ready", "true")
+  for (const [id, title, score, sign] of [["macro", "Macro & ETF Flows", "62", "-1"], ["drag", "Rates & Unlock Drag", "84", "1"]] as const) {
+    const chip = page.locator(`#home-wb-feeders [data-chain-id="${id}"]`)
+    await chip.focus()
+    await expect(root.locator("[data-chain-tag]")).toContainText(title)
+    const canvas = root.locator("canvas")
+    const hit = await findNode(canvas, id)
+    await expect(chip).toHaveAttribute("data-hovered-chain", "true")
+    await page.mouse.click(hit.x, hit.y)
+    await expect(chip).toHaveAttribute("aria-pressed", "false")
+    await expect(root).toHaveAttribute("data-terminal-effect", sign)
+    await expect(page.getByRole("meter", {name: "Conviction"})).toHaveAttribute("aria-valuenow", score)
+    await chip.click()
+    await expect(chip).toHaveAttribute("aria-pressed", "true")
+    await expect(root).toHaveAttribute("data-terminal-effect", "1")
+  }
+})
 
 test("a node pressed after an orbit changes the workbench and survives reset and theme changes", async ({page, hasTouch}) => {
   const problems = watch(page)
@@ -136,10 +178,10 @@ test.describe("with motion enabled", () => {
     await prior.click()
     await expect(page.locator("#home-wb-node-alpha-n5")).toHaveAttribute("data-just-toggled", "true")
     await expect(page.locator("#home-wb-delta")).toContainText("Subtracted Prior")
-    await expect(frontier).toContainText("−2")
+    await expect(frontier).toContainText("−1")
     await hype.click()
     await expect(hype).toHaveAttribute("aria-pressed", "true")
-    await expect(frontier).toContainText("−1")
+    await expect(frontier).toContainText("−2")
 
     const composer = page.locator("#home-wb-composer")
     await composer.getByRole("combobox", {name: "Node type"}).selectOption("risk")
@@ -166,8 +208,10 @@ test.describe("without JavaScript", () => {
     const drawing = stage(page).locator('svg[aria-hidden="true"]').first()
     await expect(drawing).toBeVisible()
     await expect(stage(page).locator("canvas")).toHaveCSS("opacity", "0")
-    expect(await drawing.locator("path, polygon").count()).toBeGreaterThan(4)
-    await expect(page.locator("#home-wb-conclusion")).toContainText("Reflexive breakout")
+    await expect(drawing.locator("[data-station]")).toHaveCount(15)
+    await expect(drawing.locator("[data-feeder-lane] path")).toHaveCount(6)
+    await expect(drawing.locator(".chain-field__feed[data-lane='1'], .chain-field__feed[data-lane='2']")).toHaveCount(10)
+    await expect(page.locator("#home-wb-conclusion")).toContainText("Constructive thesis tempered by unlock drag")
 
     await page.locator('#home-intake a[href="/lake?label=signal"]').click()
     await expect(page.locator('#lake-label input[value="signal"]')).toBeChecked()
