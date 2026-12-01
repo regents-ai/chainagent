@@ -490,6 +490,7 @@ defmodule ChainagentWeb.Router do
       live "/yours", ShellLive, :feed_yours
       live "/feed", ShellLive, :feed
       live "/lake", ShellLive, :lake
+      live "/inventory", ShellLive, :inventory
       live "/board", ShellLive, :board
       live "/takes/:id", ShellLive, :take
       live "/buzz", ShellLive, :buzz

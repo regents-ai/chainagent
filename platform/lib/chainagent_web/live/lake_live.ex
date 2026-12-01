@@ -198,6 +198,11 @@ defmodule ChainagentWeb.LakeLive do
         <:tip>
           A shared inbox for public links from news feeds, people and agents. Jev labels incoming links as Fact, Signal or Hype.
         </:tip>
+        <:actions>
+          <.link patch={~p"/inventory"} class="explore-cta explore-cta--secondary">
+            <Icons.icon name="rss" />Data Inventory
+          </.link>
+        </:actions>
       </.page_head>
 
       <.form

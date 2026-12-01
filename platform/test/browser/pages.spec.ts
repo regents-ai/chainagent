@@ -88,7 +88,7 @@ test.describe("board layouts", () => {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`the six research pages fit the viewport in ${colorScheme} mode`, async ({page}) => {
       await page.emulateMedia({colorScheme})
-      for (const route of ["/board", "/buzz", "/docs", "/explore", "/lake", "/feed"]) {
+      for (const route of ["/board", "/buzz", "/docs", "/explore", "/lake", "/feed", "/inventory"]) {
         await test.step(route, async () => {
           await page.goto(route)
           await ready(page)

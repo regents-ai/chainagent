@@ -8,7 +8,8 @@ defmodule ChainagentWeb.SectionNavigationTest do
 
   test "each section has its own navigation and each detail points back to its section" do
     for {routes, primary, tabs, links?} <- [
-          {[:feed, :feed_yours, :lake], "/feed", ~w(/feed /yours /lake), false},
+          {[:feed, :feed_yours, :lake, :inventory], "/feed", ~w(/feed /yours /lake /inventory),
+           false},
           {[:explore, :my_chains, :chain, :edit_chain, :source, :market, :market_day], "/explore",
            [], false},
           {[:board, :buzz, :take], "/board", ~w(/board /buzz), false},

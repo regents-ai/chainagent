@@ -39,6 +39,7 @@ defmodule ChainagentWeb.ShellLive do
     DmsLive,
     ExploreLive,
     FeedLive,
+    InventoryLive,
     LakeLive,
     MarketLive,
     MenuAgents,
@@ -95,6 +96,7 @@ defmodule ChainagentWeb.ShellLive do
        layers: nil,
        full?: false,
        new_take?: false,
+       add_feed?: false,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -148,6 +150,7 @@ defmodule ChainagentWeb.ShellLive do
        layers: params["layers"],
        full?: params["full"] == "1",
        new_take?: params["new"] == "1",
+       add_feed?: params["add"] == "1",
        view: Edition.view(params)
      )
      |> assign(:pair_start, PairLive.start(params))
@@ -695,6 +698,16 @@ defmodule ChainagentWeb.ShellLive do
           route_label={@lake_label}
           lease={@session_lease}
           account={current_account(@access_context)}
+          time_zone={@time_zone}
+        />
+
+        <.live_component
+          :if={@route_spec.route_id == :inventory}
+          module={InventoryLive}
+          id="inventory"
+          lease={@session_lease}
+          account={current_account(@access_context)}
+          add_feed?={@add_feed?}
           time_zone={@time_zone}
         />
 

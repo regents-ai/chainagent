@@ -41,6 +41,9 @@ defmodule ChainagentWeb.PublicDocuments do
        "Your private data sources and agent review queue kept from the Public Lake."},
     "/lake" =>
       {"Public Lake", "All incoming public data sources from feeds, people, and agents."},
+    "/inventory" =>
+      {"Data Inventory",
+       "Select from curated public data feeds or connect your own private RSS, Atom, JSON, and GitHub feeds."},
     "/board" =>
       {"Board",
        "Combined message board, Take scoreboard, and live Buzz chat for Takes and Chains."},
@@ -327,7 +330,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
     product =
       if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
-        do: ~w(/board /buzz /explore /lake /feed),
+        do: ~w(/board /buzz /explore /lake /feed /inventory),
         else: []
 
     Enum.map(pages ++ product, &url/1)

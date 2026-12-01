@@ -108,7 +108,8 @@ defmodule ChainagentWeb.RouteCatalog do
     feed: [
       %{route_id: :feed_yours, label: "Private Lake", path: "/yours"},
       %{route_id: :feed, label: "Feed", path: "/feed"},
-      %{route_id: :lake, label: "Public Lake", path: "/lake"}
+      %{route_id: :lake, label: "Public Lake", path: "/lake"},
+      %{route_id: :inventory, label: "Data Inventory", path: "/inventory"}
     ],
     board: [
       %{route_id: :board, label: "Board", path: "/board"},
@@ -162,6 +163,9 @@ defmodule ChainagentWeb.RouteCatalog do
       {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Private Lake"}},
     feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
     lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Public Lake"}},
+    inventory:
+      {:feed,
+       %{route_id: :inventory, destination: "/inventory", page_display_label: "Data Inventory"}},
     board: {:board, %{route_id: :board, destination: "/board", page_display_label: "Board"}},
     buzz: {:board, %{route_id: :buzz, destination: "/buzz", page_display_label: "Buzz Chat"}},
     take: {:board, %{route_id: :take, destination: "/takes/:id", page_display_label: "Take"}},
@@ -250,6 +254,7 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Feed", path: "/feed"},
     %{label: "Private Lake", path: "/yours"},
     %{label: "Public Lake", path: "/lake"},
+    %{label: "Data Inventory", path: "/inventory"},
     %{label: "Public chains", path: "/explore"},
     %{label: "Board", path: "/board"},
     %{label: "Buzz Chat", path: "/buzz"},
@@ -272,6 +277,7 @@ defmodule ChainagentWeb.RouteCatalog do
 
   @actions [
     %{label: "Start a chain", path: "/app/chains"},
+    %{label: "Connect a data feed", path: "/inventory"},
     %{label: "Write a note", path: "/notes"},
     %{label: "Start a chat", path: "/chat"},
     %{label: "Post in a room", path: @first_room},

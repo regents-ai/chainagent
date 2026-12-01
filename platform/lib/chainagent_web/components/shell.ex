@@ -312,10 +312,9 @@ defmodule ChainagentWeb.Components.Shell do
   defp tab_current(_, _), do: nil
 
   defp primary_section(id) when id in [:board, :buzz, :take], do: "Board"
-  defp primary_section(:lake), do: "Feed"
+  defp primary_section(id) when id in [:feed, :feed_yours, :lake, :inventory], do: "Feed"
   defp primary_section(:docs), do: "Docs"
   defp primary_section(id) when id in [:agent, :agents], do: "Agents"
-  defp primary_section(id) when id in [:feed, :feed_yours], do: "Feed"
 
   defp primary_section(id)
        when id in [:explore, :chain, :source, :market, :my_chains, :edit_chain], do: "Chains"

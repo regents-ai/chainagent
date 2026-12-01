@@ -75,7 +75,9 @@ defmodule Chainagent.Research do
     Revision,
     Source,
     Stream,
-    StreamLead
+    StreamLead,
+    UserFeed,
+    UserFeedItem
   }
 
   # The forms the pages add with name the chain or node they add to, as their
@@ -144,6 +146,21 @@ defmodule Chainagent.Research do
       define :pause_stream, action: :pause
       define :resume_stream, action: :resume
       define :remove_stream, action: :remove
+    end
+
+    resource UserFeed do
+      define :list_my_user_feeds, action: :mine
+      define :get_user_feed, action: :read, get_by: [:id], not_found_error?: false
+      define :add_user_feed, action: :add
+      define :pause_user_feed, action: :pause
+      define :resume_user_feed, action: :resume
+      define :remove_user_feed, action: :remove
+      define :collect_user_feed, action: :collect
+    end
+
+    resource UserFeedItem do
+      define :list_my_user_feed_items, action: :mine
+      define :record_user_feed_item, action: :record
     end
 
     resource StreamLead do

@@ -1,0 +1,981 @@
+defmodule ChainagentWeb.InventoryLive do
+  @moduledoc """
+  Data Inventory: select from 14 curated public data feeds or connect your own
+  private RSS, Atom, JSON, GitHub Releases, or article-listing feeds.
+
+  Signed-in users save public feed selections and private feeds to Postgres
+  (`Chainagent.Research.UserFeed`), discover feed endpoints automatically, pull
+  entries on demand or on the background `:stream_reads` schedule, and inspect
+  their latest pulled items (`Chainagent.Research.UserFeedItem`). Entries pulled
+  from private feeds stay strictly scoped to their owner and never enter the
+  Public Lake.
+  """
+
+  use ChainagentWeb, :live_component
+
+  import ChainagentWeb.Components.PageHead
+
+  alias Chainagent.Actors.Human
+  alias Chainagent.Research
+  alias Chainagent.Research.{DataCatalog, UserFeed}
+  alias Chainagent.Research.Stream.Discover
+  alias ChainagentWeb.Live.Session
+  alias ChainagentWeb.Read
+  alias Regent.{Icons, Primitives}
+
+  @views [
+    {"all", "All"},
+    {"public", "Public Catalog"},
+    {"private", "My Private Feeds"},
+    {"items", "Pulled Items"}
+  ]
+
+  @kinds [
+    {"feed", "RSS / Atom / JSON Feed"},
+    {"github_releases", "GitHub Releases"},
+    {"web_page", "Article Listing Page"}
+  ]
+
+  @kind_atoms %{
+    "feed" => :feed,
+    "github_releases" => :github_releases,
+    "web_page" => :web_page
+  }
+
+  @private_categories [
+    {"private", "Private / Custom"},
+    {"crypto", "Crypto & Onchain"},
+    {"macro", "Macro & Markets"},
+    {"ai", "AI & Research"},
+    {"engineering", "Engineering & Releases"}
+  ]
+
+  @failures %{
+    not_secure: "Only secure https:// addresses are pulled.",
+    private_address: "The address points to a private network and cannot be pulled.",
+    not_found: "No feed was found at that address.",
+    refused: "The remote host rate-limited or declined the pull.",
+    site_error: "The remote host returned a server error.",
+    timed_out: "The remote host took too long to respond.",
+    unreachable: "The remote host could not be reached.",
+    too_large: "The feed exceeded the 2 MB size limit.",
+    too_many_redirects: "The address redirected too many times.",
+    unreadable: "The feed could not be parsed.",
+    not_a_feed: "The address did not return an RSS, Atom, or JSON feed.",
+    no_feed_found: "No RSS, Atom, JSON feed, or article listing was found at that link."
+  }
+
+  @impl true
+  def mount(socket) do
+    {:ok,
+     socket
+     |> Session.check_component_lease(&take_account/2)
+     |> assign(
+       actor: nil,
+       shown_actor: :nobody,
+       time_zone: "Etc/UTC",
+       view: "all",
+       category: "all",
+       query: "",
+       drawer_open?: false,
+       feeds: %Read{},
+       items: %Read{},
+       preview_keys: MapSet.new(DataCatalog.starter_keys()),
+       private_name: "",
+       private_url: "",
+       private_kind: "feed",
+       private_category: "private",
+       discover_notice: nil,
+       form_notice: nil,
+       action_notice: nil
+     )}
+  end
+
+  @impl true
+  def update(%{id: id, lease: lease, account: account, time_zone: zone} = assigns, socket) do
+    actor = account && Human.for_account(account)
+
+    socket =
+      socket
+      |> assign(id: id, lease: lease, actor: actor, time_zone: zone)
+      |> maybe_open_drawer(assigns[:add_feed?])
+
+    if socket.assigns.shown_actor == actor do
+      {:ok, socket}
+    else
+      {:ok,
+       socket
+       |> assign(shown_actor: actor, action_notice: nil, form_notice: nil)
+       |> read_inventory(actor)}
+    end
+  end
+
+  defp maybe_open_drawer(socket, true), do: assign(socket, :drawer_open?, true)
+  defp maybe_open_drawer(socket, _), do: socket
+
+  defp take_account(socket, account), do: assign(socket, :actor, Human.for_account(account))
+
+  defp read_inventory(socket, nil),
+    do: socket |> Read.clear(:feeds) |> Read.clear(:items)
+
+  defp read_inventory(socket, actor) do
+    socket
+    |> Read.now(:feeds, actor, fn ->
+      Research.list_my_user_feeds(load: [:item_count], actor: actor)
+    end)
+    |> Read.now(:items, actor, fn ->
+      Research.list_my_user_feed_items(load: [:user_feed], actor: actor)
+    end)
+  end
+
+  @impl true
+  def handle_event("toggle_drawer", _params, socket),
+    do: {:noreply, update(socket, :drawer_open?, &(not &1))}
+
+  def handle_event("view", %{"view" => view}, socket) do
+    valid = Enum.map(@views, &elem(&1, 0))
+    {:noreply, assign(socket, :view, if(view in valid, do: view, else: "all"))}
+  end
+
+  def handle_event("category", %{"category" => category}, socket) do
+    valid = Enum.map(DataCatalog.categories(), &elem(&1, 0))
+    {:noreply, assign(socket, :category, if(category in valid, do: category, else: "all"))}
+  end
+
+  def handle_event("search", %{"q" => q}, socket),
+    do: {:noreply, assign(socket, :query, String.slice(q, 0, 120))}
+
+  def handle_event("private_draft", params, socket) do
+    {:noreply,
+     assign(socket,
+       private_name: String.slice(params["name"] || socket.assigns.private_name, 0, 80),
+       private_url: String.slice(params["url"] || socket.assigns.private_url, 0, 2048),
+       private_kind:
+         if(Map.has_key?(@kind_atoms, params["kind"]),
+           do: params["kind"],
+           else: socket.assigns.private_kind
+         ),
+       private_category:
+         String.slice(params["category"] || socket.assigns.private_category, 0, 40),
+       discover_notice: nil
+     )}
+  end
+
+  def handle_event("discover_private", _params, %{assigns: %{actor: nil}} = socket),
+    do:
+      {:noreply, assign(socket, :discover_notice, "Sign in to discover and pull private feeds.")}
+
+  def handle_event("discover_private", _params, socket) do
+    url = String.trim(socket.assigns.private_url)
+
+    case Discover.discover(url) do
+      {:ok, found} ->
+        {:noreply,
+         assign(socket,
+           private_name: found.name,
+           private_url: found.url,
+           private_kind: Atom.to_string(found.kind),
+           discover_notice:
+             "Found #{kind_label(found.kind)} (#{found.entries} items). Click Add private feed to start pulling."
+         )}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, :discover_notice, failure_label(reason))}
+    end
+  end
+
+  def handle_event("add_private", params, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    attrs = %{
+      name: String.trim(params["name"] || socket.assigns.private_name),
+      url: String.trim(params["url"] || socket.assigns.private_url),
+      kind: Map.get(@kind_atoms, params["kind"] || socket.assigns.private_kind, :feed),
+      category: params["category"] || socket.assigns.private_category,
+      visibility: :private
+    }
+
+    case Research.add_user_feed(attrs, actor: actor) do
+      {:ok, feed} ->
+        {:noreply,
+         socket
+         |> assign(
+           private_name: "",
+           private_url: "",
+           private_kind: "feed",
+           private_category: "private",
+           discover_notice: nil,
+           form_notice: nil,
+           action_notice:
+             "Added private feed \"#{feed.name}\". It will pull on schedule, or click Pull now."
+         )
+         |> read_inventory(actor)}
+
+      {:error, error} ->
+        {:noreply, assign(socket, :form_notice, format_error(error))}
+    end
+  end
+
+  def handle_event("add_private", _params, socket),
+    do: {:noreply, assign(socket, :form_notice, "Sign in to save private data feeds.")}
+
+  def handle_event("toggle_catalog", %{"key" => key}, %{assigns: %{actor: nil}} = socket) do
+    preview =
+      if MapSet.member?(socket.assigns.preview_keys, key),
+        do: MapSet.delete(socket.assigns.preview_keys, key),
+        else: MapSet.put(socket.assigns.preview_keys, key)
+
+    {:noreply, assign(socket, :preview_keys, preview)}
+  end
+
+  def handle_event("toggle_catalog", %{"key" => key}, %{assigns: %{actor: actor}} = socket) do
+    case DataCatalog.fetch(key) do
+      {:ok, entry} -> {:noreply, toggle_saved_catalog(socket, entry, actor)}
+      :error -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("select_starter", _params, %{assigns: %{actor: nil}} = socket),
+    do: {:noreply, assign(socket, :preview_keys, MapSet.new(DataCatalog.starter_keys()))}
+
+  def handle_event("select_starter", _params, %{assigns: %{actor: actor}} = socket) do
+    existing = selected_by_key(socket.assigns.feeds.value || [])
+
+    added =
+      for key <- DataCatalog.starter_keys(),
+          not Map.has_key?(existing, key),
+          {:ok, entry} <- [DataCatalog.fetch(key)],
+          {:ok, _feed} <- [add_catalog_feed(entry, actor)],
+          do: entry.name
+
+    notice =
+      if added == [],
+        do: "All 4 starter feeds are already active in your Data Inventory.",
+        else: "Added #{length(added)} starter feeds to your Data Inventory."
+
+    {:noreply, socket |> assign(:action_notice, notice) |> read_inventory(actor)}
+  end
+
+  def handle_event("clear_public", _params, %{assigns: %{actor: nil}} = socket),
+    do: {:noreply, assign(socket, :preview_keys, MapSet.new())}
+
+  def handle_event("clear_public", _params, %{assigns: %{actor: actor}} = socket) do
+    for feed <- socket.assigns.feeds.value || [], feed.visibility == :public do
+      _ = Research.remove_user_feed(feed, actor: actor)
+    end
+
+    {:noreply,
+     socket
+     |> assign(:action_notice, "Cleared public catalog selections.")
+     |> read_inventory(actor)}
+  end
+
+  def handle_event(action, %{"id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) and
+             action in ["pause_feed", "resume_feed", "remove_feed", "pull_feed"] do
+    {:noreply, run_feed_action(socket, action, id, actor)}
+  end
+
+  def handle_event(_action, _params, socket), do: {:noreply, socket}
+
+  defp toggle_saved_catalog(socket, entry, actor) do
+    existing = selected_by_key(socket.assigns.feeds.value || [])
+
+    case Map.get(existing, entry.key) do
+      %UserFeed{} = feed ->
+        case Research.remove_user_feed(feed, actor: actor) do
+          :ok ->
+            socket
+            |> assign(:action_notice, "Removed \"#{entry.name}\" from your Data Inventory.")
+            |> read_inventory(actor)
+
+          {:error, _err} ->
+            assign(
+              socket,
+              :action_notice,
+              "Could not update \"#{entry.name}\". Please try again."
+            )
+        end
+
+      nil ->
+        case add_catalog_feed(entry, actor) do
+          {:ok, _feed} ->
+            socket
+            |> assign(:action_notice, "Selected \"#{entry.name}\" into your Data Inventory.")
+            |> read_inventory(actor)
+
+          {:error, error} ->
+            assign(socket, :action_notice, format_error(error))
+        end
+    end
+  end
+
+  defp add_catalog_feed(entry, actor) do
+    Research.add_user_feed(
+      %{
+        name: entry.name,
+        url: entry.url,
+        visibility: :public,
+        catalog_key: entry.key,
+        category: entry.category,
+        kind: entry.kind
+      },
+      actor: actor
+    )
+  end
+
+  defp run_feed_action(socket, action, id, actor) do
+    case Research.get_user_feed(id, actor: actor) do
+      {:ok, %UserFeed{} = feed} ->
+        apply_feed_action(socket, action, feed, actor)
+
+      _missing ->
+        socket
+        |> assign(:action_notice, "That feed could not be found.")
+        |> read_inventory(actor)
+    end
+  end
+
+  defp apply_feed_action(socket, "pause_feed", feed, actor) do
+    _ = Research.pause_user_feed(feed, actor: actor)
+    socket |> assign(:action_notice, "Paused \"#{feed.name}\".") |> read_inventory(actor)
+  end
+
+  defp apply_feed_action(socket, "resume_feed", feed, actor) do
+    _ = Research.resume_user_feed(feed, actor: actor)
+    socket |> assign(:action_notice, "Resumed \"#{feed.name}\".") |> read_inventory(actor)
+  end
+
+  defp apply_feed_action(socket, "remove_feed", feed, actor) do
+    _ = Research.remove_user_feed(feed, actor: actor)
+    socket |> assign(:action_notice, "Removed \"#{feed.name}\".") |> read_inventory(actor)
+  end
+
+  defp apply_feed_action(socket, "pull_feed", feed, actor) do
+    case Research.collect_user_feed(feed, actor: actor) do
+      {:ok, updated} ->
+        socket
+        |> assign(:action_notice, pull_summary(updated))
+        |> read_inventory(actor)
+
+      {:error, _err} ->
+        socket
+        |> assign(:action_notice, "Pull failed for \"#{feed.name}\".")
+        |> read_inventory(actor)
+    end
+  end
+
+  defp pull_summary(%{name: name, last_status: :ok}),
+    do: "Pulled fresh entries from \"#{name}\"."
+
+  defp pull_summary(%{name: name, last_status: status})
+       when status in [:not_modified, :unchanged],
+       do: "Checked \"#{name}\": already up to date."
+
+  defp pull_summary(%{name: name, failure: reason}) when not is_nil(reason),
+    do: "\"#{name}\": #{failure_label(reason)}"
+
+  defp pull_summary(%{name: name}), do: "Checked \"#{name}\"."
+
+  @impl true
+  def render(assigns) do
+    assigns = assign(assigns, render_state(assigns))
+
+    ~H"""
+    <article id="inventory-page" class="account-page board-page explore-page inventory-page">
+      <.page_head title="Data Inventory">
+        <:subtitle>
+          Choose public data feeds to pull into your research pipeline, or connect your own private RSS, Atom, JSON, or GitHub feeds. Private feeds stay scoped to your account and paired agents.
+        </:subtitle>
+        <:tip>
+          Curated public feeds plus your own private data feeds pulled automatically on schedule or on demand. Private entries never enter the Public Lake.
+        </:tip>
+        <:actions>
+          <button
+            id="inventory-add-private-cta"
+            type="button"
+            class="explore-cta explore-cta--primary"
+            phx-click="toggle_drawer"
+            phx-target={@myself}
+            aria-expanded={to_string(@drawer_open?)}
+            aria-controls="inventory-private-drawer"
+          >
+            <Icons.icon name="plus" />Add Private Feed
+          </button>
+          <.link navigate={~p"/lake"} class="explore-cta explore-cta--secondary">
+            <Icons.icon name="inbox" />Public Lake
+          </.link>
+        </:actions>
+      </.page_head>
+
+      <dl id="inventory-stats" class="board-stats">
+        <div>
+          <dt>Public Catalog</dt>
+          <dd><Primitives.figure value={Integer.to_string(@catalog_count)} /></dd>
+        </div>
+        <div>
+          <dt>Selected Public</dt>
+          <dd><Primitives.figure value={Integer.to_string(@selected_public_count)} /></dd>
+        </div>
+        <div>
+          <dt>Private Feeds</dt>
+          <dd><Primitives.figure value={Integer.to_string(length(@private_feeds))} /></dd>
+        </div>
+        <div>
+          <dt>Pulled Items</dt>
+          <dd><Primitives.figure value={Integer.to_string(@total_items)} /></dd>
+        </div>
+      </dl>
+
+      <details
+        open={@drawer_open?}
+        id="inventory-private-drawer"
+        class="board-card board-new-take inventory-drawer"
+      >
+        <summary>Connect a private data feed</summary>
+        <p class="board-meta">
+          Pull any private HTTPS RSS 2.0, Atom, JSON Feed, GitHub Releases feed, or article listing page. Entries pulled from private feeds remain private to your account and never appear in the Public Lake.
+        </p>
+        <form
+          id={if @actor, do: "inventory-private-form", else: "inventory-private-preview"}
+          class="board-form"
+          phx-change="private_draft"
+          phx-submit={if @actor, do: "add_private"}
+          phx-target={@myself}
+        >
+          <div class="inventory-url-row">
+            <label class="inventory-url-row__field">
+              Feed or site URL
+              <input
+                type="url"
+                name="url"
+                value={@private_url}
+                required
+                maxlength="2048"
+                placeholder="https://internal.example.com/feed.xml or https://github.com/org/repo"
+                inputmode="url"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+            <button
+              :if={@actor}
+              id="inventory-discover"
+              type="button"
+              class="inventory-discover-btn"
+              phx-click="discover_private"
+              phx-target={@myself}
+              phx-disable-with="Checking…"
+            >
+              Discover
+            </button>
+          </div>
+          <div class="board-form__row">
+            <label>
+              Feed name
+              <input
+                type="text"
+                name="name"
+                value={@private_name}
+                required
+                maxlength="80"
+                placeholder="Desk Macro Wire"
+                autocomplete="off"
+              />
+            </label>
+            <label>
+              Feed type
+              <select name="kind">
+                <option
+                  :for={{value, label} <- @kinds}
+                  value={value}
+                  selected={@private_kind == value}
+                >
+                  {label}
+                </option>
+              </select>
+            </label>
+          </div>
+          <div class="board-form__row">
+            <label>
+              Category
+              <select name="category">
+                <option
+                  :for={{value, label} <- @private_categories}
+                  value={value}
+                  selected={@private_category == value}
+                >
+                  {label}
+                </option>
+              </select>
+            </label>
+            <div class="inventory-drawer__submit">
+              <Primitives.button :if={@actor} type="submit" phx-disable-with="Adding…">
+                Add private feed
+              </Primitives.button>
+              <Primitives.button :if={!@actor} type="button" data-account-target="sign-in">
+                Sign in to save &amp; pull
+              </Primitives.button>
+            </div>
+          </div>
+        </form>
+        <p :if={@discover_notice} id="inventory-discover-notice" class="board-meta" role="status">
+          {@discover_notice}
+        </p>
+        <p :if={@form_notice} id="inventory-form-notice" role="alert">{@form_notice}</p>
+      </details>
+
+      <Primitives.notice :if={@action_notice} id="inventory-action-notice" tone="info">
+        {@action_notice}
+      </Primitives.notice>
+
+      <div
+        id="inventory-view-tabs"
+        class="board-pills feed-stream-tabs"
+        role="group"
+        aria-label="Data Inventory view"
+      >
+        <button
+          :for={{value, label} <- @views}
+          type="button"
+          phx-click="view"
+          phx-target={@myself}
+          phx-value-view={value}
+          aria-pressed={to_string(@view == value)}
+        >
+          {view_label(value, label, @catalog_count, length(@private_feeds), length(@items_list))}
+        </button>
+      </div>
+
+      <section
+        :if={@view in ["all", "public"]}
+        id="inventory-catalog"
+        class="inventory-section"
+        aria-labelledby="inventory-catalog-title"
+      >
+        <div class="inventory-section__head">
+          <div>
+            <h2 id="inventory-catalog-title">Public Data Feeds</h2>
+            <p class="board-meta">
+              Select from {@catalog_count} curated RSS, Atom, and GitHub Release feeds to pull automatically into your inventory.
+            </p>
+          </div>
+          <div class="inventory-bulk-actions">
+            <button
+              id="inventory-select-starter"
+              type="button"
+              class="inventory-chip-btn"
+              phx-click="select_starter"
+              phx-target={@myself}
+            >
+              Select starter pack (4)
+            </button>
+            <button
+              :if={@selected_public_count > 0}
+              id="inventory-clear-public"
+              type="button"
+              class="inventory-chip-btn inventory-chip-btn--quiet"
+              phx-click="clear_public"
+              phx-target={@myself}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div :if={!@actor} class="inventory-preview-bar" role="status">
+          <span>
+            Previewing <strong>{@selected_public_count}</strong>
+            selected public {if @selected_public_count == 1, do: "feed", else: "feeds"}. Sign in to save your Data Inventory and pull live entries automatically.
+          </span>
+          <Primitives.button type="button" variant="secondary" data-account-target="sign-in">
+            Sign in
+          </Primitives.button>
+        </div>
+
+        <div class="inventory-controls">
+          <div id="inventory-categories" class="board-pills" role="group" aria-label="Feed category">
+            <button
+              :for={{value, label} <- @categories}
+              type="button"
+              phx-click="category"
+              phx-target={@myself}
+              phx-value-category={value}
+              aria-pressed={to_string(@category == value)}
+            >
+              {label}
+            </button>
+          </div>
+          <form
+            id="inventory-search"
+            role="search"
+            phx-change="search"
+            phx-submit="search"
+            phx-target={@myself}
+          >
+            <label>
+              <span class="visually-hidden">Search public feeds</span>
+              <input
+                type="search"
+                name="q"
+                value={@query}
+                maxlength="120"
+                phx-debounce="150"
+                placeholder="Search feeds, publishers, or topics"
+              />
+            </label>
+          </form>
+        </div>
+
+        <p :if={@filtered_catalog == []} role="status" class="board-meta">
+          No public data feeds match that filter.
+        </p>
+
+        <div :if={@filtered_catalog != []} id="inventory-grid" class="inventory-grid">
+          <.catalog_card
+            :for={entry <- @filtered_catalog}
+            entry={entry}
+            saved={Map.get(@saved_by_key, entry.key)}
+            selected?={MapSet.member?(@selected_keys, entry.key)}
+            myself={@myself}
+          />
+        </div>
+      </section>
+
+      <section
+        :if={@view in ["all", "private"]}
+        id="inventory-private"
+        class="inventory-section"
+        aria-labelledby="inventory-private-title"
+      >
+        <div class="inventory-section__head">
+          <div>
+            <h2 id="inventory-private-title">My Private Data Feeds</h2>
+            <p class="board-meta">
+              Custom HTTPS feeds pulled exclusively for your account and paired agents.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inventory-chip-btn"
+            phx-click="toggle_drawer"
+            phx-target={@myself}
+          >
+            <Icons.icon name="plus" />Add private feed
+          </button>
+        </div>
+
+        <div
+          :if={@private_feeds == []}
+          id="inventory-private-empty"
+          class="board-card inventory-empty"
+        >
+          <h3>No private data feeds connected yet</h3>
+          <p class="board-meta">
+            Add any private RSS, Atom, JSON Feed, GitHub Releases URL, or article listing page. Chainagent pulls it with conditional GET headers and keeps every pulled entry private to your account.
+          </p>
+        </div>
+
+        <ol :if={@private_feeds != []} id="inventory-private-list" class="inventory-private-list">
+          <li
+            :for={feed <- @private_feeds}
+            id={"private-feed-#{feed.id}"}
+            class="board-card inventory-private-card"
+          >
+            <div class="inventory-private-card__head">
+              <div class="board-card__byline">
+                <span class="inventory-lock-pill"><Icons.icon name="lock" />Private</span>
+                <span class="board-tag">{DataCatalog.category_label(feed.category)}</span>
+                <span class="inventory-card__format">{kind_label(feed.kind)}</span>
+                <Primitives.status tone={if feed.state == :active, do: "success", else: "neutral"}>
+                  {if feed.state == :active, do: "Active", else: "Paused"}
+                </Primitives.status>
+              </div>
+              <div class="inventory-card__actions">
+                <button
+                  id={"private-pull-#{feed.id}"}
+                  type="button"
+                  class="inventory-chip-btn"
+                  phx-click="pull_feed"
+                  phx-value-id={feed.id}
+                  phx-target={@myself}
+                  phx-disable-with="Pulling…"
+                >
+                  <Icons.icon name="rotate-ccw" />Pull now
+                </button>
+                <button
+                  :if={feed.state == :active}
+                  id={"private-pause-#{feed.id}"}
+                  type="button"
+                  class="inventory-chip-btn inventory-chip-btn--quiet"
+                  phx-click="pause_feed"
+                  phx-value-id={feed.id}
+                  phx-target={@myself}
+                >
+                  Pause
+                </button>
+                <button
+                  :if={feed.state == :paused}
+                  id={"private-resume-#{feed.id}"}
+                  type="button"
+                  class="inventory-chip-btn"
+                  phx-click="resume_feed"
+                  phx-value-id={feed.id}
+                  phx-target={@myself}
+                >
+                  Resume
+                </button>
+                <button
+                  id={"private-remove-#{feed.id}"}
+                  type="button"
+                  class="inventory-chip-btn inventory-chip-btn--quiet"
+                  phx-click="remove_feed"
+                  phx-value-id={feed.id}
+                  phx-target={@myself}
+                >
+                  <Icons.icon name="trash-2" />Remove
+                </button>
+              </div>
+            </div>
+            <h3>{feed.name}</h3>
+            <p class="inventory-card__url"><bdi>{feed.url}</bdi></p>
+            <dl class="inventory-private-card__meta">
+              <div>
+                <dt>Last pulled</dt>
+                <dd>{format_timestamp(feed.collected_at)}</dd>
+              </div>
+              <div>
+                <dt>Items</dt>
+                <dd>{feed.item_count}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{feed_status(feed)}</dd>
+              </div>
+            </dl>
+          </li>
+        </ol>
+      </section>
+
+      <section
+        :if={@view in ["all", "items"]}
+        id="inventory-items"
+        class="inventory-section"
+        aria-labelledby="inventory-items-title"
+      >
+        <div class="inventory-section__head">
+          <div>
+            <h2 id="inventory-items-title">Latest Pulled Items</h2>
+            <p class="board-meta">
+              Recent entries pulled from your selected public feeds and private data feeds.
+            </p>
+          </div>
+          <.link navigate={~p"/yours"} class="inventory-chip-btn">
+            <Icons.icon name="lock" />Open Private Lake
+          </.link>
+        </div>
+
+        <div :if={@items_list == []} class="board-card inventory-empty">
+          <h3>No pulled entries yet</h3>
+          <p class="board-meta">
+            {if @actor,
+              do:
+                "Select any public feed or add a private feed above, then click Pull now (or wait for the next 15-minute background sweep).",
+              else:
+                "Sign in to save your feed selections and pull live entries into your private inventory."}
+          </p>
+        </div>
+
+        <ol :if={@items_list != []} id="inventory-items-list" class="inventory-items-list">
+          <li
+            :for={item <- @items_list}
+            id={"inventory-item-#{item.id}"}
+            class="board-card inventory-item"
+          >
+            <div class="board-card__byline">
+              <span
+                :if={item.user_feed && item.user_feed.visibility == :private}
+                class="inventory-lock-pill"
+              >
+                <Icons.icon name="lock" />Private
+              </span>
+              <span
+                :if={item.user_feed && item.user_feed.visibility == :public}
+                class="board-tag"
+              >
+                Public
+              </span>
+              <strong>{(item.user_feed && item.user_feed.name) || item.publisher || "Feed"}</strong>
+              <time
+                :if={item.published_at || item.inserted_at}
+                class="board-meta"
+                datetime={DateTime.to_iso8601(item.published_at || item.inserted_at)}
+              >
+                {DateTime.to_date(item.published_at || item.inserted_at)}
+              </time>
+            </div>
+            <h3>
+              <a href={item.url} target="_blank" rel="noopener noreferrer nofollow ugc">
+                {item.title}
+              </a>
+            </h3>
+            <p :if={item.summary} class="board-meta">{String.slice(item.summary, 0, 260)}</p>
+          </li>
+        </ol>
+      </section>
+    </article>
+    """
+  end
+
+  defp catalog_card(assigns) do
+    ~H"""
+    <article
+      id={"catalog-feed-#{@entry.key}"}
+      class={["board-card inventory-card", @selected? && "inventory-card--selected"]}
+    >
+      <div class="inventory-card__meta">
+        <span class="board-tag">{DataCatalog.category_label(@entry.category)}</span>
+        <span class="inventory-card__format">{@entry.format}</span>
+        <span class="board-meta">{@entry.cadence}</span>
+      </div>
+      <h3>{@entry.name}</h3>
+      <p class="inventory-card__publisher">{@entry.publisher}</p>
+      <p class="inventory-card__desc">{@entry.description}</p>
+      <a
+        class="inventory-card__url"
+        href={@entry.url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+      >
+        <span>{short_url(@entry.url)}</span>
+        <Icons.icon name="arrow-up-right" />
+      </a>
+      <div class="inventory-card__foot">
+        <span :if={@saved} class="inventory-card__status">
+          {feed_status(@saved)}
+        </span>
+        <div class="inventory-card__actions">
+          <button
+            :if={@saved}
+            id={"catalog-pull-#{@entry.key}"}
+            type="button"
+            class="inventory-chip-btn"
+            phx-click="pull_feed"
+            phx-value-id={@saved.id}
+            phx-target={@myself}
+            phx-disable-with="Pulling…"
+          >
+            <Icons.icon name="rotate-ccw" />Pull now
+          </button>
+          <button
+            id={"catalog-toggle-#{@entry.key}"}
+            type="button"
+            class={["inventory-toggle", @selected? && "inventory-toggle--on"]}
+            aria-pressed={to_string(@selected?)}
+            phx-click="toggle_catalog"
+            phx-value-key={@entry.key}
+            phx-target={@myself}
+          >
+            <Icons.icon name={if @selected?, do: "check", else: "plus"} />
+            {if @selected?, do: "Selected", else: "Select"}
+          </button>
+        </div>
+      </div>
+    </article>
+    """
+  end
+
+  defp render_state(assigns) do
+    catalog = DataCatalog.list()
+    saved_feeds = assigns.feeds.value || []
+    saved_by_key = selected_by_key(saved_feeds)
+    private_feeds = Enum.filter(saved_feeds, &(&1.visibility == :private))
+    items_list = assigns.items.value || []
+
+    selected_keys =
+      if assigns.actor,
+        do: saved_by_key |> Map.keys() |> MapSet.new(),
+        else: assigns.preview_keys
+
+    query = assigns.query |> String.trim() |> String.downcase()
+    filtered_catalog = filter_catalog(catalog, assigns.category, query)
+    total_items = Enum.sum(Enum.map(saved_feeds, &(&1.item_count || 0)))
+
+    %{
+      views: @views,
+      kinds: @kinds,
+      private_categories: @private_categories,
+      categories: DataCatalog.categories(),
+      catalog_count: length(catalog),
+      filtered_catalog: filtered_catalog,
+      saved_by_key: saved_by_key,
+      selected_keys: selected_keys,
+      selected_public_count: MapSet.size(selected_keys),
+      private_feeds: private_feeds,
+      items_list: items_list,
+      total_items: total_items
+    }
+  end
+
+  defp filter_catalog(catalog, category, query) do
+    Enum.filter(catalog, fn entry ->
+      cat_ok? = category in ["all", entry.category]
+
+      text =
+        Enum.join([entry.name, entry.publisher, entry.description, entry.url, entry.format], " ")
+
+      cat_ok? and (query == "" or String.contains?(String.downcase(text), query))
+    end)
+  end
+
+  defp selected_by_key(feeds) do
+    feeds
+    |> Enum.filter(&(&1.visibility == :public and is_binary(&1.catalog_key)))
+    |> Map.new(&{&1.catalog_key, &1})
+  end
+
+  defp view_label("public", label, catalog_count, _priv, _items),
+    do: "#{label} (#{catalog_count})"
+
+  defp view_label("private", label, _cat, priv_count, _items),
+    do: "#{label} (#{priv_count})"
+
+  defp view_label("items", label, _cat, _priv, item_count),
+    do: "#{label} (#{item_count})"
+
+  defp view_label(_value, label, _cat, _priv, _items), do: label
+
+  defp short_url(url) do
+    case URI.parse(url) do
+      %URI{host: host, path: path} when is_binary(host) ->
+        clean_host = String.replace_prefix(host, "www.", "")
+        clean_path = if path in [nil, "", "/"], do: "", else: String.slice(path, 0, 34)
+        clean_host <> clean_path
+
+      _ ->
+        String.slice(url, 0, 48)
+    end
+  end
+
+  defp kind_label(:github_releases), do: "GitHub Releases"
+  defp kind_label(:web_page), do: "Listing Page"
+  defp kind_label(_), do: "RSS / Atom / JSON"
+
+  defp failure_label(reason),
+    do: Map.get(@failures, reason, "The feed could not be checked.")
+
+  defp feed_status(%{failure: reason}) when not is_nil(reason), do: failure_label(reason)
+  defp feed_status(%{state: :paused}), do: "Paused"
+
+  defp feed_status(%{collected_at: %DateTime{}, item_count: count}),
+    do: "Synced · #{count} #{if count == 1, do: "item", else: "items"}"
+
+  defp feed_status(_), do: "Scheduled (every 15m)"
+
+  defp format_timestamp(nil), do: "Not pulled yet"
+  defp format_timestamp(dt), do: Calendar.strftime(dt, "%-d %b %Y, %H:%M UTC")
+
+  defp format_error(%Ash.Error.Invalid{errors: [first | _]}), do: Exception.message(first)
+
+  defp format_error(_other),
+    do: "Could not save that feed. Check that it uses a valid https:// URL."
+end

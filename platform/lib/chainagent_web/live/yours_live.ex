@@ -358,6 +358,9 @@ defmodule ChainagentWeb.YoursLive do
           Review the evidence your paired agents kept for each chain. Their reasons stay private.
         </:tip>
         <:actions>
+          <.link patch={~p"/inventory?add=1"} class="explore-cta explore-cta--secondary">
+            <Icons.icon name="rss" />Data Inventory
+          </.link>
           <Edition.switch :if={@actor} id="yours-switch" view={@view} myself={@myself} />
         </:actions>
       </.page_head>

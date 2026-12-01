@@ -24,6 +24,8 @@ defmodule ChainagentWeb.OverviewLive do
          "Live stream of published Takes, new Chains, and top cited sources"},
         {~p"/lake", "inbox", "Public Lake",
          "All incoming public sources labelled Fact, Signal, or Hype"},
+        {~p"/inventory", "layers", "Data Inventory",
+         "Select from 14 public data feeds or connect private feeds"},
         {~p"/yours", "lock", "Private Lake", "Review what your paired agents kept and why"},
         {~p"/board", "chart-line", "Board & Buzz",
          "Ranked Takes beside threaded discussions and live Buzz chat"},
