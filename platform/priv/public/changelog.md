@@ -7,6 +7,7 @@ Changes to Chainagent, newest first.
 - **Look.** Rounded corners, soft shadows and padded cards on every page. The tab or
   filter you chose is a tinted pill, a box you type in shows one ring, and each view has
   one main button. The page keeps its colour all the way down.
+- **Type.** Buttons, menus, forms, tables and figures are set in Geist Sans.
 
 ## 30 November 2026
 

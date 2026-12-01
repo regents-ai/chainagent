@@ -12042,3 +12042,57 @@ Tests only; no code changed.
   outside this change. The walk's first run on this change failed five cases, all fixed
   here: the workbench's 44px presses at phone width, the phone menu's place, and the
   buttons lab's frozen "Hover" on a phone.
+
+## 2026-12-01 — Sans interface, serif headings
+
+- Moved `regent_ui` to design-system `2005cf81`, three commits after `c6156438`: Geist
+  Sans for interface text, forms, tables and figures, with Geist Serif kept for headings
+  (Sean, 1 Dec, "2b Sans interface"), and a disclosure's title and an empty list's line as
+  interface text. `platform/mix.lock` moved for `regent_ui` alone. `mix regent_ui.assets`
+  copies two new font files, `Geist-Variable.woff2` and `Geist-Italic-Variable.woff2`.
+- The shared pages take the template's version of this change (ash-template `e85e1480`).
+  Text that carried the title face but is not a heading takes the interface face: the
+  figure, stamp and numbered badge on `/animations` and the Harbour's island links. The
+  account page's section headings and the pairing dialog's heading take the title face.
+  The site's own `font-weight` on `strong`, `b` and `th` is removed, so they take the
+  library's semibold and medium, and capital labels use `--tracking-microlabel` in place
+  of hand-written spacing.
+- One sans for the interface. The site's own regular sans is removed: the "Chainagent
+  Sans" face and `--home-sans` in `platform/assets/css/pages/home.css`, the static "Geist
+  Sans" face in `platform/assets/css/pages/board.css` (it shared its name with the
+  library's variable face), the shell's own `--font-family-ui` in
+  `platform/assets/css/components/shell.css`, and the file
+  `platform/priv/static/fonts/home/Geist-Regular.woff2`, which nothing loads now. Home,
+  Board and the agents' tools list name `--font-family-ui`.
+- A heading that reads as a label (a plane's date, a preview's and an attachment group's
+  name, the group names on Yours, an edition column's head) takes the interface face
+  through one rule outside the layers in `platform/assets/css/app.css`. The library sets
+  every heading's face outside the layers, so the rules inside `regents-product` in
+  `platform/assets/css/pages/chains.css` that asked for the interface face had no effect.
+  A chain page's and the chain editor's section titles name the title face they were
+  already drawn in. The canvas head's text and a river row's title, which are not
+  headings, take the interface face. The name in an ask on Yours is semibold like every
+  other `strong`.
+- Left as designed: the display face on Chainagent's own pages (Home, Workspace, Board,
+  Buzz, Explore, Feed, Lake, Yours, Takes and Docs set headings in a semibold sans under
+  the names "Chainagent Display" and "Geist Display") and the mono kickers with their
+  spacing. A chain page, a market page, a source page, About, Agents and the shared pages
+  show Geist Serif headings.
+- The showcase's Typography panel names the two faces.
+- No markup, event, query, sign-in, wallet or Points code changed. No migration. No test
+  added or changed.
+- Checked on a local copy in headless Chromium, signed out, on 72 pages (the 27 public
+  ones, two chains, two Takes, a source, a market and the lab pages). Every text element
+  was read for its face, weight and spacing: no weight outside 400, 500 and 600, and serif
+  only on headings, titles, wordmarks and display lines. At 1280 and 390 wide in light and
+  dark, 288 pictures, no page scrolls sideways; the only console messages are Privy's
+  sign-in frame refusing the local address on the three lab pages that load it. Every box
+  whose content is larger than the box was listed at both widths in this type and again
+  with the serif switched back in the page: five differ, none of them a visible fault (a
+  docs table's header row that is hidden at phone width, the buttons lab's old-style
+  specimen, and a row in the local-only wallet lab).
+- `make check`: style, precommit with the browser walk (778 cases), tests (553), required
+  fixes, CLI and contracts are clean. `check-siwa-latest` fails exactly as it does on main
+  (`c6db1815`): it asks for regents-cli 1.15.0 and a newer elixir-utils pin, which is
+  sign-in work outside this change.
+- Not released. Live is still v13 (`479d1611`).

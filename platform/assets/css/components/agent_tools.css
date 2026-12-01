@@ -58,7 +58,7 @@
 }
 
 .agent-tools {
-  font-family: "Geist Sans", sans-serif;
+  font-family: var(--font-family-ui);
   --catalog-gutter: clamp(var(--space-2), 4vw, var(--space-4));
 }
 

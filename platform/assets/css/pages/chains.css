@@ -127,7 +127,7 @@
 .chain-page h2,
 .chain-edit h2 {
   margin: 0;
-  font-family: var(--font-family-ui);
+  font-family: var(--font-family-title);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
 }
@@ -1643,7 +1643,6 @@ a.chain-node__title {
 
 .yours-item__ask strong {
   color: var(--ash-ink);
-  font-weight: inherit;
 }
 
 .yours-item__choices {

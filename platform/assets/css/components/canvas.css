@@ -362,7 +362,7 @@ a.canvas__lane-name:focus-visible {
 .canvas-head__text {
   display: -webkit-box;
   overflow: hidden;
-  font-family: var(--font-family-title);
+  font-family: var(--font-family-ui);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
   overflow-wrap: anywhere;

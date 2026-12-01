@@ -19,10 +19,6 @@
 #app-shell-scroller, body:has(> .site-footer) > [data-phx-main] { flex: 1; min-width: 0; }
 body > .site-footer { margin-block-start: auto; }
 
-.site-top-bar, .site-footer, .shell-tabs, .page-links, .page-subnav {
-  --font-family-ui: "Chainagent Sans", system-ui, sans-serif;
-  font-family: var(--font-family-ui);
-}
 .site-top-bar, .site-footer {
   color: var(--site-ink);
   padding-inline: var(--site-gutter);

@@ -1,11 +1,4 @@
-/* The editorial board uses the same two Geist files already served on the home page. */
-@font-face {
-  font-family: "Geist Sans";
-  src: url("/fonts/home/Geist-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-
+/* The board's display face is the semibold file the home page serves. */
 @font-face {
   font-family: "Geist Display";
   src: url("/fonts/home/Geist-SemiBold.woff2") format("woff2");
@@ -24,7 +17,7 @@
   min-width: 0;
   width: 100%;
   color: var(--ash-ink);
-  font-family: "Geist Sans", sans-serif;
+  font-family: var(--font-family-ui);
   overflow-wrap: anywhere;
 }
 

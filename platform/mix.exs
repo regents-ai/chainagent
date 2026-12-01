@@ -6,7 +6,7 @@ defmodule Chainagent.MixProject do
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
   @elixir_utils_ref "b695c5a068f7c8a10c51369f1840f6ed8675bffa"
   @design_system "https://github.com/regents-ai/design-system.git"
-  @design_system_ref "c61564388d34f48c15de3697a5d4d263c97bd664"
+  @design_system_ref "2005cf81498ab7b2e53811c75fa93103de8e089f"
 
   def project do
     [

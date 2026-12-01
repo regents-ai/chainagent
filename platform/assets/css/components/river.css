@@ -176,7 +176,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--ash-ink);
-  font-family: var(--font-family-title);
+  font-family: var(--font-family-ui);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
   text-decoration: none;
