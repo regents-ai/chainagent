@@ -409,10 +409,10 @@ a.home-hero__agents:hover { color: var(--home-fg); }
   .home-kicker { font-size: .7rem; letter-spacing: .06em; }
   .home-hero__title { font-size: clamp(1.95rem, 8.5vw, 2.85rem); }
   .home-hero__subtitle { margin-block-start: .75rem; font-size: 1rem; }
-  .home-hero__actions { margin-block-start: 1rem; gap: .25rem; }
-  .home-hero__actions a { gap: .2rem; font-size: .85rem; }
-  a.home-cta { padding-inline: .25rem; }
-  a.home-hero__agents { margin-inline-start: 0; }
+  .home-hero__actions { margin-block-start: 1rem; gap: .5rem; }
+  .home-hero__actions a { gap: .38rem; font-size: .88rem; }
+  a.home-cta { padding-inline: .8rem; }
+  a.home-hero__agents { margin-inline-start: 0; padding-inline: 0; }
 }
 @media (min-width: 52rem) {
   .home-hero { grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr); }
@@ -507,7 +507,7 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 .home-wb__impact { min-inline-size: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
 .home-wb__chains [data-stance="supporting"] .home-wb__impact { color: var(--home-fact-ink); }
 .home-wb__chains [data-stance="disputing"] .home-wb__impact { color: var(--home-risk-ink); }
-.home-wb__chains [aria-selected="true"] { border-color: var(--home-accent); background: var(--home-accent-soft); font-weight: 650; }
+.home-wb__chains [aria-selected="true"] { border-color: var(--home-accent); background: var(--home-accent-soft); font-family: var(--home-display); }
 .home-wb__drivers { margin: 0; color: var(--home-muted); font-size: .8rem; }
 
 .home-wb__grid {
@@ -600,6 +600,12 @@ a.home-hero__agents:hover { color: var(--home-fg); }
 }
 
 .home-wb__toggle--noise { background: var(--home-hype-bg); color: var(--home-hype-ink); }
+
+.home-wb__row--sub .home-wb__toggle {
+  background: transparent;
+  border: 1px dashed var(--home-line-strong);
+  color: var(--home-muted);
+}
 
 .home-wb__remove {
   display: inline-grid;
@@ -792,8 +798,8 @@ a.home-wb__conc-cta:hover {
 }
 
 @media (max-width: 28rem) {
-  .home-wb__chains { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .25rem .5rem; gap: .3rem; font-size: .75rem; }
-  .home-wb__chains button { flex-direction: column; justify-content: center; gap: .1rem; min-height: 2.75rem; padding-inline: .3rem; }
+  .home-wb__chains { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .35rem .5rem; gap: .35rem; font-size: .75rem; }
+  .home-wb__chains button { flex-direction: column; justify-content: center; gap: .15rem; min-height: 2.75rem; padding: .35rem .45rem; }
   .home-wb__full-name { display: none; }
   .home-wb__short-name { display: inline; }
 }

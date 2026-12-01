@@ -121,6 +121,7 @@ test("a press on either feeder selects its tab and toggles only the picked stati
 
 test("the chain tabs follow arrow keys and each composer adds evidence to its own lane", async ({page}) => {
   await page.goto("/")
+  await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
   const core = page.getByRole("tab", {name: /ETH L2/})
   await core.focus()
   for (const [label, lane, title, score] of [

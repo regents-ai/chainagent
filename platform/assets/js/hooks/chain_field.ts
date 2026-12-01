@@ -115,8 +115,9 @@ export const ChainField = {
           if (!anchor) return
           const rect = root.getBoundingClientRect()
           const label = node.tag.charAt(0).toUpperCase() + node.tag.slice(1)
-          const status = node.subtracted ? "− Subtracted" : outputSign(node) < 0 ? "− Active" : "+ Active"
-          tag.textContent = summary && chip ? chip.ariaLabel : `${status} · ${label} · ${node.title}`
+          const status = node.subtracted ? "− Disagreed" : outputSign(node) < 0 ? "− Active" : "+ Active"
+          tag.textContent = summary && chip ? chip.ariaLabel
+            : [chain?.title, status, label, node.title].filter(Boolean).join(" · ")
           if (node.lane === 0 && node.id === state.nodes[state.nodes.length - 1]?.id) {
             tag.textContent += state.terminalEffect > 0 ? " · Terminal +" : " · Terminal −"
           }
