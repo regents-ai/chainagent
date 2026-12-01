@@ -207,6 +207,17 @@ defmodule ChainagentWeb.AutotakePagesTest do
     assert has_element?(board, "#board-autotake-steps", "Simulate Paper Strategy")
     board |> element("#board-new-take-cta") |> render_click()
     assert has_element?(board, "#board-new-take[open] #board-preview-form")
+
+    board
+    |> form("#board-preview-form", %{
+      "title" => "SOL fee burn thesis",
+      "strategy" => "dca",
+      "asset" => "SOL-USD"
+    })
+    |> render_change()
+
+    assert render(board) =~ "strategies run"
+    assert render(board) =~ "SOL-USD"
   end
 
   test "unified Feed mixes public Takes, Chains, and Sources while hiding private drafts and chains" do
@@ -252,6 +263,22 @@ defmodule ChainagentWeb.AutotakePagesTest do
     feed |> element("#feed-stream-filter button[phx-value-stream=sources]") |> render_click()
     assert has_element?(feed, "#feed-items", public_item.title)
     refute has_element?(feed, "#feed-unified")
+
+    # Unified /feed Markdown also exposes public Takes, Chains, and Sources while hiding drafts
+    feed_md =
+      build_conn()
+      |> put_req_header("accept", "text/markdown")
+      |> get("/feed")
+      |> response(200)
+
+    assert feed_md =~ "## Published Takes"
+    assert feed_md =~ public_take.title
+    assert feed_md =~ "## Public Chains"
+    assert feed_md =~ public_chain.title
+    assert feed_md =~ "## Top Cited Sources"
+    assert feed_md =~ public_item.title
+    refute feed_md =~ draft_take.title
+    refute feed_md =~ private_chain.title
   end
 
   test "Buzz posts support thread subjects, replies, and multiple public Take and Chain references" do
@@ -358,6 +385,16 @@ defmodule ChainagentWeb.AutotakePagesTest do
       assert html =~ public_chain.title
       assert has_element?(view, ".board-thread__replies", "Reply confirming the five-session")
     end
+
+    buzz_md =
+      build_conn()
+      |> put_req_header("accept", "text/markdown")
+      |> get("/buzz")
+      |> response(200)
+
+    assert buzz_md =~ "## Cross-take settlement comparison"
+    assert buzz_md =~ "/takes/#{take_b.id}"
+    assert buzz_md =~ "/chains/#{public_chain.id}"
   end
 
   defp signed_in(account) do

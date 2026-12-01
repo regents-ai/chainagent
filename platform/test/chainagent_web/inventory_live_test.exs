@@ -47,9 +47,26 @@ defmodule ChainagentWeb.InventoryLiveTest do
     view |> element("#catalog-toggle-sec_edgar") |> render_click()
     assert has_element?(view, "#catalog-toggle-sec_edgar[aria-pressed=true]")
 
+    # Agent export buttons carry the selected feeds as Markdown, JSON, and curl
+    assert has_element?(view, "#inventory-copy-md")
+    assert has_element?(view, "#inventory-copy-json")
+    assert has_element?(view, "#inventory-copy-curl")
+
     # Opening private drawer shows preview form with sign-in CTA
     view |> element("#inventory-add-private-cta") |> render_click()
     assert has_element?(view, "#inventory-private-drawer[open] #inventory-private-preview")
+
+    # Machine-readable Markdown twin serves all 14 curated public feeds
+    md =
+      build_conn()
+      |> put_req_header("accept", "text/markdown")
+      |> get("/inventory")
+      |> response(200)
+
+    assert md =~ "# Chainagent Data Inventory"
+    assert md =~ "Federal Reserve Press Releases"
+    assert md =~ "SEC EDGAR Latest Filings"
+    assert md =~ "https://blog.ethereum.org/feed.xml"
   end
 
   test "signed-in user selects public feeds, manages private feeds, and private items stay isolated" do
@@ -72,6 +89,10 @@ defmodule ChainagentWeb.InventoryLiveTest do
 
     # Add a custom private data feed via the drawer form
     view |> element("#inventory-add-private-cta") |> render_click()
+
+    # Clicking Discover with an empty URL prompts cleanly
+    view |> element("#inventory-discover") |> render_click()
+    assert has_element?(view, "#inventory-discover-notice", "Paste an https:// feed or site URL")
 
     view
     |> form("#inventory-private-form", %{

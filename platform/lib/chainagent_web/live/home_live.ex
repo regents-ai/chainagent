@@ -52,11 +52,11 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Input Lake
 
-    Browse the day's [facts](#{PublicDocuments.url("/lake?label=fact")}), [signals](#{PublicDocuments.url("/lake?label=signal")}) and [hype](#{PublicDocuments.url("/lake?label=hype")}).
+    Browse the day's [facts](#{PublicDocuments.url("/lake?label=fact")}), [signals](#{PublicDocuments.url("/lake?label=signal")}) and [hype](#{PublicDocuments.url("/lake?label=hype")}), or choose public and private feeds in [Data Inventory](#{PublicDocuments.url("/inventory")}).
 
     ## Agent surfaces
 
-    Copy a chain read for the CLI, MCP or your agent. #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
+    Copy a chain read for the CLI, MCP or your agent. #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Data Inventory](#{PublicDocuments.url("/inventory")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
 
     #{SiteChrome.site_footer_credit()}
     """
@@ -746,7 +746,8 @@ defmodule ChainagentWeb.HomeLive do
             <nav aria-label="Research surfaces">
               <.link navigate={~p"/board"}>Board</.link>
               <.link navigate={~p"/buzz"}>Buzz</.link>
-              <.link navigate={~p"/lake"}>Input Lake</.link>
+              <.link navigate={~p"/lake"}>Public Lake</.link>
+              <.link navigate={~p"/inventory"}>Data Inventory</.link>
               <.link navigate={~p"/explore"}>Explore</.link>
               <.link navigate={~p"/feed"}>Feed</.link>
               <.link navigate={~p"/app/chains"}>New chain</.link>

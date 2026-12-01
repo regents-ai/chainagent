@@ -57,4 +57,20 @@ test("Agents see 54 WebMCP Tools, filter them, and copy the full catalog", async
 
   await chip("All 54").click()
   await expect(visible).toHaveCount(54)
+
+  const search = dialog.locator("[data-agent-tools-search]")
+  await search.fill("buzz")
+  await expect(visible.locator("code")).toHaveText(["takes_get", "takes_publish", "buzz_list", "buzz_post"])
+  await expect(dialog.locator("[data-agent-tools-count]")).toHaveText("4 of 54 tools")
+
+  await search.fill("buzz_")
+  await expect(visible.locator("code")).toHaveText(["buzz_list", "buzz_post"])
+  await expect(dialog.locator("[data-agent-tools-count]")).toHaveText("2 of 54 tools")
+
+  await search.fill("no-matching-tool-xyz")
+  await expect(visible).toHaveCount(0)
+  await expect(dialog.locator("[data-agent-tools-empty]")).toBeVisible()
+
+  await search.fill("")
+  await expect(visible).toHaveCount(54)
 })

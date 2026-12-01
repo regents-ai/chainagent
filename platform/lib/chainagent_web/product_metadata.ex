@@ -105,6 +105,13 @@ defmodule ChainagentWeb.ProductMetadata do
           node("CollectionPage", metadata, %{"relatedLink" => PublicDocuments.url("/api/v1/buzz")})
         ]
 
+      "/inventory" ->
+        [
+          node("DataCatalog", metadata, %{
+            "relatedLink" => PublicDocuments.url("/lake")
+          })
+        ]
+
       _other ->
         []
     end

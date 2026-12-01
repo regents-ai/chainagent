@@ -12,7 +12,8 @@ defmodule ChainagentWeb.TakeLive do
   alias ChainagentWeb.Read
 
   @impl true
-  def mount(socket), do: {:ok, socket |> AutotakeParts.init() |> assign(detail: %Read{})}
+  def mount(socket),
+    do: {:ok, socket |> AutotakeParts.init() |> assign(detail: %Read{}, critique_reset: 0)}
 
   @impl true
   def update(%{id: id, account: account, lease: lease, take: take}, socket) do
@@ -170,7 +171,11 @@ defmodule ChainagentWeb.TakeLive do
       {:ok, _, _} when tool == :buzz_post ->
         {:noreply,
          socket
-         |> assign(operation_id: Ecto.UUID.generate(), notice: "Critique posted to Buzz.")
+         |> assign(
+           operation_id: Ecto.UUID.generate(),
+           critique_reset: socket.assigns.critique_reset + 1,
+           notice: "Critique posted to Buzz."
+         )
          |> load(take, socket.assigns.detail.owner)}
 
       {:ok, _, _} ->
@@ -230,7 +235,7 @@ defmodule ChainagentWeb.TakeLive do
         take={@detail.value.take}
         actor={@actor}
         myself={@myself}
-        operation_id={@operation_id}
+        critique_reset={@critique_reset}
       />
       <p :if={@notice} role="status">{@notice}</p>
     </article>
@@ -295,9 +300,18 @@ defmodule ChainagentWeb.TakeLive do
       <section :if={@take.status == :published} id="take-buzz" class="board-card">
         <h2>Buzz on this Take</h2>
         <p :if={@detail.posts == []}>No posts yet.</p>
-        <article :for={post <- @detail.posts} id={"take-post-#{post.id}"}>
-          <p class="board-meta">{post.author_display_name || "Researcher"} · {post.kind}</p>
-          <p>{post.content}</p>
+        <article
+          :for={post <- @detail.posts}
+          id={"take-post-#{post.id}"}
+          class={["board-post", post.kind == :critique && "board-post--critique"]}
+        >
+          <p class="board-meta">
+            {post.author_display_name || "Researcher"} · {AutotakeParts.label(
+              Atom.to_string(post.kind)
+            )}
+          </p>
+          <h3 :if={post.subject} class="board-thread__subject">{post.subject}</h3>
+          <AutotakeParts.post_content text={post.content} />
           <AgentCopy.controls id={"take-buzz-copy-#{post.id}"} kind={:buzz} record={post} />
         </article>
       </section>
@@ -318,8 +332,9 @@ defmodule ChainagentWeb.TakeLive do
         >Publish Take</Regent.Primitives.button>
         <form
           :if={@actor && @take.status == :published}
-          id={"take-critique-#{@operation_id}"}
+          id={"take-critique-#{@critique_reset}"}
           class="board-form"
+          phx-update="ignore"
           phx-submit="critique"
           phx-target={@myself}
         >

@@ -113,6 +113,22 @@ defmodule ChainagentWeb.Components.AgentTools do
         </button>
       </header>
       <div class="code-card__body">
+        <div class="agent-tools__search-row">
+          <label class="agent-tools__search">
+            <span class="visually-hidden">Search WebMCP tools</span>
+            <Regent.Icons.icon name="search" class="agent-tools__search-icon" />
+            <input
+              type="search"
+              placeholder="Filter tools by name or capability (e.g. takes, buzz, lake)"
+              autocomplete="off"
+              spellcheck="false"
+              data-agent-tools-search
+            />
+          </label>
+          <span class="agent-tools__count" data-agent-tools-count aria-live="polite">
+            {length(@tools)} of {length(@tools)} tools
+          </span>
+        </div>
         <div class="agent-tools__filters" role="group" aria-label="Filter tools by category">
           <button
             :for={{category, count} <- @categories}
@@ -126,14 +142,27 @@ defmodule ChainagentWeb.Components.AgentTools do
           </button>
         </div>
         <ol id={"#{@id}-list"} class="code-card__list">
-          <li :for={tool <- @tools} class="code-card__tool" data-tool-category={tool.category}>
+          <li
+            :for={tool <- @tools}
+            class="code-card__tool"
+            data-tool-category={tool.category}
+            data-tool-search={String.downcase("#{tool.name} #{tool.title} #{tool.description}")}
+          >
             <h3>{tool.title}</h3>
             <code>{tool.name}</code>
             <p>{tool.description}</p>
           </li>
         </ol>
+        <p class="agent-tools__empty" data-agent-tools-empty hidden>
+          No WebMCP tools match that filter.
+        </p>
       </div>
       <footer class="agent-tools__footer code-card__copy">
+        <nav class="agent-tools__links" aria-label="Agent entry points">
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/agents">Agent guide</a>
+          <a href="/capabilities.json">capabilities.json</a>
+        </nav>
         <Regent.Primitives.copy_button id={"#{@id}-copy"} text={@markdown}>
           Copy as Markdown
         </Regent.Primitives.copy_button>

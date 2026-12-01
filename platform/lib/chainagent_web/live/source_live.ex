@@ -278,7 +278,7 @@ defmodule ChainagentWeb.SourceLive do
       >
         <h2 id="source-private-title">Private</h2>
         <Primitives.notice :if={@own.state in [:error, :stale]} tone="error">
-          Your private chains couldn’t be loaded. Refresh the page to try again.
+          Your draft chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <ChainParts.citing_tiles
           :if={@own_shown != []}

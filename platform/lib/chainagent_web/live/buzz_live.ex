@@ -70,9 +70,26 @@ defmodule ChainagentWeb.BuzzLive do
   end
 
   defp markdown_post(post) do
-    link = if post.take_id, do: " · /takes/#{post.take_id}", else: ""
+    refs =
+      [
+        post.take_id && "/takes/#{post.take_id}",
+        post.parent_post_id && "reply_to:#{post.parent_post_id}"
+      ] ++
+        Enum.map(post.referenced_take_ids || [], &"/takes/#{&1}") ++
+        Enum.map(post.referenced_chain_ids || [], &"/chains/#{&1}")
 
-    "#{post.kind} · #{AutotakeParts.markdown(post.author_display_name)}#{link}\n\n#{AutotakeParts.markdown(post.content)}"
+    links =
+      refs
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> case do
+        [] -> ""
+        list -> " · " <> Enum.join(list, " · ")
+      end
+
+    subject = if post.subject, do: "## #{AutotakeParts.markdown(post.subject)}\n\n", else: ""
+
+    "#{subject}#{post.kind} · #{AutotakeParts.markdown(post.author_display_name)}#{links}\n\n#{AutotakeParts.markdown(post.content)}"
   end
 
   @impl true

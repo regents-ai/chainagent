@@ -78,7 +78,8 @@ defmodule ChainagentWeb.ProductSurfacesTest do
           {"/board", "Dataset"},
           {"/explore", "Dataset"},
           {"/agents", "WebAPI"},
-          {"/buzz", "CollectionPage"}
+          {"/buzz", "CollectionPage"},
+          {"/inventory", "DataCatalog"}
         ] do
       meta = PublicDocuments.metadata(path, "Research", "Public evidence")
       graph = ProductMetadata.graph(path, meta, [])["@graph"]

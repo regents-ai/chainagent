@@ -353,14 +353,20 @@ defmodule ChainagentWeb.BoardLive do
           >
             <div class="board-form__row">
               <label>
-                Title <input name="title" value={@preview_title} maxlength="160" />
+                Title <input name="title" value={@preview_title} maxlength="160" phx-debounce="180" />
               </label>
               <label>
-                Category <input name="category" value={@preview_category} maxlength="40" />
+                Category
+                <input name="category" value={@preview_category} maxlength="40" phx-debounce="180" />
               </label>
             </div>
             <label>
-              Thesis <textarea name="thesis" rows="2" maxlength="4000">{@preview_thesis}</textarea>
+              Thesis <textarea
+                name="thesis"
+                rows="2"
+                maxlength="4000"
+                phx-debounce="180"
+              >{@preview_thesis}</textarea>
             </label>
             <div class="board-form__row">
               <label>
@@ -379,7 +385,13 @@ defmodule ChainagentWeb.BoardLive do
               </label>
               <label>
                 Trading pair
-                <input name="asset" value={@preview_asset} maxlength="32" placeholder="ETH-USD" />
+                <input
+                  name="asset"
+                  value={@preview_asset}
+                  maxlength="32"
+                  placeholder="ETH-USD"
+                  phx-debounce="180"
+                />
               </label>
             </div>
           </form>
@@ -389,7 +401,16 @@ defmodule ChainagentWeb.BoardLive do
             </Regent.Primitives.button>
             <Regent.Primitives.copy_button
               id="board-preview-copy-cli"
-              text={autotake_cli(@preview_title, @preview_thesis, @preview_category, @operation_id)}
+              text={
+                autotake_cli(
+                  @preview_title,
+                  @preview_thesis,
+                  @preview_category,
+                  @preview_strategy,
+                  @preview_asset,
+                  @operation_id
+                )
+              }
             >
               Copy CLI
             </Regent.Primitives.copy_button>
@@ -683,8 +704,8 @@ defmodule ChainagentWeb.BoardLive do
     """
   end
 
-  defp autotake_cli(title, thesis, category, operation_id) do
-    payload =
+  defp autotake_cli(title, thesis, category, strategy, asset, operation_id) do
+    take_payload =
       Jason.encode!(%{
         title: title,
         description: thesis,
@@ -692,7 +713,27 @@ defmodule ChainagentWeb.BoardLive do
         operation_id: operation_id
       })
 
-    "regents chainagent takes create <<'TAKE'\n#{payload}\nTAKE"
+    strategy_payload =
+      Jason.encode!(%{
+        take_id: "<TAKE_ID>",
+        type: strategy,
+        universe: [if(String.trim(asset) == "", do: "ETH-USD", else: String.trim(asset))],
+        days: 60,
+        sandbox: true,
+        operation_id: "<NEW_UUID>"
+      })
+
+    """
+    # 1. Create the draft Take
+    regents chainagent takes create <<'TAKE'
+    #{take_payload}
+    TAKE
+
+    # 2. Simulate its 60-day paper strategy (replace <TAKE_ID> and <NEW_UUID>)
+    regents chainagent strategies run <<'STRATEGY'
+    #{strategy_payload}
+    STRATEGY\
+    """
   end
 
   defp matches?(take, author, strategies, assigns, query) do

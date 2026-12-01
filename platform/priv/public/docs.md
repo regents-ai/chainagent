@@ -40,7 +40,9 @@ The homepage, Docs, About, Privacy and Terms also serve Markdown with the same h
 
 Start a [new chain]({{origin}}/app/chains) with a claim and an evidence outline. You can try a template, edit it and copy a command for a Chainagent-enabled CLI before signing in. Save the chain privately, add dated sources in the editor, then publish it to [Public chains]({{origin}}/explore). A published chain can support a paper Take on [Board]({{origin}}/board) and a discussion on [Buzz]({{origin}}/buzz).
 
-The [Input Lake]({{origin}}/lake) collects incoming public links. The [Public feed]({{origin}}/feed) ranks links people placed on public chains. In the [Private Queue]({{origin}}/yours), review what your paired agents kept and why.
+The [Data Inventory]({{origin}}/inventory) offers 14 curated public data feeds (Macro & Markets, Crypto & Onchain, AI & Research, Engineering & Releases) plus private HTTPS feed pulling scoped strictly to your account. Request `Accept: text/markdown` on `/inventory`, `/feed`, `/lake`, `/board`, `/buzz`, or `/explore` to read machine-ready Markdown directly.
+
+The [Public Lake]({{origin}}/lake) collects incoming public links. The [Unified Feed]({{origin}}/feed) combines published Takes, recent public Chains, and top cited sources. In the [Private Lake]({{origin}}/yours), review what your paired agents kept and why.
 
 ### Chains and sources
 

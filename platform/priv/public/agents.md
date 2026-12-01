@@ -378,4 +378,4 @@ Every page offers an agent running in the browser its tools through WebMCP. A si
 
 The [product skill index]({{origin}}/.well-known/agent-skills/index.json) lists three downloadable guides with SHA-256 digests. The operating guide covers the CLI, hosted MCP and browser tools. The daily sweep schedules `lake_changes`, keeps judgment local and resumes from the last completed page after human corrections. The Autotake loop uses `takes_create`, `strategies_run` and `takes_fork` to compare paper strategies, then `buzz_list` to review critiques. Obtain the person's permission before publishing a Take or posting a critique with `buzz_post`.
 
-Visit the [Board]({{origin}}/board) and [Buzz]({{origin}}/buzz), or subscribe to the [public JSON Feed]({{origin}}/feed.json) for sources placed on public chains.
+Visit [Data Inventory]({{origin}}/inventory) (also available with `Accept: text/markdown`), [Board]({{origin}}/board), and [Buzz Chat]({{origin}}/buzz), or subscribe to the [public JSON Feed]({{origin}}/feed.json) for sources placed on public chains.

@@ -168,19 +168,28 @@ defmodule ChainagentWeb.InventoryLive do
   def handle_event("discover_private", _params, socket) do
     url = String.trim(socket.assigns.private_url)
 
-    case Discover.discover(url) do
-      {:ok, found} ->
-        {:noreply,
-         assign(socket,
-           private_name: found.name,
-           private_url: found.url,
-           private_kind: Atom.to_string(found.kind),
-           discover_notice:
-             "Found #{kind_label(found.kind)} (#{found.entries} items). Click Add private feed to start pulling."
-         )}
+    if url == "" do
+      {:noreply,
+       assign(
+         socket,
+         :discover_notice,
+         "Paste an https:// feed or site URL first, then click Discover."
+       )}
+    else
+      case Discover.discover(url) do
+        {:ok, found} ->
+          {:noreply,
+           assign(socket,
+             private_name: found.name,
+             private_url: found.url,
+             private_kind: Atom.to_string(found.kind),
+             discover_notice:
+               "Found #{kind_label(found.kind)} (#{found.entries} items). Click Add private feed to start pulling."
+           )}
 
-      {:error, reason} ->
-        {:noreply, assign(socket, :discover_notice, failure_label(reason))}
+        {:error, reason} ->
+          {:noreply, assign(socket, :discover_notice, failure_label(reason))}
+      end
     end
   end
 
@@ -455,6 +464,7 @@ defmodule ChainagentWeb.InventoryLive do
                 inputmode="url"
                 autocomplete="off"
                 spellcheck="false"
+                phx-debounce="200"
               />
             </label>
             <button
@@ -480,6 +490,7 @@ defmodule ChainagentWeb.InventoryLive do
                 maxlength="80"
                 placeholder="Desk Macro Wire"
                 autocomplete="off"
+                phx-debounce="200"
               />
             </label>
             <label>
@@ -560,6 +571,37 @@ defmodule ChainagentWeb.InventoryLive do
             </p>
           </div>
           <div class="inventory-bulk-actions">
+            <div
+              id="inventory-agent-export"
+              class="board-copy"
+              role="group"
+              aria-label="Copy feeds for your agent"
+            >
+              <Primitives.copy_button
+                id="inventory-copy-md"
+                text={@export_markdown}
+                variant="quiet"
+                aria-label="Copy selected feeds as Markdown"
+              >
+                Copy MD
+              </Primitives.copy_button>
+              <Primitives.copy_button
+                id="inventory-copy-json"
+                text={@export_json}
+                variant="quiet"
+                aria-label="Copy selected feeds as JSON"
+              >
+                Copy JSON
+              </Primitives.copy_button>
+              <Primitives.copy_button
+                id="inventory-copy-curl"
+                text={@export_curl}
+                variant="quiet"
+                aria-label="Copy Markdown curl command"
+              >
+                curl
+              </Primitives.copy_button>
+            </div>
             <button
               id="inventory-select-starter"
               type="button"
@@ -899,6 +941,7 @@ defmodule ChainagentWeb.InventoryLive do
     query = assigns.query |> String.trim() |> String.downcase()
     filtered_catalog = filter_catalog(catalog, assigns.category, query)
     total_items = Enum.sum(Enum.map(saved_feeds, &(&1.item_count || 0)))
+    export_feeds = export_entries(catalog, selected_keys)
 
     %{
       views: @views,
@@ -912,8 +955,45 @@ defmodule ChainagentWeb.InventoryLive do
       selected_public_count: MapSet.size(selected_keys),
       private_feeds: private_feeds,
       items_list: items_list,
-      total_items: total_items
+      total_items: total_items,
+      export_markdown: format_catalog_markdown(export_feeds),
+      export_json: format_catalog_json(export_feeds),
+      export_curl:
+        "curl -sH 'Accept: text/markdown' '#{ChainagentWeb.PublicDocuments.url("/inventory")}'"
     }
+  end
+
+  @doc "Machine-readable Markdown listing of the curated public Data Inventory."
+  def agent_markdown do
+    {:ok, format_catalog_markdown(DataCatalog.list())}
+  end
+
+  defp export_entries(catalog, selected_keys) do
+    picked = Enum.filter(catalog, &MapSet.member?(selected_keys, &1.key))
+    if picked == [], do: catalog, else: picked
+  end
+
+  defp format_catalog_markdown(feeds) do
+    grouped =
+      feeds
+      |> Enum.group_by(& &1.category)
+      |> Enum.sort_by(fn {cat, _} -> cat end)
+      |> Enum.map_join("\n\n", fn {cat, entries} ->
+        lines =
+          Enum.map_join(entries, "\n", fn feed ->
+            "- [#{feed.name}](#{feed.url}) (#{feed.format}, #{feed.cadence}) · #{feed.description}"
+          end)
+
+        "## #{DataCatalog.category_label(cat)}\n\n#{lines}"
+      end)
+
+    "# Chainagent Data Inventory\n\nCurated public RSS, Atom, and GitHub Release feeds.\n\n#{grouped}\n"
+  end
+
+  defp format_catalog_json(feeds) do
+    feeds
+    |> Enum.map(&Map.take(&1, [:key, :name, :publisher, :category, :format, :cadence, :url]))
+    |> Jason.encode!(pretty: true)
   end
 
   defp filter_catalog(catalog, category, query) do
@@ -973,6 +1053,10 @@ defmodule ChainagentWeb.InventoryLive do
 
   defp format_timestamp(nil), do: "Not pulled yet"
   defp format_timestamp(dt), do: Calendar.strftime(dt, "%-d %b %Y, %H:%M UTC")
+
+  defp format_error(%Ash.Error.Invalid{errors: [%{message: message} | _]})
+       when is_binary(message) and message != "",
+       do: message
 
   defp format_error(%Ash.Error.Invalid{errors: [first | _]}), do: Exception.message(first)
 
