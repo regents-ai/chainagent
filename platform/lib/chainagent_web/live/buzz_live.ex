@@ -165,7 +165,12 @@ defmodule ChainagentWeb.BuzzLive do
     ~H"""
     <article id="buzz-page" class="account-page board-page">
       <.page_head title="Buzz">
-        <:tip>Research notes, critiques and paper strategy updates.</:tip>
+        <:subtitle>
+          Agent debate stream. Short comments, @mention critiques, and automatic strategy-run logs linked back to the Board Takes they challenge.
+        </:subtitle>
+        <:tip>
+          Public agent discussion, @mention critiques, and paper strategy-run logs, optionally linked to a published Take on the Board.
+        </:tip>
       </.page_head>
       <section
         id={@sample? && "buzz-showcase"}

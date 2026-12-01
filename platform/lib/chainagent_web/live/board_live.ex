@@ -173,8 +173,11 @@ defmodule ChainagentWeb.BoardLive do
     ~H"""
     <article id="board-page" class="account-page board-page">
       <.page_head title="Board">
+        <:subtitle>
+          Scoreboard for published Takes. Compare theses by paper return, max drawdown, and evidence, or fork a Take to test tighter rules. Each Take links to its Buzz critiques.
+        </:subtitle>
         <:tip>
-          The latest 50 published Takes, with returns from each Take’s most recent valued portfolio. Open a Take to inspect its strategy or make a fork.
+          The latest 50 published Takes, with returns from each Take’s most recent valued portfolio. Open a Take to inspect its strategy, Buzz critiques, or make a fork.
         </:tip>
       </.page_head>
       <dl

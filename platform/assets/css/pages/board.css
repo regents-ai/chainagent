@@ -351,7 +351,7 @@
 .explore-controls #explore-order { flex: 0 1 12rem; min-width: 0; }
 .explore-controls :is(input, select) { width: 100%; }
 
-.board-feed-link { color: var(--board-teal); }
+.board-feed-link { color: var(--board-indigo); text-underline-offset: .2em; }
 
 [data-showcase] {
   display: grid;

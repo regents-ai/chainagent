@@ -159,8 +159,11 @@ defmodule ChainagentWeb.FeedLive do
     ~H"""
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
+        <:subtitle>
+          Public citation feed. Incoming links that people placed onto public chains in this time slice, ranked by distinct people citing each source.
+        </:subtitle>
         <:tip>
-          The links people placed on public chains, ranked by how many people placed each.
+          The links people placed on public chains, ranked by how many people placed each. Switch between Public Feed, Private keeps, and the raw Input Lake from the top menu.
         </:tip>
         <:actions>
           <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>

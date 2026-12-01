@@ -122,6 +122,9 @@ defmodule ChainagentWeb.ExploreLive do
     ~H"""
     <article id="explore-page" class="account-page board-page">
       <.page_head title="Explore">
+        <:subtitle>
+          Public cause-and-effect chains. Inspect each claim's dated sources and the supporting or disputing chains attached to it, or search by source URL.
+        </:subtitle>
         <:actions>
           <ChainParts.link_button id="explore-new" navigate={~p"/app/chains"}>New</ChainParts.link_button>
         </:actions>

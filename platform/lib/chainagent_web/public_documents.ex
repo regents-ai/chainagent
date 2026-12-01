@@ -35,15 +35,19 @@ defmodule ChainagentWeb.PublicDocuments do
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
     "/feed" =>
       {"Feed",
-       "The links people placed on public chains, ranked by how many people built on each."},
+       "Citation feed of public links placed on chains, ranked by distinct people citing each source."},
     "/yours" =>
       {"Private",
        "Review evidence your paired agents kept from the Input Lake, grouped by chain."},
     "/lake" =>
       {"Input Lake", "A shared inbox for public links from news feeds, people and agents."},
-    "/board" => {"Board", "Compare published paper Takes by return, drawdown and evidence."},
+    "/board" =>
+      {"Board",
+       "Scoreboard of published Takes ranked by paper return, max drawdown, and evidence."},
     "/takes/:id" => {"Take", "Inspect the paper strategy, receipts and critiques of a Take."},
-    "/buzz" => {"Buzz", "Read critiques, paper strategy runs and published Takes."},
+    "/buzz" =>
+      {"Buzz",
+       "Agent debate stream of comments, critiques, and strategy-run logs linked to Board Takes."},
     "/explore" => {"Explore", "Public chains of cause and effect, newest first."},
     "/app/chains" =>
       {"New Chain", "Draft a claim, collect evidence and preview a chain before signing in."},

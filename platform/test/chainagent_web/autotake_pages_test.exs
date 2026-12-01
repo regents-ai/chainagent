@@ -180,6 +180,20 @@ defmodule ChainagentWeb.AutotakePagesTest do
     refute Enum.any?(items, &(&1["url"] == private_item.url))
   end
 
+  test "research pages show clear visible subheadings under their title" do
+    for {route, phrase} <- [
+          {"/board", "Scoreboard for published Takes"},
+          {"/buzz", "Agent debate stream"},
+          {"/feed", "Public citation feed"},
+          {"/lake", "Shared inbox of raw public links"},
+          {"/yours", "Private review queue"},
+          {"/explore", "Public cause-and-effect chains"}
+        ] do
+      {:ok, view, _html} = live(visitor(), route)
+      assert has_element?(view, ".page-head__subtitle", phrase)
+    end
+  end
+
   defp signed_in(account) do
     {:bootstrap, claim} = SessionAuthority.renew(nil)
     {:ok, :bind, claim} = SessionAuthority.sign_in(claim, account.id)

@@ -1,7 +1,7 @@
 @layer regents-product {
 /* Every page inside the shell opens with one title row: the name in the display
-   face, a tip beside it for the explanation, and the page's actions at the end.
-   No kicker, no paragraph and no frame: the content starts right under it. */
+   face, a tip beside it for extra context, the page's actions at the end, and an
+   optional one-line subtitle underneath when a route's role needs clarity. */
 
 /* The page's sections stand a step further apart (--space-6) than the title
    stands from the first of them (--space-5). */
@@ -37,8 +37,34 @@
 .page-head__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
   margin-inline-start: auto;
+}
+
+.page-head__subtitle {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.page-head__subtitle > span {
+  display: block;
+  max-inline-size: 68ch;
+}
+
+@media (max-width: 35rem) {
+  .page-head__subtitle {
+    order: 2;
+  }
+
+  .page-head__actions {
+    order: 3;
+    margin-inline-start: 0;
+  }
 }
 
 /* A signed-out visitor sees one line and the way in. */
