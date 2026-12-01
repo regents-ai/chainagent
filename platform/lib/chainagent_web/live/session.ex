@@ -74,6 +74,44 @@ defmodule ChainagentWeb.Live.Session do
   def on_mount(:load_human, _params, session, socket),
     do: {:halt, render_again(socket, session)}
 
+  # Public root (`HomeLive`): shows Sign in when anonymous or refused and the
+  # signed-in account chip when a current session exists. Unlike `:load_human`,
+  # it never redirects to `/` on a missing or revoked session, keeping `/` a
+  # safe landing target for refused product-shell sessions.
+  def on_mount(:load_public_human, _params, session, socket) do
+    socket =
+      assign(socket,
+        client_key: Map.get(session, "client_key"),
+        session_lease: nil,
+        signed_out_reason: :signed_out
+      )
+
+    if connected?(socket) do
+      handshake = get_connect_info(socket, :session)
+
+      socket
+      |> assign(sign_in_wallets: sign_in_wallets(handshake))
+      |> connected_public(handshake)
+    else
+      socket = assign_new(socket, :current_human_account, fn -> nil end)
+
+      {:cont,
+       socket
+       |> assign(sign_in_wallets: sign_in_wallets(session))
+       |> assign_principal(socket.assigns.current_human_account)}
+    end
+  end
+
+  defp connected_public(socket, handshake) do
+    case handshake |> SessionAuthority.claim() |> SessionAuthority.resolve() do
+      {lineage, account, lapses_at} when not is_nil(lineage) and not is_nil(account) ->
+        {:cont, hold_public(socket, lineage, account, lapses_at)}
+
+      _other ->
+        {:cont, assign_principal(socket, nil)}
+    end
+  end
+
   # Which wallets the sign-in named the Regents wallet and the person's own
   # (`Chainagent.Accounts.VerifiedSession.wallet_labels/1`), read from the same
   # cookie as the claim; the account itself only ever comes from the claim's row.
@@ -141,6 +179,23 @@ defmodule ChainagentWeb.Live.Session do
     |> assign_principal(account)
     |> assign(session_lease: lease)
     |> recheck_navigation(lease)
+    |> attach_session_hooks(lease, ens_topic, account_topic)
+  end
+
+  defp hold_public(socket, lineage, account, lapses_at) do
+    lease = %{lineage: lineage, account_id: account.id, lapses_at: lapses_at}
+    ens_topic = EnsIdentity.topic(account.id)
+    account_topic = HumanAccount.topic(account.id)
+    Enum.each([ens_topic, account_topic], &Phoenix.PubSub.subscribe(Chainagent.PubSub, &1))
+
+    socket
+    |> assign_principal(account)
+    |> assign(session_lease: lease)
+    |> attach_session_hooks(lease, ens_topic, account_topic)
+  end
+
+  defp attach_session_hooks(socket, lease, ens_topic, account_topic) do
+    socket
     |> attach_hook(:session_authority_event, :handle_event, fn _event, _params, socket ->
       recheck(socket, lease, & &1)
     end)

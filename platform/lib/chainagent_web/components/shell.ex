@@ -341,8 +341,13 @@ defmodule ChainagentWeb.Components.Shell do
     default: true,
     doc: """
     Signed in, the name opens the account menu, which holds Account and Sign out.
-    A page without the menu (the workshop pages) shows Sign out beside the name.
+    A page without the menu (the workshop pages) shows Sign out beside the name,
+    or links to `href` when given.
     """
+
+  attr :href, :string,
+    default: nil,
+    doc: "Destination when `menu` is false and signed in, rendering a single account chip link."
 
   @doc """
   The account control. auth_lazy.ts drives its `data-account-target` markers;
@@ -370,7 +375,17 @@ defmodule ChainagentWeb.Components.Shell do
       >
         <.account_name id="account-chip-picture" account_control={@account_control} />
       </Regent.Primitives.button>
-      <%= if !@menu and @account_control.kind in [:signed_in, :preview] do %>
+      <.link
+        :if={!@menu and is_binary(@href) and @account_control.kind in [:signed_in, :preview]}
+        id="account-chip"
+        class="rg-button rg-button--secondary rg-button--no-arrow account-chip"
+        navigate={@href}
+      >
+        <span class="rg-button__label">
+          <.account_name id="account-chip-picture" account_control={@account_control} />
+        </span>
+      </.link>
+      <%= if !@menu and is_nil(@href) and @account_control.kind in [:signed_in, :preview] do %>
         <span class="account-chip">
           <.account_name id="account-name-picture" account_control={@account_control} />
         </span>

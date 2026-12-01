@@ -196,6 +196,7 @@ defmodule ChainagentWeb.HomeLive do
 
       <SiteChrome.top_bar brand_id="home-brand">
         <AgentTools.button id="home-agent-tools-button" dialog="home-agent-tools" />
+        <Shell.account_control account_control={@account_control} menu={false} href={~p"/account"} />
       </SiteChrome.top_bar>
 
       <main id="home-content" class="home-main">

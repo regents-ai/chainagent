@@ -10,6 +10,7 @@ defmodule ChainagentWeb.HomeLiveTest do
   import Phoenix.LiveViewTest
   import Plug.Conn, only: [put_req_header: 3]
 
+  alias Chainagent.Accounts.SessionAuthority
   alias Chainagent.ResearchFixtures
   alias ChainagentWeb.HomeLive
 
@@ -246,6 +247,34 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#home-wb-conclusion [role=meter][aria-valuenow='26']")
     assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
     assert has_element?(view, "#home-frontier .home-frontier__minus", "−3")
+  end
+
+  test "the top bar shows Sign in for visitors, an account link when signed in, and never loops on revoked sessions" do
+    {:ok, visitor_view, _html} = live(visitor(), "/")
+    assert has_element?(visitor_view, "#account-control [data-account-target='sign-in']", "Sign in")
+
+    {_person, account} = ResearchFixtures.person()
+    {:bootstrap, claim} = SessionAuthority.renew(nil)
+    {:ok, :bind, claim} = SessionAuthority.sign_in(claim, account.id)
+
+    signed_in_conn =
+      visitor()
+      |> Plug.Test.init_test_session(SessionAuthority.session(claim))
+
+    {:ok, signed_in_view, _html} = live(signed_in_conn, "/")
+    assert has_element?(signed_in_view, ~s(#account-control a#account-chip[href="/account"]))
+    assert has_element?(signed_in_view, "#account-control [data-account-target='profile']")
+    refute has_element?(signed_in_view, "#account-control [data-account-target='sign-in']")
+
+    SessionAuthority.revoke(claim)
+
+    revoked_conn =
+      visitor()
+      |> Plug.Test.init_test_session(SessionAuthority.session(claim))
+
+    {:ok, revoked_view, _html} = live(revoked_conn, "/")
+    assert has_element?(revoked_view, "#account-control [data-account-target='sign-in']", "Sign in")
+    refute has_element?(revoked_view, "#account-control [data-account-target='profile']")
   end
 
   defp visitor do

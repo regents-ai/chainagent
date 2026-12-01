@@ -928,27 +928,27 @@ body > .site-footer { margin-block-start: auto; }
   .site-toolbar { gap: 0; }
   .shell-search-button__keys, .shell-search-button__label,
   .shell-tool__tip, .shell-tools:empty { display: none; }
-  .site-shell .shell-brand { min-width: 2.75rem; justify-content: center; margin-inline-start: 0; }
+  :is(.site-shell, .home) .shell-brand { min-width: 2.75rem; justify-content: center; margin-inline-start: 0; }
   #app-shell .shell-search-button { width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; }
   .shell-tools, .account-control > .rg-button { margin: 0; }
   .account-control > .rg-button { min-width: 2.75rem; padding-inline: .4rem; }
   .shell-apps { inset: anchor(bottom) .5rem auto; width: auto; }
   .shell-tabs { padding-inline: var(--space-2); }
   .site-footer { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
-  .site-shell .agent-tools-button__unit { display: none; }
-  .site-shell .agent-tools-button { gap: .2rem; padding-inline: .2rem; }
-  .site-shell .agent-tools-button__icon { display: inline-block; width: 1em; }
+  :is(.site-shell, .home) .agent-tools-button__unit { display: none; }
+  :is(.site-shell, .home) .agent-tools-button { gap: .2rem; padding-inline: .2rem; }
+  :is(.site-shell, .home) .agent-tools-button__icon { display: inline-block; width: 1em; }
   .site-toolbar .agent-tools-button { min-width: 2.75rem; justify-content: center; }
 }
 @media (max-width: 23.75rem) {
   /* The account button paints its keyboard focus ring outside its right edge. */
-  .site-shell .site-top-bar { padding-inline: 0 calc(var(--rg-ring-width) + var(--rg-ring-offset)); }
+  :is(.site-shell, .home) .site-top-bar { padding-inline: 0 calc(var(--rg-ring-width) + var(--rg-ring-offset)); }
 }
 @media (max-width: 32rem) {
-  .site-shell .shell-brand__name, .site-shell .account-chip .account-name {
+  :is(.site-shell, .home) .shell-brand__name, :is(.site-shell, .home) .account-chip .account-name {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
-  .site-shell .account-chip:has(.account-name:only-child) .account-name {
+  :is(.site-shell, .home) .account-chip:has(.account-name:only-child) .account-name {
     position: static; width: auto; height: auto; clip-path: none; max-width: 3rem;
   }
 }

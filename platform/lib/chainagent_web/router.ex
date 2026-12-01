@@ -469,7 +469,9 @@ defmodule ChainagentWeb.Router do
   scope "/", ChainagentWeb do
     pipe_through :browser
 
-    live_session :home, session: {Session, :render_context, []} do
+    live_session :home,
+      session: {Session, :render_context, []},
+      on_mount: [{Session, :load_public_human}] do
       live "/", HomeLive, :home
     end
 

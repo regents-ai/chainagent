@@ -120,13 +120,20 @@ test("the page scrolls past the picture", async ({page, hasTouch}) => {
   await expect(picture(page).locator(".canvas__stage")).toHaveCSS("touch-action", "auto")
 })
 
-// The count of tools agents see, in the bar, opens their list.
-test("the bar holds the name and the tools agents see", async ({page, hasTouch}) => {
+// The count of tools agents see and Sign in, in the bar, stay level and tappable.
+test("the bar holds the name, tools agents see, and Sign in", async ({page, hasTouch}) => {
   await open(page)
-  const [brand, button] = await Promise.all([boxOf(page, "#home-brand"), boxOf(page, "#home-agent-tools-button")])
-  expect(Math.abs(brand.top + brand.height / 2 - (button.top + button.height / 2)), "level").toBeLessThan(2)
+  const [brand, button, signIn] = await Promise.all([
+    boxOf(page, "#home-brand"),
+    boxOf(page, "#home-agent-tools-button"),
+    boxOf(page, "#account-control [data-account-target='sign-in']"),
+  ])
+  expect(Math.abs(brand.top + brand.height / 2 - (button.top + button.height / 2)), "tools level").toBeLessThan(2)
+  expect(Math.abs(brand.top + brand.height / 2 - (signIn.top + signIn.height / 2)), "sign-in level").toBeLessThan(2)
   expect(button.right).toBeLessThanOrEqual(page.viewportSize()!.width)
+  expect(signIn.right).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(button.height, "a full tap target").toBeGreaterThanOrEqual(44)
+  expect(signIn.height, "sign-in tap target").toBeGreaterThanOrEqual(hasTouch ? 44 : 40)
   const press = page.locator("#home-agent-tools-button")
   await (hasTouch ? press.tap() : press.click())
   await expect(page.getByRole("dialog", {name: /^Agents see \d+ WebMCP Tools$/})).toBeVisible()
