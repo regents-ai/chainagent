@@ -316,6 +316,13 @@ defmodule ChainagentWeb.ChainLive do
             </span>
           </a>
           <ChainParts.link_button
+            :if={@shown_chain.visibility == :public}
+            id="chain-new-autotake"
+            navigate={~p"/board?new=1"}
+          >
+            New Autotake
+          </ChainParts.link_button>
+          <ChainParts.link_button
             :if={@editable?}
             id="chain-edit"
             navigate={~p"/app/chains/#{@shown_chain.id}/edit"}
@@ -332,7 +339,7 @@ defmodule ChainagentWeb.ChainLive do
       <p class="chain-meta">
         <span class="chain-meta__title">{@shown_chain.title}</span>
         <Primitives.status>{Map.fetch!(modes(), @shown_chain.mode)}</Primitives.status>
-        <Primitives.status :if={@shown_chain.visibility == :private}>Private</Primitives.status>
+        <Primitives.status :if={@shown_chain.visibility == :private}>Draft</Primitives.status>
         <span>{ChainParts.span(@shown_chain.first_on, @shown_chain.last_on)}</span>
         <span>
           <ChainParts.count value={@shown_chain.source_count} one="source" many="sources" />

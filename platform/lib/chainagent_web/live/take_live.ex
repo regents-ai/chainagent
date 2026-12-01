@@ -332,8 +332,21 @@ defmodule ChainagentWeb.TakeLive do
   end
 
   defp owner_tools(assigns) do
+    has_sim? = Enum.any?(assigns.take.portfolios, &(&1.valuations != []))
+    assigns = assign(assigns, :has_sim?, has_sim?)
+
     ~H"""
     <section class="board-card">
+      <div :if={@take.status == :draft} id="take-draft-guide" class="take-draft-guide">
+        <h2>Build your Autotake</h2>
+        <p class="board-meta">
+          {if @has_sim?,
+            do:
+              "Paper strategy simulated. Add any remaining evidence below, then click Publish Take.",
+            else:
+              "Attach dated evidence below, open Paper strategy to run a 60-day simulation, then click Publish Take."}
+        </p>
+      </div>
       <details :if={@take.status == :draft}>
         <summary>Edit draft</summary>
         <form id="take-edit" class="board-form" phx-submit="edit" phx-target={@myself}>

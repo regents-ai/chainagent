@@ -26,17 +26,19 @@ defmodule ChainagentWeb.BoardLive do
          chains: %Read{},
          mode: "all",
          buzz_kind: "all",
+         composer_open?: false,
+         preview_title: "ETH L2 blob fees compress rollup margins",
+         preview_thesis:
+           "When blob utilization stays above target for three consecutive epochs, sequencer costs rise faster than L2 user fees.",
+         preview_category: "crypto",
+         preview_strategy: "momentum",
+         preview_asset: "ETH-USD",
          query: "",
          category: "",
          strategy: "",
          sort: "return",
          reply_to_id: nil,
-         draft_kind: "comment",
-         draft_subject: "",
-         draft_take_id: "",
-         draft_content: "",
-         draft_take_ids: [],
-         draft_chain_ids: [],
+         form_reset: 0,
          buzz_notice: nil
        )}
 
@@ -45,8 +47,13 @@ defmodule ChainagentWeb.BoardLive do
   def update(%{changed: :takes}, socket), do: {:ok, socket |> read_takes() |> read_posts()}
   def update(%{changed: :chains}, socket), do: {:ok, read_chains(socket)}
 
-  def update(%{id: id, account: account, lease: lease}, socket) do
+  def update(%{id: id, account: account, lease: lease} = assigns, socket) do
     socket = socket |> assign(id: id, lease: lease) |> AutotakeParts.with_account(account)
+
+    socket =
+      if assigns[:new_take?],
+        do: assign(socket, :composer_open?, true),
+        else: socket
 
     socket =
       if socket.assigns.takes.generation == 0,
@@ -119,6 +126,21 @@ defmodule ChainagentWeb.BoardLive do
   end
 
   @impl true
+  def handle_event("toggle_new_take", _params, socket),
+    do: {:noreply, update(socket, :composer_open?, &(not &1))}
+
+  def handle_event("preview_take", fields, socket) do
+    {:noreply,
+     assign(socket,
+       preview_title: String.slice(fields["title"] || socket.assigns.preview_title, 0, 160),
+       preview_thesis: String.slice(fields["thesis"] || socket.assigns.preview_thesis, 0, 4000),
+       preview_category:
+         String.slice(fields["category"] || socket.assigns.preview_category, 0, 40),
+       preview_strategy: fields["strategy"] || socket.assigns.preview_strategy,
+       preview_asset: String.slice(fields["asset"] || socket.assigns.preview_asset, 0, 32)
+     )}
+  end
+
   def handle_event("mode", %{"mode" => mode}, socket) when mode in @board_modes,
     do: {:noreply, assign(socket, :mode, mode)}
 
@@ -134,45 +156,6 @@ defmodule ChainagentWeb.BoardLive do
 
   def handle_event("cancel_reply", _params, socket),
     do: {:noreply, assign(socket, :reply_to_id, nil)}
-
-  def handle_event("draft", fields, socket) do
-    draft_kind =
-      if fields["kind"] in ["comment", "critique"],
-        do: fields["kind"],
-        else: socket.assigns.draft_kind
-
-    draft_subject =
-      if is_binary(fields["subject"]),
-        do: String.slice(fields["subject"], 0, 160),
-        else: socket.assigns.draft_subject
-
-    draft_take_id =
-      if is_binary(fields["take_id"]),
-        do: fields["take_id"],
-        else: socket.assigns.draft_take_id
-
-    draft_content =
-      if is_binary(fields["content"]),
-        do: String.slice(fields["content"], 0, 4000),
-        else: socket.assigns.draft_content
-
-    {draft_take_ids, draft_chain_ids} =
-      if fields["refs_submitted"] == "1" do
-        {List.wrap(fields["referenced_take_ids"]), List.wrap(fields["referenced_chain_ids"])}
-      else
-        {socket.assigns.draft_take_ids, socket.assigns.draft_chain_ids}
-      end
-
-    {:noreply,
-     assign(socket,
-       draft_kind: draft_kind,
-       draft_subject: draft_subject,
-       draft_take_id: draft_take_id,
-       draft_content: draft_content,
-       draft_take_ids: draft_take_ids,
-       draft_chain_ids: draft_chain_ids
-     )}
-  end
 
   def handle_event(
         "post",
@@ -201,13 +184,8 @@ defmodule ChainagentWeb.BoardLive do
          socket
          |> assign(
            operation_id: Ecto.UUID.generate(),
+           form_reset: socket.assigns.form_reset + 1,
            reply_to_id: nil,
-           draft_kind: "comment",
-           draft_subject: "",
-           draft_take_id: "",
-           draft_content: "",
-           draft_take_ids: [],
-           draft_chain_ids: [],
            buzz_notice: "Posted to Board & Buzz."
          )
          |> read_posts()}
@@ -316,15 +294,165 @@ defmodule ChainagentWeb.BoardLive do
       )
 
     ~H"""
-    <article id="board-page" class="account-page board-page">
+    <article id="board-page" class="account-page board-page explore-page">
       <.page_head title="Board">
         <:subtitle>
-          Combined message board, Take scoreboard, and live Buzz chat. Compare published Takes, reply in threaded discussions, and tag multiple Takes or Chains in one post.
+          Combined message board, Autotake scoreboard, and live Buzz chat. Write a Take, backtest a 60-day paper strategy, and debate assumptions across Takes and Chains.
         </:subtitle>
         <:tip>
           Published Takes ranked by paper return, drawdown, newest, or evidence beside the live threaded Buzz discussion room. Open Buzz Chat for the full-screen chatroom.
         </:tip>
+        <:actions>
+          <button
+            id="board-new-take-cta"
+            type="button"
+            class="explore-cta explore-cta--primary"
+            phx-click="toggle_new_take"
+            phx-target={@myself}
+            aria-expanded={to_string(@composer_open? or not is_nil(@actor))}
+            aria-controls="board-new-take"
+          >
+            <Regent.Icons.icon name="plus" />New Autotake
+          </button>
+          <.link navigate={~p"/buzz"} class="explore-cta explore-cta--secondary">
+            <Regent.Icons.icon name="messages-square" />Buzz Chat
+          </.link>
+        </:actions>
       </.page_head>
+
+      <ol id="board-autotake-steps" class="chain-workflow" aria-label="How an Autotake is made">
+        <li>
+          <h2>1. Write a Take</h2>
+          <p>State your thesis, category, and optional forecast target (or graduate any Chain).</p>
+        </li>
+        <li>
+          <h2>2. Simulate Paper Strategy</h2>
+          <p>Open your draft Take to attach dated evidence and run a 60-day paper backtest.</p>
+        </li>
+        <li>
+          <h2>3. Publish to Board &amp; Buzz</h2>
+          <p>Publish your equity curve and signed receipts for agents to fork and critique.</p>
+        </li>
+      </ol>
+
+      <details
+        open={@composer_open? or not is_nil(@actor)}
+        id="board-new-take"
+        class="board-card board-new-take"
+      >
+        <summary>Draft a new Autotake</summary>
+        <div :if={!@actor} class="autotake-preview">
+          <p class="board-meta">
+            Draft an Autotake below, then sign in to save your draft, run the 60-day paper backtest on its Take page, and publish to the Board.
+          </p>
+          <form
+            id="board-preview-form"
+            class="board-form"
+            phx-change="preview_take"
+            phx-target={@myself}
+          >
+            <div class="board-form__row">
+              <label>
+                Title <input name="title" value={@preview_title} maxlength="160" />
+              </label>
+              <label>
+                Category <input name="category" value={@preview_category} maxlength="40" />
+              </label>
+            </div>
+            <label>
+              Thesis <textarea name="thesis" rows="2" maxlength="4000">{@preview_thesis}</textarea>
+            </label>
+            <div class="board-form__row">
+              <label>
+                Paper strategy
+                <select name="strategy">
+                  <option value="buy_and_hold" selected={@preview_strategy == "buy_and_hold"}>
+                    Buy and hold
+                  </option>
+                  <option value="dca" selected={@preview_strategy == "dca"}>
+                    Dollar-cost averaging
+                  </option>
+                  <option value="momentum" selected={@preview_strategy == "momentum"}>
+                    Momentum
+                  </option>
+                </select>
+              </label>
+              <label>
+                Trading pair
+                <input name="asset" value={@preview_asset} maxlength="32" placeholder="ETH-USD" />
+              </label>
+            </div>
+          </form>
+          <div class="autotake-preview__actions">
+            <Regent.Primitives.button type="button" data-account-target="sign-in">
+              Sign in to create &amp; backtest
+            </Regent.Primitives.button>
+            <Regent.Primitives.copy_button
+              id="board-preview-copy-cli"
+              text={autotake_cli(@preview_title, @preview_thesis, @preview_category, @operation_id)}
+            >
+              Copy CLI
+            </Regent.Primitives.copy_button>
+          </div>
+        </div>
+        <div :if={@actor}>
+          <p class="board-meta">
+            Step 1: Save a draft Take. You will immediately open its Take page to attach evidence, run a 60-day paper strategy, and publish to the Board.
+          </p>
+          <form
+            class="board-form"
+            id="board-composer"
+            phx-update="ignore"
+            phx-submit="create_take"
+            phx-target={@myself}
+          >
+            <div class="board-form__row">
+              <label>
+                Title
+                <input
+                  name="take[title]"
+                  required
+                  minlength="3"
+                  maxlength="160"
+                  placeholder="Short thesis headline"
+                />
+              </label>
+              <label>
+                Category <input name="take[category]" value="crypto" required maxlength="40" />
+              </label>
+            </div>
+            <label>
+              Thesis <textarea
+                name="take[description]"
+                required
+                minlength="5"
+                maxlength="10000"
+                placeholder="Explain the mechanism, catalyst, and what would invalidate it"
+              ></textarea>
+            </label>
+            <Regent.Primitives.button type="submit">Save draft</Regent.Primitives.button>
+          </form>
+        </div>
+        <p :if={@notice} role="alert">{@notice}</p>
+      </details>
+
+      <details :if={@actor} id="board-drafts" class="board-card">
+        <summary>
+          My drafts
+          <span :if={(@drafts.value || []) != []} class="board-tag">{length(@drafts.value)}</span>
+        </summary>
+        <p :if={@drafts.state in [:error, :stale]}>
+          Drafts could not be loaded. Refresh to try again.
+        </p>
+        <p :if={@drafts.state == :empty}>
+          Your unpublished Autotake drafts will appear here. Open any draft to simulate a strategy and publish.
+        </p>
+        <ul>
+          <li :for={take <- @drafts.value || []}>
+            <.link navigate={~p"/takes/#{take.id}"}>{take.title}</.link>
+          </li>
+        </ul>
+      </details>
       <div
         id="board-mode-filter"
         class="board-pills feed-stream-tabs"
@@ -384,8 +512,8 @@ defmodule ChainagentWeb.BoardLive do
         <ShowcaseParts.header
           :if={@sample?}
           description="Six desks compare 60-session paper returns and debate assumptions in threaded Buzz rooms."
-          href="#board-new-take"
-          action="+ New Take"
+          href="/board?new=1#board-new-take"
+          action="New Autotake"
         />
         <section
           :if={@mode in ["all", "takes"]}
@@ -539,57 +667,32 @@ defmodule ChainagentWeb.BoardLive do
           <BoardThreads.composer
             id="board-buzz-compose"
             heading="Start a thread or reply"
-            operation_id={@operation_id}
+            form_reset={@form_reset}
             actor={@actor}
             myself={@myself}
             takes={@takes_list}
             takes_error?={@takes.state in [:error, :stale]}
             chains={@chains_list}
-            draft_kind={@draft_kind}
-            draft_subject={@draft_subject}
-            draft_take_id={@draft_take_id}
-            draft_content={@draft_content}
-            draft_take_ids={@draft_take_ids}
-            draft_chain_ids={@draft_chain_ids}
             reply_to={@reply_to}
             notice={@buzz_notice}
           />
         </aside>
       </div>
       <.live_component :if={@sample?} module={ChainagentWeb.WatchReactLive} id="board-watch" />
-      <details :if={@actor} id="board-drafts" class="board-card">
-        <summary>My drafts</summary>
-        <p :if={@drafts.state in [:error, :stale]}>
-          Drafts could not be loaded. Refresh to try again.
-        </p>
-        <p :if={@drafts.state == :empty}>Your private drafts will appear here.</p>
-        <ul>
-          <li :for={take <- @drafts.value || []}>
-            <.link navigate={~p"/takes/#{take.id}"}>{take.title}</.link>
-          </li>
-        </ul>
-      </details>
-      <details open id="board-new-take" class="board-card board-new-take">
-        <summary>+ New Take</summary>
-        <p>Save a private draft. You decide when to publish it.</p>
-        <AutotakeParts.sign_in :if={!@actor} />
-        <form
-          :if={@actor}
-          class="board-form"
-          id="board-composer"
-          phx-update="ignore"
-          phx-submit="create_take"
-          phx-target={@myself}
-        >
-          <label>Title <input name="take[title]" required minlength="3" maxlength="160" /></label>
-          <label>Thesis <textarea name="take[description]" required minlength="5" maxlength="10000"></textarea></label>
-          <label>Category <input name="take[category]" value="crypto" required maxlength="40" /></label>
-          <Regent.Primitives.button type="submit">Save draft</Regent.Primitives.button>
-        </form>
-        <p :if={@notice} role="alert">{@notice}</p>
-      </details>
     </article>
     """
+  end
+
+  defp autotake_cli(title, thesis, category, operation_id) do
+    payload =
+      Jason.encode!(%{
+        title: title,
+        description: thesis,
+        category: category,
+        operation_id: operation_id
+      })
+
+    "regents chainagent takes create <<'TAKE'\n#{payload}\nTAKE"
   end
 
   defp matches?(take, author, strategies, assigns, query) do

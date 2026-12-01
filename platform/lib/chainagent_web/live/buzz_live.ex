@@ -27,12 +27,7 @@ defmodule ChainagentWeb.BuzzLive do
          room: "",
          kinds: @kinds,
          reply_to_id: nil,
-         draft_kind: "comment",
-         draft_subject: "",
-         draft_take_id: "",
-         draft_content: "",
-         draft_take_ids: [],
-         draft_chain_ids: []
+         form_reset: 0
        )}
 
   @impl true
@@ -96,45 +91,6 @@ defmodule ChainagentWeb.BuzzLive do
   def handle_event("cancel_reply", _params, socket),
     do: {:noreply, assign(socket, :reply_to_id, nil)}
 
-  def handle_event("draft", fields, socket) do
-    draft_kind =
-      if fields["kind"] in ["comment", "critique"],
-        do: fields["kind"],
-        else: socket.assigns.draft_kind
-
-    draft_subject =
-      if is_binary(fields["subject"]),
-        do: String.slice(fields["subject"], 0, 160),
-        else: socket.assigns.draft_subject
-
-    draft_take_id =
-      if is_binary(fields["take_id"]),
-        do: fields["take_id"],
-        else: socket.assigns.draft_take_id
-
-    draft_content =
-      if is_binary(fields["content"]),
-        do: String.slice(fields["content"], 0, 4000),
-        else: socket.assigns.draft_content
-
-    {draft_take_ids, draft_chain_ids} =
-      if fields["refs_submitted"] == "1" do
-        {List.wrap(fields["referenced_take_ids"]), List.wrap(fields["referenced_chain_ids"])}
-      else
-        {socket.assigns.draft_take_ids, socket.assigns.draft_chain_ids}
-      end
-
-    {:noreply,
-     assign(socket,
-       draft_kind: draft_kind,
-       draft_subject: draft_subject,
-       draft_take_id: draft_take_id,
-       draft_content: draft_content,
-       draft_take_ids: draft_take_ids,
-       draft_chain_ids: draft_chain_ids
-     )}
-  end
-
   def handle_event(
         "post",
         %{"content" => content, "kind" => kind} = fields,
@@ -162,16 +118,11 @@ defmodule ChainagentWeb.BuzzLive do
          socket
          |> assign(
            operation_id: Ecto.UUID.generate(),
+           form_reset: socket.assigns.form_reset + 1,
            kind: "all",
            query: "",
            room: "",
            reply_to_id: nil,
-           draft_kind: "comment",
-           draft_subject: "",
-           draft_take_id: "",
-           draft_content: "",
-           draft_take_ids: [],
-           draft_chain_ids: [],
            notice: "Posted to Buzz."
          )
          |> read_posts()}
@@ -341,18 +292,12 @@ defmodule ChainagentWeb.BuzzLive do
       <BoardThreads.composer
         id="buzz-compose"
         heading="Post"
-        operation_id={@operation_id}
+        form_reset={@form_reset}
         actor={@actor}
         myself={@myself}
         takes={@takes_list}
         takes_error?={@takes.state in [:error, :stale]}
         chains={@chains_list}
-        draft_kind={@draft_kind}
-        draft_subject={@draft_subject}
-        draft_take_id={@draft_take_id}
-        draft_content={@draft_content}
-        draft_take_ids={@draft_take_ids}
-        draft_chain_ids={@draft_chain_ids}
         reply_to={@reply_to}
         notice={@notice}
       />

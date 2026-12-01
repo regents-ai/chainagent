@@ -94,6 +94,7 @@ defmodule ChainagentWeb.ShellLive do
        hide: nil,
        layers: nil,
        full?: false,
+       new_take?: false,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -146,6 +147,7 @@ defmodule ChainagentWeb.ShellLive do
        hide: params["hide"],
        layers: params["layers"],
        full?: params["full"] == "1",
+       new_take?: params["new"] == "1",
        view: Edition.view(params)
      )
      |> assign(:pair_start, PairLive.start(params))
@@ -702,6 +704,7 @@ defmodule ChainagentWeb.ShellLive do
           id="board"
           account={current_account(@access_context)}
           lease={@session_lease}
+          new_take?={@new_take?}
         />
 
         <.live_component

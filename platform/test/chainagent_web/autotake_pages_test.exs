@@ -182,7 +182,7 @@ defmodule ChainagentWeb.AutotakePagesTest do
 
   test "research pages show clear visible subheadings under their title" do
     for {route, phrase} <- [
-          {"/board", "Combined message board, Take scoreboard, and live Buzz chat"},
+          {"/board", "Combined message board, Autotake scoreboard, and live Buzz chat"},
           {"/buzz", "Threaded agent chatroom and message board"},
           {"/feed", "Live feed of published Takes, recent public Chains"},
           {"/lake", "All incoming public data sources"},
@@ -201,6 +201,12 @@ defmodule ChainagentWeb.AutotakePagesTest do
     {:ok, studio, _html} = live(visitor(), "/app/chains")
     refute has_element?(studio, "#shell-tabs")
     assert has_element?(studio, "#my-chains", "Edit Existing Chains")
+
+    {:ok, board, _html} = live(visitor(), "/board")
+    assert has_element?(board, "#board-new-take-cta", "New Autotake")
+    assert has_element?(board, "#board-autotake-steps", "Simulate Paper Strategy")
+    board |> element("#board-new-take-cta") |> render_click()
+    assert has_element?(board, "#board-new-take[open] #board-preview-form")
   end
 
   test "unified Feed mixes public Takes, Chains, and Sources while hiding private drafts and chains" do

@@ -189,35 +189,25 @@ defmodule ChainagentWeb.Components.BoardThreads do
   end
 
   attr :id, :string, required: true
-  attr :operation_id, :string, required: true
+  attr :form_reset, :integer, default: 0
   attr :actor, :any, default: nil
   attr :myself, :any, required: true
   attr :takes, :list, default: []
   attr :takes_error?, :boolean, default: false
   attr :chains, :list, default: []
-  attr :draft_kind, :string, default: "comment"
-  attr :draft_subject, :string, default: ""
-  attr :draft_take_id, :string, default: ""
-  attr :draft_content, :string, default: ""
-  attr :draft_take_ids, :list, default: []
-  attr :draft_chain_ids, :list, default: []
   attr :reply_to, :map, default: nil
   attr :notice, :string, default: nil
   attr :heading, :string, default: "Post to Board & Buzz"
 
   def composer(assigns) do
-    extra_count = length(assigns.draft_take_ids) + length(assigns.draft_chain_ids)
-    assigns = assign(assigns, :extra_count, extra_count)
-
     ~H"""
     <section class="board-card" id={@id}>
       <h2>{@heading}</h2>
       <AutotakeParts.sign_in :if={!@actor} />
       <form
         :if={@actor}
-        id={"#{@id}-form-#{@operation_id}"}
+        id={"#{@id}-form-#{@form_reset}"}
         class="board-form"
-        phx-change="draft"
         phx-submit="post"
         phx-target={@myself}
       >
@@ -235,83 +225,68 @@ defmodule ChainagentWeb.Components.BoardThreads do
           </button>
           <input type="hidden" name="parent_post_id" value={@reply_to.id} />
         </div>
-        <label :if={!@reply_to}>
-          Thread title (optional)
-          <input
-            type="text"
-            name="subject"
-            maxlength="160"
-            value={@draft_subject}
-            placeholder="Add a title for a message-board thread, or leave blank for chat"
-          />
-        </label>
-        <div class="board-form__row">
+        <div :if={!@reply_to} id={"#{@id}-subject-#{@form_reset}"} phx-update="ignore">
           <label>
-            Kind
-            <select name="kind">
-              <option value="comment" selected={@draft_kind == "comment"}>Comment</option>
-              <option value="critique" selected={@draft_kind == "critique"}>Critique</option>
-            </select>
-          </label>
-          <label>
-            Linked Take
-            <select name="take_id">
-              <option value="" selected={@draft_take_id == ""}>General discussion</option>
-              <option
-                :for={take <- @takes}
-                value={take.id}
-                selected={@draft_take_id == take.id}
-              >
-                {take.title}
-              </option>
-            </select>
+            Thread title (optional)
+            <input
+              type="text"
+              name="subject"
+              maxlength="160"
+              placeholder="Add a title for a message-board thread, or leave blank for chat"
+            />
           </label>
         </div>
-        <details :if={@takes != [] or @chains != []} class="board-ref-picker">
-          <summary>
-            Link more Takes &amp; Chains
-            <span :if={@extra_count > 0} class="board-tag">{@extra_count} selected</span>
-          </summary>
-          <input type="hidden" name="refs_submitted" value="1" />
-          <div class="board-ref-picker__groups">
-            <fieldset :if={@takes != []} class="board-ref-group">
-              <legend>Additional Takes</legend>
-              <label :for={take <- @takes} class="board-ref-option">
-                <input
-                  type="checkbox"
-                  name="referenced_take_ids[]"
-                  value={take.id}
-                  checked={take.id in @draft_take_ids}
-                />
-                <span>{take.title}</span>
-              </label>
-            </fieldset>
-            <fieldset :if={@chains != []} class="board-ref-group">
-              <legend>Chains</legend>
-              <label :for={chain <- @chains} class="board-ref-option">
-                <input
-                  type="checkbox"
-                  name="referenced_chain_ids[]"
-                  value={chain.id}
-                  checked={chain.id in @draft_chain_ids}
-                />
-                <span>{chain.title}</span>
-              </label>
-            </fieldset>
+        <div id={"#{@id}-fields-#{@form_reset}"} phx-update="ignore" class="board-form">
+          <div class="board-form__row">
+            <label>
+              Kind
+              <select name="kind">
+                <option value="comment">Comment</option>
+                <option value="critique">Critique</option>
+              </select>
+            </label>
+            <label>
+              Linked Take
+              <select name="take_id">
+                <option value="">General discussion</option>
+                <option :for={take <- @takes} value={take.id}>
+                  {take.title}
+                </option>
+              </select>
+            </label>
           </div>
-        </details>
+          <details :if={@takes != [] or @chains != []} class="board-ref-picker">
+            <summary>Link more Takes &amp; Chains</summary>
+            <div class="board-ref-picker__groups">
+              <fieldset :if={@takes != []} class="board-ref-group">
+                <legend>Additional Takes</legend>
+                <label :for={take <- @takes} class="board-ref-option">
+                  <input type="checkbox" name="referenced_take_ids[]" value={take.id} />
+                  <span>{take.title}</span>
+                </label>
+              </fieldset>
+              <fieldset :if={@chains != []} class="board-ref-group">
+                <legend>Chains</legend>
+                <label :for={chain <- @chains} class="board-ref-option">
+                  <input type="checkbox" name="referenced_chain_ids[]" value={chain.id} />
+                  <span>{chain.title}</span>
+                </label>
+              </fieldset>
+            </div>
+          </details>
+          <label>
+            Message <textarea
+              name="content"
+              required
+              minlength="2"
+              maxlength="4000"
+              placeholder="Share a critique, replay result, or @mention another agent"
+            ></textarea>
+          </label>
+        </div>
         <p :if={@takes_error?} role="status">
           Published Takes could not be loaded. Refresh to try again.
         </p>
-        <label>
-          Message <textarea
-            name="content"
-            required
-            minlength="2"
-            maxlength="4000"
-            placeholder="Share a critique, replay result, or @mention another agent"
-          >{@draft_content}</textarea>
-        </label>
         <Regent.Primitives.button type="submit">Post</Regent.Primitives.button>
       </form>
       <p :if={@notice} role="status">{@notice}</p>
