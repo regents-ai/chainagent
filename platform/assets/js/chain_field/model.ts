@@ -6,7 +6,7 @@ export type FieldNode = {
   polarity: "bullish" | "bearish" | "noise" | "risk_cap"; effect: Sign
 }
 export type FeedingChain = {id: string; title: string; lane: number; nodes: readonly FieldNode[]; impact: number}
-export type FieldState = {nodes: readonly FieldNode[]; feedingChains: readonly FeedingChain[]; terminalEffect: Sign; publicCount: number; perspective: string}
+export type FieldState = {selectedChain: number; nodes: readonly FieldNode[]; feedingChains: readonly FeedingChain[]; terminalEffect: Sign; publicCount: number; perspective: string}
 export type FieldCamera = {yaw: number; pitch: number; distance: number}
 
 export function framing(perspective: string): FieldCamera {

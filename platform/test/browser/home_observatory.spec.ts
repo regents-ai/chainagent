@@ -28,6 +28,8 @@ async function findNode(canvas: Locator, feeder = "") {
   return canvas.evaluate((element, feeder) => {
     const rect = element.getBoundingClientRect()
     const tag = document.querySelector<HTMLElement>("[data-chain-tag]")!
+    const root = element.closest<HTMLElement>("#home-observatory")!
+    const feeders: {id: string; nodes: {id: string; title: string}[]}[] = JSON.parse(root.dataset.feedingChains!)
     const titles = [...document.querySelectorAll<HTMLElement>("#home-workbench [phx-click=toggle_node]")]
       .map(row => ({id: row.getAttribute("phx-value-id")!, title: row.querySelector(".home-wb__row-title")!.textContent!.trim()}))
     for (let y = Math.max(2, rect.top + 2); y < Math.min(innerHeight, rect.bottom) - 2; y += 6) {
@@ -36,7 +38,8 @@ async function findNode(canvas: Locator, feeder = "") {
         element.dispatchEvent(new PointerEvent("pointermove", {clientX: x, clientY: y, pointerType: "mouse"}))
         if (feeder) {
           const chip = document.querySelector(`[data-chain-id="${feeder}"][data-hovered-chain="true"]`)
-          if (chip && !tag.hidden) return {id: feeder, title: tag.textContent!, x, y}
+          const hit = feeders.find(chain => chain.id === feeder)?.nodes.find(node => tag.textContent!.includes(node.title))
+          if (chip && hit && !tag.hidden) return {...hit, x, y}
           continue
         }
         const hit = !tag.hidden && titles.find(node => tag.textContent!.includes(node.title))
@@ -64,6 +67,12 @@ for (const width of [1280, 1440]) {
       }
     }
     expect(bench.y + bench.height).toBeLessThanOrEqual(900)
+    await expect(hero).toBeInViewport({ratio: 1})
+    for (const id of ["macro", "drag"]) {
+      await workshop.locator(`[data-chain-id="${id}"]`).click()
+      await expect(workshop.locator(`#home-wb-node-${id}-1`)).toBeVisible()
+      await expect(hero).toBeInViewport({ratio: 1})
+    }
   })
 }
 
@@ -74,33 +83,61 @@ for (const width of [390, 320]) {
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     const chips = page.locator("#home-wb-feeders button")
+    await expect(chips).toHaveCount(3)
+    expect((await chips.last().boundingBox())!.y).toEqual((await chips.first().boundingBox())!.y)
     expect((await chips.nth(0).boundingBox())!.y).toEqual((await chips.nth(1).boundingBox())!.y)
-    for (const item of await page.locator("#home-wb-feeders button, #home-wb-conclusion").all()) {
+    for (const item of await page.locator("#home-wb-feeders button, #home-wb-conclusion, #home-wb-composer :is(input, select, button)").all()) {
       const box = (await item.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(width)
     }
   })
 }
 
-test("both feeding chains can be inspected at the chip and toggled from their stations", async ({page}) => {
+test("a press on either feeder selects its tab and toggles only the picked station", async ({page}) => {
   await page.goto("/")
   const root = stage(page)
   await expect(root).toHaveAttribute("data-chain-ready", "true")
-  for (const [id, title, score, sign] of [["macro", "Macro & ETF Flows", "62", "-1"], ["drag", "Rates & Unlock Drag", "84", "1"]] as const) {
+  const score = page.getByRole("meter", {name: "Conviction"})
+  for (const [id, title] of [["macro", "Macro & ETF Flows"], ["drag", "Rates & Unlock Drag"]] as const) {
     const chip = page.locator(`#home-wb-feeders [data-chain-id="${id}"]`)
     await chip.focus()
     await expect(root.locator("[data-chain-tag]")).toContainText(title)
-    const canvas = root.locator("canvas")
-    const hit = await findNode(canvas, id)
+    const hit = await findNode(root.locator("canvas"), id)
     await expect(chip).toHaveAttribute("data-hovered-chain", "true")
     await page.mouse.click(hit.x, hit.y)
-    await expect(chip).toHaveAttribute("aria-pressed", "false")
-    await expect(root).toHaveAttribute("data-terminal-effect", sign)
-    await expect(page.getByRole("meter", {name: "Conviction"})).toHaveAttribute("aria-valuenow", score)
-    await chip.click()
-    await expect(chip).toHaveAttribute("aria-pressed", "true")
-    await expect(root).toHaveAttribute("data-terminal-effect", "1")
+    await expect(chip).toHaveAttribute("aria-selected", "true")
+    const row = page.locator(`#home-wb-node-${hit.id} .home-wb__row-btn`)
+    await expect(row).toHaveAttribute("aria-pressed", "false")
+    await expect(page.locator(".home-wb__row-btn[aria-pressed=true]")).toHaveCount(4)
+    const changed = Number(await score.getAttribute("aria-valuenow"))
+    expect(id === "macro" ? changed < 74 : changed > 74).toBe(true)
+    await row.click()
+    await expect(score).toHaveAttribute("aria-valuenow", "74")
+    await expect(page.locator(".home-wb__row-btn[aria-pressed=true]")).toHaveCount(5)
+  }
+})
+
+test("the chain tabs follow arrow keys and each composer adds evidence to its own lane", async ({page}) => {
+  await page.goto("/")
+  const core = page.getByRole("tab", {name: /ETH L2/})
+  await core.focus()
+  for (const [label, lane, title, score] of [
+    ["Macro Flows", 1, "ETF outflows accelerate sharply", 71],
+    ["Unlock Drag", 2, "Treasury buybacks ease yield pressure", 77],
+  ] as const) {
+    await page.keyboard.press("ArrowRight")
+    const composer = page.locator("#home-wb-composer")
+    const input = composer.getByPlaceholder(`Add to ${label}…`)
+    await input.fill(title)
+    await input.press("Enter")
+    await expect(input).toHaveValue("")
+    await expect(stage(page).locator(`[data-station^=custom-][data-lane="${lane}"]`)).toHaveCount(1)
+    await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", String(score))
+    await page.getByRole("button", {name: `Remove custom node: ${title}`}).click()
+    await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "74")
+    await page.locator('[role=tab][aria-selected=true]').focus()
   }
 })
 
@@ -139,7 +176,7 @@ test("a node pressed after an orbit changes the workbench and survives reset and
   else await page.mouse.click(node.x, node.y)
   await expect(button).toHaveAttribute("aria-pressed", String(!included))
   await expect(row).toHaveAttribute("data-just-toggled", "true")
-  await expect(page.locator("#home-wb-delta")).toContainText(included ? "Subtracted" : "Added")
+  await expect(page.locator("#home-wb-delta")).toContainText(included ? "Disagreed with" : "Agreed with")
 
   await page.locator("#home-wb-reset").click()
   await expect(button).toHaveAttribute("aria-pressed", String(included))
@@ -177,7 +214,7 @@ test.describe("with motion enabled", () => {
     await expect(root.locator("[data-chain-tag]")).toContainText("social buzz")
     await prior.click()
     await expect(page.locator("#home-wb-node-alpha-n5")).toHaveAttribute("data-just-toggled", "true")
-    await expect(page.locator("#home-wb-delta")).toContainText("Subtracted Prior")
+    await expect(page.locator("#home-wb-delta")).toContainText("Disagreed with Prior")
     await expect(frontier).toContainText("−1")
     await hype.click()
     await expect(hype).toHaveAttribute("aria-pressed", "true")

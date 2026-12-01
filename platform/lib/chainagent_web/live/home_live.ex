@@ -38,7 +38,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Observatory
 
-    Click a foreground node to include or subtract its evidence. Toggle a connected chain to see its contribution at the final node. Add your own node to see how the conclusion changes. The newest public chains follow the workbench.
+    Choose a chain to inspect its evidence. Click any node to agree or disagree, or add your own evidence to that chain. The final conviction updates with each edit. The newest public chains follow the workbench.
 
     ## Input Lake
 
@@ -85,9 +85,9 @@ defmodule ChainagentWeb.HomeLive do
      assign(socket, :workbench, HomeWorkbench.toggle_node(socket.assigns.workbench, id))}
   end
 
-  def handle_event("toggle_chain", %{"id" => id}, socket) do
+  def handle_event("select_chain", %{"id" => id}, socket) do
     {:noreply,
-     assign(socket, :workbench, HomeWorkbench.toggle_chain(socket.assigns.workbench, id))}
+     assign(socket, :workbench, HomeWorkbench.select_chain(socket.assigns.workbench, id))}
   end
 
   def handle_event("reset_workbench", _params, socket) do
@@ -95,12 +95,15 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   def handle_event("add_node", %{"title" => title, "tag" => tag}, socket) do
-    workbench =
-      socket.assigns.workbench
-      |> HomeWorkbench.select_composer_tag(tag)
-      |> HomeWorkbench.add_node(title)
+    previous = socket.assigns.workbench
+    next = previous |> HomeWorkbench.select_composer_tag(tag) |> HomeWorkbench.add_node(title)
+    socket = assign(socket, :workbench, next)
 
-    {:noreply, assign(socket, :workbench, workbench)}
+    if next.seq == previous.seq do
+      {:noreply, socket}
+    else
+      {:noreply, push_event(socket, "home:evidence-added", %{id: next.last_toggled})}
+    end
   end
 
   def handle_event("remove_custom_node", %{"id" => id}, socket) do
@@ -125,6 +128,21 @@ defmodule ChainagentWeb.HomeLive do
     feeders = HomeWorkbench.feeding_chains(wb)
     scene_nodes = scene_nodes(wb_nodes, 0)
 
+    core_tab = %{
+      id: "core",
+      title: "ETH L2 & ETF",
+      label: HomeWorkbench.chain_label("core"),
+      lane: 0,
+      badge: "#{wb_summary.active_count}/#{length(wb_nodes)}",
+      stance: :core
+    }
+
+    tabs = [
+      core_tab | Enum.map(feeders, &Map.put(&1, :badge, HomeWorkbench.signed_impact(&1.impact)))
+    ]
+
+    selected_tab = Enum.find(tabs, &(&1.id == wb.selected_chain))
+
     frontier =
       scene_nodes
       |> List.update_at(-1, &%{&1 | effect: wb_summary.terminal_effect})
@@ -139,9 +157,11 @@ defmodule ChainagentWeb.HomeLive do
         others: shown.others,
         chain_total: shown.total,
         nodes: if(chain, do: Map.new(chain.nodes, &{&1.id, &1}), else: %{}),
-        wb_nodes: wb_nodes,
+        wb_nodes: HomeWorkbench.selected_nodes(wb),
         scene_nodes: scene_nodes,
-        feeders: feeders,
+        tabs: tabs,
+        selected_tab: selected_tab,
+        at_limit?: HomeWorkbench.custom_limit?(wb),
         field_chains:
           Enum.map(feeders, fn chain ->
             %{
@@ -201,7 +221,7 @@ defmodule ChainagentWeb.HomeLive do
                 phx-hook="MotionCount"
                 data-variant={Motion.standard("count")}
               >
-                3 chains · <Primitives.figure value={to_string(length(@wb_nodes))} /> core nodes
+                3 chains · <Primitives.figure value={to_string(length(@scene_nodes))} /> core nodes
               </span>
             </figcaption>
             <div
@@ -212,6 +232,7 @@ defmodule ChainagentWeb.HomeLive do
               data-nodes={Jason.encode!(@scene_nodes)}
               data-feeding-chains={Jason.encode!(@field_chains)}
               data-terminal-effect={@wb_summary.terminal_effect}
+              data-selected-chain={@selected_tab.lane}
               data-perspective={@workbench.perspective}
               data-chain-count={@chain_total}
               role="group"
@@ -261,7 +282,8 @@ defmodule ChainagentWeb.HomeLive do
               <div class="home-wb__head">
                 <h2 id="home-workbench-title" class="home-wb__title">Workbench</h2>
                 <p id="home-wb-delta" class="home-wb__delta" role="status" aria-atomic="true">
-                  {@workbench.delta || "Click a node to see how it changes conviction."}
+                  {@workbench.delta ||
+                    "Choose a chain. Agree or disagree with a fact to change conviction."}
                 </p>
                 <button
                   :if={@wb_dirty?}
@@ -277,31 +299,39 @@ defmodule ChainagentWeb.HomeLive do
 
               <div
                 id="home-wb-feeders"
-                class="home-wb__feeders"
-                role="group"
-                aria-label="Connected chains"
+                class="home-wb__chains"
+                role="tablist"
+                aria-label="Evidence chains"
               >
-                <span><span class="home-wb__full-name">Connected </span>Chains</span>
                 <button
-                  :for={chain <- @feeders}
+                  :for={chain <- @tabs}
+                  id={"home-wb-tab-#{chain.id}"}
+                  role="tab"
+                  aria-controls="home-wb-evidence"
+                  tabindex={if @workbench.selected_chain == chain.id, do: 0, else: -1}
                   type="button"
                   data-chain-id={chain.id}
                   data-stance={chain.stance}
-                  aria-label={"#{chain.title} · #{HomeWorkbench.signed_impact(chain.impact)} · #{chain.stance}"}
-                  aria-pressed={to_string(chain.active?)}
-                  phx-click="toggle_chain"
+                  aria-label={"#{chain.title} · #{chain.badge}"}
+                  aria-selected={to_string(@workbench.selected_chain == chain.id)}
+                  phx-click="select_chain"
                   phx-value-id={chain.id}
                 >
                   <span class="home-wb__full-name">{chain.title}</span>
                   <span class="home-wb__short-name">{chain.label}</span>
-                  <span class="home-wb__impact">{HomeWorkbench.signed_impact(chain.impact)}</span>
+                  <span class="home-wb__impact">{chain.badge}</span>
                 </button>
               </div>
 
               <div class="home-wb__grid">
                 <%!-- Left: Additive & Subtractive Node Stack --%>
-                <div class="home-wb__nodes-col">
-                  <ol class="home-wb__list">
+                <div
+                  id="home-wb-evidence"
+                  role="tabpanel"
+                  aria-labelledby={"home-wb-tab-#{@selected_tab.id}"}
+                  class="home-wb__nodes-col"
+                >
+                  <ol id={"home-wb-list-#{@selected_tab.id}"} class="home-wb__list">
                     <li
                       :for={node <- @wb_nodes}
                       id={"home-wb-node-#{node.id}"}
@@ -321,12 +351,12 @@ defmodule ChainagentWeb.HomeLive do
                           phx-click="toggle_node"
                           phx-value-id={node.id}
                           aria-pressed={to_string(!node.subtracted?)}
-                          aria-label={"#{if node.subtracted?, do: "Include", else: "Subtract"} #{meta.label} node: #{node.title}"}
+                          aria-label={"Agree with #{meta.label}: #{node.title}"}
                         >
                           <span
                             class={[
                               "home-tag-icon",
-                              "home-tag-icon--#{if node.subtracted? or node.polarity == :bearish, do: "risk", else: meta.class}"
+                              "home-tag-icon--#{if node.subtracted? or node.polarity in [:bearish, :risk_cap] or (node.chain != "core" and node.polarity == :noise), do: "risk", else: meta.class}"
                             ]}
                             aria-hidden="true"
                           >
@@ -339,7 +369,8 @@ defmodule ChainagentWeb.HomeLive do
                               "home-wb__toggle",
                               node.effect < 0 && "home-wb__toggle--sub",
                               node.effect > 0 && "home-wb__toggle--add",
-                              node.tag == :hype && !node.subtracted? && "home-wb__toggle--noise"
+                              node.tag == :hype && node.chain == "core" && !node.subtracted? &&
+                                "home-wb__toggle--noise"
                             ]}
                             aria-hidden="true"
                           >
@@ -366,7 +397,12 @@ defmodule ChainagentWeb.HomeLive do
                     phx-submit="add_node"
                     aria-label="Add your own node"
                   >
-                    <select name="tag" aria-label="Node type" class="home-wb__type">
+                    <select
+                      name="tag"
+                      aria-label="Node type"
+                      class="home-wb__type"
+                      disabled={@at_limit?}
+                    >
                       <option
                         :for={{tag, meta} <- @composer_tags}
                         value={tag}
@@ -380,12 +416,18 @@ defmodule ChainagentWeb.HomeLive do
                       type="text"
                       name="title"
                       value={@workbench.composer_text}
-                      placeholder="Add evidence…"
-                      aria-label="New node text"
+                      placeholder={
+                        if @at_limit?,
+                          do: "6 custom nodes added",
+                          else: "Add to #{@selected_tab.label}…"
+                      }
+                      required
+                      disabled={@at_limit?}
+                      aria-label={"New evidence for #{@selected_tab.label}"}
                       maxlength="120"
                       class="home-wb__input"
                     />
-                    <button type="submit" class="home-wb__add-btn">
+                    <button type="submit" class="home-wb__add-btn" disabled={@at_limit?}>
                       <Icons.icon name="plus" />
                       <span>Add</span>
                     </button>
@@ -703,11 +745,13 @@ defmodule ChainagentWeb.HomeLive do
       t = i / max(count - 1, 1)
       terminal? = lane == 0 and i == count - 1
 
-      intake = if node.polarity in [:bearish, :risk_cap], do: :risk, else: node.tag
+      drag? = node.polarity in [:bearish, :risk_cap] or (lane > 0 and node.polarity == :noise)
+      intake = if drag?, do: :risk, else: node.tag
 
       %{
         node: node,
         lane: lane,
+        powered?: !(drag? and node.subtracted),
         intake: "chain-field__feed--#{intake}",
         colour: "chain-field__feed--#{if node.subtracted, do: :risk, else: intake}",
         x: round(111 + t * (506 - lane * 48) - lane * 15),
@@ -734,7 +778,11 @@ defmodule ChainagentWeb.HomeLive do
 
     conduits =
       Enum.zip_with(feeders, assigns.feeding_chains, fn stations, chain ->
-        %{source: List.last(stations), impact: chain.impact}
+        %{
+          source: List.last(stations),
+          impact: chain.impact,
+          strength: abs(chain.impact) / if(chain.lane == 1, do: 12, else: 10)
+        }
       end)
 
     assigns =
@@ -768,6 +816,7 @@ defmodule ChainagentWeb.HomeLive do
         :for={station <- @stations}
         class={["chain-field__feed", station.intake]}
         data-lane={station.lane}
+        data-powered={to_string(station.powered?)}
       >
         <path
           :for={strand <- [-1, 0, 1]}
@@ -776,24 +825,25 @@ defmodule ChainagentWeb.HomeLive do
         />
       </g>
       <g
-        :for={%{source: source, impact: impact} <- @conduits}
+        :for={%{source: source, impact: impact, strength: strength} <- @conduits}
         data-feeder-lane={source.lane}
         class={[
           "chain-field__convergence",
           "chain-field__rail",
           if(impact > 0, do: "chain-field__feed--fact", else: "chain-field__feed--risk")
         ]}
-        opacity={if impact == 0, do: "0.32", else: "1"}
+        opacity={min(1, 0.24 + 0.68 * strength)}
       >
         <path
           :for={strand <- [-1, 0, 1]}
           d={"M#{source.x},#{source.y} C#{source.x + 80 + strand * 14},#{source.y - 22} #{@terminal.x + source.lane * 58 + strand * 10},#{@terminal.y - 65} #{@terminal.x},#{@terminal.y}"}
-          stroke-width={if strand == 0, do: 2.8, else: 1}
+          stroke-width={if(strand == 0, do: 2.8, else: 1) * (0.3 + 0.7 * strength)}
         />
       </g>
       <g
         :for={{source, dest} <- @rails}
         data-lane={source.lane}
+        data-powered={to_string(source.powered?)}
         class={["chain-field__rail", source.colour]}
       >
         <line
@@ -807,7 +857,9 @@ defmodule ChainagentWeb.HomeLive do
       <g
         :for={station <- @stations}
         data-station={station.node.id}
+        data-subtracted={to_string(station.node.subtracted)}
         data-lane={station.lane}
+        data-powered={to_string(station.powered?)}
         transform={"translate(#{station.x} #{station.y}) scale(#{station.scale})"}
         class={["chain-field__station", station.colour]}
       >
@@ -817,6 +869,13 @@ defmodule ChainagentWeb.HomeLive do
           class="chain-field__footprint"
         />
         <use href="#home-field-prism" stroke="currentColor" />
+        <path
+          d={if station.negative?, do: "M-7 -33L6 -26", else: "M-7 -33L6 -26M-7 -26L6 -33"}
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
         <g :if={station.recent?} class={["chain-field__output", station.negative? && "is-negative"]}>
           <ellipse :if={station.terminal?} cy="-52" rx="34" ry="13" stroke-width="2.4" />
           <path d="M0 -49Q14 -73 50 -87" stroke-dasharray="2 5" />

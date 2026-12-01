@@ -127,7 +127,12 @@ defmodule ChainagentWeb.HomeLiveTest do
 
     view |> element(hype) |> render_click()
     assert has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
-    assert has_element?(view, "#home-wb-delta", "Added Hype · Conviction 74% → 62%")
+
+    assert has_element?(
+             view,
+             "#home-wb-delta",
+             "Agreed with Hype in ETH Core · Conviction 74% → 62%"
+           )
 
     assert has_element?(
              view,
@@ -141,7 +146,13 @@ defmodule ChainagentWeb.HomeLiveTest do
     view |> element(prior) |> render_click()
     assert has_element?(view, "#{prior}[aria-pressed=false]")
     refute has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
-    assert has_element?(view, "#home-wb-delta", "Subtracted Prior · Conviction 62% → 54%")
+
+    assert has_element?(
+             view,
+             "#home-wb-delta",
+             "Disagreed with Prior in ETH Core · Conviction 62% → 54%"
+           )
+
     assert has_element?(view, "#home-frontier .home-frontier__minus", "−2")
 
     view |> form("#home-wb-composer", %{title: "Custody update"}) |> render_submit()
@@ -183,17 +194,43 @@ defmodule ChainagentWeb.HomeLiveTest do
       assert has_element?(view, "[data-station][data-lane='#{lane}']")
     end
 
-    view |> element(macro) |> render_click()
-    assert has_element?(view, "#{macro}[aria-pressed=false][data-stance=muted]", "0%")
-    assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
-    assert has_element?(view, "#home-wb-conclusion", "Contested thesis")
-    assert has_element?(view, "#home-wb-conclusion [role=meter][aria-valuenow='62']")
-    assert has_element?(view, "#home-frontier .home-frontier__minus", "−2")
-    view |> element(macro) |> render_click()
-    view |> element(drag) |> render_click()
-    assert has_element?(view, "#home-wb-conclusion", "Core and macro flows align")
-    assert has_element?(view, "#home-observatory[data-terminal-effect='1']")
-    view |> element("#home-wb-reset") |> render_click()
+    for {tab, id, score, label, title, added_score} <- [
+          {macro, "macro-1", 71, "Macro Flows", "ETF outflows accelerate sharply", 68},
+          {drag, "drag-5", 77, "Unlock Drag", "Treasury buybacks ease yield pressure", 80}
+        ] do
+      view |> element("#{tab}[phx-click=select_chain]") |> render_click()
+      assert has_element?(view, "#{tab}[role=tab][aria-selected=true]")
+      assert has_element?(view, "[role=meter][aria-valuenow='74']")
+      assert has_element?(view, "input[placeholder='Add to #{label}…']")
+      view |> element("#home-wb-node-#{id} .home-wb__row-btn") |> render_click()
+      assert has_element?(view, "[role=meter][aria-valuenow='#{score}']")
+      assert has_element?(view, "#home-wb-node-#{id} button[aria-pressed=false]")
+      view |> form("#home-wb-composer", %{title: title, tag: "fact"}) |> render_submit()
+      assert has_element?(view, "[role=meter][aria-valuenow='#{added_score}']")
+
+      assert has_element?(
+               view,
+               "[data-station='custom-1'][data-lane='#{if tab == macro, do: 1, else: 2}']"
+             )
+
+      view |> element("button[aria-label='Remove custom node: #{title}']") |> render_click()
+      assert has_element?(view, "[role=meter][aria-valuenow='#{score}']")
+      view |> element("#home-wb-reset") |> render_click()
+      assert has_element?(view, "[data-chain-id=core][aria-selected=true]")
+    end
+
+    for {tab, chain, stance, score, sign} <- [
+          {macro, "macro", "Contested thesis", 62, -1},
+          {drag, "drag", "Core and macro flows align", 84, 1}
+        ] do
+      view |> element(tab) |> render_click()
+      for i <- 1..5, do: view |> element("#home-wb-node-#{chain}-#{i} button") |> render_click()
+      assert has_element?(view, "#{tab}[data-stance=muted]", "0%")
+      assert has_element?(view, "#home-wb-conclusion", stance)
+      assert has_element?(view, "[role=meter][aria-valuenow='#{score}']")
+      assert has_element?(view, "#home-observatory[data-terminal-effect='#{sign}']")
+      view |> element("#home-wb-reset") |> render_click()
+    end
 
     for id <- ~w(eth-n2 eth-n4 alpha-n5),
         do: view |> element("#home-wb-node-#{id} button") |> render_click()

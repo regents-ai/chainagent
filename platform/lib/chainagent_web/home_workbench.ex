@@ -104,6 +104,8 @@ defmodule ChainagentWeb.HomeWorkbench do
     }
   ]
 
+  @chain_labels Map.new(@feeders, &{&1.id, &1.label}) |> Map.put("core", "ETH Core")
+  @weights %{bullish: 3, bearish: -3, risk_cap: -2, noise: -1}
   @tags %{
     fact: %{label: "Fact", icon: "check-circle-2", class: "fact"},
     signal: %{label: "Signal", icon: "activity", class: "signal"},
@@ -132,7 +134,7 @@ defmodule ChainagentWeb.HomeWorkbench do
     %{
       perspective: perspective,
       excluded: MapSet.new(default_subtracted(perspective)),
-      muted_chains: MapSet.new(),
+      selected_chain: "core",
       custom_nodes: [],
       composer_tag: :prior,
       composer_text: "",
@@ -144,44 +146,48 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   @doc "Switches perspective and resets ephemeral edits to that perspective's seed."
   def select_perspective(state, perspective) do
-    next = normalize_perspective(perspective)
-
-    %{
-      state
-      | perspective: next,
-        excluded: MapSet.new(default_subtracted(next)),
-        muted_chains: MapSet.new(),
-        custom_nodes: [],
-        last_toggled: nil,
-        delta: nil,
-        composer_text: ""
-    }
+    %{new(perspective) | composer_tag: state.composer_tag}
   end
 
-  @doc "Resets edits for the current perspective."
-  def reset(state), do: select_perspective(state, state.perspective)
+  @doc "Resets all three chains to the current perspective's seed."
+  def reset(state), do: new(state.perspective)
 
-  @doc "Toggles whether `node_id` is subtracted from the active perspective."
-  def toggle_node(state, node_id) when is_binary(node_id) do
-    case Enum.find(nodes(state), &(&1.id == node_id)) do
+  def select_chain(state, id) when is_map_key(@chain_labels, id),
+    do: %{state | selected_chain: id}
+
+  def select_chain(state, _id), do: state
+
+  def chain_label(id), do: Map.fetch!(@chain_labels, id)
+
+  def selected_nodes(state), do: chain_nodes(state, state.selected_chain)
+
+  def toggle_node(state, node_id) do
+    all_nodes = nodes(state) ++ Enum.flat_map(feeding_chains(state), & &1.nodes)
+
+    case Enum.find(all_nodes, &(&1.id == node_id)) do
       nil ->
         state
 
       node ->
         {action, excluded} =
           if node.subtracted?,
-            do: {"Added", MapSet.delete(state.excluded, node_id)},
-            else: {"Subtracted", MapSet.put(state.excluded, node_id)}
+            do: {"Agreed with", MapSet.delete(state.excluded, node_id)},
+            else: {"Disagreed with", MapSet.put(state.excluded, node_id)}
 
-        next = %{state | excluded: excluded, last_toggled: node_id}
-        before = summary(state).conviction
-        after_score = summary(next).conviction
-        delta = "#{action} #{tag_meta(node.tag).label} · Conviction #{before}% → #{after_score}%"
-        %{next | delta: delta}
+        next = %{state | selected_chain: node.chain, excluded: excluded, last_toggled: node_id}
+        describe_edit(state, next, action, node)
     end
   end
 
-  def toggle_node(state, _node_id), do: state
+  defp describe_edit(state, next, action, node) do
+    description = "#{action} #{tag_meta(node.tag).label} in #{chain_label(node.chain)}"
+
+    %{
+      next
+      | delta:
+          "#{description} · Conviction #{summary(state).conviction}% → #{summary(next).conviction}%"
+    }
+  end
 
   @doc "Selects the node tag in the inline composer."
   def select_composer_tag(state, raw_tag) do
@@ -199,51 +205,85 @@ defmodule ChainagentWeb.HomeWorkbench do
       title == "" ->
         state
 
-      length(state.custom_nodes) >= @max_custom_nodes ->
+      custom_limit?(state) ->
         state
 
       true ->
         seq = state.seq + 1
         tag = state.composer_tag
+        polarity = infer_polarity(title, tag)
 
         node = %{
           id: "custom-#{seq}",
           tag: tag,
-          polarity: infer_polarity(title, tag),
+          polarity: polarity,
+          chain: state.selected_chain,
+          weight: Map.fetch!(@weights, polarity),
           origin: :custom,
           title: title
         }
 
-        %{
+        next = %{
           state
           | seq: seq,
-            last_toggled: nil,
-            delta: nil,
+            last_toggled: node.id,
             custom_nodes: state.custom_nodes ++ [node],
             composer_text: ""
         }
+
+        describe_edit(state, next, "Added", node)
     end
   end
 
   def add_node(state, _raw_title), do: state
 
-  @doc "Removes a visitor-added custom node."
-  def remove_custom_node(state, node_id) when is_binary(node_id) do
-    %{
-      state
-      | last_toggled: nil,
-        delta: nil,
-        custom_nodes: Enum.reject(state.custom_nodes, &(&1.id == node_id)),
-        excluded: MapSet.delete(state.excluded, node_id)
-    }
+  def custom_limit?(state) do
+    Enum.count(state.custom_nodes, &(&1.chain == state.selected_chain)) >= @max_custom_nodes
   end
 
-  def remove_custom_node(state, _node_id), do: state
+  @doc "Removes a visitor-added node, including a subtracted one."
+  def remove_custom_node(state, node_id) do
+    case Enum.find(state.custom_nodes, &(&1.id == node_id)) do
+      nil ->
+        state
 
-  @doc "Returns the ordered list of nodes for the current state, each annotated with `subtracted?`."
-  def nodes(state) do
-    (seed_nodes(state.perspective) ++ state.custom_nodes)
-    |> Enum.map(&annotate(&1, MapSet.member?(state.excluded, &1.id)))
+      node ->
+        next = %{
+          state
+          | custom_nodes: List.delete(state.custom_nodes, node),
+            excluded: MapSet.delete(state.excluded, node_id),
+            last_toggled: nil
+        }
+
+        describe_edit(state, next, "Removed", node)
+    end
+  end
+
+  @doc "Foreground nodes used to derive the verdict and place its terminal."
+  def nodes(state), do: chain_nodes(state, "core")
+
+  defp chain_nodes(state, id) do
+    seeds = if id == "core", do: seed_nodes(state.perspective), else: feeder_nodes(id)
+    custom = Enum.filter(state.custom_nodes, &(&1.chain == id))
+
+    Enum.map(seeds ++ custom, fn node ->
+      annotate(Map.put(node, :chain, id), MapSet.member?(state.excluded, node.id))
+    end)
+  end
+
+  defp feeder_nodes(id) do
+    chain = Enum.find(@feeders, &(&1.id == id))
+
+    for {{tag, polarity, weight, title}, index} <- Enum.with_index(chain.evidence, 1) do
+      %{
+        id: "#{id}-#{index}",
+        origin: :public,
+        tag: tag,
+        polarity: polarity,
+        weight: weight,
+        title: title
+      }
+    end
   end
 
   defp annotate(node, subtracted?) do
@@ -256,57 +296,22 @@ defmodule ChainagentWeb.HomeWorkbench do
   @doc "The connected chains, their ordered evidence and current contribution in points."
   def feeding_chains(state) do
     Enum.map(@feeders, fn chain ->
-      muted? = MapSet.member?(state.muted_chains, chain.id)
-
-      nodes =
-        for {{tag, polarity, weight, title}, index} <- Enum.with_index(chain.evidence, 1) do
-          annotate(
-            %{
-              id: "#{chain.id}-#{index}",
-              tag: tag,
-              polarity: polarity,
-              title: title,
-              weight: weight
-            },
-            muted?
-          )
-        end
-
-      impact = if muted?, do: 0, else: Enum.sum_by(nodes, & &1.weight)
+      nodes = chain_nodes(state, chain.id)
+      active = Enum.reject(nodes, & &1.subtracted?)
+      impact = Enum.sum_by(active, & &1.weight)
 
       stance =
         cond do
-          muted? -> :muted
           impact > 0 -> :supporting
-          true -> :disputing
+          impact < 0 -> :disputing
+          active == [] -> :muted
+          true -> :balanced
         end
 
       chain
       |> Map.drop([:evidence])
-      |> Map.merge(%{nodes: nodes, impact: impact, stance: stance, active?: !muted?})
+      |> Map.merge(%{nodes: nodes, impact: impact, stance: stance, active?: active != []})
     end)
-  end
-
-  def toggle_chain(state, id) do
-    case Enum.find(feeding_chains(state), &(&1.id == id)) do
-      nil ->
-        state
-
-      chain ->
-        muted =
-          if chain.active?,
-            do: MapSet.put(state.muted_chains, id),
-            else: MapSet.delete(state.muted_chains, id)
-
-        next = %{state | muted_chains: muted, last_toggled: id}
-        verb = if chain.active?, do: "Muted", else: "Included"
-
-        %{
-          next
-          | delta:
-              "#{verb} #{chain.label} · Conviction #{summary(state).conviction}% → #{summary(next).conviction}%"
-        }
-    end
   end
 
   def signed_impact(value) when value < 0, do: "−#{abs(value)}%"
@@ -315,7 +320,7 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   @doc "Returns true when the visitor has modified the active perspective's seed."
   def dirty?(state) do
-    MapSet.size(state.muted_chains) > 0 or state.custom_nodes != [] or
+    state.custom_nodes != [] or
       state.excluded != MapSet.new(default_subtracted(state.perspective))
   end
 
@@ -343,7 +348,13 @@ defmodule ChainagentWeb.HomeWorkbench do
 
     core = Enum.at([0, 24, 48, 64, 72], pillars) + min(bull - pillars, 4)
     score = min(94, max(0, core - bear * 14 - noise * 12 - risk * 4 + impact))
-    conviction = if active == [], do: 0, else: score
+
+    conviction =
+      cond do
+        active == [] -> 0
+        pillars <= 1 -> min(score, 35)
+        true -> score
+      end
 
     {stance, headline, dsl} =
       verdict(active, pillars, bull - bear, bear, noise, risk, conviction, feeders)
@@ -394,8 +405,8 @@ defmodule ChainagentWeb.HomeWorkbench do
   defp verdict(_, _, _, _, _, risk, score, _) when risk > 0 and score >= 60,
     do: {:risk_capped, "Risk-capped bullish momentum", "momentum · capped_exposure · max_dd: 10%"}
 
-  defp verdict(_, _, _, bear, _, _, score, [_, %{active?: drag_active?}])
-       when score < 64 and (bear > 0 or drag_active?),
+  defp verdict(_, _, _, bear, _, _, score, [macro, drag])
+       when score < 64 and (bear > 0 or drag.impact < 0 or macro.impact < 0),
        do:
          {:contested, "Contested thesis · support falls short",
           "stand_aside · contested_signals · max_dd: 5%"}
@@ -405,10 +416,24 @@ defmodule ChainagentWeb.HomeWorkbench do
       {:partial, "Partial thesis · needs corroboration",
        "stand_aside · await_corroboration · max_dd: 5%"}
 
-  defp verdict(_, _, _, _, _, _, score, [%{active?: true}, %{active?: false}]) when score >= 82,
-    do: {:aligned, "Core and macro flows align", "momentum · confirmed_flows · max_dd: 15%"}
+  defp verdict(_, _, _, _, _, _, _, [macro, drag]) when macro.impact < 0 and drag.impact > 0,
+    do:
+      {:tempered, "Unlock support offsets weaker macro flows",
+       "momentum · measured_entry · max_dd: 10%"}
 
-  defp verdict(_, _, _, _, _, _, _, [_, %{active?: true}]),
+  defp verdict(_, _, _, _, _, _, _, [_, drag]) when drag.impact > 0,
+    do:
+      {:constructive, "Unlock evidence supports the core",
+       "momentum · measured_entry · max_dd: 15%"}
+
+  defp verdict(_, _, _, _, _, _, _, [macro, _]) when macro.impact < 0,
+    do: {:tempered, "Macro flows weigh on the core", "momentum · measured_entry · max_dd: 10%"}
+
+  defp verdict(_, _, _, _, _, _, score, [macro, drag])
+       when score >= 82 and macro.impact > 0 and drag.impact == 0,
+       do: {:aligned, "Core and macro flows align", "momentum · confirmed_flows · max_dd: 15%"}
+
+  defp verdict(_, _, _, _, _, _, _, [_, drag]) when drag.impact < 0,
     do:
       {:tempered, "Constructive thesis tempered by unlock drag",
        "momentum · measured_entry · max_dd: 10%"}

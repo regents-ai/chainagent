@@ -19,6 +19,7 @@ struct Field {
   hoveredLane: f32,
   hoveredIndex: f32,
   hoveredChain: f32,
+  selectedChain: f32,
 }
 @group(0) @binding(0) var<uniform> field: Field;
 const FOCAL: f32 = ${(1 / Math.tan(FOV * Math.PI / 360)).toFixed(8)};
@@ -96,7 +97,8 @@ struct Shell {
   let edgeDist = min(in.uv,1.0-in.uv)/max(fwidth(in.uv),vec2f(0.00001));
   let rim = (1.0-smoothstep(0.25,1.3,min(edgeDist.x,edgeDist.y))) * side;
   let impulse = select(0.0, max(0.0,1.0-field.flashTime*1.5),abs(in.params.y-field.flashIndex)<0.25 && in.params.x==0.0);
-  let focus = select(0.0,0.42,in.params.x == field.hoveredChain)
+  let focus = select(0.0,0.13,in.params.x == field.selectedChain)
+            + select(0.0,0.42,in.params.x == field.hoveredChain)
             + select(0.0,0.65,in.params.x == field.hoveredLane && in.params.y == field.hoveredIndex);
   let flash = min(1.0,impulse + focus);
   let powered = in.colour.a;
@@ -126,9 +128,11 @@ struct Shell {
 export const conduits = /* wgsl */ `${view}
 struct Ribbon { @builtin(position) clip:vec4f, @location(0) uv:vec2f, @location(1) tint:vec3f, @location(2) info:vec4f }
 fn packet(t:f32,info:vec4f)->f32 {
-  let clock=field.time*field.flow+info.y*0.27+info.z;
+  let convergence = info.w == 2.0;
+  let clock=field.time*field.flow+info.y*0.27+select(info.z,0.0,convergence);
   let tail=fract(clock-t);
-  return select(exp(-tail*mix(19.0,30.0,min(1.0,info.w))),0.0,info.w==3.0);
+  let intensity=select(1.0,info.z,convergence);
+  return select(intensity*exp(-tail*mix(19.0,30.0,min(1.0,info.w))),0.0,info.w==3.0);
 }
 @vertex fn vs_main(@builtin(vertex_index) i:u32,@location(0) start:vec4f,@location(1) end:vec4f,@location(2) colour:vec4f,@location(3) info:vec4f)->Ribbon {
   let q=QUAD[i]; let center=mix(start.xyz,end.xyz,q.x);
@@ -145,7 +149,7 @@ fn packet(t:f32,info:vec4f)->f32 {
   let colour=mix(field.ground,in.tint,clamp(running*crossSection,0.0,1.0))+in.tint*light*(1.0-field.light)*0.45;
   let head=light*crossSection*select(1.0,0.25,in.info.w==1.0);
   let lit=colour+head*mix(in.tint+vec3f(0.35),-0.38*in.tint,field.light);
-  let focus = select(1.0,1.5,in.info.x==field.hoveredChain);
+  let focus = select(1.0,1.10,in.info.x==field.selectedChain) + select(0.0,0.5,in.info.x==field.hoveredChain);
   let conduit = select(1.0,1.0+light*0.9,in.info.w==2.0);
   let opacity = select(1.0,0.35,in.info.w==3.0);
   return vec4f(fog(lit*focus*conduit,in.info.x),opacity*smoothstep(0.0,0.33,crossSection));

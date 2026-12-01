@@ -7,6 +7,9 @@ import {showingTheme, watchTheme} from "../theme"
 
 type FieldHook = {
   el: HTMLElement
+  pushEvent(event: string, payload: {id: string}): unknown
+  handleEvent(event: string, callback: (payload: {id: string}) => void): unknown
+  tabKeys?: AbortController
   connected?: boolean
   island?: CanvasIslandController
   scope?: Scope
@@ -14,6 +17,7 @@ type FieldHook = {
 }
 
 const stateOf = (root: HTMLElement): FieldState => ({
+  selectedChain: Number(root.dataset.selectedChain),
   nodes: JSON.parse(root.dataset.nodes!),
   feedingChains: JSON.parse(root.dataset.feedingChains!),
   terminalEffect: root.dataset.terminalEffect === "1" ? 1 : -1,
@@ -35,6 +39,27 @@ export const ChainField = {
     const camera = framing(state.perspective)
     this.connected = true
 
+    const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
+    this.handleEvent("home:evidence-added", ({id}) => {
+      const row = document.getElementById(`home-wb-node-${id}`)
+      const list = row?.closest<HTMLOListElement>(".home-wb__list")
+      if (!list) return
+      workbench.querySelector<HTMLInputElement>("#home-wb-input")!.value = ""
+      if (list.scrollHeight > list.clientHeight) list.scrollTop = list.scrollHeight
+    })
+    this.tabKeys = new AbortController()
+    workbench.addEventListener("keydown", event => {
+      if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return
+      const tabs = Array.from(workbench.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+      const index = tabs.indexOf(event.target)
+      const next = {Home: 0, End: tabs.length - 1, ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length}[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      tabs[next]!.focus()
+      tabs[next]!.click()
+    }, {signal: this.tabKeys.signal})
+
     this.island = createCanvasIsland<ChainFieldRenderer>(root, {}, {
       canvasSelector: "[data-chain-canvas]",
       readyFlag: "chainReady",
@@ -49,7 +74,6 @@ export const ChainField = {
         const tag = root.querySelector<HTMLElement>("[data-chain-tag]")!
         const listeners = new AbortController()
         const {signal} = listeners
-        const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
         const rowFor = (id: string) => workbench.querySelector<HTMLElement>(`#home-wb-node-${CSS.escape(id)}`)
         const chipFor = (id: string) => workbench.querySelector<HTMLButtonElement>(`[data-chain-id="${CSS.escape(id)}"]`)
         const eventRow = (target: EventTarget | null) =>
@@ -75,18 +99,18 @@ export const ChainField = {
         }
         const showTag = (node: FieldNode, summary = false) => {
           const chain = state.feedingChains.find(chain => chain.lane === node.lane)
+          if (hovered?.id !== node.id || chainSummary !== summary) island.nudge()
           chainSummary = summary
-          if (hovered?.id !== node.id) {
-            hideTag()
-            island.renderer()?.setHovered(node.id)
-            island.nudge()
-          }
-          island.renderer()?.setHoveredChain(chain?.lane)
-          const chip = chain && chipFor(chain.id)
-          chip?.setAttribute("data-hovered-chain", "true")
+          if (hovered?.id !== node.id) hideTag()
+          island.renderer()?.setHovered(summary ? undefined : node.id)
+          island.renderer()?.setHoveredChain(summary ? node.lane : undefined)
+          const chip = chipFor(chain?.id ?? "core")
+          workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
+          if (summary || !rowFor(node.id)) chip?.setAttribute("data-hovered-chain", "true")
           hovered = node
           const row = rowFor(node.id)
-          if (row) row.dataset.hovered = "true"
+          if (row && !summary) row.dataset.hovered = "true"
+          else row?.removeAttribute("data-hovered")
           const anchor = island.renderer()?.nodeAnchor(node.id)
           if (!anchor) return
           const rect = root.getBoundingClientRect()
@@ -105,7 +129,8 @@ export const ChainField = {
           const row = eventRow(event.target)
           const chain = state.feedingChains.find(chain => chain.id === row?.dataset.chainId)
           if (chain) return showTag(chain.nodes[chain.nodes.length - 1]!, true)
-          const node = state.nodes.find(node => node.id === row?.dataset.nodeId)
+          if (row?.dataset.chainId === "core") return showTag(state.nodes[state.nodes.length - 1]!, true)
+          const node = [...state.nodes, ...state.feedingChains.flatMap(chain => chain.nodes)].find(node => node.id === row?.dataset.nodeId)
           if (node) showTag(node)
         }
         const leaveRow = (event: PointerEvent | FocusEvent) => {
@@ -210,9 +235,9 @@ export const ChainField = {
           if (dragged || !this.connected) return
           const node = nodeAt(event)
           if (!node) return
-          const chain = state.feedingChains.find(chain => chain.lane === node.lane)
-          if (chain) return chipFor(chain.id)?.click()
-          rowFor(node.id)?.querySelector<HTMLButtonElement>(".home-wb__row-btn")?.click()
+          const button = rowFor(node.id)?.querySelector<HTMLButtonElement>(".home-wb__row-btn")
+          if (button) button.click()
+          else this.pushEvent("toggle_node", {id: node.id})
         }, {signal})
         canvas.addEventListener("pointercancel", stopDrag, {signal})
         canvas.addEventListener("lostpointercapture", event => {
@@ -267,6 +292,7 @@ export const ChainField = {
     this.island?.resume()
   },
   destroyed(this: FieldHook) {
+    this.tabKeys?.abort()
     this.island?.destroy()
     this.scope?.revert()
   },
