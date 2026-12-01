@@ -35,14 +35,24 @@ defmodule ChainagentWeb.FeedLive do
 
   import ChainagentWeb.Components.PageHead
 
-  alias Chainagent.Research
+  alias Chainagent.{Autotake, Research}
+  alias Chainagent.Autotake.{Portfolio, Strategy, Take}
   alias Chainagent.Research.{Lake, Slice}
+  alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts}
   alias ChainagentWeb.Canvas.FeedPicture
-  alias ChainagentWeb.Components.{Canvas, ChainParts, Edition, River}
-  alias ChainagentWeb.{FeedChains, LakeLive, Read, ShowcaseParts}
+  alias ChainagentWeb.Components.{AutotakeParts, Canvas, ChainParts, Edition, River}
   alias Regent.{Icons, Primitives}
 
   @page 24
+  @stream_filters ~w(all takes chains sources)
+  @chain_tile [
+    :first_on,
+    :last_on,
+    :source_count,
+    :owner_person,
+    :supporting_count,
+    :disputing_count
+  ]
   @sizes [
     %{value: "hour", label: "Hour"},
     %{value: "day", label: "Day"},
@@ -56,16 +66,33 @@ defmodule ChainagentWeb.FeedLive do
       {:ok,
        assign(socket,
          slice: Slice.at(:day, DateTime.utc_now()),
+         stream_filter: "all",
          items: %Read{},
          chains: %Read{},
+         live_takes: %Read{},
+         live_chains: %Read{},
          view: :list,
          layers: nil,
          full?: false
        )}
 
   @impl true
+  def update(%{changed: :takes}, socket), do: {:ok, read_live_takes(socket)}
+
+  def update(%{changed: :chains}, socket) do
+    socket = read_live_chains(socket)
+
+    socket =
+      if Slice.current?(socket.assigns.slice),
+        do: read_slice(socket),
+        else: socket
+
+    {:ok, socket}
+  end
+
   def update(%{public_activity: true}, socket) do
     empty? = socket.assigns.items.value == {[], nil} and Slice.current?(socket.assigns.slice)
+    socket = read_live_chains(socket)
     {:ok, if(empty?, do: read_slice(socket), else: socket)}
   end
 
@@ -94,12 +121,34 @@ defmodule ChainagentWeb.FeedLive do
         time_zone: zone
       )
 
+    socket =
+      if socket.assigns.live_takes.generation == 0,
+        do: read_live_takes(socket),
+        else: socket
+
+    socket =
+      if socket.assigns.live_chains.generation == 0,
+        do: read_live_chains(socket),
+        else: socket
+
     if socket.assigns.items.generation == 0,
       do: {:ok, read_slice(socket)},
       else: {:ok, read_chains(socket)}
   end
 
   @impl true
+  def handle_event("stream", %{"stream" => stream}, socket) when stream in @stream_filters do
+    socket = assign(socket, :stream_filter, stream)
+
+    if stream in ["takes", "chains"] and socket.assigns.view != :list do
+      {:noreply, push_patch(socket, to: ~p"/feed")}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("stream", _params, socket), do: {:noreply, socket}
+
   def handle_event("filter", %{"size" => size}, socket) do
     size = Map.get(@size_names, size, socket.assigns.slice.size)
 
@@ -141,29 +190,19 @@ defmodule ChainagentWeb.FeedLive do
 
   @impl true
   def render(assigns) do
-    {shown, more} = assigns.items.value || {[], nil}
-
-    showcase? =
-      shown == [] and assigns.items.state == :ready and
-        assigns.view in [:list, :edition] and Slice.current?(assigns.slice)
-
-    assigns = assign(assigns, shown: shown, more: more, showcase?: showcase?)
-
     assigns =
-      case assigns.view do
-        :canvas -> assign(assigns, canvas(assigns))
-        :river -> assign(assigns, river(assigns))
-        _other -> assigns
-      end
+      assigns
+      |> feed_render_assigns()
+      |> view_render_assigns()
 
     ~H"""
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:subtitle>
-          Public citation feed. Incoming links that people placed onto public chains in this time slice, ranked by distinct people citing each source.
+          Live feed of published Takes, recent public Chains, and top cited sources. Switch to Public Lake for all incoming sources or Private Lake for your agent review queue.
         </:subtitle>
         <:tip>
-          The links people placed on public chains, ranked by how many people placed each. Switch between Public Feed, Private keeps, and the raw Input Lake from the top menu.
+          Published Takes, new public Chains, and the external links people placed on public chains in one stream. Open Public Lake or Private Lake from the tabs above.
         </:tip>
         <:actions>
           <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
@@ -171,7 +210,104 @@ defmodule ChainagentWeb.FeedLive do
         </:actions>
       </.page_head>
 
-      <form id="feed-filters" class="lake-filters" phx-change="filter" phx-target={@myself}>
+      <div
+        id="feed-stream-filter"
+        class="board-pills feed-stream-tabs"
+        role="group"
+        aria-label="Feed type"
+      >
+        <button
+          :for={{id, label, count} <- @stream_tabs}
+          type="button"
+          phx-click="stream"
+          phx-target={@myself}
+          phx-value-stream={id}
+          aria-pressed={to_string(@stream_filter == id)}
+        >
+          {label} <span class="feed-tab-count">{count}</span>
+        </button>
+      </div>
+
+      <section
+        :if={@show_unified?}
+        id="feed-unified"
+        class="feed-unified"
+        aria-label="Recent Takes and Chains"
+      >
+        <header :if={@stream_filter == "all"} class="feed-section-head">
+          <h2>Latest Takes &amp; Chains</h2>
+          <div class="feed-section-links">
+            <.link navigate={~p"/board"}>Open Board →</.link>
+            <.link navigate={~p"/explore"}>Explore Chains →</.link>
+          </div>
+        </header>
+        <p :if={@unified == []} class="board-meta" role="status">
+          {unified_empty_message(@stream_filter)}
+        </p>
+        <ol :if={@unified != []} class="feed-stream-list">
+          <li
+            :for={entry <- @unified}
+            id={"feed-entry-#{entry.kind}-#{entry.id}"}
+            class={["board-card feed-entry", "feed-entry--#{entry.kind}"]}
+          >
+            <div class="feed-entry__head">
+              <span class={["feed-kind", "feed-kind--#{entry.kind}"]}>
+                <Icons.icon name={if entry.kind == :take, do: "trending-up", else: "waypoints"} />
+                {if entry.kind == :take, do: "Take", else: "Chain"}
+              </span>
+              <span class="board-meta">{entry.author}</span>
+              <time :if={entry.at} class="board-meta" datetime={DateTime.to_iso8601(entry.at)}>
+                {DateTime.to_date(entry.at)}
+              </time>
+            </div>
+            <div :if={entry.kind == :take} class="feed-entry__body">
+              <h3><.link navigate={~p"/takes/#{entry.record.id}"}>{entry.record.title}</.link></h3>
+              <p class="feed-entry__summary">{String.slice(entry.record.description, 0, 220)}</p>
+              <div class="board-tags">
+                <span class="board-tag">{entry.record.category}</span>
+                <span :for={strategy <- take_strategies(entry.record)} class="board-tag">
+                  {AutotakeParts.label(strategy)}
+                </span>
+              </div>
+              <AutotakeParts.kpis take={entry.record} />
+              <div class="feed-entry__foot">
+                <.link navigate={~p"/takes/#{entry.record.id}"}>Inspect Take →</.link>
+                <.link navigate={~p"/board"}>Discuss on Board →</.link>
+              </div>
+            </div>
+            <div :if={entry.kind == :chain} class="feed-entry__body">
+              <h3><.link navigate={~p"/chains/#{entry.record.id}"}>{entry.record.claim}</.link></h3>
+              <p class="feed-entry__summary">{entry.record.title}</p>
+              <p class="board-meta">
+                <ChainParts.count value={entry.record.source_count} one="source" many="sources" /> ·
+                <ChainParts.standing id={"feed-chain-#{entry.record.id}"} chain={entry.record} />
+              </p>
+              <div class="feed-entry__foot">
+                <.link navigate={~p"/chains/#{entry.record.id}"}>Open Chain →</.link>
+                <.link navigate={~p"/buzz"}>Discuss in Buzz →</.link>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <ShowcaseParts.feed :if={@showcase?} view={@view} stream_filter={@stream_filter} />
+
+      <header
+        :if={@show_sources? and !@showcase? and @stream_filter == "all" and @view == :list}
+        class="feed-section-head"
+      >
+        <h2>Top cited sources</h2>
+        <.link navigate={~p"/lake"}>Browse Public Lake →</.link>
+      </header>
+
+      <form
+        :if={@show_sources? and (!@showcase? or @stream_filter == "sources" or @view != :list)}
+        id="feed-filters"
+        class="lake-filters"
+        phx-change="filter"
+        phx-target={@myself}
+      >
         <Primitives.segmented
           id="feed-size"
           label="Slice"
@@ -182,20 +318,31 @@ defmodule ChainagentWeb.FeedLive do
         />
       </form>
 
-      <LakeLive.slice_nav id="feed-slice" slice={@slice} time_zone={@time_zone} myself={@myself} />
+      <LakeLive.slice_nav
+        :if={@show_sources? and (!@showcase? or @stream_filter == "sources" or @view != :list)}
+        id="feed-slice"
+        slice={@slice}
+        time_zone={@time_zone}
+        myself={@myself}
+      />
 
-      <p :if={@view != :river} id="feed-rule" class="feed-rule">
+      <p
+        :if={
+          @show_sources? and @view != :river and
+            (!@showcase? or @stream_filter == "sources" or @view != :list)
+        }
+        id="feed-rule"
+        class="feed-rule"
+      >
         Ranked by how many people built on it. Not a measure of truth.
       </p>
 
-      <Primitives.notice :if={@items.state in [:error, :stale]} tone="error">
+      <Primitives.notice :if={@show_sources? and @items.state in [:error, :stale]} tone="error">
         The Feed couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
 
-      <ShowcaseParts.feed :if={@showcase?} view={@view} />
-
       <Primitives.empty_state
-        :if={!@showcase? and @items.state in [:ready, :empty] and @shown == []}
+        :if={@show_sources? and !@showcase? and @items.state in [:ready, :empty] and @shown == []}
         id="feed-empty"
         title="No placements"
       >
@@ -203,7 +350,7 @@ defmodule ChainagentWeb.FeedLive do
       </Primitives.empty_state>
 
       <ol
-        :if={@view == :list and @shown != []}
+        :if={@show_sources? and @view == :list and @shown != []}
         id="feed-items"
         class="lake-items feed-items"
         phx-hook="MotionSwap"
@@ -260,7 +407,7 @@ defmodule ChainagentWeb.FeedLive do
       </ol>
 
       <Edition.columns
-        :if={@view == :edition and @shown != []}
+        :if={@show_sources? and @view == :edition and @shown != []}
         id="feed-edition"
         columns={Edition.by_label(@shown, & &1.item.label)}
       >
@@ -314,7 +461,11 @@ defmodule ChainagentWeb.FeedLive do
         </:card>
       </Edition.columns>
 
-      <div :if={@view == :canvas and @shown != []} id="feed-canvas-area" class="feed-canvas-area">
+      <div
+        :if={@show_sources? and @view == :canvas and @shown != []}
+        id="feed-canvas-area"
+        class="feed-canvas-area"
+      >
         <Canvas.canvas
           id="feed-canvas"
           picture={@picture}
@@ -333,7 +484,7 @@ defmodule ChainagentWeb.FeedLive do
       </div>
 
       <River.river
-        :if={@view == :river and @shown != []}
+        :if={@show_sources? and @view == :river and @shown != []}
         id="feed-river"
         rows={@river_rows}
         chains={@river_chains}
@@ -355,7 +506,7 @@ defmodule ChainagentWeb.FeedLive do
         </:layers>
       </River.river>
 
-      <div :if={@more} class="chain-more">
+      <div :if={@show_sources? and @more} class="chain-more">
         <Primitives.button
           id="feed-more"
           type="button"
@@ -372,6 +523,58 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   defp sizes, do: @sizes
+
+  defp feed_render_assigns(assigns) do
+    {shown, more} = assigns.items.value || {[], nil}
+    takes = assigns.live_takes.value || []
+    chains = assigns.live_chains.value || []
+    showcase? = feed_showcase?(assigns, shown, takes, chains)
+    {take_count, chain_count, source_count} = stream_counts(showcase?, takes, chains, shown)
+
+    assign(assigns,
+      shown: shown,
+      more: more,
+      showcase?: showcase?,
+      unified: unified_entries(takes, chains, assigns.stream_filter),
+      show_unified?:
+        !showcase? and assigns.view == :list and
+          assigns.stream_filter in ["all", "takes", "chains"],
+      show_sources?: assigns.view != :list or assigns.stream_filter in ["all", "sources"],
+      stream_tabs: [
+        {"all", "All", take_count + chain_count + source_count},
+        {"takes", "Takes", take_count},
+        {"chains", "Chains", chain_count},
+        {"sources", "Sources", source_count}
+      ]
+    )
+  end
+
+  defp view_render_assigns(%{view: :canvas} = assigns), do: assign(assigns, canvas(assigns))
+  defp view_render_assigns(%{view: :river} = assigns), do: assign(assigns, river(assigns))
+  defp view_render_assigns(assigns), do: assigns
+
+  defp feed_showcase?(assigns, [], [], []) do
+    assigns.items.state == :ready and
+      assigns.view in [:list, :edition] and
+      Slice.current?(assigns.slice)
+  end
+
+  defp feed_showcase?(_assigns, _shown, _takes, _chains), do: false
+
+  defp stream_counts(true, _takes, _chains, _shown) do
+    {
+      length(AgentShowcase.takes()),
+      length(AgentShowcase.research_chains("newest")),
+      length(AgentShowcase.feed_sources())
+    }
+  end
+
+  defp stream_counts(false, takes, chains, shown),
+    do: {length(takes), length(chains), length(shown)}
+
+  defp unified_empty_message("takes"), do: "No published Takes yet."
+  defp unified_empty_message("chains"), do: "No public Chains yet."
+  defp unified_empty_message(_other), do: "No published Takes or Chains yet."
 
   # The items on screen on the Canvas, at when they were last placed, with the
   # public chains that placed them as layers.
@@ -447,6 +650,78 @@ defmodule ChainagentWeb.FeedLive do
 
   defp list_chains([]), do: {:ok, []}
   defp list_chains(ids), do: Research.list_public_chains_listed(ids)
+
+  defp read_live_takes(socket) do
+    Read.now(socket, :live_takes, :public, fn ->
+      portfolio =
+        Portfolio
+        |> Ash.Query.filter_input(%{valuations: %{not_eq: []}})
+        |> Ash.Query.select([:mode, :total_return_pct, :max_drawdown_pct])
+        |> Ash.Query.limit(1)
+
+      strategies = Ash.Query.select(Strategy, [:strategy_type])
+
+      Autotake.list_published_takes(
+        actor: nil,
+        query: Ash.Query.limit(Take, 12),
+        load: [portfolios: portfolio, strategies: strategies]
+      )
+    end)
+  end
+
+  defp read_live_chains(socket) do
+    Read.now(socket, :live_chains, :public, fn ->
+      with {:ok, page} <- Research.list_public_chains(page: [limit: 12], load: @chain_tile),
+           do: {:ok, page.results}
+    end)
+  end
+
+  defp unified_entries(takes, chains, filter) do
+    take_items =
+      if filter in ["all", "takes"] do
+        Enum.map(takes, fn take ->
+          %{
+            kind: :take,
+            id: take.id,
+            at: take.published_at || take.inserted_at,
+            author: take.author_display_name || "Researcher",
+            record: take
+          }
+        end)
+      else
+        []
+      end
+
+    chain_items =
+      if filter in ["all", "chains"] do
+        Enum.map(chains, fn chain ->
+          %{
+            kind: :chain,
+            id: chain.id,
+            at: chain.published_at || chain.inserted_at,
+            author: chain_owner_label(chain.owner_person),
+            record: chain
+          }
+        end)
+      else
+        []
+      end
+
+    (take_items ++ chain_items)
+    |> Enum.sort_by(&((&1.at && DateTime.to_unix(&1.at, :microsecond)) || 0), :desc)
+  end
+
+  defp chain_owner_label(%{name: name}) when is_binary(name) and name != "", do: name
+
+  defp chain_owner_label(%{wallet: wallet}) when is_binary(wallet),
+    do: String.slice(wallet, 0, 10)
+
+  defp chain_owner_label(_other), do: "Researcher"
+
+  defp take_strategies(%{strategies: strategies}) when is_list(strategies),
+    do: strategies |> Enum.map(&Atom.to_string(&1.strategy_type)) |> Enum.uniq()
+
+  defp take_strategies(_take), do: []
 
   defp read_slice(socket), do: socket |> Read.clear(:items) |> read_items(nil) |> read_chains()
 

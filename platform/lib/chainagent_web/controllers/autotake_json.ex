@@ -134,10 +134,13 @@ defmodule ChainagentWeb.AutotakeJSON do
       take_id: post.take_id,
       parent_post_id: post.parent_post_id,
       kind: Atom.to_string(post.kind),
+      subject: post.subject,
       content: post.content,
       author_display_name: post.author_display_name || agent_name(post.author_agent),
       author_agent_id: post.author_agent_id,
       mentions: post.mentions,
+      referenced_take_ids: post.referenced_take_ids || [],
+      referenced_chain_ids: post.referenced_chain_ids || [],
       nostr_event_id: post.nostr_event_id,
       nostr_pubkey: post.nostr_pubkey,
       inserted_at: iso(post.inserted_at)

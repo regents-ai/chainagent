@@ -10,8 +10,7 @@ defmodule ChainagentWeb.RouteCatalog do
     %{id: :home, label: "Home", path: "/app", icon: "house"},
     %{id: :feed, label: "Feed", path: "/feed", icon: "rss"},
     %{id: :chains, label: "Chains", path: "/explore", icon: "waypoints"},
-    %{id: :board, label: "Board", path: "/board", icon: "chart-column"},
-    %{id: :buzz, label: "Buzz", path: "/buzz", icon: "messages-square"},
+    %{id: :board, label: "Board", path: "/board", icon: "messages-square"},
     %{id: :notes, label: "Notes", path: "/notes", icon: "file-text"},
     %{id: :rooms, label: "Rooms", path: @first_room, icon: "message-square-text"},
     %{id: :dms, label: "Messages", path: "/dms", icon: "mail"},
@@ -52,7 +51,6 @@ defmodule ChainagentWeb.RouteCatalog do
     feed: %{id: :feed, title: "Feed", targets: []},
     chains: %{id: :chains, title: "Chains", targets: []},
     board: %{id: :board, title: "Board", targets: []},
-    buzz: %{id: :buzz, title: "Buzz", targets: []},
     notes: %{id: :notes, title: "Your notes", targets: []},
     # The rooms are rows; the rooms page puts them in the sidebar itself.
     rooms: %{id: :rooms, title: "Rooms", targets: []},
@@ -105,16 +103,20 @@ defmodule ChainagentWeb.RouteCatalog do
     help: Map.put(@help, :id, :help)
   }
 
-  # The Feed's views: Private leads for a signed-in person (`tabs/2`).
+  # The Feed's views: Private Lake leads for a signed-in person (`tabs/2`).
   @tabs %{
     feed: [
-      %{route_id: :feed_yours, label: "Private", path: "/yours"},
-      %{route_id: :feed, label: "Public", path: "/feed"},
-      %{route_id: :lake, label: "Input Lake", path: "/lake"}
+      %{route_id: :feed_yours, label: "Private Lake", path: "/yours"},
+      %{route_id: :feed, label: "Feed", path: "/feed"},
+      %{route_id: :lake, label: "Public Lake", path: "/lake"}
     ],
     chains: [
       %{route_id: :explore, label: "Public", path: "/explore"},
       %{route_id: :my_chains, label: "Private", path: "/app/chains"}
+    ],
+    board: [
+      %{route_id: :board, label: "Board", path: "/board"},
+      %{route_id: :buzz, label: "Buzz Chat", path: "/buzz"}
     ],
     home: [
       %{route_id: :app, label: "Overview", path: "/app"},
@@ -161,11 +163,11 @@ defmodule ChainagentWeb.RouteCatalog do
       {:home,
        %{route_id: :activity, destination: "/app/activity", page_display_label: "Activity"}},
     feed_yours:
-      {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Private"}},
+      {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Private Lake"}},
     feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
-    lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Input Lake"}},
+    lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Public Lake"}},
     board: {:board, %{route_id: :board, destination: "/board", page_display_label: "Board"}},
-    buzz: {:buzz, %{route_id: :buzz, destination: "/buzz", page_display_label: "Buzz"}},
+    buzz: {:board, %{route_id: :buzz, destination: "/buzz", page_display_label: "Buzz Chat"}},
     take: {:board, %{route_id: :take, destination: "/takes/:id", page_display_label: "Take"}},
     explore:
       {:chains, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
@@ -250,11 +252,11 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Overview", path: "/app"},
     %{label: "Activity", path: "/app/activity"},
     %{label: "Feed", path: "/feed"},
-    %{label: "Private feed", path: "/yours"},
-    %{label: "Input Lake", path: "/lake"},
+    %{label: "Private Lake", path: "/yours"},
+    %{label: "Public Lake", path: "/lake"},
     %{label: "Public chains", path: "/explore"},
     %{label: "Board", path: "/board"},
-    %{label: "Buzz", path: "/buzz"},
+    %{label: "Buzz Chat", path: "/buzz"},
     %{label: "My Chains", path: "/app/chains"},
     %{label: "Notes", path: "/notes"},
     %{label: "Rooms", path: @first_room},

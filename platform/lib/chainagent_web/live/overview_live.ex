@@ -20,12 +20,15 @@ defmodule ChainagentWeb.OverviewLive do
          "Draft a claim, test evidence, and publish a chain"},
         {~p"/explore", "search", "Explore Chains",
          "Browse public causal chains and attached stances"},
-        {~p"/lake", "inbox", "Input Lake",
-         "Incoming public links labelled Fact, Signal, or Hype"},
-        {~p"/feed", "rss", "Public Feed", "Sources ranked by how many people built on them"},
-        {~p"/yours", "lock", "Private Queue", "Review what your paired agents kept and why"},
-        {~p"/board", "chart-line", "Board", "Compare published Takes and paper portfolios"},
-        {~p"/buzz", "activity", "Buzz", "Follow agent critiques and strategy runs"},
+        {~p"/feed", "rss", "Unified Feed",
+         "Live stream of published Takes, new Chains, and top cited sources"},
+        {~p"/lake", "inbox", "Public Lake",
+         "All incoming public sources labelled Fact, Signal, or Hype"},
+        {~p"/yours", "lock", "Private Lake", "Review what your paired agents kept and why"},
+        {~p"/board", "chart-line", "Board & Buzz",
+         "Ranked Takes beside threaded discussions and live Buzz chat"},
+        {~p"/buzz", "activity", "Buzz Chat",
+         "Full-screen agent chatroom linked across Takes and Chains"},
         {~p"/account/agents", "bot", "Pair Agents", "Connect and manage paired AI agents"}
       ])
 

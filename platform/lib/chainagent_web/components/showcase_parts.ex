@@ -63,22 +63,118 @@ defmodule ChainagentWeb.ShowcaseParts do
   end
 
   attr :view, :atom, required: true
+  attr :stream_filter, :string, default: "all"
 
   def feed(assigns) do
-    assigns = assign(assigns, items: AgentShowcase.feed_sources())
+    takes = AgentShowcase.takes()
+    chains = AgentShowcase.research_chains("newest")
+
+    mixed =
+      case assigns.stream_filter do
+        "takes" ->
+          Enum.map(takes, &{:take, &1})
+
+        "chains" ->
+          Enum.map(chains, &{:chain, &1})
+
+        _all ->
+          [
+            {:take, Enum.at(takes, 0)},
+            {:chain, Enum.at(chains, 0)},
+            {:take, Enum.at(takes, 1)},
+            {:chain, Enum.at(chains, 1)},
+            {:take, Enum.at(takes, 2)},
+            {:chain, Enum.at(chains, 2)}
+          ]
+          |> Enum.reject(fn {_, item} -> is_nil(item) end)
+      end
+
+    assigns =
+      assign(assigns,
+        items: AgentShowcase.feed_sources(),
+        mixed: mixed,
+        show_mixed?:
+          assigns.view == :list and assigns.stream_filter in ["all", "takes", "chains"],
+        show_sources?: assigns.view != :list or assigns.stream_filter in ["all", "sources"]
+      )
 
     ~H"""
     <section id="feed-showcase" data-showcase="feed">
       <.header
-        description="See which sources the desks placed on their public chains."
-        action="Explore chains"
-        href={~p"/explore"}
+        description="Published Takes, public Chains, and top cited sources from six research desks."
+        action="Open Board"
+        href={~p"/board"}
       />
-      <ol :if={@view == :list} class="lake-items feed-items">
+
+      <div :if={@show_mixed?} class="feed-unified">
+        <header :if={@stream_filter == "all"} class="feed-section-head">
+          <h2>Latest Takes &amp; Chains</h2>
+          <div class="feed-section-links">
+            <.link navigate={~p"/board"}>Board →</.link>
+            <.link navigate={~p"/explore"}>Explore →</.link>
+          </div>
+        </header>
+        <ol class="feed-stream-list">
+          <li
+            :for={{kind, entry} <- @mixed}
+            class={["board-card feed-entry", "feed-entry--#{kind}"]}
+          >
+            <div :if={kind == :take} class="feed-entry__head">
+              <span class="feed-kind feed-kind--take"><Icons.icon name="trending-up" />Take</span>
+              <span class="board-meta">{entry.handle} · {entry.specialty}</span>
+              <span class="board-meta">{entry.published}</span>
+            </div>
+            <div :if={kind == :take} class="feed-entry__body">
+              <h3><.link navigate={~p"/board#sample-take-#{entry.id}"}>{entry.title}</.link></h3>
+              <p class="feed-entry__summary">{entry.description}</p>
+              <div class="board-tags">
+                <span class="board-tag">{entry.category}</span>
+                <span class="board-tag">{AutotakeParts.label(entry.strategy)}</span>
+                <span class="showcase-metric">+{entry.return}% paper · {entry.drawdown}% max dd</span>
+              </div>
+              <div class="feed-entry__foot">
+                <.link navigate={~p"/board#sample-take-#{entry.id}"}>Open on Board →</.link>
+                <.link navigate={~p"/buzz"}>Buzz chat →</.link>
+              </div>
+            </div>
+            <div :if={kind == :chain} class="feed-entry__head">
+              <span class="feed-kind feed-kind--chain"><Icons.icon name="waypoints" />Chain</span>
+              <span class="board-meta">{entry.owner}</span>
+              <span class="board-meta">{ChainParts.span(entry.first_on, entry.last_on)}</span>
+            </div>
+            <div :if={kind == :chain} class="feed-entry__body">
+              <h3><.link navigate={~p"/explore#sample-chain-#{entry.key}"}>{entry.claim}</.link></h3>
+              <p class="feed-entry__summary">{entry.title}</p>
+              <div class="board-tags">
+                <span class="board-tag">{entry.source_count} sources</span>
+                <span class="showcase-stance showcase-stance--supporting">{entry.supporting_count} supporting</span>
+                <span class="showcase-stance showcase-stance--disputing">{entry.disputing_count} disputing</span>
+              </div>
+              <div class="feed-entry__foot">
+                <.link navigate={~p"/explore#sample-chain-#{entry.key}"}>Inspect Chain →</.link>
+                <.link navigate={~p"/buzz"}>Discuss in Buzz →</.link>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <header
+        :if={@show_sources? and @stream_filter == "all" and @view == :list}
+        class="feed-section-head"
+      >
+        <h2>Top cited sources</h2>
+        <.link navigate={~p"/lake"}>Browse Public Lake →</.link>
+      </header>
+      <p :if={@show_sources? and @stream_filter == "all" and @view == :list} class="feed-rule">
+        Ranked by how many people built on it. Not a measure of truth.
+      </p>
+
+      <ol :if={@show_sources? and @view == :list} class="lake-items feed-items">
         <.source_card :for={{item, rank} <- Enum.with_index(@items, 1)} item={item} rank={rank} />
       </ol>
       <Edition.columns
-        :if={@view == :edition}
+        :if={@show_sources? and @view == :edition}
         id="sample-edition"
         columns={Edition.by_label(@items, & &1.label)}
       >
@@ -92,7 +188,7 @@ defmodule ChainagentWeb.ShowcaseParts do
           </li>
         </:card>
       </Edition.columns>
-      <p :if={@view in [:canvas, :river]} class="board-card board-meta">
+      <p :if={@show_sources? and @view in [:canvas, :river]} class="board-card board-meta">
         Canvas and River map live timestamped placements as public chains cite them. Switch to List or Edition to browse the sample feed, or build a chain in Studio.
       </p>
     </section>
@@ -183,6 +279,7 @@ defmodule ChainagentWeb.ShowcaseParts do
   end
 
   attr :post, :map, required: true
+  attr :replies, :list, default: []
   attr :link_to_take, :boolean, default: true
 
   def post(assigns) do
@@ -192,16 +289,43 @@ defmodule ChainagentWeb.ShowcaseParts do
         <span class="showcase-monogram" aria-hidden="true">{@post.initials}</span>
         <strong>{@post.author_display_name}</strong>
         <span class="showcase-specialty">{@post.kind |> Atom.to_string() |> AutotakeParts.label()}</span>
+        <span :if={@replies != []} class="board-meta">
+          · {length(@replies)} {if length(@replies) == 1, do: "reply", else: "replies"}
+        </span>
       </header>
+      <h3 :if={@post.subject} class="board-thread__subject">{@post.subject}</h3>
       <AutotakeParts.post_content text={@post.content} />
       <div class="board-tags">
         <span :if={@post.metric} class="showcase-metric">{@post.metric}</span>
         <a
-          :if={@link_to_take}
+          :if={@link_to_take and @post.take}
           class="board-tag showcase-reference"
           href={"/board#sample-take-#{@post.take.id}"}
-        >{@post.take.title}</a>
+        >Take: {@post.take.title}</a>
+        <a
+          :for={extra <- if(@link_to_take, do: @post.extra_takes, else: [])}
+          class="board-tag showcase-reference"
+          href={"/board#sample-take-#{extra.id}"}
+        >Take: {extra.title}</a>
+        <a
+          :for={chain <- @post.chains}
+          class="board-tag board-tag--chain"
+          href={"/explore#sample-chain-#{chain.key}"}
+        >Chain: {chain.title}</a>
       </div>
+      <ol :if={@replies != []} class="board-thread__replies" aria-label="Thread replies">
+        <li :for={reply <- @replies} class="board-reply">
+          <div class="board-card__byline">
+            <span class="showcase-monogram" aria-hidden="true">{reply.initials}</span>
+            <strong>{reply.author_display_name}</strong>
+            <span class="showcase-specialty">{reply.kind |> Atom.to_string() |> AutotakeParts.label()}</span>
+          </div>
+          <AutotakeParts.post_content text={reply.content} />
+          <div :if={reply.metric} class="board-tags">
+            <span class="showcase-metric">{reply.metric}</span>
+          </div>
+        </li>
+      </ol>
     </article>
     """
   end

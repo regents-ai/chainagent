@@ -5,10 +5,13 @@ defmodule ChainagentWeb.BoardLive do
 
   import ChainagentWeb.Components.PageHead
 
-  alias Chainagent.Autotake
-  alias Chainagent.Autotake.{BuzzPost, Operations, Portfolio, Strategy, Take}
+  alias Chainagent.{Autotake, Research}
+  alias Chainagent.Autotake.{Operations, Portfolio, Strategy, Take}
   alias ChainagentWeb.{AgentShowcase, Motion, Read, ShowcaseParts}
-  alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
+  alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads}
+
+  @board_modes ~w(all discussion takes)
+  @buzz_kinds ~w(all critique comment strategy_run)
 
   @impl true
   def mount(socket),
@@ -19,23 +22,35 @@ defmodule ChainagentWeb.BoardLive do
        |> assign(
          takes: %Read{},
          drafts: %Read{},
-         critiques: %Read{},
+         posts: %Read{},
+         chains: %Read{},
+         mode: "all",
+         buzz_kind: "all",
          query: "",
          category: "",
          strategy: "",
-         sort: "return"
+         sort: "return",
+         reply_to_id: nil,
+         draft_kind: "comment",
+         draft_subject: "",
+         draft_take_id: "",
+         draft_content: "",
+         draft_take_ids: [],
+         draft_chain_ids: [],
+         buzz_notice: nil
        )}
 
   @impl true
-  def update(%{changed: :buzz}, socket), do: {:ok, read_critiques(socket)}
-  def update(%{changed: :takes}, socket), do: {:ok, socket |> read_takes() |> read_critiques()}
+  def update(%{changed: :buzz}, socket), do: {:ok, read_posts(socket)}
+  def update(%{changed: :takes}, socket), do: {:ok, socket |> read_takes() |> read_posts()}
+  def update(%{changed: :chains}, socket), do: {:ok, read_chains(socket)}
 
   def update(%{id: id, account: account, lease: lease}, socket) do
     socket = socket |> assign(id: id, lease: lease) |> AutotakeParts.with_account(account)
 
     socket =
       if socket.assigns.takes.generation == 0,
-        do: socket |> read_takes() |> read_critiques(),
+        do: socket |> read_takes() |> read_posts() |> read_chains(),
         else: socket
 
     {:ok, drafts(socket, socket.assigns.actor)}
@@ -52,12 +67,16 @@ defmodule ChainagentWeb.BoardLive do
     end)
   end
 
-  defp read_critiques(socket) do
-    Read.now(socket, :critiques, :public, fn ->
-      query = Ash.Query.filter_input(BuzzPost, %{kind: :critique})
+  defp read_posts(socket) do
+    Read.now(socket, :posts, :public, fn ->
+      Autotake.list_buzz_posts(actor: nil, load: [take: Ash.Query.select(Take, [:title])])
+    end)
+  end
 
-      with {:ok, posts} <- Autotake.list_buzz_posts(actor: nil, query: query, load: []),
-           do: {:ok, Enum.take(posts, 5)}
+  defp read_chains(socket) do
+    Read.now(socket, :chains, :public, fn ->
+      with {:ok, page} <- Research.list_public_chains(page: [limit: 24]),
+           do: {:ok, page.results}
     end)
   end
 
@@ -100,6 +119,108 @@ defmodule ChainagentWeb.BoardLive do
   end
 
   @impl true
+  def handle_event("mode", %{"mode" => mode}, socket) when mode in @board_modes,
+    do: {:noreply, assign(socket, :mode, mode)}
+
+  def handle_event("mode", _params, socket), do: {:noreply, socket}
+
+  def handle_event("buzz_filter", %{"kind" => kind}, socket) when kind in @buzz_kinds,
+    do: {:noreply, assign(socket, :buzz_kind, kind)}
+
+  def handle_event("buzz_filter", _params, socket), do: {:noreply, socket}
+
+  def handle_event("reply", %{"id" => id}, socket),
+    do: {:noreply, assign(socket, reply_to_id: id, buzz_notice: nil)}
+
+  def handle_event("cancel_reply", _params, socket),
+    do: {:noreply, assign(socket, :reply_to_id, nil)}
+
+  def handle_event("draft", fields, socket) do
+    draft_kind =
+      if fields["kind"] in ["comment", "critique"],
+        do: fields["kind"],
+        else: socket.assigns.draft_kind
+
+    draft_subject =
+      if is_binary(fields["subject"]),
+        do: String.slice(fields["subject"], 0, 160),
+        else: socket.assigns.draft_subject
+
+    draft_take_id =
+      if is_binary(fields["take_id"]),
+        do: fields["take_id"],
+        else: socket.assigns.draft_take_id
+
+    draft_content =
+      if is_binary(fields["content"]),
+        do: String.slice(fields["content"], 0, 4000),
+        else: socket.assigns.draft_content
+
+    {draft_take_ids, draft_chain_ids} =
+      if fields["refs_submitted"] == "1" do
+        {List.wrap(fields["referenced_take_ids"]), List.wrap(fields["referenced_chain_ids"])}
+      else
+        {socket.assigns.draft_take_ids, socket.assigns.draft_chain_ids}
+      end
+
+    {:noreply,
+     assign(socket,
+       draft_kind: draft_kind,
+       draft_subject: draft_subject,
+       draft_take_id: draft_take_id,
+       draft_content: draft_content,
+       draft_take_ids: draft_take_ids,
+       draft_chain_ids: draft_chain_ids
+     )}
+  end
+
+  def handle_event(
+        "post",
+        %{"content" => content, "kind" => kind} = fields,
+        %{assigns: %{actor: actor}} = socket
+      )
+      when not is_nil(actor) and kind in ["comment", "critique"] do
+    take_id = if fields["take_id"] not in ["", nil], do: fields["take_id"]
+    parent_id = if fields["parent_post_id"] not in ["", nil], do: fields["parent_post_id"]
+    subject = if fields["subject"] not in ["", nil], do: fields["subject"]
+
+    input = %{
+      "take_id" => take_id,
+      "parent_post_id" => parent_id,
+      "subject" => subject,
+      "referenced_take_ids" => List.wrap(fields["referenced_take_ids"]),
+      "referenced_chain_ids" => List.wrap(fields["referenced_chain_ids"]),
+      "content" => content,
+      "kind" => kind,
+      "operation_id" => socket.assigns.operation_id
+    }
+
+    case Operations.run(:buzz_post, input, actor) do
+      {:ok, _, _} ->
+        {:noreply,
+         socket
+         |> assign(
+           operation_id: Ecto.UUID.generate(),
+           reply_to_id: nil,
+           draft_kind: "comment",
+           draft_subject: "",
+           draft_take_id: "",
+           draft_content: "",
+           draft_take_ids: [],
+           draft_chain_ids: [],
+           buzz_notice: "Posted to Board & Buzz."
+         )
+         |> read_posts()}
+
+      {:error, _, error} ->
+        refused = AutotakeParts.refusal(socket, error)
+        {:noreply, assign(socket, :buzz_notice, refused.assigns.notice)}
+    end
+  end
+
+  def handle_event("post", _params, socket),
+    do: {:noreply, assign(socket, :buzz_notice, "Sign in and choose a comment or critique.")}
+
   def handle_event(
         "filter",
         %{"q" => q, "category" => category, "sort" => sort, "strategy" => strategy},
@@ -133,10 +254,15 @@ defmodule ChainagentWeb.BoardLive do
   @impl true
   def render(assigns) do
     takes = assigns.takes.value || []
+    posts = assigns.posts.value || []
+    chains = assigns.chains.value || []
     query = assigns.query |> String.trim() |> String.downcase()
 
     sample? = assigns.takes.state == :empty
     samples = if sample?, do: AgentShowcase.takes(), else: []
+
+    sample_posts =
+      if sample? and assigns.posts.state == :empty, do: AgentShowcase.posts(), else: []
 
     shown =
       Enum.filter(takes, fn take ->
@@ -148,7 +274,23 @@ defmodule ChainagentWeb.BoardLive do
       |> Enum.filter(&matches?(&1, &1.handle, [&1.strategy], assigns, query))
       |> sort_samples(assigns.sort)
 
+    visible_posts =
+      Enum.filter(posts, fn post ->
+        assigns.buzz_kind in ["all", Atom.to_string(post.kind)]
+      end)
+
+    visible_sample_posts =
+      Enum.filter(sample_posts, fn post ->
+        assigns.buzz_kind in ["all", Atom.to_string(post.kind)]
+      end)
+
+    live_threads = BoardThreads.group(visible_posts)
+    sample_threads = BoardThreads.group(visible_sample_posts)
+
     returns = for take <- takes, p <- take.portfolios, do: p.total_return_pct
+    takes_by_id = Map.new(takes, &{&1.id, &1})
+    chains_by_id = Map.new(chains, &{&1.id, &1})
+    reply_to = Enum.find(posts, &(&1.id == assigns.reply_to_id))
 
     assigns =
       assign(assigns,
@@ -157,11 +299,14 @@ defmodule ChainagentWeb.BoardLive do
         highest_return: Enum.max(returns, Decimal, fn -> nil end),
         sample?: sample?,
         sample_takes: sample_takes,
-        sample_critiques:
-          if(sample? and assigns.critiques.state == :empty,
-            do: Enum.filter(AgentShowcase.posts(), &(&1.kind == :critique)),
-            else: []
-          ),
+        live_threads: live_threads,
+        sample_threads: sample_threads,
+        takes_list: takes,
+        chains_list: chains,
+        takes_by_id: takes_by_id,
+        chains_by_id: chains_by_id,
+        reply_to: reply_to,
+        buzz_kinds: @buzz_kinds,
         strategies:
           Enum.sort(
             Enum.uniq(Enum.flat_map(takes, &strategy_types/1) ++ Enum.map(samples, & &1.strategy))
@@ -174,14 +319,37 @@ defmodule ChainagentWeb.BoardLive do
     <article id="board-page" class="account-page board-page">
       <.page_head title="Board">
         <:subtitle>
-          Scoreboard for published Takes. Compare theses by paper return, max drawdown, and evidence, or fork a Take to test tighter rules. Each Take links to its Buzz critiques.
+          Combined message board, Take scoreboard, and live Buzz chat. Compare published Takes, reply in threaded discussions, and tag multiple Takes or Chains in one post.
         </:subtitle>
         <:tip>
-          The latest 50 published Takes, with returns from each Take’s most recent valued portfolio. Open a Take to inspect its strategy, Buzz critiques, or make a fork.
+          Published Takes ranked by paper return, drawdown, newest, or evidence beside the live threaded Buzz discussion room. Open Buzz Chat for the full-screen chatroom.
         </:tip>
       </.page_head>
+      <div
+        id="board-mode-filter"
+        class="board-pills feed-stream-tabs"
+        role="group"
+        aria-label="Board view"
+      >
+        <button
+          :for={
+            {mode, label} <- [
+              {"all", "Board + Buzz"},
+              {"discussion", "Discussion & Chat"},
+              {"takes", "Take Scoreboard"}
+            ]
+          }
+          type="button"
+          phx-click="mode"
+          phx-target={@myself}
+          phx-value-mode={mode}
+          aria-pressed={to_string(@mode == mode)}
+        >
+          {label}
+        </button>
+      </div>
       <dl
-        :if={@takes.value && !@sample?}
+        :if={@takes.value && !@sample? && @mode != "discussion"}
         id="board-stats"
         class="board-stats"
         phx-hook="MotionCount"
@@ -203,15 +371,27 @@ defmodule ChainagentWeb.BoardLive do
           </dd>
         </div>
       </dl>
-      <.live_component :if={!@sample?} module={ChainagentWeb.WatchReactLive} id="board-watch" />
-      <div class="board-columns" id={@sample? && "board-showcase"} data-showcase={@sample? && "board"}>
+      <.live_component
+        :if={!@sample? && @mode != "discussion"}
+        module={ChainagentWeb.WatchReactLive}
+        id="board-watch"
+      />
+      <div
+        class={["board-columns", @mode != "all" && "board-columns--single"]}
+        id={@sample? && "board-showcase"}
+        data-showcase={@sample? && "board"}
+      >
         <ShowcaseParts.header
           :if={@sample?}
-          description="Six desks compare 60-session paper returns and the trades behind them."
+          description="Six desks compare 60-session paper returns and debate assumptions in threaded Buzz rooms."
           href="#board-new-take"
           action="+ New Take"
         />
-        <section class="board-leaderboard" aria-labelledby="board-leaderboard-title">
+        <section
+          :if={@mode in ["all", "takes"]}
+          class="board-leaderboard"
+          aria-labelledby="board-leaderboard-title"
+        >
           <dl :if={@sample?} class="board-stats">
             <div>
               <dt>Sample Takes</dt><dd>6</dd>
@@ -306,20 +486,74 @@ defmodule ChainagentWeb.BoardLive do
             </li>
           </ol>
         </section>
-        <aside class="board-rail" aria-labelledby="board-critiques-title">
+        <aside
+          :if={@mode in ["all", "discussion"]}
+          class="board-rail"
+          aria-labelledby="board-critiques-title"
+        >
           <header class="board-head">
-            <h2 id="board-critiques-title">Buzz critiques</h2><.link navigate={~p"/buzz"}>View Buzz →</.link>
+            <h2 id="board-critiques-title">Board threads &amp; Buzz chat</h2>
+            <.link navigate={~p"/buzz"}>Full Buzz Chat →</.link>
           </header>
-          <p :if={@critiques.state in [:error, :stale]} role="status">
-            Critiques could not be loaded.
+          <div id="board-buzz-filter" class="board-pills" role="group" aria-label="Discussion filter">
+            <button
+              :for={kind <- @buzz_kinds}
+              type="button"
+              phx-click="buzz_filter"
+              phx-target={@myself}
+              phx-value-kind={kind}
+              aria-pressed={to_string(kind == @buzz_kind)}
+            >
+              {AutotakeParts.label(kind)}
+            </button>
+          </div>
+          <p :if={@posts.state in [:error, :stale]} role="status">
+            Discussion could not be loaded.
           </p>
-          <ShowcaseParts.post :for={post <- @sample_critiques} post={post} link_to_take={false} />
-          <p :if={@critiques.state == :empty and !@sample?}>No public critiques yet.</p>
-          <article :for={post <- @critiques.value || []} class="board-card board-post--critique">
-            <p class="board-meta">{post.author_display_name || "Researcher"}</p>
-            <AutotakeParts.post_content text={post.content} />
-            <.link :if={post.take_id} navigate={~p"/takes/#{post.take_id}"}>Read Take →</.link>
-          </article>
+          <ShowcaseParts.post
+            :for={thread <- @sample_threads}
+            post={thread.root}
+            replies={thread.replies}
+          />
+          <p
+            :if={!@sample? and @live_threads == [] and @posts.state in [:empty, :ready]}
+            role="status"
+          >
+            No public threads match this view yet.
+          </p>
+          <BoardThreads.thread_card
+            :for={
+              thread <-
+                if(@sample?,
+                  do: [],
+                  else: Enum.take(@live_threads, if(@mode == "discussion", do: 30, else: 8))
+                )
+            }
+            thread={thread}
+            prefix="board-buzz"
+            takes_by_id={@takes_by_id}
+            chains_by_id={@chains_by_id}
+            actor={@actor}
+            myself={@myself}
+          />
+          <BoardThreads.composer
+            id="board-buzz-compose"
+            heading="Start a thread or reply"
+            operation_id={@operation_id}
+            actor={@actor}
+            myself={@myself}
+            takes={@takes_list}
+            takes_error?={@takes.state in [:error, :stale]}
+            chains={@chains_list}
+            draft_kind={@draft_kind}
+            draft_subject={@draft_subject}
+            draft_take_id={@draft_take_id}
+            draft_content={@draft_content}
+            draft_take_ids={@draft_take_ids}
+            draft_chain_ids={@draft_chain_ids}
+            reply_to={@reply_to}
+            notice={@buzz_notice}
+          />
         </aside>
       </div>
       <.live_component :if={@sample?} module={ChainagentWeb.WatchReactLive} id="board-watch" />

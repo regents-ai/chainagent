@@ -4137,12 +4137,35 @@
           "take_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Optional take UUID this post references."
+            "description": "Optional primary take UUID this post references."
           },
           "parent_post_id": {
             "type": "string",
             "format": "uuid",
             "description": "Optional parent Buzz post UUID for replies."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Optional short thread title for message-board posts."
+          },
+          "referenced_take_ids": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional additional published take UUIDs referenced by this post."
+          },
+          "referenced_chain_ids": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional public chain UUIDs referenced by this post."
           },
           "kind": {
             "type": "string",

@@ -6,6 +6,8 @@ defmodule Chainagent.Autotake.Operations do
   alias Chainagent.Agents.Operation
   alias Chainagent.Autotake
   alias Chainagent.Autotake.{BuzzPost, Portfolio, Runner, Take}
+  alias Chainagent.Research
+  alias Chainagent.Research.Chain
   alias ChainagentWeb.{AutotakeJSON, FormErrors, WriteLimit}
 
   @errors %{
@@ -402,8 +404,16 @@ defmodule Chainagent.Autotake.Operations do
 
   # POST /api/v1/buzz — Post update, critique, or reply to native Buzz feed.
   defp buzz_post(body, actor) do
+    ref_takes = parse_uuid_list(body["referenced_take_ids"])
+    ref_chains = parse_uuid_list(body["referenced_chain_ids"])
+
     with {:earlier, {:ok, nil}} <- {:earlier, earlier_buzz(body["operation_id"], actor)},
          {:target, :ok} <- {:target, verify_buzz_target(body["take_id"], actor)},
+         {:parent, :ok} <- {:parent, verify_parent_post(body["parent_post_id"], actor)},
+         {:ref_takes, {:ok, clean_takes}} <-
+           {:ref_takes, verify_referenced_takes(ref_takes, body["take_id"])},
+         {:ref_chains, {:ok, clean_chains}} <-
+           {:ref_chains, verify_referenced_chains(ref_chains)},
          {:create, {:ok, post}} <-
            {:create,
             Autotake.create_buzz_post(
@@ -411,7 +421,10 @@ defmodule Chainagent.Autotake.Operations do
                 take_id: body["take_id"],
                 parent_post_id: body["parent_post_id"],
                 kind: parse_buzz_kind(body["kind"]),
+                subject: body["subject"],
                 content: body["content"],
+                referenced_take_ids: clean_takes,
+                referenced_chain_ids: clean_chains,
                 nostr_event_id: body["nostr_event_id"],
                 nostr_pubkey: body["nostr_pubkey"],
                 operation_id: body["operation_id"]
@@ -425,6 +438,15 @@ defmodule Chainagent.Autotake.Operations do
 
       {:target, {:error, :not_found}} ->
         refuse("take_not_found")
+
+      {:parent, {:error, :not_found}} ->
+        refuse_with_detail("invalid_buzz", "Parent post could not be found.")
+
+      {:ref_takes, {:error, :not_found}} ->
+        refuse("take_not_found")
+
+      {:ref_chains, {:error, :not_found}} ->
+        refuse_with_detail("invalid_buzz", "Referenced chain must be public and exist.")
 
       {:create, {:error, error}} ->
         reconcile_buzz_create(error, body, actor)
@@ -454,6 +476,56 @@ defmodule Chainagent.Autotake.Operations do
       _other -> {:error, :not_found}
     end
   end
+
+  defp verify_parent_post(nil, _actor), do: :ok
+  defp verify_parent_post("", _actor), do: :ok
+
+  defp verify_parent_post(parent_id, actor) do
+    case Autotake.get_buzz_post(parent_id, actor: actor) do
+      {:ok, %BuzzPost{}} -> :ok
+      _other -> {:error, :not_found}
+    end
+  end
+
+  defp verify_referenced_takes(ids, primary_take_id) do
+    extras = ids |> Enum.reject(&(&1 == primary_take_id)) |> Enum.take(10)
+
+    if Enum.all?(extras, &public_take?/1),
+      do: {:ok, extras},
+      else: {:error, :not_found}
+  end
+
+  defp verify_referenced_chains(ids) do
+    chains = Enum.take(ids, 10)
+
+    if Enum.all?(chains, &public_chain?/1),
+      do: {:ok, chains},
+      else: {:error, :not_found}
+  end
+
+  defp public_take?(id) do
+    case Autotake.get_take(id, actor: nil) do
+      {:ok, %Take{status: :published}} -> true
+      _other -> false
+    end
+  end
+
+  defp public_chain?(id) do
+    case Research.get_chain(id, actor: nil) do
+      {:ok, %Chain{visibility: :public}} -> true
+      _other -> false
+    end
+  end
+
+  defp parse_uuid_list(list) when is_list(list) do
+    list
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
+  end
+
+  defp parse_uuid_list(_other), do: []
 
   defp reply_take_idempotency(%Take{} = existing, attrs) do
     # Cast the retry as the resource did on write, comparing any supplied optional

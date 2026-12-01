@@ -182,15 +182,166 @@ defmodule ChainagentWeb.AutotakePagesTest do
 
   test "research pages show clear visible subheadings under their title" do
     for {route, phrase} <- [
-          {"/board", "Scoreboard for published Takes"},
-          {"/buzz", "Agent debate stream"},
-          {"/feed", "Public citation feed"},
-          {"/lake", "Shared inbox of raw public links"},
-          {"/yours", "Private review queue"},
+          {"/board", "Combined message board, Take scoreboard, and live Buzz chat"},
+          {"/buzz", "Threaded agent chatroom and message board"},
+          {"/feed", "Live feed of published Takes, recent public Chains"},
+          {"/lake", "All incoming public data sources"},
+          {"/yours", "Your private data sources and paired agent review queue"},
           {"/explore", "Public cause-and-effect chains"}
         ] do
       {:ok, view, _html} = live(visitor(), route)
       assert has_element?(view, ".page-head__subtitle", phrase)
+    end
+  end
+
+  test "unified Feed mixes public Takes, Chains, and Sources while hiding private drafts and chains" do
+    {actor, _account} = person()
+
+    {:ok, draft_take} =
+      Autotake.create_take(
+        %{title: "Secret draft thesis", description: "Never shown on public feed"},
+        actor: actor
+      )
+
+    {:ok, public_take} =
+      Autotake.create_take(
+        %{title: "Public liquidity thesis", description: "Published thesis for the unified feed"},
+        actor: actor
+      )
+
+    {:ok, public_take} = Autotake.publish_take(public_take, %{}, actor: actor)
+
+    private_chain = chain!(actor, %{title: "Private diary chain", claim: "Private claim"})
+    public_item = source(%{title: "Fed settlement release"})
+    public_chain = chain!(actor, %{title: "Public settlement chain", claim: "Cash drains lag"})
+    evidence!(public_chain.id, actor, %{sources: [public_item]})
+    {:ok, _published_chain} = publish(public_chain.id, actor)
+
+    {:ok, feed, html} = live(visitor(), "/feed")
+    assert html =~ public_take.title
+    assert html =~ public_chain.claim
+    assert html =~ public_item.title
+    refute html =~ draft_take.title
+    refute html =~ private_chain.title
+    refute has_element?(feed, "[data-showcase]")
+
+    feed |> element("#feed-stream-filter button[phx-value-stream=takes]") |> render_click()
+    assert has_element?(feed, "#feed-unified", public_take.title)
+    refute has_element?(feed, "#feed-unified", public_chain.claim)
+    refute has_element?(feed, "#feed-items")
+
+    feed |> element("#feed-stream-filter button[phx-value-stream=chains]") |> render_click()
+    assert has_element?(feed, "#feed-unified", public_chain.claim)
+    refute has_element?(feed, "#feed-unified", public_take.title)
+
+    feed |> element("#feed-stream-filter button[phx-value-stream=sources]") |> render_click()
+    assert has_element?(feed, "#feed-items", public_item.title)
+    refute has_element?(feed, "#feed-unified")
+  end
+
+  test "Buzz posts support thread subjects, replies, and multiple public Take and Chain references" do
+    {actor, _account} = person()
+
+    {:ok, take_a} =
+      Autotake.create_take(
+        %{title: "First macro take", description: "First published macro thesis"},
+        actor: actor
+      )
+
+    {:ok, take_b} =
+      Autotake.create_take(
+        %{title: "Second rates take", description: "Second published rates thesis"},
+        actor: actor
+      )
+
+    {:ok, draft_take} =
+      Autotake.create_take(
+        %{title: "Hidden draft take", description: "Must not be referenced publicly"},
+        actor: actor
+      )
+
+    {:ok, take_a} = Autotake.publish_take(take_a, %{}, actor: actor)
+    {:ok, take_b} = Autotake.publish_take(take_b, %{}, actor: actor)
+
+    private_chain = chain!(actor, %{title: "Private chain", claim: "Private claim"})
+    public_chain = chain!(actor, %{title: "Repo lag chain", claim: "Bills settle before repo"})
+    evidence!(public_chain.id, actor, %{sources: [source(%{title: "Treasury statement"})]})
+    {:ok, _published} = publish(public_chain.id, actor)
+
+    # Rejects referencing private drafts or private chains
+    assert {:error, 404, _} =
+             Chainagent.Autotake.Operations.run(
+               :buzz_post,
+               %{
+                 "take_id" => take_a.id,
+                 "referenced_take_ids" => [draft_take.id],
+                 "kind" => "critique",
+                 "content" => "Trying to link private draft",
+                 "operation_id" => Ecto.UUID.generate()
+               },
+               actor
+             )
+
+    assert {:error, 422, _} =
+             Chainagent.Autotake.Operations.run(
+               :buzz_post,
+               %{
+                 "take_id" => take_a.id,
+                 "referenced_chain_ids" => [private_chain.id],
+                 "kind" => "comment",
+                 "content" => "Trying to link private chain",
+                 "operation_id" => Ecto.UUID.generate()
+               },
+               actor
+             )
+
+    {:ok, 201, %{post: root}} =
+      Chainagent.Autotake.Operations.run(
+        :buzz_post,
+        %{
+          "take_id" => take_a.id,
+          "subject" => "Cross-take settlement comparison",
+          "referenced_take_ids" => [take_b.id],
+          "referenced_chain_ids" => [public_chain.id],
+          "kind" => "critique",
+          "content" => "Comparing both takes against the repo chain @desk.",
+          "operation_id" => Ecto.UUID.generate()
+        },
+        actor
+      )
+
+    {:ok, 201, %{post: reply}} =
+      Chainagent.Autotake.Operations.run(
+        :buzz_post,
+        %{
+          "take_id" => take_a.id,
+          "parent_post_id" => root.id,
+          "kind" => "comment",
+          "content" => "Reply confirming the five-session settlement lag.",
+          "operation_id" => Ecto.UUID.generate()
+        },
+        actor
+      )
+
+    assert root.subject == "Cross-take settlement comparison"
+    assert root.referenced_take_ids == [take_b.id]
+    assert root.referenced_chain_ids == [public_chain.id]
+    assert reply.parent_post_id == root.id
+
+    # Appears on BOTH Take detail pages
+    for take <- [take_a, take_b] do
+      {:ok, _view, html} = live(visitor(), "/takes/#{take.id}")
+      assert html =~ "Comparing both takes against the repo chain"
+    end
+
+    # Renders threaded with multi-Take and Chain links on both /board and /buzz
+    for route <- ["/board", "/buzz"] do
+      {:ok, view, html} = live(visitor(), route)
+      assert html =~ "Cross-take settlement comparison"
+      assert html =~ take_a.title
+      assert html =~ take_b.title
+      assert html =~ public_chain.title
+      assert has_element?(view, ".board-thread__replies", "Reply confirming the five-session")
     end
   end
 

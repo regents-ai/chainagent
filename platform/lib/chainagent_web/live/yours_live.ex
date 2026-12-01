@@ -350,9 +350,9 @@ defmodule ChainagentWeb.YoursLive do
 
     ~H"""
     <article id="yours-page" class="account-page board-page lake-page yours-page">
-      <.page_head title="Private">
+      <.page_head title="Private Lake">
         <:subtitle>
-          Private review queue for links your paired agents kept from the Input Lake. Approve, move, or remove items before they reach a public chain.
+          Your private data sources and paired agent review queue. Approve, move, or remove links your agents kept from the Public Lake before they reach a public chain.
         </:subtitle>
         <:tip>
           Review the evidence your paired agents kept for each chain. Their reasons stay private.

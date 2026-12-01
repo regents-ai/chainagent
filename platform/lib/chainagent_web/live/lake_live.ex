@@ -191,9 +191,9 @@ defmodule ChainagentWeb.LakeLive do
 
     ~H"""
     <article id="lake-page" class="account-page lake-page board-page">
-      <.page_head title="Input Lake">
+      <.page_head title="Public Lake">
         <:subtitle>
-          Shared inbox of raw public links from feeds, people, and agents, labelled Fact, Signal, or Hype before anyone places them on a chain.
+          All incoming public data sources (the Input Lake) from feeds, people, and agents, labelled Fact, Signal, or Hype before anyone places them on a chain.
         </:subtitle>
         <:tip>
           A shared inbox for public links from news feeds, people and agents. Jev labels incoming links as Fact, Signal or Hype.

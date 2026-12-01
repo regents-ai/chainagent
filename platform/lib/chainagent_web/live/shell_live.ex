@@ -87,7 +87,7 @@ defmodule ChainagentWeb.ShellLive do
        heard_sources: [],
        heard_layers: [],
        hearing_lake?: false,
-       public_research_topic: nil,
+       public_research_topics: [],
        hearing_autotake?: false,
        time_zone: TimeZone.of(socket),
        node_id: nil,
@@ -431,6 +431,7 @@ defmodule ChainagentWeb.ShellLive do
     case socket.assigns.route_spec.route_id do
       :board -> send_update(ChainagentWeb.BoardLive, id: "board", changed: changed)
       :buzz -> send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: changed)
+      :feed when changed == :takes -> send_update(FeedLive, id: "feed", changed: :takes)
       _left -> :ok
     end
 
@@ -443,7 +444,13 @@ defmodule ChainagentWeb.ShellLive do
     if route in [:board, :explore],
       do: send_update(ChainagentWeb.WatchReactLive, id: "#{route}-watch", refresh: true)
 
-    if route == :explore, do: send_update(ExploreLive, id: "explore", public_activity: true)
+    case route do
+      :explore -> send_update(ExploreLive, id: "explore", public_activity: true)
+      :feed -> send_update(FeedLive, id: "feed", changed: :chains)
+      :board -> send_update(ChainagentWeb.BoardLive, id: "board", changed: :chains)
+      :buzz -> send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: :chains)
+      _other -> :ok
+    end
 
     {:noreply, socket}
   end
@@ -1037,7 +1044,7 @@ defmodule ChainagentWeb.ShellLive do
   end
 
   defp hear_autotake(socket, %{route_id: route}) do
-    wanted? = route in [:board, :buzz]
+    wanted? = route in [:board, :buzz, :feed]
 
     if connected?(socket) and socket.assigns.hearing_autotake? != wanted? do
       listen = if wanted?, do: &Phoenix.PubSub.subscribe/2, else: &Phoenix.PubSub.unsubscribe/2
@@ -1050,19 +1057,20 @@ defmodule ChainagentWeb.ShellLive do
   end
 
   defp hear_public_research(socket, %{route_id: route}) do
-    topic =
-      cond do
-        route in [:board, :explore] -> "research:public_chains"
-        route in [:lake, :feed] -> "research:arrivals"
-        true -> nil
+    wanted =
+      case route do
+        :feed -> ["research:arrivals", "research:public_chains"]
+        :lake -> ["research:arrivals"]
+        route when route in [:board, :buzz, :explore] -> ["research:public_chains"]
+        _other -> []
       end
 
-    previous = socket.assigns.public_research_topic
+    heard = socket.assigns.public_research_topics
 
-    if connected?(socket) and previous != topic do
-      if previous, do: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, previous)
-      if topic, do: Phoenix.PubSub.subscribe(Chainagent.PubSub, topic)
-      assign(socket, :public_research_topic, topic)
+    if connected?(socket) and heard != wanted do
+      Enum.each(heard -- wanted, &Phoenix.PubSub.unsubscribe(Chainagent.PubSub, &1))
+      Enum.each(wanted -- heard, &Phoenix.PubSub.subscribe(Chainagent.PubSub, &1))
+      assign(socket, :public_research_topics, wanted)
     else
       socket
     end

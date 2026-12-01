@@ -6,7 +6,6 @@ defmodule ChainagentWeb.Components.SiteChrome do
     {"Chains", "/explore"},
     {"Feed", "/feed"},
     {"Board", "/board"},
-    {"Buzz", "/buzz"},
     {"Docs", "/docs"},
     {"Agents", "/agents"}
   ]

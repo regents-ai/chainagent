@@ -104,6 +104,11 @@ defmodule Chainagent.Autotake do
         args: [:take_id],
         default_options: [load: [:author_agent]]
 
+      define :list_chain_buzz_posts,
+        action: :for_chain,
+        args: [:chain_id],
+        default_options: [load: [:author_agent]]
+
       define :get_buzz_post,
         action: :read,
         get_by: [:id],

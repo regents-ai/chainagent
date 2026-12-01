@@ -20,6 +20,8 @@ defmodule Chainagent.Autotake.BuzzPost do
       index([:inserted_at])
       index([:take_id, :inserted_at], where: "take_id IS NOT NULL")
       index([:parent_post_id], where: "parent_post_id IS NOT NULL")
+      index([:referenced_take_ids], using: "GIN")
+      index([:referenced_chain_ids], using: "GIN")
     end
   end
 
@@ -32,6 +34,10 @@ defmodule Chainagent.Autotake.BuzzPost do
       public?: true,
       constraints: [one_of: [:publish, :critique, :fork, :strategy_run, :evidence, :comment]]
 
+    attribute :subject, :string,
+      public?: true,
+      constraints: [max_length: 160]
+
     attribute :content, :string,
       allow_nil?: false,
       public?: true,
@@ -39,6 +45,19 @@ defmodule Chainagent.Autotake.BuzzPost do
 
     attribute :author_display_name, :string, public?: true, constraints: [max_length: 120]
     attribute :mentions, {:array, :string}, allow_nil?: false, default: [], public?: true
+
+    attribute :referenced_take_ids, {:array, :uuid},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      constraints: [max_length: 10]
+
+    attribute :referenced_chain_ids, {:array, :uuid},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      constraints: [max_length: 10]
+
     attribute :parent_post_id, :uuid, public?: true
     attribute :nostr_event_id, :string, public?: true, constraints: [max_length: 128]
     attribute :nostr_pubkey, :string, public?: true, constraints: [max_length: 128]
@@ -65,7 +84,13 @@ defmodule Chainagent.Autotake.BuzzPost do
 
     read :for_take do
       argument :take_id, :uuid, allow_nil?: false
-      filter expr(take_id == ^arg(:take_id))
+      filter expr(take_id == ^arg(:take_id) or ^arg(:take_id) in referenced_take_ids)
+      prepare build(sort: [inserted_at: :desc, id: :desc], limit: 50)
+    end
+
+    read :for_chain do
+      argument :chain_id, :uuid, allow_nil?: false
+      filter expr(^arg(:chain_id) in referenced_chain_ids)
       prepare build(sort: [inserted_at: :desc, id: :desc], limit: 50)
     end
 
@@ -73,10 +98,25 @@ defmodule Chainagent.Autotake.BuzzPost do
       primary? true
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
 
-      accept [:take_id, :parent_post_id, :kind, :content, :nostr_event_id, :nostr_pubkey]
+      accept [
+        :take_id,
+        :parent_post_id,
+        :kind,
+        :subject,
+        :content,
+        :referenced_take_ids,
+        :referenced_chain_ids,
+        :nostr_event_id,
+        :nostr_pubkey
+      ]
+
       argument :operation_id, :uuid
 
       validate match(:content, RegentFormat.Text.pattern()), message: @shown_text
+
+      validate match(:subject, RegentFormat.Text.pattern()),
+        where: [present(:subject)],
+        message: @shown_text
 
       change Chainagent.Agents.RequireOperationId
       change set_attribute(:id, arg(:operation_id)), where: [present(:operation_id)]
@@ -88,8 +128,40 @@ defmodule Chainagent.Autotake.BuzzPost do
                content = Ash.Changeset.get_attribute(changeset, :content) || ""
                mentions = extract_mentions(content)
                display = actor_display_name(context.actor)
+               take_id = Ash.Changeset.get_attribute(changeset, :take_id)
+
+               ref_takes =
+                 changeset
+                 |> Ash.Changeset.get_attribute(:referenced_take_ids)
+                 |> List.wrap()
+                 |> Enum.reject(&(&1 in [nil, "", take_id]))
+                 |> Enum.uniq()
+                 |> Enum.take(10)
+
+               ref_chains =
+                 changeset
+                 |> Ash.Changeset.get_attribute(:referenced_chain_ids)
+                 |> List.wrap()
+                 |> Enum.reject(&(&1 in [nil, ""]))
+                 |> Enum.uniq()
+                 |> Enum.take(10)
+
+               subject =
+                 case Ash.Changeset.get_attribute(changeset, :subject) do
+                   value when is_binary(value) ->
+                     case String.trim(value) do
+                       "" -> nil
+                       trimmed -> trimmed
+                     end
+
+                   _other ->
+                     nil
+                 end
 
                changeset
+               |> Ash.Changeset.force_change_attribute(:subject, subject)
+               |> Ash.Changeset.force_change_attribute(:referenced_take_ids, ref_takes)
+               |> Ash.Changeset.force_change_attribute(:referenced_chain_ids, ref_chains)
                |> Ash.Changeset.force_change_attribute(:mentions, mentions)
                |> Ash.Changeset.force_change_attribute(:author_display_name, display)
              end)
@@ -101,7 +173,7 @@ defmodule Chainagent.Autotake.BuzzPost do
       authorize_if actor_attribute_equals(:role, :system)
     end
 
-    policy action([:read, :recent, :for_take]) do
+    policy action([:read, :recent, :for_take, :for_chain]) do
       authorize_if expr(is_nil(take_id) or take.status == :published)
       authorize_if expr(human_account_id == ^actor(:human_account_id))
     end

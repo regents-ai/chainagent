@@ -225,8 +225,20 @@ defmodule Chainagent.Autotake.Tool do
     end
 
     action :buzz_post, :map do
-      argument :take_id, :uuid, description: "Optional take UUID this post references."
+      argument :take_id, :uuid, description: "Optional primary take UUID this post references."
       argument :parent_post_id, :uuid, description: "Optional parent Buzz post UUID for replies."
+
+      argument :subject, :string,
+        constraints: [trim?: false, allow_empty?: true, max_length: 160],
+        description: "Optional short thread title for message-board posts."
+
+      argument :referenced_take_ids, {:array, :uuid},
+        constraints: [max_length: 10],
+        description: "Optional additional published take UUIDs referenced by this post."
+
+      argument :referenced_chain_ids, {:array, :uuid},
+        constraints: [max_length: 10],
+        description: "Optional public chain UUIDs referenced by this post."
 
       argument :kind, :atom,
         constraints: [one_of: ~w(comment critique fork publish strategy_run evidence)a],
