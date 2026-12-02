@@ -1,8 +1,17 @@
 import {animate, createTimeline, spring, utils, type JSAnimation, type Timeline} from "animejs"
-import type {Live, LiveCamera, LiveLink, LiveNode, Scene, SceneNode} from "./model"
+import {
+  lerp3, type Live, type LiveCamera, type LiveLink, type LiveNode, type Scene, type SceneLink, type SceneNode, type Sweep, type Vec3,
+} from "./model"
 
-// Anime directs the network: one paused loop the island's clock seeks, and short
+// Anime directs the picture: one paused loop the island's clock seeks, and short
 // animations outside it for what a visitor does. The renderer only reads the result.
+//
+// The loop is a sweep of time. A cursor crosses the window from its first date to today;
+// each event pulses as the cursor reaches its date and its rail lights on toward the
+// next node, while each series draws brighter behind the cursor. At today the series
+// pulse and their readings travel to their outputs, the feeding chains' outputs pulse
+// and merge into the conclusion, which pulses last. Then the picture rests until the
+// loop starts again.
 
 export type Director = Live & {
   /** Lights one node, or every node of a chain when only a lane is given. */
@@ -15,82 +24,62 @@ export type Director = Live & {
   hold(): void
 }
 
-// Seconds at tempo 1. The loop ends with everything back at rest.
+// Seconds.
 const LOOP = 9
-const RAIL = 0.55
+const SWEEP = 5.2
+const READ = 0.6
 const MERGE = 0.8
-const FEED = 1.0
 const RISE = 0.14
 const FALL = 0.9
 const COOL = 1.2
+const FADE = 0.8
+const SHORTEST = 0.15
 const EASE_TO = 520
-// The chains reach the terminal in turn, core last and strongest.
-const ARRIVAL: Record<number, number> = {1: 5.0, 2: 5.9, 0: 6.8}
 
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
-const unit = (text: string) => {
-  let h = 2166136261
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
-  return (h >>> 0) / 4294967296
-}
+// The feeding chains' outputs, then the conclusion.
+const OUTPUT = SWEEP + READ
+const CONCLUSION = OUTPUT + MERGE
 
-const restCharge = ({kind, powered}: SceneNode) => kind === "chain" && powered ? 0.35 : 0
-const restHeat = (link: LiveLink, selected: number) =>
-  !link.spec.powered || link.spec.kind === "mesh" || link.spec.kind === "ghost" ? 0 : link.spec.lane === selected ? 0.5 : 0.28
+const restCharge = ({powered}: SceneNode) => powered ? 0.35 : 0
+// The chosen chain's links rest a little brighter than the others.
+const restHeat = ({powered, lane}: SceneLink, selected: number) => !powered ? 0 : lane === selected ? 0.5 : 0.28
 
-function choreograph(scene: Scene, nodes: readonly LiveNode[], links: readonly LiveLink[], camera: LiveCamera, selected: number): Timeline {
-  const ms = 1000 / scene.look.tempo
-  const loop = LOOP * ms
+function choreograph(
+  scene: Scene, nodes: readonly LiveNode[], links: readonly LiveLink[], camera: LiveCamera, sweep: Sweep, selected: number,
+): Timeline {
+  const ms = 1000
   const timeline = createTimeline({autoplay: false})
+  const from = scene.axis.ticks[0]!.p[0]
+  const span = scene.axis.ticks.at(-1)!.p[0] - from
+  // The moment the cursor reaches a node; an output's moment comes after today.
+  const reached = (node: LiveNode) =>
+    node.spec.kind === "event" ? SWEEP * (node.spec.p[0] - from) / span
+      : node.spec.kind === "series" ? SWEEP
+        : node.spec.terminal ? CONCLUSION : OUTPUT
   const pulses = new Map<LiveNode, {at: number; peak: number}[]>()
-  const pulse = (node: LiveNode | undefined, at: number, peak: number) => {
-    if (!node || !node.spec.powered && node.spec.kind === "chain") return
-    pulses.set(node, [...pulses.get(node) ?? [], {at, peak}])
+  const pulse = (node: LiveNode, at: number, peak: number) => {
+    if (node.spec.powered) pulses.set(node, [...pulses.get(node) ?? [], {at, peak}])
   }
-  const travel = (link: LiveLink, at: number, duration: number, ease: string) =>
-    timeline.add(link, {head: {from: 0, to: 1}, duration: duration * ms, ease}, at * ms)
-  const kindle = (link: LiveLink, at: number, duration: number) => {
-    const rest = restHeat(link, selected)
+  const travel = (link: LiveLink, at: number, until: number) => {
+    if (!link.spec.powered) return
+    const duration = Math.max(SHORTEST, until - at)
+    const rest = restHeat(link.spec, selected)
     timeline
+      .add(link, {head: {from: 0, to: 1}, duration: duration * ms, ease: link.spec.kind === "rail" ? "linear" : "inOutSine"}, at * ms)
       .add(link, {heat: {from: rest, to: 1}, duration: duration * ms, ease: "inOutSine"}, at * ms)
       .add(link, {heat: {from: 1, to: rest}, duration: COOL * ms, ease: "outQuad"}, (at + duration) * ms)
   }
-  const terminal = nodes.find(node => node.spec.terminal)
 
-  for (const chain of scene.chains) {
-    const members = nodes.filter(node => node.spec.kind === "chain" && node.spec.lane === chain.lane)
-    const arrival = ARRIVAL[chain.lane]!
-    const lands = chain.lane === 0 ? arrival : arrival - MERGE + 0.1
-    const step = clamp(2.6 / Math.max(1, members.length - 1), 0.25, 0.48)
-    // A node is reached when the rail into it lands; the first node when its rail leaves.
-    const landing = (i: number) => lands - (members.length - 1 - i) * step
-    const reached = members.map((_, i) => i === 0 && members.length > 1 ? landing(1) - RAIL : landing(i))
-    members.forEach((node, i) => {
-      pulse(node, reached[i]!, node.spec.terminal ? 1 : 0.8)
-      const feed = links.find(link => link.spec.kind === "feed" && link.to === node)
-      if (feed) travel(feed, reached[i]! - 0.08 - FEED, FEED, "inOutSine")
-      const rail = links.find(link => link.spec.kind === "rail" && link.to === node)
-      if (rail?.spec.powered) {
-        travel(rail, reached[i]! - RAIL, RAIL, "inOutSine")
-        kindle(rail, reached[i]! - RAIL, RAIL)
-      }
-    })
-    const merge = links.find(link => link.spec.kind === "merge" && link.spec.lane === chain.lane)
-    if (merge?.spec.powered) {
-      travel(merge, arrival - MERGE, MERGE, "inOutSine")
-      kindle(merge, arrival - MERGE, MERGE)
-      pulse(terminal, arrival, 0.65)
+  timeline.add(sweep, {at: {from: 0, to: 1}, duration: SWEEP * ms, ease: "linear"}, 0)
+  for (const node of nodes) {
+    pulse(node, reached(node), node.spec.terminal ? 1 : node.spec.kind === "output" ? 0.75 : 0.8)
+    if (node.spec.kind === "series" && node.spec.powered) {
+      timeline
+        .add(node, {trail: {from: 0, to: 1}, duration: 0.25 * ms, ease: "outQuad"}, 0)
+        .add(node, {trail: {from: 1, to: 0}, duration: FADE * ms, ease: "inOutSine"}, (LOOP - FADE - 0.1) * ms)
     }
   }
-
-  for (const link of links) {
-    if (link.spec.kind !== "mesh") continue
-    const key = `${link.spec.a}>${link.spec.b}`
-    const duration = 1.6 + 0.8 * unit(key)
-    const at = unit(`${key}:at`) * (LOOP - duration - RISE - 0.3)
-    travel(link, at, duration, "linear")
-    if (link.to.spec.kind === "lake") pulse(link.to, at + duration, 0.45)
-  }
+  for (const link of links) travel(link, link.spec.kind === "read" ? SWEEP : reached(link.from), reached(link.to))
 
   for (const [node, list] of pulses) {
     const rest = restCharge(node.spec)
@@ -104,32 +93,41 @@ function choreograph(scene: Scene, nodes: readonly LiveNode[], links: readonly L
     })
   }
 
+  // The camera sways a little, and is back at rest when the conclusion pulses.
   return timeline
-    .add(camera, {sway: {from: 0, to: 1}, duration: loop / 4, ease: "inOutSine"}, 0)
-    .add(camera, {sway: {from: 1, to: -1}, duration: loop / 2, ease: "inOutSine"}, loop / 4)
-    .add(camera, {sway: {from: -1, to: 0}, duration: loop / 4, ease: "inOutSine"}, loop * 3 / 4)
+    .add(camera, {sway: {from: -0.5, to: 1}, duration: 3.4 * ms, ease: "inOutSine"}, 0)
+    .add(camera, {sway: {from: 1, to: 0}, duration: (CONCLUSION + RISE - 3.4) * ms, ease: "inOutSine"}, 3.4 * ms)
+    .add(camera, {sway: {from: 0, to: -0.5}, duration: (LOOP - CONCLUSION - RISE) * ms, ease: "inOutSine"}, (CONCLUSION + RISE) * ms)
 }
 
 const liveNode = (spec: SceneNode, presence: number): LiveNode => ({
-  spec, x: spec.p[0], y: spec.p[1], z: spec.p[2], r: spec.r, presence, charge: restCharge(spec), focus: 0, flash: 0,
+  spec, x: spec.p[0], y: spec.p[1], z: spec.p[2], r: spec.r, path: pathOf(spec),
+  presence, charge: restCharge(spec), focus: 0, flash: 0, trail: 0,
 })
 
-function wire(scene: Scene, nodes: readonly LiveNode[]): LiveLink[] {
+const pathOf = (spec: SceneNode): Vec3[] => spec.kind === "series" ? spec.path.map(p => [...p] as Vec3) : []
+
+function wire(scene: Scene, nodes: readonly LiveNode[], selected: number): LiveLink[] {
   const byId = new Map(nodes.map(node => [node.spec.id, node]))
-  return scene.links.map(spec => ({spec, from: byId.get(spec.a)!, to: byId.get(spec.b)!, head: 0, heat: 0}))
+  return scene.links.map(spec => ({spec, from: byId.get(spec.a)!, to: byId.get(spec.b)!, head: 0, heat: restHeat(spec, selected)}))
 }
 
-export function createDirector(first: Scene, selected: number, calm: () => boolean, nudge: () => void): Director {
+const restingCamera = ({camera}: Scene) => ({tx: camera.target[0], ty: camera.target[1], tz: camera.target[2], distance: camera.distance})
+
+export function createDirector(first: Scene, chosen: number, calm: () => boolean, nudge: () => void): Director {
   let scene = first
+  let selected = chosen
   let nodes = scene.nodes.map(spec => liveNode(spec, 1))
-  let links = wire(scene, nodes)
-  const camera: LiveCamera = {yaw: scene.look.yaw, pitch: scene.look.pitch, sway: 0}
-  let timeline = choreograph(scene, nodes, links, camera, selected)
+  let links = wire(scene, nodes, selected)
+  const camera: LiveCamera = {yaw: scene.camera.yaw, pitch: scene.camera.pitch, sway: 0, ...restingCamera(scene)}
+  const sweep: Sweep = {at: 0}
+  let timeline = choreograph(scene, nodes, links, camera, sweep, selected)
   let settling: JSAnimation | undefined
+  let reshaping: JSAnimation | undefined
   const goal = {id: undefined as string | undefined, lane: undefined as number | undefined}
   const focusOf = (target: unknown) => {
     const {spec} = target as LiveNode
-    return spec.id === goal.id ? 1 : goal.lane !== undefined && spec.kind === "chain" && spec.lane === goal.lane ? 0.7 : 0
+    return spec.id === goal.id ? 1 : goal.lane !== undefined && spec.lane === goal.lane ? 0.7 : 0
   }
 
   return {
@@ -137,6 +135,7 @@ export function createDirector(first: Scene, selected: number, calm: () => boole
     get nodes() { return nodes },
     get links() { return links },
     camera,
+    sweep,
     seek(seconds) {
       timeline.seek(seconds * 1000 % timeline.duration)
     },
@@ -155,6 +154,7 @@ export function createDirector(first: Scene, selected: number, calm: () => boole
     retarget(next, nextSelected) {
       const time = timeline.currentTime
       timeline.revert()
+      reshaping?.cancel()
       const kept = new Map(nodes.map(node => [node.spec.id, node]))
       nodes = next.nodes.map(spec => {
         const node = kept.get(spec.id)
@@ -162,13 +162,28 @@ export function createDirector(first: Scene, selected: number, calm: () => boole
         node.spec = spec
         return node
       })
+      // A series' line eases from where it is drawn now to its new readings' places.
+      const shapes = nodes.filter(node => node.path.length > 0)
+        .map(node => ({node, from: node.path, to: pathOf(node.spec)}))
+      const blend = {k: 0}
+      const reshape = () => {
+        for (const {node, from, to} of shapes) node.path = to.map((p, i) => lerp3(from[i] ?? p, p, blend.k))
+      }
       const place = (node: LiveNode) => ({x: node.spec.p[0], y: node.spec.p[1], z: node.spec.p[2], r: node.spec.r, presence: 1})
-      if (calm()) for (const node of nodes) Object.assign(node, place(node))
-      else for (const node of nodes) animate(node, {...place(node), duration: EASE_TO, ease: "outCubic", onUpdate: nudge})
+      if (calm()) {
+        for (const node of nodes) Object.assign(node, place(node))
+        Object.assign(camera, restingCamera(next))
+        blend.k = 1
+        reshape()
+      } else {
+        for (const node of nodes) animate(node, {...place(node), duration: EASE_TO, ease: "outCubic", onUpdate: nudge})
+        animate(camera, {...restingCamera(next), duration: EASE_TO, ease: "outCubic", onUpdate: nudge})
+        reshaping = animate(blend, {k: 1, duration: EASE_TO, ease: "outCubic", onUpdate: reshape})
+      }
       scene = next
       selected = nextSelected
-      links = wire(scene, nodes)
-      timeline = choreograph(scene, nodes, links, camera, selected)
+      links = wire(scene, nodes, selected)
+      timeline = choreograph(scene, nodes, links, camera, sweep, selected)
       timeline.seek(time % timeline.duration)
       for (const node of nodes) node.focus = focusOf(node)
       nudge()

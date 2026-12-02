@@ -4,7 +4,7 @@ import type {IslandRenderer} from "../canvas_island"
 import {pageDevice, release} from "../value_cards/shared_device"
 import {fieldCamera, fitDistance, type FieldCamera} from "./camera"
 import {
-  bezier, nextTime, nodeAt, project, screenRadius, STILL_TIME,
+  cubic, cursorOf, framePoints, lerp3, linkControls, nextTime, nodeAt, project, screenRadius, smoothPieces, STILL_TIME,
   type Inks, type Live, type LiveLink, type LiveNode, type SceneLink, type Vec3,
 } from "./model"
 import * as shaders from "./shaders"
@@ -14,21 +14,25 @@ export type ChainFieldRenderer = IslandRenderer & {
   nodeAt(u: number, v: number): LiveNode | undefined
   /** Where a node's ring tops out, in 0..1 of the canvas. */
   nodeAnchor(id: string): Anchor | undefined
-  /** Where the time axis ends, in 0..1 of the canvas. */
-  axisAnchor(): Anchor
+  /** Where each date tick ends below the axis, in 0..1 of the canvas. */
+  tickAnchors(): Anchor[]
   setInks(inks: Inks, light: boolean): void
   setCalm(calm: boolean): void
 }
 
 const NODES = 128
-const LINKS = 256
+const LINKS = 512
 const AXES = 16
-const TICK = 0.16
+const BEADS = 128
 
-// Line widths in page pixels, and how strongly each kind of link is drawn at rest.
-const WIDTH: Record<SceneLink["kind"], number> = {mesh: 1.3, ghost: 1.1, feed: 1.3, rail: 2.2, merge: 0.8}
-const ALPHA: Record<SceneLink["kind"], number> = {mesh: 0.8, ghost: 0.45, feed: 0.75, rail: 0.85, merge: 0.9}
-const STYLE = {lake: 0, ghost: 1, lit: 2, dim: 3, terminal: 4}
+// Line widths in page pixels, and how strongly each kind of line is drawn at rest.
+const WIDTH: Record<SceneLink["kind"] | "series", number> = {rail: 2.2, read: 1.1, merge: 0.8, series: 2}
+const ALPHA: Record<SceneLink["kind"] | "series", number> = {rail: 0.85, read: 0.7, merge: 0.9, series: 0.75}
+// A disagreed line stays in its ink, dashed and fainter.
+const OFF = 0.72
+const STYLE = {lit: 0, disagreed: 1, conclusion: 2}
+
+const STRIP = ["a", "c", "d", "b", "form", "tint", "motion"]
 
 function instances(gpu: Gpu, label: string, capacity: number, attributes: string[]) {
   const stride = attributes.length * 4
@@ -57,8 +61,15 @@ function instances(gpu: Gpu, label: string, capacity: number, attributes: string
 }
 
 const styleOf = ({spec}: LiveNode) =>
-  spec.kind === "lake" ? STYLE.lake : spec.kind === "ghost" ? STYLE.ghost
-    : spec.terminal ? STYLE.terminal : spec.powered ? STYLE.lit : STYLE.dim
+  !spec.powered ? STYLE.disagreed : spec.terminal ? STYLE.conclusion : STYLE.lit
+
+// The point on a series' line at world x, along the piece that spans it.
+function pointAtX(pieces: readonly [Vec3, Vec3, Vec3, Vec3][], x: number): Vec3 | undefined {
+  const piece = pieces.find(([a, , , b]) => x >= a[0] && x <= b[0])
+  if (!piece) return
+  const span = piece[3][0] - piece[0][0]
+  return cubic(piece, span > 0 ? (x - piece[0][0]) / span : 0)
+}
 
 export async function createChainFieldRenderer(
   canvas: HTMLCanvasElement, size: readonly [number, number], onDeviceLost: () => void,
@@ -100,27 +111,28 @@ async function build(
     const across = own(target(gpu, {size: quarter(...size), label: "chain-field.horizontal"}))
     const linear = sampler(gpu, {minFilter: "linear", magFilter: "linear"})
 
-    // Turned away from its resting view the network needs more room, so the camera steps
+    // Turned away from its resting view the picture needs more room, so the camera steps
     // back just far enough to keep all of it in frame.
     const viewOf = (aspect: number) => {
-      const {look, axis, nodes} = live.scene
-      const points = [axis.origin, axis.x, axis.y, axis.z, ...nodes.map(node => node.p)]
-      const yaw = live.camera.yaw + look.sway * live.camera.sway
-      const {pitch} = live.camera
-      const room = fitDistance(points, yaw, pitch, aspect) / fitDistance(points, look.yaw, look.pitch, aspect)
-      return {yaw, pitch, distance: look.distance * Math.max(1, room)}
+      const rest = live.scene.camera
+      const {yaw: turned, pitch, sway, tx, ty, tz, distance} = live.camera
+      const centre: Vec3 = [tx, ty, tz]
+      const yaw = turned + rest.sway * sway
+      const points = framePoints(live.scene)
+      const room = fitDistance(points, centre, yaw, pitch, aspect) / fitDistance(points, centre, rest.yaw, rest.pitch, aspect)
+      return {yaw, pitch, distance: distance * Math.max(1, room), target: centre}
     }
     let camera: FieldCamera = fieldCamera(viewOf(size[0] / size[1]), size[0] / size[1])
     const fieldValues = {
       viewProjection: camera.matrix, eye: camera.eye, focal: camera.focal, right: camera.right, light: Number(light),
-      up: camera.up, calm: Number(calm), ground: inks.ground, pixel: 1, lift: inks.lift, curve: live.scene.look.curve,
+      up: camera.up, calm: Number(calm), ground: inks.ground, pixel: 1, lift: inks.lift, cursor: cursorOf(live.scene, live.sweep),
       viewport: [size[0], size[1]] as [number, number], fogNear: 0, fogFar: 1,
     }
     const field = own(uniforms(gpu, fieldValues))
     const marks = instances(gpu, "nodes", NODES, ["body", "tint", "live"])
-    const strips = instances(gpu, "links", LINKS, ["a", "b", "form", "tint", "motion"])
-    const axes = instances(gpu, "axes", AXES, ["a", "b", "form", "tint", "motion"])
-    const beads = instances(gpu, "dots", LINKS, ["body", "tint"])
+    const strips = instances(gpu, "links", LINKS, STRIP)
+    const axes = instances(gpu, "axes", AXES, STRIP)
+    const beads = instances(gpu, "dots", BEADS, ["body", "tint"])
     for (const each of [marks, strips, axes, beads]) own(each.mesh)
     const part = (name: "backdrop" | "discs" | "links" | "rings" | "dots") => ({
       shader: prepareShader(shaders[name], `chain_field_${name}.wgsl`), set: {field}, label: `chain-field.${name}`,
@@ -160,40 +172,72 @@ async function build(
       marks.upload()
     }
 
+    // How far into the sweep's run a bead may show: it fades in as the sweep leaves and out as it lands.
+    const sweepShows = () => {
+      const {at} = live.sweep
+      return at > 0 && at < 1 ? Math.min(1, at * 25, (1 - at) * 25) : 0
+    }
+
     const writeLink = (link: LiveLink) => {
       const {spec, from, to} = link
-      const comet = (spec.kind === "rail" || spec.kind === "merge") && link.head > 0 && link.head < 1 ? link.head : -1
-      const width = spec.kind === "merge" ? WIDTH.merge + 2.4 * spec.strength : WIDTH[spec.kind]
-      const dashed = spec.kind === "ghost" || !spec.powered
-      const alpha = spec.powered || spec.kind === "ghost" ? ALPHA[spec.kind] : 0.35
+      const a: Vec3 = [from.x, from.y, from.z]
+      const b: Vec3 = [to.x, to.y, to.z]
+      const [c, d] = linkControls(a, b, live.scene.camera.curve)
+      const travelling = link.head > 0 && link.head < 1
+      const width = spec.kind === "merge" ? WIDTH.merge + 2.4 * spec.strength
+        : spec.kind === "read" ? WIDTH.read + 0.8 * spec.strength : WIDTH.rail
+      const heat = Math.max(link.heat, 0.6 * Math.min(from.focus, to.focus))
       strips.append(
-        from.x, from.y, from.z, from.r, to.x, to.y, to.z, to.r,
-        width, Number(dashed), from.presence, to.presence,
-        ...inks[spec.ink], alpha, comet, link.heat, 0, 0,
+        ...a, from.r, ...c, 0, ...d, 0, ...b, to.r,
+        width, Number(!spec.powered), from.presence, to.presence,
+        ...inks[spec.ink], spec.powered ? ALPHA[spec.kind] : OFF,
+        travelling ? link.head : -1, heat, 0, 0,
       )
-      if ((spec.kind === "mesh" || spec.kind === "feed") && link.head > 0 && link.head < 1) {
-        const at = bezier([from.x, from.y, from.z], [to.x, to.y, to.z], live.scene.look.curve, link.head)
+      if (spec.kind === "read" && travelling) {
         const ends = Math.min(1, link.head * 8, (1 - link.head) * 8) * Math.min(from.presence, to.presence)
-        const ink = spec.kind === "mesh" ? inks.lit : inks[spec.ink]
-        beads.append(...at, spec.kind === "mesh" ? 1.8 : 2.6, ...ink, (spec.kind === "mesh" ? 0.8 : 1) * ends)
+        beads.append(...cubic([a, c, d, b], link.head), 2.6, ...inks[spec.ink], ends)
       }
     }
 
-    const writeLinks = () => {
+    const writeSeries = (node: LiveNode, cursor: number, shows: number) => {
+      if (node.spec.kind !== "series" || node.path.length < 2) return
+      const pieces = smoothPieces(node.path)
+      const {powered, ink} = node.spec
+      const width = WIDTH.series * (1 + 0.5 * node.focus)
+      const alpha = powered ? ALPHA.series : OFF
+      pieces.forEach(([a, c, d, b], k) => strips.append(
+        ...a, 0, ...c, 0, ...d, 0, ...b, k === pieces.length - 1 ? node.r : 0,
+        width, Number(!powered), node.presence, node.presence,
+        ...inks[ink], alpha,
+        -1, 0.8 * node.focus, node.trail, 0,
+      ))
+      const at = shows * node.trail > 0 ? pointAtX(pieces, cursor) : undefined
+      if (at) beads.append(...at, 2.6, ...inks[ink], shows * node.trail * node.presence)
+    }
+
+    const writeLines = (cursor: number) => {
       strips.reset()
       beads.reset()
+      const shows = sweepShows()
+      for (const node of live.nodes) writeSeries(node, cursor, shows)
       for (const link of live.links) writeLink(link)
+      if (shows > 0) {
+        const {origin} = live.scene.axis
+        beads.append(cursor, origin[1], origin[2], 2, ...inks.lit, 0.9 * shows)
+      }
       strips.upload()
       beads.upload()
     }
 
     const writeAxes = () => {
-      const {origin, x, y, z, ticks} = live.scene.axis
-      const line = (a: Vec3, b: Vec3) =>
-        axes.append(...a, 0, ...b, 0, 1, 0, 1, 1, ...inks.ghost, 0.6, -1, 0, 0, 0)
+      const {origin, x, y, z, tick, ticks} = live.scene.axis
+      const line = (a: Vec3, b: Vec3) => axes.append(
+        ...a, 0, ...lerp3(a, b, 1 / 3), 0, ...lerp3(a, b, 2 / 3), 0, ...b, 0,
+        1, 0, 1, 1, ...inks.axis, 0.75, -1, 0, 0, 0,
+      )
       axes.reset()
       for (const end of [x, y, z]) line(origin, end)
-      for (const tick of ticks) line(tick, [tick[0], tick[1] - TICK, tick[2]])
+      for (const {p} of ticks) line(p, [p[0], p[1] - tick, p[2]])
       axes.upload()
     }
 
@@ -212,8 +256,9 @@ async function build(
         const w = project(camera.matrix, [node.x, node.y, node.z]).w
         return anchor([node.x, node.y, node.z], screenRadius(node.r, w, camera.focal, canvas.clientHeight))
       },
-      axisAnchor() {
-        return anchor(live.scene.axis.x)
+      tickAnchors() {
+        const {tick, ticks} = live.scene.axis
+        return ticks.map(({p}) => anchor([p[0], p[1] - tick, p[2]]))
       },
       setInks(next, nextLight) {
         inks = next
@@ -245,20 +290,21 @@ async function build(
       present() {
         const [width, height] = stage.size
         const view = viewOf(width / height)
-        const key = `${view.yaw} ${view.pitch} ${view.distance} ${width} ${height}`
+        const key = `${view.yaw} ${view.pitch} ${view.distance} ${view.target.join(" ")} ${width} ${height}`
         if (key !== previousView) {
           camera = fieldCamera(view, width / height)
           previousView = key
           onView()
         }
+        const cursor = cursorOf(live.scene, live.sweep)
         Object.assign(fieldValues, {
           viewProjection: camera.matrix, eye: camera.eye, focal: camera.focal, right: camera.right, up: camera.up,
-          pixel: width / Math.max(1, canvas.clientWidth), curve: live.scene.look.curve, viewport: [width, height],
+          pixel: width / Math.max(1, canvas.clientWidth), cursor, viewport: [width, height],
           fogNear: view.distance - 3.5, fogFar: view.distance + 4.5,
         })
         field.set(fieldValues)
         writeNodes()
-        writeLinks()
+        writeLines(cursor)
         writeAxes()
         frame(gpu, current => {
           current.pass({target: scene, clear: true}, pass => {

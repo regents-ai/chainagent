@@ -15,7 +15,6 @@ defmodule ChainagentWeb.HomeLive do
   @subtitle "Trace a claim to its sources. Add a prior or subtract the noise to see how the conclusion changes."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
-  @frontier_size 3
   @install_commands %{
     "MCP" => "regents mcp --site chainagent",
     "CLI" => "regents chainagent chains list",
@@ -63,7 +62,7 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   @impl true
-  def mount(params, _session, socket) do
+  def mount(_params, _session, socket) do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:public_chains")
       Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:lake")
@@ -77,8 +76,7 @@ defmodule ChainagentWeb.HomeLive do
        subtitle: @subtitle,
        chains: %Read{},
        lake: %Read{},
-       look: HomeNetwork.look(params["look"]),
-       workbench: HomeWorkbench.new("alpha")
+       workbench: HomeWorkbench.new("alpha", Date.utc_today())
      )
      |> read()
      |> read_lake()}
@@ -105,9 +103,27 @@ defmodule ChainagentWeb.HomeLive do
     {:noreply, assign(socket, :workbench, HomeWorkbench.reset(socket.assigns.workbench))}
   end
 
-  def handle_event("add_node", %{"title" => title, "tag" => tag}, socket) do
+  def handle_event("set_importance", %{"id" => id, "importance" => raw}, socket) do
+    case Integer.parse(raw) do
+      {value, ""} ->
+        {:noreply,
+         assign(
+           socket,
+           :workbench,
+           HomeWorkbench.set_importance(socket.assigns.workbench, id, value)
+         )}
+
+      _other ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("add_node", %{"title" => title, "tag" => tag, "on" => on}, socket) do
     previous = socket.assigns.workbench
-    next = previous |> HomeWorkbench.select_composer_tag(tag) |> HomeWorkbench.add_node(title)
+
+    next =
+      previous |> HomeWorkbench.select_composer_tag(tag) |> HomeWorkbench.add_node(title, on)
+
     socket = assign(socket, :workbench, next)
 
     if next.seq == previous.seq do
@@ -137,7 +153,7 @@ defmodule ChainagentWeb.HomeLive do
     wb_summary = HomeWorkbench.summary(wb)
     wb_meta = HomeWorkbench.current_perspective(wb)
     feeders = HomeWorkbench.feeding_chains(wb)
-    scene = HomeNetwork.scene(wb_nodes, feeders, wb_summary.terminal_effect, assigns.look)
+    scene = HomeNetwork.scene(wb_nodes, feeders, wb_summary, wb.today)
 
     core_tab = %{
       id: "core",
@@ -153,13 +169,7 @@ defmodule ChainagentWeb.HomeLive do
     ]
 
     selected_tab = Enum.find(tabs, &(&1.id == wb.selected_chain))
-
-    frontier =
-      wb_nodes
-      |> List.update_at(-1, &%{&1 | effect: wb_summary.terminal_effect})
-      |> Enum.take(-@frontier_size)
-
-    negative = Enum.count(frontier, &(&1.effect < 0))
+    frontier = HomeWorkbench.frontier(wb)
 
     assigns =
       assign(assigns,
@@ -175,8 +185,8 @@ defmodule ChainagentWeb.HomeLive do
         at_limit?: HomeWorkbench.custom_limit?(wb),
         scene: scene,
         still: HomeNetwork.still(scene),
-        frontier_positive: length(frontier) - negative,
-        frontier_negative: negative,
+        frontier: frontier,
+        window_start: HomeWorkbench.window_start(wb),
         wb_summary: wb_summary,
         wb_meta: wb_meta,
         wb_dirty?: HomeWorkbench.dirty?(wb),
@@ -234,8 +244,6 @@ defmodule ChainagentWeb.HomeLive do
               phx-hook="ChainField"
               phx-mounted={JS.ignore_attributes(["data-chain-ready"])}
               data-scene={Jason.encode!(@scene)}
-              data-look={@look}
-              data-terminal-effect={@wb_summary.terminal_effect}
               data-selected-chain={@selected_tab.lane}
               data-chain-count={@chain_total}
               role="group"
@@ -252,25 +260,26 @@ defmodule ChainagentWeb.HomeLive do
               <canvas id="home-field-canvas" data-chain-canvas phx-update="ignore" aria-hidden="true"></canvas>
               <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
               <span
-                id="home-field-axis"
-                class="chain-field__axis"
-                data-chain-axis
+                :for={{tick, i} <- Enum.with_index(@still.ticks)}
+                id={"home-field-tick-#{i}"}
+                class="chain-field__tick"
+                data-chain-tick={i}
                 phx-update="ignore"
                 aria-hidden="true"
-                style={"--axis-x: #{@still.label.x}; --axis-y: #{@still.label.y}"}
+                style={"--axis-x: #{tick.at.x}; --axis-y: #{tick.at.y}"}
               >
-                Time
+                {tick.label}
               </span>
               <p class="chain-field__hint">Drag to orbit</p>
             </div>
             <div class="home-instrument__foot">
-              <ul class="home-instrument__legend" aria-label="Intake stream colors">
-                <li :for={label <- ~w(Fact Signal Hype Event)}>
-                  <span class={"chain-field__feed--#{String.downcase(label)}"} aria-hidden="true"></span>
+              <ul class="home-instrument__legend" aria-label="Legend">
+                <li :for={label <- ~w(Event Series Supports Disputes)}>
+                  <span
+                    class={"chain-field__glyph chain-field__glyph--#{String.downcase(label)}"}
+                    aria-hidden="true"
+                  ></span>
                   {label}
-                </li>
-                <li>
-                  <span class="chain-field__feed--risk" aria-hidden="true"></span>Risk / bearish
                 </li>
               </ul>
               <div
@@ -281,9 +290,9 @@ defmodule ChainagentWeb.HomeLive do
                 aria-label="Outputs from the three most recent nodes"
               >
                 <span>Frontier</span>
-                <span class="home-frontier__plus"><Primitives.figure value={"+#{@frontier_positive}"} />
+                <span class="home-frontier__plus"><Primitives.figure value={"+#{@frontier.positive}"} />
                 positive</span>
-                <span class="home-frontier__minus"><Primitives.figure value={"−#{@frontier_negative}"} />
+                <span class="home-frontier__minus"><Primitives.figure value={"−#{@frontier.negative}"} />
                 negative</span>
               </div>
             </div>
@@ -393,6 +402,43 @@ defmodule ChainagentWeb.HomeLive do
                             <Icons.icon name={if node.effect < 0, do: "minus", else: "plus"} />
                           </span>
                         </button>
+                        <div :if={node.kind == :event} class="home-wb__reading">
+                          <time class="home-wb__when" datetime={Date.to_iso8601(node.on)}>
+                            {HomeWorkbench.short_date(node.on)}
+                          </time>
+                          <form
+                            id={"home-wb-weight-#{node.id}"}
+                            class="home-wb__weight"
+                            phx-change="set_importance"
+                            phx-value-id={node.id}
+                          >
+                            <label class="home-wb__weight-label" for={"home-wb-importance-#{node.id}"}>
+                              Importance
+                            </label>
+                            <input
+                              id={"home-wb-importance-#{node.id}"}
+                              type="range"
+                              name="importance"
+                              min="1"
+                              max="5"
+                              step="1"
+                              value={node.importance}
+                              class="home-wb__range"
+                              style={"--fill: #{(node.importance - 1) * 25}%"}
+                              aria-label={"Importance: #{node.title}"}
+                            />
+                            <output
+                              class="home-wb__weight-value"
+                              for={"home-wb-importance-#{node.id}"}
+                            >
+                              {node.importance}
+                            </output>
+                          </form>
+                        </div>
+                        <div :if={node.kind == :series} class="home-wb__reading">
+                          <span class="home-wb__when">Latest</span>
+                          <.spark readings={node.readings} supports?={node.polarity == :bullish} />
+                        </div>
                         <button
                           :if={node.origin == :custom}
                           type="button"
@@ -427,6 +473,18 @@ defmodule ChainagentWeb.HomeLive do
                         {meta.label}
                       </option>
                     </select>
+                    <input
+                      id="home-wb-date"
+                      type="date"
+                      name="on"
+                      value={Date.to_iso8601(@workbench.today)}
+                      min={Date.to_iso8601(@window_start)}
+                      max={Date.to_iso8601(@workbench.today)}
+                      required
+                      disabled={@at_limit?}
+                      aria-label="Date"
+                      class="home-wb__date"
+                    />
                     <input
                       id="home-wb-input"
                       type="text"
@@ -806,10 +864,30 @@ defmodule ChainagentWeb.HomeLive do
     ]
   end
 
+  attr :readings, :list, required: true
+  attr :supports?, :boolean, required: true
+
+  # A series' readings as a small line, with a dot on the latest one.
+  defp spark(assigns) do
+    assigns = assign(assigns, :line, HomeNetwork.sparkline(assigns.readings))
+
+    ~H"""
+    <svg
+      class={["home-wb__spark", "home-wb__spark--#{if @supports?, do: "supports", else: "disputes"}"]}
+      viewBox={@line.box}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={@line.d} />
+      <circle cx={@line.cx} cy={@line.cy} r="2" />
+    </svg>
+    """
+  end
+
   attr :still, :map, required: true
 
-  # The network as the look's resting camera sees it, for the moment before the canvas
-  # draws and for every visitor whose browser cannot.
+  # The network as the resting camera sees it, for the moment before the canvas draws
+  # and for every visitor whose browser cannot.
   defp field_drawing(assigns) do
     ~H"""
     <svg aria-hidden="true" focusable="false" viewBox="0 0 760 320" class="chain-field__plate">
@@ -836,6 +914,13 @@ defmodule ChainagentWeb.HomeLive do
         data-feeder-lane={link.kind == "merge" && link.lane}
         stroke-width={link.width}
       />
+      <path
+        :for={series <- @still.series}
+        d={series.d}
+        class={["chain-field__series", "chain-field__ink--#{series.ink}"]}
+        data-lane={series.lane}
+        data-powered={to_string(series.powered)}
+      />
       <g
         :for={node <- @still.nodes}
         class={[
@@ -843,10 +928,10 @@ defmodule ChainagentWeb.HomeLive do
           "chain-field__node--#{node.kind}",
           "chain-field__ink--#{node.ink}"
         ]}
-        data-field-node={node.kind == "chain" && node.id}
+        data-field-node={node.id}
         data-lane={node.lane}
-        data-subtracted={node.kind == "chain" && to_string(node.subtracted)}
-        data-powered={node.kind == "chain" && to_string(node.powered)}
+        data-subtracted={node.kind != "output" && to_string(node.subtracted)}
+        data-powered={to_string(node.powered)}
         data-terminal={node.terminal && "true"}
       >
         <circle :if={node.lit} cx={node.cx} cy={node.cy} r={node.halo} class="chain-field__halo" />

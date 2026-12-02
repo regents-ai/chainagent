@@ -14,14 +14,14 @@ struct Field {
   ground: vec3f,
   pixel: f32,
   lift: vec3f,
-  curve: f32,
+  cursor: f32,
   viewport: vec2f,
   fogNear: f32,
   fogFar: f32,
 }
 @group(0) @binding(0) var<uniform> field: Field;
 const CORNERS = array<vec2f, 6>(vec2f(-1,-1), vec2f(1,-1), vec2f(1,1), vec2f(-1,-1), vec2f(1,1), vec2f(-1,1));
-// The far side of the network sinks about a third of the way into the ground.
+// The far side of the picture sinks about a third of the way into the ground.
 fn fade(rgb: vec3f, p: vec3f) -> vec3f {
   let depth = dot(p - field.eye, cross(field.up, field.right));
   return mix(rgb, field.ground, 0.36 * smoothstep(field.fogNear, field.fogFar, depth));
@@ -54,8 +54,10 @@ struct Screen { @builtin(position) p: vec4f, @location(0) ndc: vec2f }
   return vec4f(mix(field.ground, field.lift, exp(-dot(q, q) * 2.4)), 1);
 }`
 
-// One instance per link: a cubic that leaves and arrives level with the time axis, cut into
-// segments and widened on screen. It stops at the rim of each end's ring.
+// One instance per cubic: a link between two rings, one piece of a series' line, or an
+// axis line. It is cut into segments and widened on screen, and stops at the rim of a
+// ring at either end (a zero radius means no ring there). Behind the sweep's cursor a
+// series draws brighter.
 export const links = /* wgsl */ `${view}
 const SEGMENTS: f32 = ${SEGMENTS}.0;
 struct Strip {
@@ -68,41 +70,37 @@ struct Strip {
   @location(5) @interpolate(flat) tint: vec4f,
   @location(6) @interpolate(flat) motion: vec4f,
 }
-fn curvePoint(a: vec3f, b: vec3f, t: f32) -> vec3f {
-  let reach = (b.x - a.x) * field.curve;
+fn curvePoint(a: vec3f, c: vec3f, d: vec3f, b: vec3f, t: f32) -> vec3f {
   let s = 1.0 - t;
-  let k0 = s * s * s; let k1 = 3.0 * s * s * t; let k2 = 3.0 * s * t * t; let k3 = t * t * t;
-  return vec3f(
-    k0 * a.x + k1 * (a.x + reach) + k2 * (b.x - reach) + k3 * b.x,
-    (k0 + k1) * a.y + (k2 + k3) * b.y,
-    (k0 + k1) * a.z + (k2 + k3) * b.z,
-  );
+  return s * s * s * a + 3.0 * s * s * t * c + 3.0 * s * t * t * d + t * t * t * b;
 }
 fn project(p: vec3f) -> vec4f { return field.viewProjection * vec4f(p, 1); }
 @vertex fn vs_main(
   @builtin(vertex_index) i: u32,
-  @location(0) a: vec4f, @location(1) b: vec4f, @location(2) form: vec4f,
-  @location(3) tint: vec4f, @location(4) motion: vec4f,
+  @location(0) a: vec4f, @location(1) c: vec4f, @location(2) d: vec4f, @location(3) b: vec4f,
+  @location(4) form: vec4f, @location(5) tint: vec4f, @location(6) motion: vec4f,
 ) -> Strip {
   let corner = CORNERS[i % 6u];
   let t = (f32(i / 6u) + corner.x * 0.5 + 0.5) / SEGMENTS;
-  let p = curvePoint(a.xyz, b.xyz, t);
+  let p = curvePoint(a.xyz, c.xyz, d.xyz, b.xyz, t);
   let clip = project(p);
-  let along = screen(project(curvePoint(a.xyz, b.xyz, min(t + 0.01, 1.0))))
-    - screen(project(curvePoint(a.xyz, b.xyz, max(t - 0.01, 0.0))));
+  let along = screen(project(curvePoint(a.xyz, c.xyz, d.xyz, b.xyz, min(t + 0.01, 1.0))))
+    - screen(project(curvePoint(a.xyz, c.xyz, d.xyz, b.xyz, max(t - 0.01, 0.0))));
   let direction = along / max(length(along), 0.0001);
   let halfWidth = form.x * field.pixel * 0.5;
-  let side = (halfWidth + 1.0) * corner.y;
+  let side = (halfWidth + 1.5 * field.pixel) * corner.y;
   let start = project(a.xyz);
   let end = project(b.xyz);
   let span = distance(screen(start), screen(end)) * 1.15;
   let dashes = select(0.0, max(1.0, floor(span / (7.0 * field.pixel))), form.y > 0.5);
   let gap = 1.5 * field.pixel;
+  let rimA = select(0.0, ringPixels(a.w, form.z, start.w) + gap, a.w > 0.0);
+  let rimB = select(0.0, ringPixels(b.w, form.w, end.w) + gap, b.w > 0.0);
   return Strip(
     shift(clip, vec2f(-direction.y, direction.x) * side),
     side, t, p,
     vec4f(screen(start), screen(end)),
-    vec4f(ringPixels(a.w, form.z, start.w) + gap, ringPixels(b.w, form.w, end.w) + gap, halfWidth, dashes),
+    vec4f(rimA, rimB, halfWidth, dashes),
     vec4f(tint.rgb, tint.a * min(form.z, form.w)),
     motion,
   );
@@ -115,16 +113,18 @@ fn project(p: vec3f) -> vec4f { return field.viewProjection * vec4f(p, 1); }
   let behind = head - in.t;
   let comet = select(0.0, exp(-behind * 11.0) * smoothstep(-0.012, 0.0, behind), head > 0.0 && head < 1.0);
   let heat = in.motion.y;
-  let lit = clamp(heat * 0.75 + comet, 0.0, 1.0);
+  let swept = in.motion.z * (1.0 - smoothstep(field.cursor, field.cursor + 0.06, in.world.x));
+  let lit = clamp(heat * 0.75 + comet + swept * 0.7, 0.0, 1.0);
   let night = 1.0 - field.light;
-  let rgb = in.tint.rgb * (1.0 + night * (0.45 * heat + 1.8 * comet));
-  let alpha = mix(in.tint.a, 1.0, lit) * stroke(in.across, in.radii.z * 2.0 + comet * 1.4 * field.pixel) * dash;
+  let rgb = in.tint.rgb * (1.0 + night * (0.45 * heat + 1.8 * comet + 0.5 * swept));
+  let width = in.radii.z * 2.0 + (comet * 1.4 + swept * 0.8) * field.pixel;
+  let alpha = mix(in.tint.a, 1.0, lit) * stroke(in.across, width) * dash;
   if (alpha < 0.004) { discard; }
   return vec4f(fade(rgb, in.world), alpha);
 }`
 
 // Each node is a disc of ground that hides what passes behind it, then a ring drawn on top.
-// Styles: 0 Lake, 1 ghost, 2 lit chain node, 3 dim chain node, 4 terminal.
+// Styles: 0 lit, 1 disagreed (dashed, in its own ink, without its centre or glow), 2 the conclusion.
 const node = /* wgsl */ `${view}
 struct Mark {
   @builtin(position) clip: vec4f,
@@ -142,7 +142,7 @@ fn mark(i: u32, body: vec4f, tint: vec4f, live: vec4f, reach: f32, lift: f32) ->
   return Mark(shift(centre, local), local, vec2f(radius, 0), tint, live, body.xyz);
 }
 fn ringWidth(style: f32) -> f32 {
-  return field.pixel * select(select(1.5, 1.8, style >= 2.0), 2.4, style == 4.0);
+  return field.pixel * select(select(1.8, 1.5, style == 1.0), 2.4, style == 2.0);
 }
 `
 
@@ -153,8 +153,7 @@ export const discs = /* wgsl */ `${node}
 @fragment fn fs_main(in: Mark) -> @location(0) vec4f {
   let radius = in.size.x;
   if (radius <= 0.0 || length(in.local) > radius + ringWidth(in.tint.w) * 0.5) { discard; }
-  let style = in.tint.w;
-  let lit = select(0.04, 0.09 + 0.08 * in.live.y, style == 2.0 || style == 4.0);
+  let lit = select(0.09 + 0.08 * in.live.y, 0.07, in.tint.w == 1.0);
   return vec4f(fade(mix(field.ground, in.tint.rgb, lit), in.world), 1);
 }`
 
@@ -169,28 +168,30 @@ export const rings = /* wgsl */ `${node}
   let charge = in.live.y;
   let focus = in.live.z;
   let flash = max(0.0, in.live.w);
-  let lit = select(0.0, 1.0, style == 2.0 || style == 4.0);
-  let dim = select(0.0, 1.0, style == 3.0);
-  let ghost = select(0.0, 1.0, style == 1.0);
+  let dim = select(0.0, 1.0, style == 1.0);
+  let lit = 1.0 - dim;
   let width = ringWidth(style) * (1.0 + 0.5 * focus);
   let d = length(in.local);
-  let base = select(1.0, 0.6, style == 1.0);
-  let ring = stroke(d - radius, width) * mix(base, 1.0, focus);
+  // A disagreed ring is dashed around its rim, about every seven pixels.
+  let around = atan2(in.local.y, in.local.x) / 6.2831853 + 0.5;
+  let dashes = max(6.0, floor(6.2831853 * radius / (7.0 * field.pixel)));
+  let dash = mix(1.0, step(fract(around * dashes), 0.6), dim);
+  let ring = stroke(d - radius, width) * dash;
   // The second ring shows while a pulse holds the node.
   let outer = stroke(d - radius * 1.45, width * 0.7) * 0.6 * smoothstep(0.4, 1.0, charge) * lit;
   let centre = stroke(d - radius * 0.36, width * 0.85) * lit;
   let outside = max(0.0, d - radius) / max(radius * 0.6, 4.0 * field.pixel);
-  let halo = exp(-outside * outside * 2.2) * (0.38 * charge + 0.42 * focus + 0.5 * flash + 0.14 * ghost) * (1.0 - dim) * step(radius, d);
+  let halo = exp(-outside * outside * 2.2) * (0.38 * charge * lit + 0.42 * focus + 0.5 * flash) * step(radius, d);
   let burst = stroke(d - radius * (1.0 + 2.4 * (1.0 - flash)), width * 1.4) * flash * (1.0 - field.calm);
   let alpha = max(max(ring, outer), max(centre, max(halo, burst)));
   if (alpha < 0.004) { discard; }
   let night = 1.0 - field.light;
-  let ink = mix(in.tint.rgb, field.ground, 0.58 * dim);
   let glow = 1.0 + night * (0.9 * charge * lit + 0.55 * focus + 1.3 * flash);
-  return vec4f(fade(ink * glow, in.world), alpha);
+  return vec4f(fade(in.tint.rgb * glow, in.world), alpha);
 }`
 
-// Small dots that travel the links. They add light at night and lay ink by day.
+// Small dots: what a read carries to its output, and the sweep's place on each series
+// and on the time axis. They add light at night and lay ink by day.
 export const dots = /* wgsl */ `${view}
 struct Dot {
   @builtin(position) clip: vec4f,

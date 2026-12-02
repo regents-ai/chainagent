@@ -3,7 +3,7 @@ import {createScope, utils, type Scope} from "animejs"
 import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
 import type {ChainFieldRenderer} from "../chain_field/chain_field_renderer"
 import {createDirector, type Director} from "../chain_field/director"
-import {outputSign, type Ink, type Inks, type Scene, type SceneNode} from "../chain_field/model"
+import type {Ink, Inks, Scene, SceneNode} from "../chain_field/model"
 import {showingTheme, watchTheme} from "../theme"
 
 type FieldHook = {
@@ -30,6 +30,16 @@ const inksOf = (root: HTMLElement): Inks => Object.fromEntries(
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 
+// What the readout says for a node: a Workbench node's chain, stance, type, title and
+// date; an output's own summary.
+function readout(node: SceneNode, scene: Scene) {
+  if (node.kind === "output") return node.title
+  const chain = node.lane ? scene.chains.find(chain => chain.lane === node.lane)?.title : undefined
+  const status = node.subtracted ? "− Disagreed" : node.effect < 0 ? "− Active" : "+ Active"
+  const label = node.tag.charAt(0).toUpperCase() + node.tag.slice(1)
+  return [chain, status, label, node.title, node.when].filter(Boolean).join(" · ")
+}
+
 export const ChainField = {
   mounted(this: FieldHook) {
     const root = this.el
@@ -42,8 +52,8 @@ export const ChainField = {
     })
     scope.add("focus", director.focus).add("burst", director.burst).add("retarget", director.retarget).add("release", director.release)
     this.scope = scope
-    const {look} = director.scene
-    const yawOf = (yaw: number) => clamp(yaw, look.yaw - 1.15, look.yaw + 1.15)
+    const rest = director.scene.camera
+    const yawOf = (yaw: number) => clamp(yaw, rest.yaw - 1.15, rest.yaw + 1.15)
     const pitchOf = (pitch: number) => clamp(pitch, -0.45, 0.9)
     this.connected = true
 
@@ -81,17 +91,15 @@ export const ChainField = {
         nudge = island.nudge
         const canvas = island.canvas()
         const tag = root.querySelector<HTMLElement>("[data-chain-tag]")!
-        const axis = root.querySelector<HTMLElement>("[data-chain-axis]")!
+        const ticks = Array.from(root.querySelectorAll<HTMLElement>("[data-chain-tick]"))
         const listeners = new AbortController()
         const {signal} = listeners
         const rowFor = (id: string) => workbench.querySelector<HTMLElement>(`#home-wb-node-${CSS.escape(id)}`)
-        const chipFor = (id: string) => workbench.querySelector<HTMLButtonElement>(`[data-chain-id="${CSS.escape(id)}"]`)
+        const tabFor = (chain: string) => workbench.querySelector<HTMLButtonElement>(`[role="tab"][data-chain-id="${CSS.escape(chain)}"]`)
         const eventRow = (target: EventTarget | null) =>
           target instanceof Element ? target.closest<HTMLElement>("[data-node-id], [data-chain-id]") : null
-        const chainNodes = () => director.scene.nodes.filter(node => node.kind === "chain")
-        const lastOf = (lane: number) => chainNodes().filter(node => node.lane === lane).at(-1)
+        const outputOf = (chain: string) => director.scene.nodes.find(node => node.kind === "output" && node.chain === chain)
         let hovered: SceneNode | undefined
-        let chainSummary = false
         let dragged = false
         let drag: {
           id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean
@@ -105,56 +113,56 @@ export const ChainField = {
           const y = clamp(anchor.v * rect.height - tag.offsetHeight - 5, 6, rect.height - tag.offsetHeight - 6)
           tag.style.translate = `${x}px ${y}px`
         }
+        // Each date rides its tick, centred under it, and keeps to the frame when a drag
+        // carries it past the edge.
+        const pin = (label: HTMLElement, x: number, y: number, [left, right]: [number, number], [top, bottom]: [number, number]) =>
+          Object.assign(label.style, {left: `${clamp(x, left, right)}px`, top: `${clamp(y, top, bottom)}px`})
         view = () => {
-          const end = island.renderer()?.axisAnchor()
-          if (end) {
-            // The label rides the end of the time axis, and keeps to the frame when a drag carries that end past it.
-            const {width, height} = root.getBoundingClientRect()
-            Object.assign(axis.style, {
-              left: `${clamp(end.u * width, axis.offsetWidth + 6, width - 6)}px`,
-              top: `${clamp(end.v * height, axis.offsetHeight + 12, height - 6)}px`,
-            })
-          }
+          const renderer = island.renderer()
+          if (!renderer) return
+          const {width, height} = root.getBoundingClientRect()
+          renderer.tickAnchors().forEach((at, i) => {
+            const label = ticks[i]
+            if (!label) return
+            const half = label.offsetWidth / 2
+            pin(label, at.u * width, at.v * height, [half + 6, width - half - 6], [6, height - label.offsetHeight - 6])
+          })
           if (hovered && !tag.hidden) placeTag(hovered)
+        }
+        const unmark = () => {
+          workbench.querySelector("[data-hovered]")?.removeAttribute("data-hovered")
+          workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
         }
         const hideTag = () => {
           if (hovered) {
-            rowFor(hovered.id)?.removeAttribute("data-hovered")
-            workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
+            unmark()
             scope.methods.focus!(undefined, undefined)
           }
           hovered = undefined
           tag.hidden = true
           canvas.style.cursor = ""
         }
-        const showTag = (node: SceneNode, summary = false) => {
-          const chain = director.scene.chains.find(chain => chain.lane === node.lane)
-          if (hovered?.id !== node.id) hideTag()
-          if (hovered?.id !== node.id || chainSummary !== summary) {
-            scope.methods.focus!(summary ? undefined : node.id, summary ? node.lane : undefined)
+        // An output lights its whole chain; any other node lights itself.
+        const showTag = (node: SceneNode) => {
+          if (hovered?.id !== node.id) {
+            hideTag()
+            scope.methods.focus!(node.kind === "output" ? undefined : node.id, node.kind === "output" ? node.lane : undefined)
           }
-          chainSummary = summary
-          const chip = chipFor(chain?.id ?? "core")
-          workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
-          if (summary || !rowFor(node.id)) chip?.setAttribute("data-hovered-chain", "true")
           hovered = node
-          const row = rowFor(node.id)
-          if (row && !summary) row.dataset.hovered = "true"
-          else row?.removeAttribute("data-hovered")
+          unmark()
+          if (node.kind === "output") tabFor(node.chain)?.setAttribute("data-hovered-chain", "true")
+          else if (rowFor(node.id)) rowFor(node.id)!.dataset.hovered = "true"
+          else tabFor(node.chain)?.setAttribute("data-hovered-chain", "true")
           if (!island.renderer()) return
-          const label = node.tag!.charAt(0).toUpperCase() + node.tag!.slice(1)
-          const status = node.subtracted ? "− Disagreed" : outputSign(node) < 0 ? "− Active" : "+ Active"
-          tag.textContent = summary && chip ? chip.ariaLabel
-            : [node.lane ? chain?.title : undefined, status, label, node.title].filter(Boolean).join(" · ")
-          if (node.terminal) tag.textContent += root.dataset.terminalEffect === "1" ? " · Terminal +" : " · Terminal −"
+          tag.textContent = readout(node, director.scene)
           tag.hidden = false
           placeTag(node)
         }
         const enterRow = (event: Event) => {
           const row = eventRow(event.target)
-          const chain = director.scene.chains.find(chain => chain.id === row?.dataset.chainId)
-          const node = chain ? lastOf(chain.lane) : chainNodes().find(node => node.id === row?.dataset.nodeId)
-          if (node) showTag(node, Boolean(chain))
+          const node = row?.dataset.chainId ? outputOf(row.dataset.chainId)
+            : director.scene.nodes.find(node => node.id === row?.dataset.nodeId)
+          if (node) showTag(node)
         }
         const leaveRow = (event: PointerEvent | FocusEvent) => {
           if (eventRow(event.target) !== eventRow(event.relatedTarget)) hideTag()
@@ -182,7 +190,7 @@ export const ChainField = {
 
         island.onReady(() => {
           view()
-          if (hovered) showTag(hovered, chainSummary)
+          if (hovered) showTag(hovered)
         })
 
         const unwatchTheme = watchTheme(theme => {
@@ -238,10 +246,13 @@ export const ChainField = {
             )
           }
         }, {signal})
+        // A Workbench node presses its row's toggle when the row is on screen, or toggles
+        // on the server; an output opens its chain's tab.
         canvas.addEventListener("click", event => {
           if (dragged || !this.connected) return
           const node = nodeAt(event)
           if (!node) return
+          if (node.kind === "output") return tabFor(node.chain)?.click()
           const button = rowFor(node.id)?.querySelector<HTMLButtonElement>(".home-wb__row-btn")
           if (button) button.click()
           else this.pushEvent("toggle_node", {id: node.id})
@@ -252,27 +263,31 @@ export const ChainField = {
         }, {signal})
         canvas.addEventListener("pointerleave", hideTag, {signal})
 
-        let drawn = {scene: root.dataset.scene, selected: root.dataset.selectedChain, effect: root.dataset.terminalEffect}
+        let drawn = {scene: root.dataset.scene, selected: root.dataset.selectedChain}
         this.sync = () => {
-          const now = {scene: root.dataset.scene, selected: root.dataset.selectedChain, effect: root.dataset.terminalEffect}
-          if (now.scene === drawn.scene && now.selected === drawn.selected && now.effect === drawn.effect) return
+          const now = {scene: root.dataset.scene, selected: root.dataset.selectedChain}
+          if (now.scene === drawn.scene && now.selected === drawn.selected) return
           const before = director.scene
           const next = sceneOf(root)
           scope.methods.retarget!(next, selectedOf(root))
           const was = new Map(before.nodes.map(node => [node.id, node]))
-          let terminal = now.effect !== drawn.effect || next.chains.some(chain =>
-            chain.impact !== before.chains.find(previous => previous.id === chain.id)?.impact)
+          // A node the visitor changed flashes; the conclusion flashes when its verdict or a chain's impact moved.
           for (const node of next.nodes) {
-            if (node.kind !== "chain" || was.get(node.id)?.subtracted === node.subtracted) continue
-            if (node.terminal) terminal = true
-            else scope.methods.burst!(node.id)
+            const old = was.get(node.id)
+            if (node.kind === "output" || !old || old.kind === "output") continue
+            const changed = old.subtracted !== node.subtracted ||
+              node.kind === "event" && old.kind === "event" && old.importance !== node.importance
+            if (changed) scope.methods.burst!(node.id)
           }
-          const end = next.nodes.find(node => node.terminal)
-          if (end && terminal) scope.methods.burst!(end.id)
+          const conclusion = next.nodes.find(node => node.terminal)
+          const moved = conclusion?.title !== was.get(conclusion?.id ?? "")?.title || next.chains.some(chain =>
+            chain.impact !== before.chains.find(previous => previous.id === chain.id)?.impact)
+          if (conclusion && moved) scope.methods.burst!(conclusion.id)
           drawn = now
           const nextHover = next.nodes.find(node => node.id === hovered?.id)
-          if (nextHover) showTag(nextHover, chainSummary)
+          if (nextHover) showTag(nextHover)
           else hideTag()
+          view()
           island.nudge()
         }
         return () => {

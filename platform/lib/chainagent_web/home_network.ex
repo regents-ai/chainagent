@@ -1,353 +1,428 @@
 defmodule ChainagentWeb.HomeNetwork do
   @moduledoc """
-  The homepage picture: the Workbench's three chains drawn as one evidence network in
-  three dimensions.
+  The homepage picture: the Workbench's three chains laid out by their own nodes and
+  times, in three dimensions.
 
-  Time runs along x, from the Lake's oldest column on the left to the terminal on the
-  right, where the core chain ends and both feeders merge. y and z carry no unit; each
-  look bends the same network into its own shape along time and has its own resting
-  camera. The server places every ring and link once, deterministically, so the canvas
-  and the still draw the same network: the canvas animates it, the still projects it
-  with the look's resting camera.
+  Time runs along x, from the earliest node's date on the left to today. Each chain
+  has its own plane. An event is a ring fixed at its date, sized by its importance. A
+  time series is a line through its readings, from its first date to today, ending on
+  a ring sized by its latest reading's strength. Past today each chain ends on its
+  output, and the two feeding chains' outputs merge into the conclusion. The server
+  places everything once, deterministically, so the canvas and the still draw the same
+  picture: the canvas animates it, the still projects it with the resting camera.
   """
 
   alias ChainagentWeb.HomeWorkbench
 
-  @looks ~w(lens strata braid funnel)
-  @inks ~w(ground lift ring link ghost lit fact signal event hype risk)
+  @inks ~w(ground lift axis lit supports disputes)
 
-  @span 4.8
   @width 760
   @height 320
   @fov 30
-  @tries 12
+  # Points fit inside 96% of the frame.
+  @spare 0.96
 
-  @columns [-4.8, -3.3, -1.8, -0.3, 1.2, 2.7]
-  @lake %{
-    "lens" => [2, 2, 3, 2, 2, 2],
-    "strata" => [2, 3, 3, 2, 2, 2],
-    "braid" => [2, 2, 3, 2, 2, 2],
-    "funnel" => [3, 3, 3, 2, 1, 1]
-  }
-  @ghosts %{"lens" => 6, "strata" => 5, "braid" => 6, "funnel" => 5}
-
-  @cameras %{
-    "lens" => %{yaw: 0.38, pitch: 0.22, distance: 10.6, sway: 0.12, curve: 0.5, tempo: 1.0},
-    "strata" => %{yaw: 0.5, pitch: 0.32, distance: 11.4, sway: 0.1, curve: 0.5, tempo: 0.85},
-    "braid" => %{yaw: 0.3, pitch: 0.15, distance: 11.2, sway: 0.14, curve: 0.42, tempo: 1.15},
-    "funnel" => %{yaw: 0.5, pitch: 0.26, distance: 11.8, sway: 0.12, curve: 0.55, tempo: 1.0}
-  }
-
-  # Where each chain runs across (y, z) before a look bends it, and over which stretch of
-  # time. The core ends on the terminal; the feeders end about 78% of the way along.
-  @feeder_end -@span + 0.78 * 2 * @span
-  @lanes %{
-    0 => %{from: {0.3, 1.4}, to: {0.0, 0.0}, bend: {0.45, -0.35}, start: -3.6, stop: @span},
-    1 => %{
-      from: {1.6, -0.9},
-      to: {1.2, -0.9},
-      bend: {-0.3, -0.45},
-      start: -4.4,
-      stop: @feeder_end
-    },
-    2 => %{
-      from: {-1.6, -0.5},
-      to: {-1.1, 0.6},
-      bend: {0.3, 0.45},
-      start: -4.1,
-      stop: @feeder_end
-    }
-  }
-  @sheets {1.9, 0.0, -1.9}
-  @radius %{chain: 0.26, terminal: 0.36, lake: 0.2, ghost: 0.19}
-  @axis %{origin: [-5.3, -2.4, -1.4], x: 10.7, y: 1.1, z: 1.5}
-
-  @doc "The picture's looks; the first is the default."
-  def looks, do: @looks
+  @half 5.2
+  @planes %{0 => {0.0, 0.0}, 1 => {1.55, -1.5}, 2 => {-1.55, 1.5}}
+  @crowd 0.5
+  @stagger 0.28
+  @swing 0.42
+  @output %{x: 6.1, r: 0.26}
+  @conclusion %{x: 7.1, r: 0.4}
+  @rest %{yaw: 0.42, pitch: 0.24, sway: 0.1, curve: 0.5}
+  @axis_end 5.6
+  @tick 0.16
+  @ticks 4
 
   @doc "The named inks the picture paints with, as the page's probe lists them."
   def inks, do: @inks
 
-  @doc "The look a raw `look` parameter names, or `\"lens\"` when it names none."
-  def look(name) when name in @looks, do: name
-  def look(_name), do: "lens"
-
   @doc """
-  The network for the Workbench's core nodes, its feeding chains, the terminal's effect
-  (`1` or `-1`) and a look name, ready to encode once into the picture's `data-scene`.
-  Every float is rounded to three places.
+  The picture for the Workbench's core nodes, its feeding chains, its summary and
+  today, ready to encode once into the picture's `data-scene`. Every float is rounded
+  to three places.
   """
-  def scene(core, feeders, terminal_effect, look) do
+  def scene(core, feeders, summary, %Date{} = today) do
     chains = [
-      %{id: "core", title: HomeWorkbench.chain_label("core"), lane: 0, impact: nil, nodes: core}
+      %{
+        id: "core",
+        title: HomeWorkbench.chain_label("core"),
+        lane: 0,
+        impact: nil,
+        nodes: core
+      }
       | Enum.map(feeders, &Map.take(&1, [:id, :title, :lane, :impact, :nodes]))
     ]
 
-    chain_nodes = Enum.flat_map(chains, &chain_nodes(&1, look, terminal_effect))
-    terminal = Enum.find(chain_nodes, & &1.terminal)
-    lake = lake(look, chain_nodes)
-    ghosts = ghosts(look, chain_nodes ++ lake)
-
-    links =
-      mesh(look, lake, chain_nodes) ++
-        ghost_links(ghosts, chain_nodes ++ lake) ++
-        feeds(chain_nodes, lake) ++
-        Enum.flat_map(chains, &rails(&1, chain_nodes)) ++
-        Enum.flat_map(feeders, &merge(&1, chain_nodes, terminal))
+    window = window(chains, today)
+    nodes = Enum.flat_map(chains, &chain_nodes(&1, window))
+    outputs = Enum.map(chains, &output(&1, summary))
+    links = Enum.flat_map(chains, &links(&1, nodes, outputs))
+    axis = axis(window, nodes ++ outputs)
 
     %{
-      look: Map.put(round_all(@cameras[look]), :name, look),
-      axis: axis(),
+      camera: camera(nodes ++ outputs, axis),
+      axis: axis,
       chains: Enum.map(chains, &Map.take(&1, [:id, :title, :lane, :impact])),
-      nodes: Enum.map(chain_nodes ++ lake ++ ghosts, &encode_node/1),
+      nodes: Enum.map(nodes ++ outputs, &encode/1),
       links: links
     }
   end
 
   @doc """
-  The scene projected for the server's still with the look's resting camera: what
-  `ChainagentWeb.HomeLive` draws in a `0 0 760 320` view box, nodes far to near.
+  The scene projected for the server's still with the resting camera: what
+  `ChainagentWeb.HomeLive` draws in a `0 0 760 320` view box, nodes far to near, and
+  where each date label sits in 0..1 of that box.
   """
-  def still(%{look: look, axis: axis, nodes: nodes, links: links}) do
-    camera = camera(look)
+  def still(%{camera: camera, axis: axis, nodes: nodes, links: links}) do
+    view = view(camera)
     by_id = Map.new(nodes, &{&1.id, &1})
-    {left, top, _depth, _scale} = project(axis.x, camera)
 
     %{
-      nodes: nodes |> Enum.map(&still_node(&1, camera)) |> Enum.sort_by(& &1.depth, :desc),
-      links: Enum.map(links, &still_link(&1, by_id, look.curve, camera)),
-      axes: Enum.map([axis.x, axis.y, axis.z], &still_line(axis.origin, &1, camera)),
-      ticks: Enum.map(axis.ticks, &still_line(&1, add(&1, [0.0, -0.16, 0.0]), camera)),
-      label: %{x: Float.round(left / @width, 4), y: Float.round(top / @height, 4)}
+      axes: Enum.map([axis.x, axis.y, axis.z], &still_line(axis.origin, &1, view)),
+      ticks: Enum.map(axis.ticks, &still_tick(&1, view)),
+      links: Enum.map(links, &still_link(&1, by_id, camera.curve, view)),
+      series: for(%{kind: "series"} = node <- nodes, do: still_series(node, view)),
+      nodes: nodes |> Enum.map(&still_node(&1, view)) |> Enum.sort_by(& &1.depth, :desc)
     }
   end
+
+  @doc """
+  A series' readings as a small line for its Workbench row, in a `0 0 60 20` box, with
+  the latest reading's spot.
+  """
+  def sparkline(readings) do
+    last = length(readings) - 1
+
+    points =
+      readings
+      |> Enum.with_index()
+      |> Enum.map(fn {reading, i} -> {58 - 56 * (last - i) / max(last, 1), 10 - 7 * reading} end)
+
+    {cx, cy} = List.last(points)
+
+    %{
+      box: "0 0 60 20",
+      d: "M" <> Enum.map_join(points, " L", fn {x, y} -> "#{round1(x)} #{round1(y)}" end),
+      cx: round1(cx),
+      cy: round1(cy)
+    }
+  end
+
+  # Time
+
+  defp window(chains, today) do
+    earliest =
+      chains
+      |> Enum.flat_map(& &1.nodes)
+      |> Enum.map(&first_day/1)
+      |> Enum.min(Date, fn -> today end)
+
+    from = if Date.compare(earliest, today) == :lt, do: earliest, else: Date.add(today, -1)
+    %{from: from, today: today, days: Date.diff(today, from)}
+  end
+
+  defp first_day(%{kind: :event, on: on}), do: on
+  defp first_day(%{kind: :series, since: since}), do: since
+
+  defp x(window, date), do: -@half + 2 * @half * Date.diff(date, window.from) / window.days
 
   # Chains
 
-  defp chain_nodes(%{lane: lane, nodes: nodes}, look, terminal_effect) do
-    count = length(nodes)
-    shrink = min(1, 6 / count)
+  defp chain_nodes(%{nodes: nodes} = chain, window) do
+    staggered = nodes |> Enum.filter(&(&1.kind == :event)) |> stagger(window)
 
-    nodes
-    |> Enum.with_index()
-    |> Enum.map(fn {node, i} ->
-      terminal? = lane == 0 and i == count - 1
-      drag? = node.polarity in [:bearish, :risk_cap] or (lane > 0 and node.polarity == :noise)
+    tracks =
+      nodes
+      |> Enum.filter(&(&1.kind == :series))
+      |> Enum.with_index()
+      |> Map.new(fn {node, k} -> {node.id, k} end)
 
-      %{
-        id: node.id,
-        p: chain_point(look, lane, i, count),
-        r: if(terminal?, do: @radius.terminal, else: @radius.chain * shrink),
-        kind: "chain",
-        lane: lane,
-        index: i,
-        tag: node.tag,
-        title: node.title,
-        polarity: node.polarity,
-        effect: node.effect,
-        subtracted: node.subtracted?,
-        powered: !(drag? and node.subtracted?),
-        terminal: terminal?,
-        ink: chain_ink(terminal?, terminal_effect, drag? or node.subtracted?),
-        feed: intake(node.tag, drag?)
-      }
+    Enum.map(nodes, fn
+      %{kind: :event} = node -> event(node, chain, Map.fetch!(staggered, node.id), window)
+      %{kind: :series} = node -> series(node, chain, Map.fetch!(tracks, node.id), window)
     end)
   end
 
-  # A chain is lit in one ink; what pulls against the verdict is drawn in the risk ink, and
-  # each node's tag rides in on its feed.
-  defp chain_ink(true, 1, _against?), do: "fact"
-  defp chain_ink(true, -1, _against?), do: "risk"
-  defp chain_ink(false, _effect, true), do: "risk"
-  defp chain_ink(false, _effect, false), do: "lit"
+  # Events of one chain closer than @crowd on x step apart on y, alternating sides.
+  defp stagger(events, window) do
+    events
+    |> Enum.sort_by(& &1.on, Date)
+    |> Enum.chunk_while(
+      [],
+      fn
+        node, [last | _] = cluster ->
+          if x(window, node.on) - x(window, last.on) < @crowd,
+            do: {:cont, [node | cluster]},
+            else: {:cont, Enum.reverse(cluster), [node]}
 
-  defp intake(_tag, true), do: "risk"
-  defp intake(:prior, false), do: "fact"
-  defp intake(tag, false), do: Atom.to_string(tag)
+        node, [] ->
+          {:cont, [node]}
+      end,
+      fn cluster -> {:cont, Enum.reverse(cluster), []} end
+    )
+    |> Enum.flat_map(fn
+      [single] ->
+        [{single.id, 0.0}]
 
-  defp chain_point(look, lane, i, count) do
-    %{from: {y0, z0}, to: {y1, z1}, bend: {by, bz}, start: x0, stop: x1} = @lanes[lane]
-    s = i / max(count - 1, 1)
-    wave = :math.sin(:math.pi() * s)
-    {jy, jz} = jitter({:chain, lane, i}, 0.14)
-    x = x0 + (x1 - x0) * s
-    y = y0 + (y1 - y0) * s + (by + jy) * wave
-    z = z0 + (z1 - z0) * s + (bz + jz) * wave
-    place(look, x, layer(look, lane, {y, z}))
-  end
-
-  # Lake and rims
-
-  defp lake(look, chain_nodes) do
-    @lake[look]
-    |> Enum.with_index()
-    |> Enum.flat_map(fn {count, column} -> for k <- 0..(count - 1), do: {column, k, count} end)
-    |> Enum.with_index()
-    |> Enum.map_reduce(Enum.map(chain_nodes, & &1.p), fn {{column, k, count}, n}, taken ->
-      p =
-        clearest(taken, for(try <- 0..(@tries - 1), do: lake_try(look, column, k, count, n, try)))
-
-      {lake_node(column, k, n, p), [p | taken]}
+      cluster ->
+        cluster
+        |> Enum.with_index()
+        |> Enum.map(fn {node, i} -> {node.id, side(i) * @stagger * (div(i, 2) + 1)} end)
     end)
-    |> elem(0)
+    |> Map.new()
   end
 
-  defp lake_try(look, column, k, count, n, try) do
-    y =
-      -1.7 + 3.4 * (k + 0.5) / count +
-        (rand({:lake, look, column, k, try, :y}) - 0.5) * (0.9 + 0.15 * try)
+  defp event(node, chain, offset, window) do
+    {py, pz} = @planes[chain.lane]
 
-    z = (rand({:lake, look, column, k, try, :z}) - 0.5) * 3.2
-    x = Enum.at(@columns, column) + (rand({:lake, look, column, k, try, :x}) - 0.5) * 0.3
-    place(look, x, layer(look, rem(n, 3), {y, z}))
-  end
-
-  defp lake_node(column, k, n, p) do
-    %{
-      id: "lake-#{column}-#{k}",
-      p: p,
-      r: @radius.lake,
-      kind: "lake",
-      ink: "ring",
-      column: column,
-      sheet: rem(n, 3)
-    }
-  end
-
-  defp ghosts(look, placed) do
-    count = @ghosts[look]
-
-    0..(count - 1)
-    |> Enum.map_reduce(Enum.map(placed, & &1.p), fn k, taken ->
-      p = clearest(taken, for(try <- 0..(@tries - 1), do: ghost_try(look, k, count, try)))
-      {%{id: "ghost-#{k}", p: p, r: @radius.ghost, kind: "ghost", ink: "ghost"}, [p | taken]}
-    end)
-    |> elem(0)
-  end
-
-  defp ghost_try(look, k, count, try) do
-    side = if rem(k, 2) == 0, do: 1, else: -1
-    # Below the network a ghost keeps to the two far sheets: on the near one it would hang
-    # under the frame.
-    sheet = if side > 0, do: rem(k, 3), else: 1 + rem(div(k, 2), 2)
-    x = -3.9 + 7.2 * k / (count - 1) + (rand({:ghost, look, k, try, :x}) - 0.5) * 0.6
-    y = side * (2.2 + rand({:ghost, look, k, try, :y}) * 0.3)
-    z = (rand({:ghost, look, k, try, :z}) - 0.5) * 2.4
-    place(look, x, layer(look, sheet, {y, z}))
-  end
-
-  # The candidate farthest from every node already placed.
-  defp clearest(taken, candidates), do: Enum.max_by(candidates, &clearance(&1, taken))
-
-  # Measured across the picture, ignoring depth, so rings do not cover each other at rest.
-  defp clearance(p, taken), do: taken |> Enum.map(&planar(&1, p)) |> Enum.min(fn -> 100.0 end)
-
-  # Links
-
-  defp rails(%{lane: lane}, chain_nodes) do
-    chain_nodes
-    |> Enum.filter(&(&1.lane == lane))
-    |> Enum.chunk_every(2, 1, :discard)
-    |> Enum.map(fn [a, b] ->
-      link(a.id, b.id, "rail", lane, a.ink, a.powered and b.powered, 1.0)
-    end)
-  end
-
-  defp merge(%{lane: lane, impact: impact}, chain_nodes, terminal) do
-    source = chain_nodes |> Enum.filter(&(&1.lane == lane)) |> List.last()
-    ink = if impact > 0, do: "fact", else: "risk"
-    strength = abs(impact) / if(lane == 1, do: 12, else: 10)
-    [link(source.id, terminal.id, "merge", lane, ink, impact != 0, strength)]
-  end
-
-  defp feeds(chain_nodes, lake) do
-    Enum.map(chain_nodes, fn node ->
-      earlier = Enum.filter(lake, &(Enum.at(@columns, &1.column) < hd(node.p) - 0.35))
-      source = Enum.min_by(earlier, &distance(&1.p, node.p))
-      link(source.id, node.id, "feed", node.lane, node.feed, node.powered, 1.0)
-    end)
-  end
-
-  # Each Lake node reaches the nearest two or three nodes one time step on, on its own sheet
-  # when the look has sheets.
-  defp mesh(look, lake, chain_nodes) do
-    Enum.flat_map(lake, fn node ->
-      (lake ++ chain_nodes)
-      |> Enum.filter(&(step_ahead?(node, &1) and same_sheet?(look, node, &1)))
-      |> Enum.sort_by(&planar(&1.p, node.p))
-      |> Enum.take(2 + :erlang.phash2(node.id, 2))
-      |> Enum.map(&link(node.id, &1.id, "mesh", nil, "link", true, 1.0))
-    end)
-  end
-
-  defp step_ahead?(%{p: [x | _]}, %{p: [later | _]}), do: later - x > 0.7 and later - x < 2.4
-
-  defp same_sheet?("strata", a, b), do: sheet(a) == sheet(b)
-  defp same_sheet?(_look, _a, _b), do: true
-
-  defp sheet(%{kind: "lake", sheet: sheet}), do: sheet
-  defp sheet(%{kind: "chain", lane: lane}), do: lane
-
-  defp ghost_links(ghosts, placed) do
-    Enum.map(ghosts, fn ghost ->
-      target = Enum.min_by(placed, &distance(&1.p, ghost.p))
-      link(ghost.id, target.id, "ghost", nil, "lit", false, 1.0)
-    end)
-  end
-
-  defp link(a, b, kind, lane, ink, powered, strength) do
-    %{a: a, b: b, kind: kind, lane: lane, ink: ink, powered: powered, strength: round3(strength)}
-  end
-
-  # Shape: each look bends (y, z) along time u in 0..1.
-
-  defp place(look, x, yz) do
-    u = min(max((x + @span) / (2 * @span), 0.0), 1.0)
-    {y, z} = bend(look, u, yz)
-    [x, y, z]
-  end
-
-  defp layer("strata", sheet, {y, _z}), do: {y, elem(@sheets, sheet)}
-  defp layer(_look, _sheet, yz), do: yz
-
-  defp bend("lens", u, yz), do: scale(yz, lens(u))
-  defp bend("strata", u, {y, z}), do: {y, z * (1 - smoothstep(0.72, 1.0, u))}
-  defp bend("braid", u, yz), do: yz |> turn(1.6 * :math.pi() * (u - 0.5)) |> scale(lens(u))
-  defp bend("funnel", u, yz), do: scale(yz, 1.15 - 0.85 * :math.pow(u, 1.25))
-
-  defp lens(u), do: 0.42 + 0.58 * :math.sin(:math.pi() * (0.06 + 0.88 * u))
-
-  defp scale({y, z}, k), do: {y * k, z * k}
-
-  defp turn({y, z}, angle) do
-    {c, s} = {:math.cos(angle), :math.sin(angle)}
-    {y * c - z * s, y * s + z * c}
-  end
-
-  defp smoothstep(e0, e1, x) do
-    t = min(max((x - e0) / (e1 - e0), 0.0), 1.0)
-    t * t * (3 - 2 * t)
-  end
-
-  defp axis do
-    %{origin: [ox, oy, oz] = origin, x: x, y: y, z: z} = @axis
-
-    round_all(%{
-      origin: origin,
-      x: [ox + x, oy, oz],
-      y: [ox, oy + y, oz],
-      z: [ox, oy, oz + z],
-      ticks: Enum.map(@columns ++ [@span], &[&1, oy, oz])
+    base(node, chain)
+    |> Map.merge(%{
+      kind: "event",
+      p: [x(window, node.on), py + offset, pz],
+      r: 0.15 + 0.035 * node.importance,
+      when: HomeWorkbench.short_date(node.on),
+      importance: node.importance
     })
   end
 
-  # Still: the look's resting camera, orbiting the scene's centre.
+  # The k-th series of a chain runs on its own track in the chain's plane: +, −, then
+  # further out on each side.
+  defp series(node, chain, k, window) do
+    {py, pz} = @planes[chain.lane]
+    level = div(k, 2)
+    track_y = py + side(k) * (0.55 + 0.4 * level)
+    track_z = pz + side(k) * (0.35 + 0.35 * level)
+    start = x(window, node.since)
+    stop = x(window, window.today)
+    last = length(node.readings) - 1
 
-  defp camera(%{yaw: yaw, pitch: pitch, distance: distance}) do
+    path =
+      node.readings
+      |> Enum.with_index()
+      |> Enum.map(fn {reading, i} ->
+        [stop - (stop - start) * (last - i) / max(last, 1), track_y + @swing * reading, track_z]
+      end)
+
+    base(node, chain)
+    |> Map.merge(%{
+      kind: "series",
+      p: List.last(path),
+      r: 0.12 + 0.03 * node.strength,
+      when: "Latest #{HomeWorkbench.short_date(window.today)}",
+      strength: node.strength,
+      path: path
+    })
+  end
+
+  defp base(node, chain) do
+    %{
+      id: node.id,
+      lane: chain.lane,
+      chain: chain.id,
+      tag: node.tag,
+      title: node.title,
+      effect: node.effect,
+      subtracted: node.subtracted?,
+      powered: !node.subtracted?,
+      ink: if(node.polarity == :bullish, do: "supports", else: "disputes"),
+      terminal: false
+    }
+  end
+
+  defp side(i), do: if(rem(i, 2) == 0, do: 1, else: -1)
+
+  # Outputs: each feeder ends past today on its own plane; the core ends on the conclusion.
+
+  defp output(%{id: "core", lane: lane, nodes: nodes}, summary) do
+    %{
+      id: "output-core",
+      kind: "output",
+      p: [@conclusion.x, 0.0, 0.0],
+      r: @conclusion.r,
+      lane: lane,
+      chain: "core",
+      tag: nil,
+      title: "Conviction #{summary.conviction}% · #{summary.headline}",
+      when: nil,
+      effect: nil,
+      subtracted: false,
+      powered: Enum.any?(nodes, &(!&1.subtracted?)),
+      ink: tone_ink(summary.tone),
+      terminal: true
+    }
+  end
+
+  defp output(%{id: id, lane: lane, title: title, impact: impact, nodes: nodes}, _summary) do
+    {py, pz} = @planes[lane]
+
+    %{
+      id: "output-#{id}",
+      kind: "output",
+      p: [@output.x, py, pz],
+      r: @output.r,
+      lane: lane,
+      chain: id,
+      tag: nil,
+      title: "#{title} · #{HomeWorkbench.signed_impact(impact)}",
+      when: nil,
+      effect: nil,
+      subtracted: false,
+      powered: Enum.any?(nodes, &(!&1.subtracted?)),
+      ink: impact_ink(impact),
+      terminal: false
+    }
+  end
+
+  defp tone_ink(:bull), do: "supports"
+  defp tone_ink(:bear), do: "disputes"
+  defp tone_ink(:neutral), do: "lit"
+
+  defp impact_ink(impact) when impact > 0, do: "supports"
+  defp impact_ink(impact) when impact < 0, do: "disputes"
+  defp impact_ink(0), do: "lit"
+
+  # Links: a chain's events in date order and on to its output, each series read into
+  # its output, and each feeder's output merged into the conclusion.
+
+  defp links(%{id: id, lane: lane} = chain, nodes, outputs) do
+    own = Enum.filter(nodes, &(&1.chain == id))
+    out = Enum.find(outputs, &(&1.chain == id))
+
+    rails =
+      own
+      |> Enum.filter(&(&1.kind == "event"))
+      |> Enum.sort_by(&hd(&1.p))
+      |> Kernel.++([out])
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.map(fn [a, b] -> link(a, b, "rail", lane, "lit", 1.0) end)
+
+    reads =
+      for %{kind: "series"} = node <- own,
+          do: link(node, out, "read", lane, node.ink, min(1, node.strength / 3))
+
+    rails ++ reads ++ merge(chain, out, Enum.find(outputs, & &1.terminal))
+  end
+
+  defp merge(%{id: "core"}, _out, _conclusion), do: []
+
+  defp merge(%{lane: lane, impact: impact}, out, conclusion) do
+    [
+      %{
+        link(out, conclusion, "merge", lane, impact_ink(impact), min(1, abs(impact) / 12))
+        | powered: impact != 0
+      }
+    ]
+  end
+
+  defp link(a, b, kind, lane, ink, strength) do
+    %{
+      a: a.id,
+      b: b.id,
+      kind: kind,
+      lane: lane,
+      ink: ink,
+      powered: a.powered and b.powered,
+      strength: round3(strength)
+    }
+  end
+
+  # Axis: below and in front of everything, so its dates sit clear under the picture,
+  # with time along x and five dated ticks.
+
+  defp axis(window, nodes) do
+    points = Enum.flat_map(nodes, &extent/1)
+    oy = (points |> Enum.map(&Enum.at(&1, 1)) |> Enum.min()) - 0.35
+    oz = (points |> Enum.map(&Enum.at(&1, 2)) |> Enum.max()) + 0.35
+    ox = -@half - 0.4
+
+    ticks =
+      for i <- 0..@ticks do
+        date = Date.add(window.from, round(window.days * i / @ticks))
+        label = if i == @ticks, do: "Now", else: HomeWorkbench.short_date(date)
+        %{p: round_all([x(window, date), oy, oz]), label: label}
+      end
+
+    %{
+      origin: round_all([ox, oy, oz]),
+      x: round_all([@axis_end, oy, oz]),
+      y: round_all([ox, oy + 0.9, oz]),
+      z: round_all([ox, oy, oz - 1.2]),
+      tick: @tick,
+      ticks: ticks
+    }
+  end
+
+  # Every point the picture must keep in frame for a node: its ring's reach on each axis
+  # and, for a series, its whole line.
+  defp extent(%{p: [x, y, z], r: r} = node) do
+    [[x - r, y, z], [x + r, y, z], [x, y - r, z], [x, y + r, z], [x, y, z - r], [x, y, z + r]] ++
+      Map.get(node, :path, [])
+  end
+
+  # Camera: one resting view, far enough back that everything fits.
+
+  defp camera(nodes, axis) do
+    tick_points = Enum.flat_map(axis.ticks, &[&1.p, tick_foot(&1.p, 0.45)])
+
+    points =
+      Enum.flat_map(nodes, &extent/1) ++ [axis.origin, axis.x, axis.y, axis.z | tick_points]
+
+    {lows, highs} = points |> Enum.zip_with(&Enum.min_max/1) |> Enum.unzip()
+    centre = Enum.zip_with(lows, highs, &((&1 + &2) / 2))
+    # Perspective draws the far end smaller, so the box's centre sits off the frame's
+    # centre: a few steps move the target until the picture is centred on screen.
+    target = Enum.reduce(1..4, centre, fn _step, target -> recentre(points, target) end)
+
+    @rest
+    |> Map.merge(%{target: target, distance: fit(points, target)})
+    |> round_all()
+  end
+
+  defp recentre(points, target) do
+    view = view(Map.merge(@rest, %{target: target, distance: fit(points, target)}))
+
+    {xs, ys} =
+      points
+      |> Enum.map(&project(&1, view))
+      |> Enum.map(&{elem(&1, 0), elem(&1, 1)})
+      |> Enum.unzip()
+
+    {left, right} = Enum.min_max(xs)
+    {top, bottom} = Enum.min_max(ys)
+    {_x, _y, _depth, scale} = project(target, view)
+    across = ((left + right) / 2 - @width / 2) / scale
+    down = ((top + bottom) / 2 - @height / 2) / scale
+
+    target |> add(Enum.map(view.right, &(&1 * across))) |> sub(Enum.map(view.up, &(&1 * down)))
+  end
+
+  defp fit(points, [tx, ty, tz]) do
+    %{yaw: yaw, pitch: pitch} = @rest
+    tan = :math.tan(@fov * :math.pi() / 360) * @spare
+    aspect = @width / @height
+    {sy, cy, sp, cp} = {:math.sin(yaw), :math.cos(yaw), :math.sin(pitch), :math.cos(pitch)}
+
+    points
+    |> Enum.map(fn [px, py, pz] ->
+      {x, y, z} = {px - tx, py - ty, pz - tz}
+      toward = cp * sy * x + sp * y + cp * cy * z
+      across = abs(cy * x - sy * z) / (tan * aspect)
+      upward = abs(cp * y - sp * (sy * x + cy * z)) / tan
+      toward + max(across, upward)
+    end)
+    |> Enum.max()
+  end
+
+  defp tick_foot([x, y, z], drop), do: [x, y - drop, z]
+
+  # Still: the resting camera, orbiting the scene's centre.
+
+  defp view(%{yaw: yaw, pitch: pitch, distance: distance, target: target}) do
     {sy, cy, sp, cp} = {:math.sin(yaw), :math.cos(yaw), :math.sin(pitch), :math.cos(pitch)}
 
     %{
-      eye: [distance * cp * sy, distance * sp, distance * cp * cy],
+      eye: add(target, [distance * cp * sy, distance * sp, distance * cp * cy]),
       right: [cy, 0.0, -sy],
       up: [-sp * sy, cp, -sp * cy],
       forward: [-cp * sy, -sp, -cp * cy],
@@ -355,17 +430,17 @@ defmodule ChainagentWeb.HomeNetwork do
     }
   end
 
-  defp project(p, camera) do
-    relative = sub(p, camera.eye)
-    depth = dot(relative, camera.forward)
-    scale = camera.focal * @height / 2 / depth
+  defp project(p, view) do
+    relative = sub(p, view.eye)
+    depth = dot(relative, view.forward)
+    scale = view.focal * @height / 2 / depth
 
-    {@width / 2 + dot(relative, camera.right) * scale,
-     @height / 2 - dot(relative, camera.up) * scale, depth, scale}
+    {@width / 2 + dot(relative, view.right) * scale, @height / 2 - dot(relative, view.up) * scale,
+     depth, scale}
   end
 
-  defp still_node(node, camera) do
-    {x, y, depth, scale} = project(node.p, camera)
+  defp still_node(node, view) do
+    {x, y, depth, scale} = project(node.p, view)
     radius = max(node.r * scale, 2.5)
 
     Map.merge(node, %{
@@ -375,71 +450,98 @@ defmodule ChainagentWeb.HomeNetwork do
       halo: round1(radius * 1.5),
       centre: round1(radius * 0.36),
       depth: depth,
-      lit: node.kind == "chain" and node.powered
+      lit: node.powered
     })
   end
 
-  defp still_link(link, by_id, curve, camera) do
+  defp still_link(link, by_id, curve, view) do
     p0 = by_id[link.a].p
     p3 = by_id[link.b].p
     reach = [(hd(p3) - hd(p0)) * curve, 0.0, 0.0]
 
-    points =
-      [p0, add(p0, reach), sub(p3, reach), p3]
-      |> Enum.map(&project(&1, camera))
-      |> Enum.map(fn {x, y, _depth, _scale} -> "#{round1(x)} #{round1(y)}" end)
+    [start | controls] =
+      Enum.map([p0, add(p0, reach), sub(p3, reach), p3], &point(&1, view))
 
-    [start | controls] = points
     width = if link.kind == "merge", do: round1(0.8 + 2.4 * link.strength)
-
     Map.merge(link, %{d: "M#{start} C#{Enum.join(controls, " ")}", width: width})
   end
 
-  defp still_line(from, to, camera) do
-    {x1, y1, _, _} = project(from, camera)
-    {x2, y2, _, _} = project(to, camera)
+  # A series as one smooth path through its projected readings (Catmull-Rom, with
+  # mirrored ends so the line leaves and arrives straight).
+  defp still_series(node, view) do
+    points =
+      Enum.map(node.path, fn p ->
+        {x, y, _depth, _scale} = project(p, view)
+        {x, y}
+      end)
+
+    [first, second | _] = points ++ [List.last(points)]
+    [last, before | _] = Enum.reverse(points) ++ [hd(points)]
+    padded = [mirror(first, second)] ++ points ++ [mirror(last, before)]
+
+    curves =
+      padded
+      |> Enum.chunk_every(4, 1, :discard)
+      |> Enum.map_join(" ", fn [{x0, y0}, {x1, y1}, {x2, y2}, {x3, y3}] ->
+        "C#{round1(x1 + (x2 - x0) / 6)} #{round1(y1 + (y2 - y0) / 6)} " <>
+          "#{round1(x2 - (x3 - x1) / 6)} #{round1(y2 - (y3 - y1) / 6)} #{round1(x2)} #{round1(y2)}"
+      end)
+
+    {x, y} = first
+
+    %{
+      id: node.id,
+      lane: node.lane,
+      ink: node.ink,
+      powered: node.powered,
+      d: "M#{round1(x)} #{round1(y)} #{curves}"
+    }
+  end
+
+  defp mirror({x, y}, {nx, ny}), do: {2 * x - nx, 2 * y - ny}
+
+  defp still_tick(%{p: p, label: label}, view) do
+    p
+    |> still_line(tick_foot(p, @tick), view)
+    |> Map.merge(%{label: label, at: spot(tick_foot(p, @tick), view)})
+  end
+
+  defp still_line(from, to, view) do
+    {x1, y1, _, _} = project(from, view)
+    {x2, y2, _, _} = project(to, view)
     %{x1: round1(x1), y1: round1(y1), x2: round1(x2), y2: round1(y2)}
+  end
+
+  defp point(p, view) do
+    {x, y, _depth, _scale} = project(p, view)
+    "#{round1(x)} #{round1(y)}"
+  end
+
+  defp spot(p, view) do
+    {left, top, _depth, _scale} = project(p, view)
+    %{x: Float.round(left / @width, 4), y: Float.round(top / @height, 4)}
   end
 
   # Values
 
-  defp encode_node(node) do
+  defp encode(node) do
     node
-    |> Map.drop([:feed, :column, :sheet])
-    |> Map.update!(:p, &Enum.map(&1, fn v -> round3(v) end))
+    |> Map.update!(:p, &round_all/1)
     |> Map.update!(:r, &round3/1)
-    |> then(&Map.merge(blank(), &1))
-  end
-
-  defp blank do
-    %{
-      lane: nil,
-      index: nil,
-      tag: nil,
-      title: nil,
-      polarity: nil,
-      effect: nil,
-      subtracted: nil,
-      powered: nil,
-      terminal: false
-    }
+    |> then(fn
+      %{path: path} = series -> %{series | path: round_all(path)}
+      other -> other
+    end)
   end
 
   defp round_all(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, round_all(v)} end)
   defp round_all(list) when is_list(list), do: Enum.map(list, &round_all/1)
-  defp round_all(value), do: round3(value)
+  defp round_all(value) when is_number(value), do: round3(value)
 
   defp round3(value), do: Float.round(value / 1, 3)
   defp round1(value), do: Float.round(value / 1, 1)
 
-  defp rand(term), do: :erlang.phash2(term, 1_000_000) / 1_000_000
-
-  defp jitter(term, amount),
-    do: {(rand({term, :y}) - 0.5) * 2 * amount, (rand({term, :z}) - 0.5) * 2 * amount}
-
   defp add([a, b, c], [x, y, z]), do: [a + x, b + y, c + z]
   defp sub([a, b, c], [x, y, z]), do: [a - x, b - y, c - z]
   defp dot([a, b, c], [x, y, z]), do: a * x + b * y + c * z
-  defp distance(p, q), do: :math.sqrt(dot(sub(p, q), sub(p, q)))
-  defp planar([x, y, _], [a, b, _]), do: :math.sqrt((x - a) ** 2 + (y - b) ** 2)
 end

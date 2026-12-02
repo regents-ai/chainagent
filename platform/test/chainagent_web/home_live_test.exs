@@ -123,8 +123,10 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#{hype}[aria-pressed=false]")
     assert has_element?(view, "#{prior}[aria-pressed=true]")
     assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
-    assert has_element?(view, "path.chain-field__link--rail[data-lane='0'].chain-field__ink--risk")
-    assert has_element?(view, "path.chain-field__link--feed.chain-field__ink--hype")
+    # The disagreed hype series draws unlit, and the conclusion takes the verdict's ink.
+    assert has_element?(view, "path.chain-field__series[data-lane='0'][data-powered=false]")
+    assert has_element?(view, "path.chain-field__link--read[data-lane='0'][data-powered=false]")
+    assert has_element?(view, "[data-field-node='output-core'].chain-field__ink--supports")
 
     view |> element(hype) |> render_click()
     assert has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
@@ -141,8 +143,13 @@ defmodule ChainagentWeb.HomeLiveTest do
              "Mixed consensus with unverified hype"
            )
 
-    assert has_element?(view, "[data-field-node='eth-n3'].chain-field__ink--lit")
-    refute has_element?(view, "path.chain-field__link--rail[data-lane='0'].chain-field__ink--risk")
+    assert has_element?(
+             view,
+             "[data-field-node='eth-n3'][data-powered=true].chain-field__ink--disputes"
+           )
+
+    refute has_element?(view, "path.chain-field__series[data-lane='0'][data-powered=false]")
+    assert has_element?(view, "[data-field-node='output-core'].chain-field__ink--lit")
 
     view |> element(prior) |> render_click()
     assert has_element?(view, "#{prior}[aria-pressed=false]")
@@ -154,7 +161,8 @@ defmodule ChainagentWeb.HomeLiveTest do
              "Disagreed with Prior in ETH Core · Conviction 62% → 54%"
            )
 
-    assert has_element?(view, "#home-frontier .home-frontier__minus", "−2")
+    view |> form("#home-wb-composer", %{title: "Old news", on: "2000-01-01"}) |> render_submit()
+    refute has_element?(view, "#home-workbench", "Old news")
 
     view |> form("#home-wb-composer", %{title: "Custody update"}) |> render_submit()
     assert has_element?(view, "#home-field-status", "6")
@@ -165,9 +173,8 @@ defmodule ChainagentWeb.HomeLiveTest do
     |> form("#home-wb-composer", %{title: "Protocol hack forces liquidity halt", tag: "fact"})
     |> render_submit()
 
-    assert has_element?(view, "[data-field-node='custom-2'].chain-field__ink--risk")
+    assert has_element?(view, "[data-field-node='custom-2'].chain-field__ink--disputes")
     assert has_element?(view, "#home-wb-node-custom-2 .home-wb__toggle--sub")
-    assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
 
     view |> element("#home-wb-reset") |> render_click()
     refute has_element?(view, "#home-wb-reset")
@@ -183,7 +190,51 @@ defmodule ChainagentWeb.HomeLiveTest do
            )
   end
 
-  test "the feeder chips, terminal and meter follow the same verdict through a thin core" do
+  test "an event's importance and a dated node move the conviction" do
+    {:ok, view, _html} = live(visitor(), "/")
+    today = Date.utc_today()
+
+    view |> form("#home-wb-weight-eth-n4", %{importance: "5"}) |> render_change()
+
+    assert has_element?(
+             view,
+             "#home-wb-delta",
+             "Importance 5 for Event in ETH Core · Conviction 74% → 78%"
+           )
+
+    assert has_element?(view, "[role=meter][aria-valuenow='78']")
+    assert has_element?(view, "#home-wb-node-eth-n4 .home-wb__weight-value", "5")
+    assert has_element?(view, "#home-wb-importance-eth-n4[value='5']")
+
+    view |> form("#home-wb-weight-alpha-n5", %{importance: "1"}) |> render_change()
+    assert has_element?(view, "[role=meter][aria-valuenow='74']")
+
+    view |> element("#home-wb-reset") |> render_click()
+    assert has_element?(view, "[role=meter][aria-valuenow='74']")
+    assert has_element?(view, "#home-wb-importance-eth-n4[value='3']")
+    assert has_element?(view, "#home-wb-importance-alpha-n5[value='3']")
+
+    on = Date.add(today, -10)
+    view |> element("[data-chain-id=drag][phx-click=select_chain]") |> render_click()
+
+    view
+    |> form("#home-wb-composer", %{
+      title: "Treasury buybacks",
+      tag: "fact",
+      on: Date.to_iso8601(on)
+    })
+    |> render_submit()
+
+    assert has_element?(view, ~s(#home-wb-node-custom-1 time[datetime="#{Date.to_iso8601(on)}"]))
+    assert has_element?(view, "[data-field-node='custom-1'][data-lane='2']")
+    assert has_element?(view, "[role=meter][aria-valuenow='77']")
+
+    view |> form("#home-wb-weight-custom-1", %{importance: "5"}) |> render_change()
+    assert has_element?(view, "[data-chain-id=drag]", "−5%")
+    assert has_element?(view, "[role=meter][aria-valuenow='79']")
+  end
+
+  test "the feeder chips, conclusion and meter follow the same verdict through a thin core" do
     {:ok, view, _} = live(visitor(), "/")
     macro = "#home-wb-feeders [data-chain-id=macro]"
     drag = "#home-wb-feeders [data-chain-id=drag]"
@@ -220,21 +271,25 @@ defmodule ChainagentWeb.HomeLiveTest do
       assert has_element?(view, "[data-chain-id=core][aria-selected=true]")
     end
 
-    for {tab, chain, stance, score, sign} <- [
-          {macro, "macro", "Contested thesis", 62, -1},
-          {drag, "drag", "Core and macro flows align", 84, 1}
+    for {tab, chain, stance, score, ink} <- [
+          {macro, "macro", "Contested thesis", 62, "lit"},
+          {drag, "drag", "Core and macro flows align", 84, "supports"}
         ] do
       view |> element(tab) |> render_click()
-      for i <- 1..5, do: view |> element("#home-wb-node-#{chain}-#{i} button") |> render_click()
+
+      for i <- 1..5,
+          do: view |> element("#home-wb-node-#{chain}-#{i} .home-wb__row-btn") |> render_click()
+
       assert has_element?(view, "#{tab}[data-stance=muted]", "0%")
       assert has_element?(view, "#home-wb-conclusion", stance)
       assert has_element?(view, "[role=meter][aria-valuenow='#{score}']")
-      assert has_element?(view, "#home-observatory[data-terminal-effect='#{sign}']")
+      assert has_element?(view, "[data-field-node='output-core'].chain-field__ink--#{ink}")
+      assert has_element?(view, "path[data-feeder-lane][data-powered=false]")
       view |> element("#home-wb-reset") |> render_click()
     end
 
     for id <- ~w(eth-n2 eth-n4 alpha-n5),
-        do: view |> element("#home-wb-node-#{id} button") |> render_click()
+        do: view |> element("#home-wb-node-#{id} .home-wb__row-btn") |> render_click()
 
     assert has_element?(view, "#home-wb-conclusion", "Thin evidence")
 
@@ -245,13 +300,18 @@ defmodule ChainagentWeb.HomeLiveTest do
            )
 
     assert has_element?(view, "#home-wb-conclusion [role=meter][aria-valuenow='26']")
-    assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
-    assert has_element?(view, "#home-frontier .home-frontier__minus", "−3")
+    assert has_element?(view, "[data-field-node='output-core'].chain-field__ink--lit")
+    assert has_element?(view, "#home-frontier .home-frontier__minus", "−2")
   end
 
   test "the top bar shows Sign in for visitors, an account link when signed in, and never loops on revoked sessions" do
     {:ok, visitor_view, _html} = live(visitor(), "/")
-    assert has_element?(visitor_view, "#account-control [data-account-target='sign-in']", "Sign in")
+
+    assert has_element?(
+             visitor_view,
+             "#account-control [data-account-target='sign-in']",
+             "Sign in"
+           )
 
     {_person, account} = ResearchFixtures.person()
     {:bootstrap, claim} = SessionAuthority.renew(nil)
@@ -273,7 +333,13 @@ defmodule ChainagentWeb.HomeLiveTest do
       |> Plug.Test.init_test_session(SessionAuthority.session(claim))
 
     {:ok, revoked_view, _html} = live(revoked_conn, "/")
-    assert has_element?(revoked_view, "#account-control [data-account-target='sign-in']", "Sign in")
+
+    assert has_element?(
+             revoked_view,
+             "#account-control [data-account-target='sign-in']",
+             "Sign in"
+           )
+
     refute has_element?(revoked_view, "#account-control [data-account-target='profile']")
   end
 

@@ -12228,3 +12228,69 @@ Tests only; no code changed.
   longer one of them, and `platform/test/chainagent/required_value_test.exs:15` passed in
   this run.
 - Not released.
+
+## 2026-12-02 — Homepage chain picture
+
+- The four looks of the homepage picture (`?look=` with `lens`, `strata`, `braid` and
+  `funnel`) are replaced by one picture laid out only from the Workbench's own nodes and
+  their dates. The founder found the four nearly the same and asked for a picture whose
+  shape is whatever nodes and times the reader sets, with no grey node that cannot be
+  used. The `look` parameter, `data-look`, the pool of outside sources (the periwinkle
+  rings and the grey rings with dashed links on the rims) and the "Time" word are gone.
+  Every ring or line in the picture is a Workbench node or a chain's output; the axis
+  lines and ticks are muted and are not nodes.
+- Time runs along x over the last 56 days, in five dated steps 14 days apart that end
+  at "Now" (for example 7 Oct, 21 Oct, 4 Nov, 18 Nov, Now). The axis sits below and in
+  front of the chains, so its dates stay clear of them.
+- Events are rings at their date. Each event row in the Workbench has an Importance
+  slider from 1 to 5 (3 to start) beside its date: it sets the event's weight, the size
+  of its ring and the conviction, and Reset puts it back. Moving a slider back to where
+  it started leaves nothing edited, so no Reset is offered. Each step above or below 3 on
+  an agreed core event moves the conviction by 2 points; on a feeding chain it moves the
+  chain's impact by 1. Disagreeing with an event takes its weight out.
+- Series are lines drawn through their readings and end at today. The latest reading
+  alone sets the series' side (supports or disputes) and its strength (1 to 3), so a
+  series whose readings add up below zero but end above zero supports. Its row shows
+  "Latest" and a small line of the readings in place of a date.
+- Each chain ends in one output ring past "Now". Hovering it shows the chain's summary
+  and pressing it selects the chain's tab. The core's output is the conclusion, inked as
+  supports, disputes or, when balanced, the lit ink.
+- A disagreed node or line keeps its own ink, dashed and without its centre or glow, in
+  the picture and in the still. Its ink follows the node's own data, not its effect on
+  the score, so a supporting series the reader disagrees with stays green.
+- The composer has a Date field, limited to the last 56 days; a new node is an event at
+  that date with Importance 3. A new hype or risk node now weighs −3, its importance,
+  where it weighed −1 and −2. The frontier counts the newest nodes, which are now the
+  series' latest readings.
+- In `platform/lib/chainagent_web/home_workbench.ex`, `new/2` takes today's date,
+  `add_node/3` takes the date, `set_importance/3` is new, and `summary/1` no longer
+  carries `terminal_effect`; the still's `data-terminal-effect` is gone with it.
+  `platform/lib/chainagent_web/home_network.ex` lays the scene out by date and moves the
+  resting camera's target in four steps until the picture sits centred on screen.
+- In the browser, the selected chain's links keep a little more light at rest, the
+  conclusion flashes when its title or an impact changes, and a bead runs along the time
+  axis with the sweep.
+- No migration. Tests: `platform/test/chainagent_web/home_workbench_test.exs` gains cases
+  for importance moving impact and conviction, a series' latest reading setting its side
+  and strength, and nodes sitting at their dates in the scene;
+  `platform/test/chainagent_web/home_live_test.exs` and
+  `platform/test/browser/home_observatory.spec.ts` follow the new markup, and the walk's
+  motion case moves an event's Importance with the keyboard and checks that the
+  conviction meter and the row's number change and that Reset puts both back.
+- Checked on a local copy, on top of the Importance change above: the site's full check
+  and, by hand, the steps its stopped gate no longer reaches. Clean: the style check,
+  format, strict compile, credo on the changed Elixir files, sobelow, the typecheck, the
+  script tests (177 of 177), every shader validated with `vgpu check`, the generated-code,
+  usage-rules and served API contract checks, the two homepage ExUnit files (17 of 17)
+  and the homepage browser walk (16 clean, 2 skipped on the phone project). In headless
+  Chromium with WebGPU: dark and light at 1440 wide, 390 and 320 wide, after a hard drag
+  each way, with reduced motion, with scripts off and after moving a slider; every ring
+  and every series line answers the pointer, and the dates stay clear of the chains and
+  inside the picture.
+- Still red, as on main before this change and in places it does not touch: the
+  shared-library pin gate, the compile-reference count (85 found, 83 allowed), the route
+  handoff check, three ExUnit tests of 570
+  (`platform/test/chainagent/required_value_test.exs:15` and two in
+  `platform/test/chainagent_web/time_zone_test.exs`), and four browser-walk cases of 790
+  in `platform/test/browser/yours.spec.ts`.
+- Not released.

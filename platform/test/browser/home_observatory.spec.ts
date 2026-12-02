@@ -22,7 +22,7 @@ async function luminance(canvas: Locator) {
   }, png.toString("base64"))
 }
 
-// Find a pressable solid via the same hover readout a visitor uses. No camera parameters or test-only hit targets.
+// Find a pressable node (a ring or a series' line) via the same hover readout a visitor uses. No camera parameters or test-only hit targets.
 async function findNode(canvas: Locator, feeder = "") {
   await canvas.scrollIntoViewIfNeeded()
   return canvas.evaluate((element, feeder) => {
@@ -32,11 +32,12 @@ async function findNode(canvas: Locator, feeder = "") {
     const scene: {chains: {id: string; lane: number}[]; nodes: {id: string; title: string; kind: string; lane: number}[]} =
       JSON.parse(root.dataset.scene!)
     const lane = scene.chains.find(chain => chain.id === feeder)?.lane
-    const feederNodes = scene.nodes.filter(node => node.kind === "chain" && node.lane === lane)
+    const feederNodes = scene.nodes.filter(node => node.kind !== "output" && node.lane === lane)
     const titles = [...document.querySelectorAll<HTMLElement>("#home-workbench [phx-click=toggle_node]")]
       .map(row => ({id: row.getAttribute("phx-value-id")!, title: row.querySelector(".home-wb__row-title")!.textContent!.trim()}))
-    for (let y = Math.max(2, rect.top + 2); y < Math.min(innerHeight, rect.bottom) - 2; y += 6) {
-      for (let x = Math.max(2, rect.left + 2); x < Math.min(innerWidth, rect.right) - 2; x += 6) {
+    // Whole pixels, as a click reports them, so the press lands where the hover did.
+    for (let y = Math.ceil(Math.max(2, rect.top + 2)); y < Math.min(innerHeight, rect.bottom) - 2; y += 6) {
+      for (let x = Math.ceil(Math.max(2, rect.left + 2)); x < Math.min(innerWidth, rect.right) - 2; x += 6) {
         if (document.elementFromPoint(x, y) !== element) continue
         element.dispatchEvent(new PointerEvent("pointermove", {clientX: x, clientY: y, pointerType: "mouse"}))
         if (feeder) {
@@ -75,6 +76,9 @@ for (const width of [1280, 1440]) {
       await workshop.locator(`[data-chain-id="${id}"]`).click()
       await expect(workshop.locator(`#home-wb-node-${id}-1`)).toBeVisible()
       await expect(hero).toBeInViewport({ratio: 1})
+      // An event's slider and a series' line take the same slot, so every row is one height.
+      const heights = await workshop.locator(".home-wb__item").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height))
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
     }
   })
 }
@@ -89,12 +93,31 @@ for (const width of [390, 320]) {
     await expect(chips).toHaveCount(3)
     expect((await chips.last().boundingBox())!.y).toEqual((await chips.first().boundingBox())!.y)
     expect((await chips.nth(0).boundingBox())!.y).toEqual((await chips.nth(1).boundingBox())!.y)
-    for (const item of await page.locator("#home-wb-feeders button, #home-wb-conclusion, #home-wb-composer :is(input, select, button)").all()) {
+    const presses = "#home-wb-feeders button, #home-wb-conclusion, #home-wb-composer :is(input, select, button), .home-wb__row-btn, .home-wb__range"
+    for (const item of await page.locator(presses).all()) {
       const box = (await item.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(width)
     }
+    for (const item of await page.locator(".home-wb__item").all()) {
+      const box = (await item.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+    // The date steps under the picture never run into each other or out of it.
+    const field = (await stage(page).boundingBox())!
+    const ticks = await stage(page).locator(".chain-field__tick:visible").evaluateAll(spans => spans.map(span => {
+      const {left, right, top, bottom} = span.getBoundingClientRect()
+      return {left, right, top, bottom}
+    }))
+    expect(ticks.length).toBeGreaterThanOrEqual(3)
+    ticks.forEach((tick, i) => {
+      expect(tick.left).toBeGreaterThanOrEqual(field.x)
+      expect(tick.right).toBeLessThanOrEqual(field.x + field.width)
+      expect(tick.bottom).toBeLessThanOrEqual(field.y + field.height)
+      const next = ticks[i + 1]
+      if (next) expect(tick.right).toBeLessThan(next.left)
+    })
   })
 }
 
@@ -108,6 +131,8 @@ test("a press on either feeder selects its tab and toggles only the picked stati
     await chip.focus()
     await expect(root.locator("[data-chain-tag]")).toContainText(title)
     const hit = await findNode(root.locator("canvas"), id)
+    // The real pointer comes to rest there, as a visitor's would before a press.
+    await page.mouse.move(hit.x, hit.y)
     await expect(chip).toHaveAttribute("data-hovered-chain", "true")
     await page.mouse.click(hit.x, hit.y)
     await expect(chip).toHaveAttribute("aria-selected", "true")
@@ -127,17 +152,20 @@ test("the chain tabs follow arrow keys and each composer adds evidence to its ow
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
   const core = page.getByRole("tab", {name: /ETH L2/})
   await core.focus()
-  for (const [label, lane, title, score] of [
-    ["Macro Flows", 1, "ETF outflows accelerate sharply", 71],
-    ["Unlock Drag", 2, "Treasury buybacks ease yield pressure", 77],
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+  for (const [label, lane, title, score, on] of [
+    ["Macro Flows", 1, "ETF outflows accelerate sharply", 71, daysAgo(0)],
+    ["Unlock Drag", 2, "Treasury buybacks ease yield pressure", 77, daysAgo(20)],
   ] as const) {
     await page.keyboard.press("ArrowRight")
     const composer = page.locator("#home-wb-composer")
     const input = composer.getByPlaceholder(`Add to ${label}…`)
+    await composer.getByLabel("Date").fill(on)
     await input.fill(title)
     await input.press("Enter")
     await expect(input).toHaveValue("")
     await expect(stage(page).locator(`[data-field-node^=custom-][data-lane="${lane}"]`)).toHaveCount(1)
+    await expect(page.locator(`[data-node-id^=custom-] time[datetime="${on}"]`)).toHaveCount(1)
     await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", String(score))
     await page.getByRole("button", {name: `Remove custom node: ${title}`}).click()
     await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "74")
@@ -219,16 +247,17 @@ test.describe("with motion enabled", () => {
     await prior.click()
     await expect(page.locator("#home-wb-node-alpha-n5")).toHaveAttribute("data-just-toggled", "true")
     await expect(page.locator("#home-wb-delta")).toContainText("Disagreed with Prior")
-    await expect(frontier).toContainText("−1")
     await hype.click()
     await expect(hype).toHaveAttribute("aria-pressed", "true")
+    // The latest readings are the frontier: disagreeing with one turns it negative.
+    await page.locator("#home-wb-node-eth-n1 .home-wb__row-btn").click()
+    await expect(frontier).toContainText("+1")
     await expect(frontier).toContainText("−2")
 
     const composer = page.locator("#home-wb-composer")
     await composer.getByRole("combobox", {name: "Node type"}).selectOption("risk")
-    await composer.getByRole("textbox").fill("Custody delay")
+    await composer.getByPlaceholder("Add to ETH Core…").fill("Custody delay")
     await composer.getByRole("button", {name: "Add", exact: true}).click()
-    await expect(frontier).toContainText("−2")
     await expect(page.locator("#home-field-status")).toContainText("6")
     await page.getByRole("button", {name: "Remove custom node: Custody delay"}).click()
     await expect(page.locator("#home-field-status")).toContainText("5")
@@ -236,6 +265,22 @@ test.describe("with motion enabled", () => {
     await expect(prior).toHaveAttribute("aria-pressed", "true")
     await expect(hype).toHaveAttribute("aria-pressed", "false")
     await expect(frontier).toContainText("+2")
+
+    // An event's Importance moves the conviction and its own number; Reset puts both back.
+    const meter = page.getByRole("meter", {name: "Conviction"})
+    const slider = page.locator("#home-wb-importance-eth-n4")
+    const weight = page.locator("#home-wb-node-eth-n4 .home-wb__weight-value")
+    await expect(meter).toHaveAttribute("aria-valuenow", "74")
+    await slider.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight")
+    await expect(meter).toHaveAttribute("aria-valuenow", "78")
+    await expect(weight).toHaveText("5")
+    await expect(page.locator("#home-wb-delta")).toContainText("Importance 5")
+    await page.locator("#home-wb-reset").click()
+    await expect(meter).toHaveAttribute("aria-valuenow", "74")
+    await expect(weight).toHaveText("3")
+    await expect(slider).toHaveValue("3")
     await expect(root).toHaveAttribute("data-chain-ready", "true")
     await problems.expect()
   })
@@ -249,9 +294,13 @@ test.describe("without JavaScript", () => {
     const drawing = stage(page).locator('svg[aria-hidden="true"]').first()
     await expect(drawing).toBeVisible()
     await expect(stage(page).locator("canvas")).toHaveCSS("opacity", "0")
-    await expect(drawing.locator("[data-field-node]")).toHaveCount(15)
+    // Fifteen Workbench nodes and three outputs; eight of the nodes are series' lines.
+    await expect(drawing.locator("[data-field-node]")).toHaveCount(18)
+    await expect(drawing.locator(".chain-field__node--output")).toHaveCount(3)
+    await expect(drawing.locator("path.chain-field__series")).toHaveCount(8)
     await expect(drawing.locator("path[data-feeder-lane]")).toHaveCount(2)
-    await expect(drawing.locator(".chain-field__link--feed[data-lane='1'], .chain-field__link--feed[data-lane='2']")).toHaveCount(10)
+    await expect(stage(page).locator(".chain-field__tick")).toHaveCount(5)
+    await expect(stage(page).locator(".chain-field__tick").last()).toHaveText("Now")
     await expect(page.locator("#home-wb-conclusion")).toContainText("Constructive thesis tempered by unlock drag")
 
     await page.locator('#home-intake a[href="/lake?label=signal"]').click()

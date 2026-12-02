@@ -220,26 +220,31 @@ a.home-hero__agents {
   font-size: .75rem;
 }
 .home-instrument__legend li { display: inline-flex; align-items: center; gap: .35rem; }
-.home-instrument__legend li span { width: .85rem; border-block-start: 2px solid currentColor; }
 .home-frontier { gap: .75rem; font-size: .78rem; }
 .home-frontier__plus { color: var(--color-positive-text); }
 .home-frontier__minus { color: var(--color-negative-text); }
+/* The legend draws each mark as the picture does: an event's ring, a series' line, and
+   the two inks a node's stance takes. */
+.chain-field__glyph { flex: none; display: inline-block; }
+.chain-field__glyph--event { width: .7rem; height: .7rem; border: 1.5px solid var(--field-lit); border-radius: var(--radius-full); }
+.chain-field__glyph--series { width: .95rem; height: 0; border-block-start: 2px solid var(--field-lit); border-radius: var(--radius-full); }
+.chain-field__glyph--supports,
+.chain-field__glyph--disputes { width: .55rem; height: .55rem; border-radius: var(--radius-full); background: currentColor; }
+.chain-field__glyph--supports { color: var(--field-supports); }
+.chain-field__glyph--disputes { color: var(--field-disputes); }
+.home-instrument {
+  /* The picture's inks, from the page's tokens. The canvas reads the same values. */
+  --field-lit: light-dark(oklch(0.5 0.15 268), oklch(0.7 0.13 268));
+  --field-supports: var(--color-positive-text);
+  --field-disputes: var(--color-negative-text);
+}
 .chain-field {
-  /* The picture's inks, from the page's tokens where one is close. The canvas reads the same values. */
-  --field-ring: light-dark(oklch(0.5 0.15 268), oklch(0.7 0.13 268));
   --field-ground: light-dark(var(--color-bg-page), oklch(0.17 0.03 262));
   --field-lift: light-dark(
     color-mix(in oklch, var(--color-bg-page) 93%, var(--color-accent-text)),
-    color-mix(in oklch, var(--field-ground) 90%, var(--field-ring))
+    color-mix(in oklch, var(--field-ground) 90%, var(--field-lit))
   );
-  --field-link: color-mix(in oklch, var(--field-ring) 45%, var(--color-border-subtle));
-  --field-ghost: color-mix(in oklch, var(--color-text-secondary) 62%, var(--field-ground));
-  --field-lit: color-mix(in oklch, var(--color-positive-text) 45%, var(--color-accent-text));
-  --field-fact: var(--color-positive-text);
-  --field-signal: var(--color-accent-text);
-  --field-event: var(--color-text-secondary);
-  --field-hype: var(--color-caution-text);
-  --field-risk: var(--color-negative-text);
+  --field-axis: color-mix(in oklch, var(--color-text-secondary) 55%, var(--field-ground));
   isolation: isolate;
   position: relative;
   overflow: hidden;
@@ -253,33 +258,25 @@ a.home-hero__agents {
 .chain-field__plate { overflow: visible; pointer-events: none; fill: none; }
 .chain-field__ink--ground { color: var(--field-ground); }
 .chain-field__ink--lift { color: var(--field-lift); }
-.chain-field__ink--ring { color: var(--field-ring); }
-.chain-field__ink--link { color: var(--field-link); }
-.chain-field__ink--ghost { color: var(--field-ghost); }
+.chain-field__ink--axis { color: var(--field-axis); }
 .chain-field__ink--lit { color: var(--field-lit); }
-.chain-field__ink--fact { color: var(--field-fact); }
-.chain-field__ink--signal { color: var(--field-signal); }
-.chain-field__ink--event { color: var(--field-event); }
-.chain-field__ink--hype { color: var(--field-hype); }
-.chain-field__ink--risk { color: var(--field-risk); }
-.chain-field__axes { stroke: var(--field-ghost); stroke-width: .8; stroke-linecap: round; }
-.chain-field__link { stroke: currentColor; stroke-linecap: round; }
-.chain-field__link--mesh { stroke-width: .8; }
-.chain-field__link--ghost { stroke-width: .8; stroke-dasharray: 2 4; opacity: .5; }
-.chain-field__link--feed { stroke-width: 1; opacity: .75; }
-.chain-field__link--rail { stroke-width: 1.8; }
-.chain-field__link[data-powered="false"]:not(.chain-field__link--ghost) { stroke-dasharray: 3 4; opacity: .35; }
+.chain-field__ink--supports { color: var(--field-supports); }
+.chain-field__ink--disputes { color: var(--field-disputes); }
+.chain-field__axes { stroke: var(--field-axis); stroke-width: .8; stroke-linecap: round; }
+.chain-field__link,
+.chain-field__series { stroke: currentColor; stroke-linecap: round; }
+.chain-field__link--rail { stroke-width: 1.8; opacity: .85; }
+.chain-field__link--read { stroke-width: 1.1; opacity: .7; }
+.chain-field__series { stroke-width: 1.6; stroke-linejoin: round; opacity: .8; }
+.chain-field__link[data-powered="false"],
+.chain-field__series[data-powered="false"] { stroke-dasharray: 3 4; opacity: .72; }
 .chain-field__node circle { fill: var(--field-ground); stroke: currentColor; stroke-width: 1.2; }
 .chain-field__node .chain-field__halo { fill: none; stroke-width: .7; opacity: .45; }
 .chain-field__node .chain-field__centre { fill: none; stroke-width: 1; }
 .chain-field__node[data-terminal] circle { stroke-width: 1.8; }
 .chain-field__node[data-terminal] .chain-field__halo { stroke-width: 1.4; opacity: .6; }
-.chain-field__node[data-powered="false"] circle { stroke: color-mix(in oklch, currentColor 38%, var(--field-ground)); }
-.chain-field__feed--fact { color: var(--color-positive-text); }
-.chain-field__feed--signal { color: var(--color-accent-text); }
-.chain-field__feed--event { color: var(--color-text-secondary); }
-.chain-field__feed--hype { color: var(--color-caution-text); }
-.chain-field__feed--risk { color: var(--color-negative-text); }
+/* A disagreed node keeps its own ink on a dashed rim. */
+.chain-field__node[data-powered="false"] circle { stroke-dasharray: 2.5 2.5; }
 .chain-field canvas { opacity: 0; touch-action: pan-y; transition: opacity 220ms ease; }
 .chain-field[data-chain-ready="true"] canvas { opacity: 1; cursor: grab; }
 .chain-field[data-chain-ready="true"] canvas:active { cursor: grabbing; }
@@ -289,12 +286,18 @@ a.home-hero__agents {
   color: var(--color-text-secondary); font-size: .72rem; pointer-events: none;
 }
 .chain-field[data-chain-ready="true"] .chain-field__hint { display: block; }
-.chain-field__axis {
-  /* The still's x-axis end, carried from its 760 × 320 view box into the box it fits. */
-  position: absolute; translate: -100% calc(-100% - .35rem);
+.chain-field__tick {
+  /* A place on the still's axis, carried from its 760 × 320 view box into the box it fits. */
+  position: absolute;
   left: calc(50cqw + (var(--axis-x) - .5) * min(100cqw, 100cqh * 760 / 320));
   top: calc(50cqh + (var(--axis-y) - .5) * min(100cqh, 100cqw * 320 / 760));
-  color: var(--color-text-secondary); font-size: .72rem; line-height: 1; pointer-events: none;
+  translate: -50% .3rem;
+  color: var(--color-text-secondary); font-size: .68rem; font-variant-numeric: tabular-nums; line-height: 1;
+  white-space: nowrap; pointer-events: none;
+}
+/* On a narrow picture every other date steps aside so the labels never touch. */
+@container (max-width: 32rem) {
+  .chain-field__tick:is([data-chain-tick="1"], [data-chain-tick="3"]) { display: none; }
 }
 .chain-field [data-chain-tag] {
   position: absolute; inset: 0 auto auto 0; max-width: calc(100% - 12px);
@@ -543,6 +546,71 @@ a.home-hero__agents {
   }
 }
 
+/* Beside each node: an event's date and its Importance, or a series' latest readings.
+   Both take the same slot so the rows line up. */
+.home-wb__reading {
+  flex: none;
+  display: grid;
+  grid-template-columns: 3.2rem auto;
+  align-items: center;
+  gap: .5rem;
+  width: 13.5rem;
+  padding-inline-end: .5rem;
+}
+.home-wb__when {
+  color: var(--color-text-secondary);
+  font: .72rem/1.2 var(--home-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-wb__weight { display: flex; align-items: center; gap: .45rem; min-width: 0; margin: 0; }
+.home-wb__weight-label { color: var(--color-text-secondary); font-size: .72rem; }
+.home-wb__weight-value {
+  min-inline-size: 1ch;
+  color: var(--color-text-primary);
+  font: .78rem/1 var(--home-mono);
+  font-variant-numeric: tabular-nums;
+}
+/* A thin track filled with the accent up to the thumb, and a round thumb. Its focus ring
+   is the site's shared one for range inputs. */
+.home-wb__range {
+  --track: linear-gradient(to right in oklch, var(--color-accent-solid) var(--fill), var(--color-border-default) var(--fill));
+  appearance: none;
+  flex: 1 1 4.5rem;
+  min-width: 3.5rem;
+  max-width: 5rem;
+  height: 1.25rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.home-wb__range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius-full); background: var(--track); }
+.home-wb__range::-moz-range-track { height: 4px; border-radius: var(--radius-full); background: var(--color-border-default); }
+.home-wb__range::-moz-range-progress { height: 4px; border-radius: var(--radius-full); background: var(--color-accent-solid); }
+.home-wb__range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-block-start: -5px;
+  border: 2px solid var(--color-accent-solid);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+.home-wb__range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-accent-solid);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+.home-wb__spark { width: 3.75rem; height: 1.25rem; overflow: visible; }
+.home-wb__spark path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.home-wb__spark circle { fill: currentColor; }
+.home-wb__spark--supports { color: var(--color-positive-text); }
+.home-wb__spark--disputes { color: var(--color-negative-text); }
+
 .home-wb__composer {
   display: flex;
   flex-wrap: wrap;
@@ -553,12 +621,17 @@ a.home-hero__agents {
 }
 /* The type and the words are the site's shared field: its edge, corners and one
    focus ring come from the base field rule. */
-.home-wb__type {
+.home-wb__type,
+.home-wb__date {
   min-height: 2.25rem;
   color: var(--color-text-primary);
   background: var(--color-bg-raised);
   padding-inline: .4rem;
   font: .83rem var(--font-family-ui);
+}
+.home-wb__date { min-width: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 47.99rem) {
+  .home-wb__date { font-size: max(0.83rem, 16px); }
 }
 
 .home-wb__input {
@@ -734,10 +807,18 @@ a.home-wb__conc-cta:active { transform: scale(var(--active-scale)); }
   .home-wb__delta { order: 1; flex-basis: 100%; }
   .home-wb__head .home-wb__reset { margin-inline-start: auto; }
   .home-wb__row-btn { grid-template-columns: 3.8rem minmax(0, 1fr) auto; }
-}
-@media (max-width: 24rem) {
-  .home-wb__composer { display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .home-wb__add-btn { grid-column: 1 / -1; justify-content: center; }
+  /* The date and Importance take their own line inside the row, under the title. */
+  .home-wb__row { flex-wrap: wrap; }
+  .home-wb__reading {
+    order: 1;
+    width: 100%;
+    grid-template-columns: 3.8rem minmax(0, 1fr);
+    padding: 0 .5rem .2rem;
+  }
+  .home-wb__range { max-width: none; }
+  /* Type and date on one line, words and Add on the next. */
+  .home-wb__composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .home-wb__add-btn { justify-content: center; }
 }
 .home-wb__add-btn:disabled { opacity: .55; cursor: default; }
 /* On a phone-width screen and on touch screens every press on the page is at least 44px. */
@@ -750,7 +831,9 @@ a.home-wb__conc-cta:active { transform: scale(var(--active-scale)); }
   a.home-wb__conc-cta {
     min-height: 2.75rem;
   }
-  .home-wb__type { height: 2.75rem; }
+  .home-wb__type,
+  .home-wb__date,
+  .home-wb__range { height: 2.75rem; }
   .home-wb__remove { min-width: 2.75rem; min-height: 2.75rem; }
 }
 /* Public chains, intake and agent access share one editorial axis. */
