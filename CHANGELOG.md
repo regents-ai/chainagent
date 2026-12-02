@@ -12458,3 +12458,30 @@ Tests only; no code changed.
   a copy of `568a94d4`), `homepage.spec.ts` (its case read a chain's address, another case
   published a newer chain, and the press landed on that one), the two properties
   (`led_to_test.exs`, `agent_replay_test.exs`) and `page_rate_limit_test.exs`.
+
+## 2026-12-02 — Released v24: Importance, the homepage picture, Series and their follow-ups
+
+- `6d3146f8` is v24 on chainagent.ai, switched on 2 Dec at 21:13 UTC with
+  `scripts/release.sh` then `scripts/deploy.sh chainagent-ai` (image
+  `chainagent-ai:6d3146f`). It carries the four commits since v23: Importance
+  (`937a1edf`), the homepage chain picture (`b174aa23`), Series (`7c93dd7f`) and the
+  Series follow-ups (`6d3146f8`).
+- Two migrations ran, both adding only: `20261202145123_add_node_importance` (`importance`,
+  3 on every existing node) and `20261202173753_add_series_nodes` (`rise`, `market_id` and
+  the wider checks). API contract 27.0.0, 120 operations (v23 had 119: adding a Series is
+  the new one). No pin moved: the sign-in library pins wait on the founder, so
+  `check-siwa-latest` is red as it was on v23 and `make release` was not the path.
+- Read back signed out after the switch: `/healthz` and `/api/v1/health` ok with
+  migrations applied; `/capabilities.json` names `6d3146f8` and 120 operations;
+  `/openapi.json` is 27.0.0 with `/api/v1/chains/{chain}/series`; the homepage connects,
+  registers 55 browser tools, and its Workbench slider takes a node from 3 to 5 with
+  conviction 76% to 78%; `/changelog` and `/agents.md` name Series and Importance. No
+  error line in the site's logs since the switch; Sentinel's read shows nothing open, no
+  crash and no error line.
+- Not read live: anything signed in. The site has no public chain yet, so a chain's Series
+  line, the homepage's line for a public chain, and Chain Studio's Series and Importance
+  fields were seen only on a local copy.
+- Rollback: v23 (`568a94d4`), image only. The three added columns stay and v23 ignores
+  them; a chain that has gained a Series does not open on v23 until the Series is removed.
+- The check record is in "Series follow-ups" above. Releases v14 to v23 have no record
+  in this file.

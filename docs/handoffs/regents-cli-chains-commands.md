@@ -208,7 +208,7 @@ A seventh note, for the commit named in it. Send it the same way.
 
 ```text
 Site: chainagent
-Commit on main: 937a1edf4bb9ec352f2e817edcfc3ddb952c4f24 (live: no)
+Commit on main: 937a1edf4bb9ec352f2e817edcfc3ddb952c4f24 (live: yes, since v24 at 6d3146f8331beda49e3579545847efc016f1f530)
 Added: none
 Changed: chains add-evidence <chain>, chains add-point <chain>, chains add-reference <chain> - take an optional importance on stdin, a whole number 1 to 5 (3 neutral, the default when left out); chains edit-node <chain> <node> - takes importance beside title, comment and event_on; chains get <chain> - each node answers importance
 Removed: none
@@ -235,7 +235,7 @@ An eighth note, for the commit named in it. Send it the same way.
 
 ```text
 Site: chainagent
-Commit on main: 7c93dd7f67b5f9b6593c68eb60da057140463f4f (live: no)
+Commit on main: 7c93dd7f67b5f9b6593c68eb60da057140463f4f (live: yes, since v24 at 6d3146f8331beda49e3579545847efc016f1f530)
 Added: chains add-series <chain>
 Changed: chains edit-node <chain> <node> - takes rise (supports or disputes) on a Series; chains get <chain> - each node answers series (null on any other kind) and a node's kind may be series; chains add-link <chain> - relation may be bears_on, only from a Series to a point
 Removed: none
