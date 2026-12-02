@@ -23,7 +23,6 @@
       image_height={630}
       image_alt="Chainagent: cause and effect, built from sources."
       twitter_site="@regents_sh"
-      markdown={metadata.markdown?}
       agent_guide={~p"/llms.txt"}
       sitemap={~p"/sitemap.xml"}
       service_description={~p"/openapi.json"}
@@ -34,6 +33,12 @@
           Map.get(assigns, :page_data, [])
         )
       }
+    />
+    <link
+      :if={metadata.markdown?}
+      rel="alternate"
+      type="text/markdown"
+      href={ChainagentWeb.PublicDocuments.markdown_path(@conn.request_path)}
     />
     <link rel="alternate" type="application/feed+json" title="Chainagent Feed" href="/feed.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

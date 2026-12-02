@@ -20,6 +20,36 @@ defmodule ChainagentWeb.PublicPagesController do
     send_cached(conn, "application/json", Jason.encode!(%{title: title, markdown: markdown}))
   end
 
+  # Read only the same public pages that already answer Markdown on their HTML routes.
+  def markdown(conn, _params) do
+    path =
+      case conn.request_path do
+        "/index.md" -> "/"
+        "/agents/" <> _ = path -> String.replace_suffix(path, "/index.md", "")
+        "/takes/" <> _ = path -> String.replace_suffix(path, "/index.md", "")
+        path -> String.replace_suffix(path, ".md", "")
+      end
+
+    cond do
+      ChainagentWeb.Plugs.MarkdownNegotiation.served?(path) ->
+        ChainagentWeb.Plugs.MarkdownNegotiation.serve(conn, path)
+
+      document = PublicDocuments.document(path) ->
+        conn
+        |> put_resp_header("link", ~s(<#{PublicDocuments.url(path)}>; rel="canonical"))
+        |> send_cached("text/markdown", document.markdown)
+
+      true ->
+        raise ChainagentWeb.NotFoundError
+    end
+  end
+
+  def docs_index(conn, _params), do: send_cached(conn, "text/plain", PublicDocuments.docs_index())
+  def auth(conn, _params), do: send_cached(conn, "text/markdown", PublicDocuments.auth())
+
+  def operations(conn, _params),
+    do: send_cached(conn, "text/markdown", PublicDocuments.operations())
+
   def agents(conn, _params), do: send_cached(conn, "text/markdown", PublicDocuments.agents())
 
   def build_skill(conn, _params),
@@ -90,7 +120,45 @@ defmodule ChainagentWeb.PublicPagesController do
   # the RFC 9727 profile.
   def api_catalog(conn, _params) do
     type = ~s(application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727")
-    send_cached(conn, type, Jason.encode!(PublicDocuments.api_catalog()), nil)
+
+    conn
+    |> put_resp_header("link", ~s(</.well-known/api-catalog>; rel="api-catalog"))
+    |> send_discovery(type, PublicDocuments.api_catalog())
+  end
+
+  def ard_catalog(conn, _params),
+    do: send_discovery(conn, "application/json", PublicDocuments.ard_catalog())
+
+  def ai_catalog(conn, _params),
+    do: send_discovery(conn, "application/ai-catalog+json", PublicDocuments.ai_catalog())
+
+  def mcp_server_card(conn, _params) do
+    if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?() do
+      conn =
+        conn
+        |> put_resp_header("access-control-allow-origin", "*")
+        |> put_resp_header("access-control-allow-methods", "GET, HEAD, OPTIONS")
+        |> put_resp_header("access-control-allow-headers", "Content-Type, If-None-Match")
+        |> put_resp_header("access-control-expose-headers", "ETag")
+
+      if conn.method == "OPTIONS",
+        do: send_resp(conn, 204, ""),
+        else:
+          send_cached(
+            conn,
+            "application/mcp-server-card+json",
+            Jason.encode!(PublicDocuments.mcp_server_card()),
+            nil
+          )
+    else
+      raise ChainagentWeb.NotFoundError
+    end
+  end
+
+  defp send_discovery(conn, type, document) do
+    conn
+    |> put_resp_header("access-control-allow-origin", "*")
+    |> send_cached(type, Jason.encode!(document), nil)
   end
 
   # XML from fixed page paths; PublicDocuments.sitemap/0 escapes every location.

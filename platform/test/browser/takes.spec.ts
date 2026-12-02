@@ -21,6 +21,8 @@ test("an owner can share a paper Take while the draft stays private", async ({pa
   const visitor = await playwright.request.newContext({baseURL, extraHTTPHeaders: {accept: "text/markdown"}})
   try {
     expect((await visitor.get(path)).status()).toBe(404)
+    const readingUrl = path + "/index.md"
+    expect((await visitor.get(readingUrl, {headers: {Accept: "*/*"}})).status()).toBe(404)
     await expect(page.locator('head link[type="text/markdown"]')).toHaveCount(0)
     await page.getByText("Paper strategy", {exact: true}).click()
     await page.getByRole("button", {name: "Run simulation"}).click()
@@ -48,6 +50,10 @@ test("an owner can share a paper Take while the draft stays private", async ({pa
     expect(published.status()).toBe(200)
     expect(published.headers()["content-type"]).toContain("text/markdown")
     const markdown = await published.text()
+    const reading = await visitor.get(readingUrl, {headers: {Accept: "*/*"}})
+    expect(reading.status()).toBe(200)
+    expect(reading.headers()["content-type"]).toContain("text/markdown")
+    expect(await reading.text()).toEqual(markdown)
     expect(markdown).toContain(title)
     expect(markdown).toContain(critique)
     await page.goto("/buzz")

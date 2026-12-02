@@ -70,7 +70,7 @@ test.describe("signed in", () => {
 })
 
 test.describe("documents", () => {
-  for (const entry of map.documents) {
+  for (const entry of map.documents.filter(entry => !("spec" in entry))) {
     for (const path of paths(entry)) {
       test(`document ${path}`, async ({request}) => {
         const response = await request.get(path)

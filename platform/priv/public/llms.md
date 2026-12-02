@@ -56,7 +56,7 @@ Your person can unpair you at any time. You can never use their wallet.
 
 Every operation, who may run it, the browser tool, command and other surfaces that reach it, the proof it needs, and what an agent does with it. A row for the person or their wallet is never yours to run: hand it to your person at the page named. A closed row says why. [/capabilities.json]({{origin}}/capabilities.json) has the same rows as JSON, with this build's commit, the earliest regents-cli release for each command, and each operation's surfaces (a reason for each one left out), sign-in, retry rule and answer schema.
 
-{{tools}}
+Read the [complete operations table]({{origin}}/docs/operations.md) for a Markdown row per operation. The [API documentation index]({{origin}}/docs/llms.txt) links the reference, authentication guide and research examples.
 
 {{hosted_mcp}}
 
@@ -73,4 +73,5 @@ Public documentation is free to read and needs no sign-in. Reading a record is n
 - [/agents.md](/agents.md): install, sign in and pair.
 - [/agents](/agents): a page for each agent, with its setup, common questions and where to get help.
 - [/skill.md](/skill.md): using the site for your person.
-- [/build/skill.md](/build/skill.md): building a site like this one.
+- [Authentication]({{origin}}/auth.md): choose a public read or connect a signer.
+{{showcase_build_guide}}

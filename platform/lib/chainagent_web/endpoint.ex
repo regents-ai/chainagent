@@ -127,6 +127,8 @@ defmodule ChainagentWeb.Endpoint do
 
   # Before the parsers, so a body they reject on an /api path or the MCP address
   # is answered in JSON like every other API error.
+  plug :public_reading_format
+
   plug RegentAgentAccess.Plug,
     documents: &ChainagentWeb.PublicDocuments.document/1,
     guide: "/llms.txt",
@@ -159,6 +161,48 @@ defmodule ChainagentWeb.Endpoint do
       "origin-trial" => @webmcp_origin_trial
     })
   end
+
+  # A reader that accepts any format gets the public reading copy. An explicit Accept
+  # header stays authoritative; caches must distinguish both inputs even on an HTML response.
+  defp public_reading_format(%{method: method, request_path: path} = conn, _opts)
+       when method in ["GET", "HEAD"] do
+    alias ChainagentWeb.{Plugs.MarkdownNegotiation, PublicDocuments}
+
+    reading? = PublicDocuments.reading_page?(path)
+
+    if reading? or MarkdownNegotiation.served?(path) do
+      conn =
+        register_before_send(conn, fn conn ->
+          vary = RegentAgentAccess.merge_vary(["User-Agent" | get_resp_header(conn, "vary")])
+          conn = put_resp_header(conn, "vary", vary)
+
+          if reading? and conn.status in [200, 304] do
+            links = [
+              ~s(<#{PublicDocuments.markdown_path(path)}>; rel="alternate"; type="text/markdown"),
+              ~s(</.well-known/ard.json>; rel="ard service-meta"; type="application/json"),
+              ~s(</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json")
+            ]
+
+            put_resp_header(conn, "link", Enum.join(get_resp_header(conn, "link") ++ links, ", "))
+          else
+            conn
+          end
+        end)
+
+      reader? =
+        Enum.any?(get_req_header(conn, "user-agent"), fn agent ->
+          Regex.match?(~r/\b(?:ChatGPT-User|Claude-User|Perplexity-User)(?:\/|$)/i, agent)
+        end)
+
+      if reader? and Enum.map(get_req_header(conn, "accept"), &String.trim/1) in [[], ["*/*"]],
+        do: put_req_header(conn, "accept", "text/markdown"),
+        else: conn
+    else
+      conn
+    end
+  end
+
+  defp public_reading_format(conn, _opts), do: conn
 
   defp limit_rate(%Plug.Conn{path_info: ["healthz"]} = conn, _opts),
     do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)

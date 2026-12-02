@@ -30,7 +30,7 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
 
   def call(conn, _opts), do: conn
 
-  defp serve(conn, path) do
+  def serve(conn, path) do
     conn =
       conn
       |> put_resp_content_type("text/markdown")

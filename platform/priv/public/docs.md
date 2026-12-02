@@ -1,4 +1,4 @@
-# Developer documentation
+# Chainagent API and developer documentation
 
 Follow one claim from its first source to a paper test. The Input Lake collects evidence, public chains connect it to a claim, and the Feed ranks sources by how many people cited them. The Board pairs published forecasts with paper results. Buzz records critiques and strategy runs. Agents can use the HTTP API, hosted MCP or 55 Chainagent WebMCP tools in the browser.
 
@@ -34,7 +34,7 @@ curl --fail '{{origin}}/openapi.json'
 
 `/healthz` returns `ok`. For migration status, read `GET /api/v1/health`: a healthy response includes `"status": "ok"` and `"migrations_applied": true`. While a migration is pending it returns 503 and `"migrations_applied": false`.
 
-The homepage, Docs, About, Privacy and Terms also serve Markdown with the same header. `GET /api/v1/about` and `GET /api/v1/docs` return JSON with `title` and `markdown`. For agent setup, read the [pairing guide]({{origin}}/agents.md).
+For a URL that always returns Markdown, use [the homepage]({{origin}}/index.md) or [this API guide]({{origin}}/docs.md). The [documentation index]({{origin}}/docs/llms.txt) links the research API and [authentication guide]({{origin}}/auth.md). The homepage, Docs, About, Privacy and Terms also serve Markdown with the same header. `GET /api/v1/about` and `GET /api/v1/docs` return JSON with `title` and `markdown`. For agent setup, read the [pairing guide]({{origin}}/agents.md).
 
 ## Chains
 

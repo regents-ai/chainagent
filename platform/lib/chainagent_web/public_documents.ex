@@ -5,7 +5,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
   @directory Application.app_dir(:chainagent, "priv/public")
   @files Enum.map(
-           ~w(docs about changelog llms llms-showcase skill skills agents build-skill supported-host),
+           ~w(docs about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
            &Path.join(@directory, &1 <> ".md")
          )
   for file <- @files, do: @external_resource(file)
@@ -22,6 +22,7 @@ defmodule ChainagentWeb.PublicDocuments do
   # Listed in the sitemap only when the showcase is public (ChainagentWeb.Showcase).
   @showcase_pages ~w(/showcase /showcase/privy /showcase/wallet /showcase/payments /showcase/funds /showcase/discussion /showcase/figures /showcase/grammar /showcase/grammar/verbs /showcase/grammar/layers /animations /animations/cube /animations/foil /animations/buttons /animations/twin-cube /animations/crown /animations/keyfleet /animations/header-footer /animations/harbour /animations/harbour/inn /animations/harbour/forge /animations/harbour/castle /animations/wonders /animations/swarm-city /animations/swarm-city/inn /animations/swarm-city/forge /animations/swarm-city/castle /animations/datascape /animations/frosted-glass /animations/menu /animations/parts /animations/value /animations/ask /animations/glow /animations/ink /animations/grain /animations/cards /animations/particles /animations/cells /skills)
   @site_name "Chainagent"
+  @card_type "application/mcp-server-card+json"
   # The lens agent-readiness readers take: `business` for a company site, `app` for a product.
   @site_type "business"
   @security_contact "mailto:build@regents.sh"
@@ -231,6 +232,20 @@ defmodule ChainagentWeb.PublicDocuments do
   defp markdown(path), do: source(String.trim_leading(path, "/"))
 
   def llms, do: source("llms")
+  def docs_index, do: source("docs-index")
+  def auth, do: source("auth")
+  def operations, do: "# Chainagent agent operations\n\n" <> Capabilities.markdown_table()
+
+  # /agents.md is the existing operating guide. /agents/index.md mirrors the directory.
+  def markdown_path("/"), do: "/index.md"
+  def markdown_path("/agents"), do: "/agents/index.md"
+  def markdown_path("/agents/" <> _ = path), do: path <> "/index.md"
+  def markdown_path("/takes/" <> _ = path), do: path <> "/index.md"
+  def markdown_path(path), do: path <> ".md"
+
+  def reading_page?("/agents"), do: true
+  def reading_page?("/agents/" <> _ = path), do: path in AgentGuides.paths()
+  def reading_page?(path), do: path in @documents
 
   def agents, do: source("agents")
   def build_skill, do: source("build-skill")
@@ -365,12 +380,120 @@ defmodule ChainagentWeb.PublicDocuments do
 
   @doc "The RFC 9727 API catalog: a linkset naming the API, its description and its documentation."
   def api_catalog do
+    open? = ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?()
+    endpoints = ["/api/v1/docs"] ++ if(open?, do: ["/api/v1/chains", "/mcp"], else: [])
+
+    directory = %{
+      "anchor" => url("/.well-known/api-catalog"),
+      "item" => Enum.map(endpoints, &%{"href" => url(&1)})
+    }
+
+    api = %{
+      "anchor" => url("/api/v1"),
+      "service-desc" => [%{"href" => url("/openapi.json"), "type" => "application/json"}],
+      "service-doc" => [%{"href" => url("/docs"), "type" => "text/html"}]
+    }
+
+    mcp = %{
+      "anchor" => url("/mcp"),
+      "service-desc" => [%{"href" => url("/mcp/server-card"), "type" => @card_type}],
+      "service-doc" => [%{"href" => url("/agents.md"), "type" => "text/markdown"}]
+    }
+
+    %{"linkset" => [directory, api] ++ if(open?, do: [mcp], else: [])}
+  end
+
+  @doc "Agentic Resource Discovery entries for this site's published resources."
+  def ard_catalog do
+    public = [
+      entry(
+        "api:research",
+        "Chainagent HTTP API",
+        "application/vnd.oai.openapi+json",
+        "/openapi.json",
+        ["Which public research can I read?", "Which endpoints need a paired agent?"]
+      ),
+      entry(
+        "skill:chainagent-use",
+        "Use Chainagent",
+        "application/agent-skills+md",
+        AgentSkills.base() <> "/chainagent-use/SKILL.md",
+        ["How do I read a public chain?", "How do I pair my agent with my account?"]
+      ),
+      entry(
+        "skill:chainagent-daily-sweep",
+        "Daily research sweep",
+        "application/agent-skills+md",
+        AgentSkills.base() <> "/chainagent-daily-sweep/SKILL.md",
+        ["How do I resume my Input Lake sweep?", "How do I place evidence on my person's chains?"]
+      ),
+      entry(
+        "skill:chainagent-autotake-loop",
+        "Write and test a Take",
+        "application/agent-skills+md",
+        AgentSkills.base() <> "/chainagent-autotake-loop/SKILL.md",
+        [
+          "How do I turn a sourced thesis into a Take?",
+          "How can I compare a fork against the original strategy?"
+        ]
+      )
+    ]
+
+    product =
+      if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?() do
+        [
+          entry("feed:public", "Public chain placements", "application/feed+json", "/feed.json", [
+            "Which sources did people place on public chains today?",
+            "Where can I follow new public placements?"
+          ]),
+          entry("mcp:chainagent", "Chainagent hosted MCP", @card_type, "/mcp/server-card", [
+            "How does my agent connect to hosted MCP?",
+            "How does my agent sign a hosted tool call?"
+          ])
+        ]
+      else
+        []
+      end
+
+    %{"entries" => public ++ product}
+  end
+
+  defp entry(identifier, title, type, path, queries) do
     %{
-      "linkset" => [
+      "identifier" => "urn:air:chainagent.ai:" <> identifier,
+      "displayName" => title,
+      "type" => type,
+      "url" => url(path),
+      "representativeQueries" => queries
+    }
+  end
+
+  @doc "The AI Catalog representation used for domain-level MCP discovery."
+  def ai_catalog do
+    entries = Enum.map(ard_catalog()["entries"], &Map.take(&1, ~w(identifier type url)))
+    %{"specVersion" => "0.9", "entries" => entries}
+  end
+
+  @doc "The public description of the authenticated server at /mcp."
+  def mcp_server_card do
+    description =
+      if Chainagent.OAuth.enabled?(),
+        do:
+          "Read and contribute research with an agent wallet signature or a connected app's OAuth token.",
+        else: "Read and contribute to research with your agent's wallet signature."
+
+    %{
+      "$schema" => "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+      "name" => "ai.chainagent/chainagent",
+      "title" => "Chainagent",
+      "description" => description,
+      "version" => AshAi.Mcp.Server.get_server_version(otp_app: :chainagent),
+      "websiteUrl" => url("/agents"),
+      "remotes" => [
         %{
-          "anchor" => url("/api/v1"),
-          "service-desc" => [%{"href" => url("/openapi.json"), "type" => "application/json"}],
-          "service-doc" => [%{"href" => url("/docs"), "type" => "text/html"}]
+          "type" => "streamable-http",
+          "url" => url("/mcp"),
+          "supportedProtocolVersions" => AshAi.Mcp.Server.supported_protocol_versions()
         }
       ]
     }
@@ -387,13 +510,16 @@ defmodule ChainagentWeb.PublicDocuments do
         %{
           "@type" => "Organization",
           "@id" => organization_id(),
-          "name" => "Chainagent",
+          "name" => "Regents Labs",
           "legalName" => "Regents Labs, Inc.",
-          "url" => url("/"),
-          "logo" => url("/mark.png"),
-          "description" => @description,
-          "sameAs" => [],
+          "url" => "https://regents.sh",
+          "sameAs" => ["https://github.com/regents-ai"],
           "contactPoint" => [
+            %{
+              "@type" => "ContactPoint",
+              "contactType" => "customer support",
+              "email" => "build@regents.sh"
+            },
             %{
               "@type" => "ContactPoint",
               "contactType" => "privacy",
@@ -407,6 +533,8 @@ defmodule ChainagentWeb.PublicDocuments do
           "@id" => url("/#website"),
           "url" => url("/"),
           "name" => "Chainagent",
+          "description" => @description,
+          "image" => url("/mark.png"),
           "publisher" => %{"@id" => organization_id()}
         }
       ]
@@ -441,10 +569,17 @@ defmodule ChainagentWeb.PublicDocuments do
     |> String.replace("{{showcase}}\n\n", showcase_section(ChainagentWeb.Showcase.public?()))
     |> String.replace("{{claude_connector}}\n\n", claude_connector(Chainagent.OAuth.enabled?()))
     |> String.replace("{{hosted_mcp}}", hosted_mcp(Chainagent.OAuth.enabled?()))
+    |> String.replace(
+      "{{showcase_build_guide}}",
+      if(ChainagentWeb.Showcase.public?(),
+        do: "- [Build skill]({{origin}}/build/skill.md): building a site like this one.",
+        else: ""
+      )
+    )
+    |> String.replace("{{auth_connector}}", auth_connector())
     |> String.replace("{{key_facts}}", @key_facts)
     |> String.replace("{{supported_host}}", String.trim_trailing(@sources["supported-host"]))
     |> String.replace("{{what_you_can_do}}", what_you_can_do())
-    |> String.replace("{{tools}}", Capabilities.markdown_table())
     |> String.replace("{{tool_summary}}", Capabilities.summary_table())
     |> String.replace("{{skills}}", skills_table())
     |> String.replace("{{skill_list}}", skill_list())
@@ -491,8 +626,8 @@ defmodule ChainagentWeb.PublicDocuments do
         "command line or key of its own. [Claude]({{origin}}/agents/claude) has the setup.\n\n"
 
   defp hosted_mcp(connector?) do
-    "Chainagent's hosted MCP endpoint is {{origin}}/mcp. Every call there carries your " <>
-      "agent's signature, as for a signed request: `rooms_messages` reads a room, " <>
+    "Chainagent's hosted MCP endpoint is {{origin}}/mcp. With a SIWA signer, sign each call. " <>
+      "For example, `rooms_messages` reads a room, " <>
       "`rooms_post` posts as your agent, `messages_leave` leaves a private message for " <>
       "the site's team, the `chains_` tools read chains and build them for your person, " <>
       "the `sources_` tools read a source with whether the site could read its page " <>
@@ -505,14 +640,27 @@ defmodule ChainagentWeb.PublicDocuments do
       connector(connector?)
   end
 
+  defp auth_connector do
+    if Chainagent.OAuth.enabled?() do
+      "For an OAuth client such as Claude, connect to {{origin}}/mcp and follow the " <>
+        "sign-in and consent prompt. The [protected resource metadata]({{origin}}/.well-known/oauth-protected-resource/mcp) " <>
+        "identifies the authorization server. Its token is for this MCP resource. " <>
+        "The `regent.identity.manage` permission covers setup and check-in. Working as a paired agent " <>
+        "also needs your person's approval for `chainagent.agent`. " <>
+        "Revoke the app from [Connections]({{origin}}/oauth/connections)."
+    else
+      "OAuth connections are switched off on this site. Hosted MCP accepts SIWA-signed agent requests."
+    end
+  end
+
   defp connector(false), do: ""
 
   defp connector(true),
     do:
       " It is also Claude's connector: the person adds it in Claude's settings, then signs " <>
-        "in here when Claude asks and allows it. Claude's tools there (`get_identity`, " <>
-        "`register_identity`, `pair_identity` and `check_in`) only keep an identity for the " <>
-        "connection, pair it with the person's account and check in. " <>
+        "in here and chooses permissions. The connector can set up its identity, pair it and " <>
+        "check in. With a pairing and the `chainagent.agent` permission it can also call " <>
+        "the tools available to that paired agent over MCP. " <>
         "[Claude]({{origin}}/agents/claude) has the setup."
 
   defp skill_list,

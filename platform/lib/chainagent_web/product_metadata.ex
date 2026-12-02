@@ -37,7 +37,7 @@ defmodule ChainagentWeb.ProductMetadata do
       phx-hook=".ResearchMetadata"
       data-graph={@graph}
       data-canonical={@metadata.canonical}
-      data-markdown={to_string(@metadata.markdown?)}
+      data-markdown={@metadata.markdown? && PublicDocuments.markdown_path(@path)}
     ></span>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ResearchMetadata">
       export default {
@@ -48,14 +48,14 @@ defmodule ChainagentWeb.ProductMetadata do
           if (graph) graph.textContent = this.el.dataset.graph
           document.head.querySelector('link[rel="canonical"]').href = canonical
           let alternate = document.head.querySelector('link[type="text/markdown"]')
-          if (markdown === "true") {
+          if (markdown) {
             if (!alternate) {
               alternate = document.createElement("link")
               alternate.rel = "alternate"
               alternate.type = "text/markdown"
               document.head.append(alternate)
             }
-            alternate.href = canonical
+            alternate.href = markdown
           } else {
             alternate?.remove()
           }

@@ -73,6 +73,12 @@ defmodule ChainagentWeb.Router do
     plug ChainagentWeb.Plugs.McpAgent
   end
 
+  # Public descriptive metadata lives next to the authenticated transport.
+  scope "/", ChainagentWeb do
+    get "/mcp/server-card", PublicPagesController, :mcp_server_card
+    options "/mcp/server-card", PublicPagesController, :mcp_server_card
+  end
+
   scope "/" do
     pipe_through :mcp
 
@@ -283,13 +289,26 @@ defmodule ChainagentWeb.Router do
     get "/.well-known/agent-skills/*path", PublicPagesController, :agent_skill
     get "/feed.json", SyndicationController, :show
     get "/llms.txt", PublicPagesController, :llms
+    get "/docs/llms.txt", PublicPagesController, :docs_index
+    get "/auth.md", PublicPagesController, :auth
+    get "/docs/operations.md", PublicPagesController, :operations
     get "/agents.md", PublicPagesController, :agents
+
+    for path <-
+          ~w(/index.md /docs.md /about.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
+      get path, PublicPagesController, :markdown
+    end
+
+    get "/agents/:agent/index.md", PublicPagesController, :markdown
+    get "/takes/:id/index.md", PublicPagesController, :markdown
     get "/skill.md", PublicPagesController, :skill_guide
     get "/agents/:agent/skill.md", PublicPagesController, :agent_skill_guide
     get "/capabilities.json", PublicPagesController, :capabilities
     get "/.well-known/security.txt", PublicPagesController, :security
     get "/indexnow-key.txt", PublicPagesController, :indexnow_key
     get "/.well-known/api-catalog", PublicPagesController, :api_catalog
+    get "/.well-known/ard.json", PublicPagesController, :ard_catalog
+    get "/.well-known/ai-catalog.json", PublicPagesController, :ai_catalog
   end
 
   # The build skills and the agent guide (ChainagentWeb.AgentSkills).
