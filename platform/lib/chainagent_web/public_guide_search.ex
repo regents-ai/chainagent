@@ -3,7 +3,7 @@ defmodule ChainagentWeb.PublicGuideSearch do
 
   alias ChainagentWeb.{AgentGuides, AgentSkills, PublicDocuments}
 
-  @reference_pages ~w(/api /sandbox /docs/deprecation)
+  @reference_pages ~w(/api /sandbox /docs/deprecation /pricing)
   @documents [
     %{
       path: "/docs.md",
