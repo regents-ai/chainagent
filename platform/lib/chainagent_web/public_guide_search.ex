@@ -3,6 +3,7 @@ defmodule ChainagentWeb.PublicGuideSearch do
 
   alias ChainagentWeb.{AgentGuides, AgentSkills, PublicDocuments}
 
+  @reference_pages ~w(/api /sandbox /docs/deprecation)
   @documents [
     %{
       path: "/docs.md",
@@ -32,13 +33,13 @@ defmodule ChainagentWeb.PublicGuideSearch do
   @stop_words ~w(a an and are at be can do does for from how i in is it me my of on or the this to what where which with)
 
   def guides do
-    setup =
-      for path <- AgentGuides.paths() do
-        {name, description} = AgentGuides.page(path)
+    pages =
+      for path <- @reference_pages ++ AgentGuides.paths() do
+        [page_title: name, page_description: description] = PublicDocuments.page(path)
         %{name: name, description: description, path: PublicDocuments.markdown_path(path)}
       end
 
-    @documents ++ setup ++ AgentSkills.product_guides()
+    @documents ++ pages ++ AgentSkills.product_guides()
   end
 
   def search(text, limit \\ 10)
@@ -104,7 +105,7 @@ defmodule ChainagentWeb.PublicGuideSearch do
   defp markdown("/agents.md"), do: PublicDocuments.agents()
   defp markdown("/auth.md"), do: PublicDocuments.auth()
   defp markdown("/docs/operations.md"), do: PublicDocuments.operations()
-  defp markdown("/docs.md"), do: PublicDocuments.reading_document("/docs").markdown
+  defp markdown("/docs/deprecation.md"), do: PublicDocuments.deprecation()
 
   defp markdown("/agents/" <> _ = path),
     do:
@@ -117,4 +118,7 @@ defmodule ChainagentWeb.PublicGuideSearch do
     {:ok, {_type, source}} = AgentSkills.fetch(file)
     source
   end
+
+  defp markdown(path),
+    do: PublicDocuments.reading_document(String.replace_suffix(path, ".md", "")).markdown
 end
