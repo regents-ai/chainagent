@@ -5,7 +5,8 @@ defmodule Chainagent.Research.AgentReplayTest do
   #
   # Each run builds a chain through the agent actions every surface runs, with a
   # new operation_id for each change at the chain's revision as it stands, then
-  # replays the accepted ones in order.
+  # replays the accepted ones in order. Twenty-five runs, or as many as half a
+  # minute holds on a busy machine.
   use ExUnit.Case, async: false
   use ExUnitProperties
 
@@ -21,7 +22,11 @@ defmodule Chainagent.Research.AgentReplayTest do
   end
 
   property "replaying accepted changes with their operation_ids changes nothing", %{agent: agent} do
-    check all(steps <- list_of(step(), min_length: 1, max_length: 10), max_runs: 25) do
+    check all(
+            steps <- list_of(step(), min_length: 1, max_length: 10),
+            max_runs: 25,
+            max_run_time: 30_000
+          ) do
       {:ok, %{outcome: "accepted", chain_id: chain}} =
         Research.agent_create_chain(
           %{

@@ -602,13 +602,6 @@ defmodule ChainagentWeb.ShellLive do
         />
       </:pairing_panel>
       <:content>
-        <ChainagentWeb.ProductMetadata.navigation
-          :if={connected?(@socket)}
-          path={@route_spec.destination}
-          title={@page_title}
-          description={@page_description}
-          page_nodes={@page_data}
-        />
         <OverviewLive.page
           :if={@route_spec.route_id == :app}
           account_control={@account_control}
@@ -853,6 +846,17 @@ defmodule ChainagentWeb.ShellLive do
           account={current_account(@access_context)}
           verified_connections={@verified_connections}
           verified_connections_notice={@verified_connections_notice}
+        />
+
+        <%!-- Last, after the page: it first appears when the page connects, and an
+        element that arrives ahead of the page makes the browser take the page out
+        and put it back, which shuts a window opened before then. --%>
+        <ChainagentWeb.ProductMetadata.navigation
+          :if={connected?(@socket)}
+          path={@route_spec.destination}
+          title={@page_title}
+          description={@page_description}
+          page_nodes={@page_data}
         />
       </:content>
     </.shell>

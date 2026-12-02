@@ -50,7 +50,7 @@ defmodule ChainagentWeb.Canvas do
   @left 24
   @top 72
   @head_y 64
-  @head_h 72
+  @head_h 80
   @right 32
   @bottom 56
   @word_h 18

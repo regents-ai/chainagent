@@ -69,9 +69,10 @@
   cursor: grabbing;
 }
 
-/* A still picture's frame is no taller than the picture needs. */
+/* A still picture's frame is no taller than the picture needs: the lane names'
+   strip, then the picture. */
 .canvas[data-still="true"] .canvas__stage {
-  block-size: min(clamp(14rem, 56vw, 24rem), calc(var(--canvas-h) * 1px + 1rem));
+  block-size: min(calc(clamp(14rem, 56vw, 24rem) + 3.25rem), calc(var(--canvas-h) * 1px + 1rem));
   touch-action: auto;
   cursor: default;
 }
@@ -343,7 +344,7 @@ a.canvas__lane-name:focus-visible {
   gap: 0.125rem;
   box-sizing: border-box;
   inline-size: 216px;
-  block-size: 72px;
+  block-size: 80px;
   padding: 0.5rem 0.75rem;
   overflow: hidden;
   border: 1px solid var(--ash-ink);
