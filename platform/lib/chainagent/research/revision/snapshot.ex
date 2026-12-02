@@ -5,7 +5,7 @@ defmodule Chainagent.Research.Revision.Snapshot do
 
       %{
         "chain" => %{"title", "claim", "description", "mode", "visibility", "market_id"},
-        "nodes" => [%{"id", "kind", "title", "comment", "event_on",
+        "nodes" => [%{"id", "kind", "title", "comment", "event_on", "importance",
                       "referenced_chain_id", "referenced_revision"}],
         "citations" => [%{"id", "node_id", "source_id", "url", "first_hand"}],
         "links" => [%{"id", "from_node_id", "to_node_id", "relation"}]
@@ -62,6 +62,7 @@ defmodule Chainagent.Research.Revision.Snapshot do
       "title" => node.title,
       "comment" => node.comment,
       "event_on" => node.event_on && Date.to_iso8601(node.event_on),
+      "importance" => node.importance,
       "referenced_chain_id" => node.referenced_chain_id,
       "referenced_revision" => node.referenced_revision
     }

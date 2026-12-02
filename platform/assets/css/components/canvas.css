@@ -372,10 +372,12 @@ a.canvas__lane-name:focus-visible {
 
 /* ---- Cards ---- */
 
+/* Every card is as wide as the next; its height comes with it, set inline from
+   the layout (`ChainagentWeb.Canvas`), taller for a more important node. */
 .canvas-card {
+  --card-title-size: var(--type-label-size);
   position: absolute;
   inline-size: 216px;
-  block-size: 56px;
 }
 
 .canvas-card__link {
@@ -426,7 +428,7 @@ a.canvas__lane-name:focus-visible {
   gap: 0.375rem;
   min-width: 0;
   color: var(--tone-text);
-  font-size: var(--type-label-size);
+  font-size: var(--card-title-size);
   line-height: 1.25;
 }
 
@@ -473,7 +475,44 @@ a.canvas__lane-name:focus-visible {
   content: "· ";
 }
 
-.canvas-card:has(.canvas-card__open) .canvas-card__meta {
+/* By the node's importance: 1 and 2 smaller and tighter, 1 with no shadow; 4
+   larger; 5 larger still, its title on up to two lines. 3, and a card with no
+   importance, is the standard card above. Each still fits its height. */
+.canvas-card:is([data-importance="1"], [data-importance="2"]) {
+  --card-title-size: var(--type-caption-size);
+}
+
+.canvas-card:is([data-importance="1"], [data-importance="2"]) .canvas-card__link {
+  gap: 0;
+  padding-block: 0.25rem;
+}
+
+.canvas-card:is([data-importance="1"], [data-importance="2"]) .canvas-card__meta {
+  line-height: 1.25;
+}
+
+.canvas-card[data-importance="1"] .canvas-card__link {
+  box-shadow: none;
+}
+
+.canvas-card[data-importance="4"] {
+  --card-title-size: var(--type-body-size);
+}
+
+.canvas-card[data-importance="5"] {
+  --card-title-size: var(--type-headline-size);
+}
+
+.canvas-card[data-importance="5"] .canvas-card__title > span {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.canvas-card:has(.canvas-card__open) .canvas-card__meta,
+.canvas-card:is([data-importance="1"], [data-importance="2"]):has(.canvas-card__open) .canvas-card__title {
   padding-inline-end: 3rem;
 }
 
@@ -516,7 +555,7 @@ a.canvas__lane-name:focus-visible {
 }
 
 .canvas[data-detail="mid"] .canvas-card__title {
-  font-size: calc(var(--type-label-size) * 1.25);
+  font-size: calc(var(--card-title-size) * 1.25);
 }
 
 /* ---- The Lake beneath: quiet dots, each a link with a small card of it ---- */

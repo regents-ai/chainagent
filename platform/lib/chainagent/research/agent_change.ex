@@ -215,10 +215,16 @@ defmodule Chainagent.Research.AgentChange do
     do: Research.unpublish_chain(chain, take(args, []), actor: actor)
 
   defp change(:add_evidence, chain, args, actor),
-    do: add_node(chain, :evidence, take(args, [:title, :comment, :event_on, :sources]), actor)
+    do:
+      add_node(
+        chain,
+        :evidence,
+        take(args, [:title, :comment, :event_on, :importance, :sources]),
+        actor
+      )
 
   defp change(:add_point, chain, args, actor),
-    do: add_node(chain, :point, take(args, [:title, :comment, :event_on]), actor)
+    do: add_node(chain, :point, take(args, [:title, :comment, :event_on, :importance]), actor)
 
   defp change(:add_reference, chain, args, actor) do
     with {:ok, _referenced} <-
@@ -227,13 +233,21 @@ defmodule Chainagent.Research.AgentChange do
              "referenced_chain_not_found"
            ),
          do:
-           add_node(chain, :chain, take(args, [:referenced_chain_id, :comment, :event_on]), actor)
+           add_node(
+             chain,
+             :chain,
+             take(args, [:referenced_chain_id, :comment, :event_on, :importance]),
+             actor
+           )
   end
 
   defp change(:edit_node, chain, args, actor) do
     with {:ok, node} <-
            in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found"),
-         do: Research.edit_node(node, take(args, [:title, :comment, :event_on]), actor: actor)
+         do:
+           Research.edit_node(node, take(args, [:title, :comment, :event_on, :importance]),
+             actor: actor
+           )
   end
 
   defp change(:remove_node, chain, args, actor) do

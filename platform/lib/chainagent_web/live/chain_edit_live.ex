@@ -514,6 +514,7 @@ defmodule ChainagentWeb.ChainEditLive do
                 label="Date"
                 type="date"
               />
+              <ChainParts.importance field={@forms.evidence[:importance]} id="evidence-importance" />
               <.comment_field form={@forms.evidence} id="evidence-comment" />
               <.first_hand form={@forms.evidence} id="evidence-first-hand" />
               <.actions id="evidence" said={@said[:evidence]}>Add</.actions>
@@ -535,6 +536,7 @@ defmodule ChainagentWeb.ChainEditLive do
                 label="Date"
                 type="date"
               />
+              <ChainParts.importance field={@forms.point[:importance]} id="point-importance" />
               <.comment_field form={@forms.point} id="point-comment" />
               <.actions id="point" said={@said[:point]}>Add</.actions>
             </.form>
@@ -727,6 +729,7 @@ defmodule ChainagentWeb.ChainEditLive do
           Use date
         </button>
       </p>
+      <ChainParts.importance field={@forms.node[:importance]} id={"node-#{@node.id}-importance"} />
       <.comment_field form={@forms.node} id={"node-#{@node.id}-comment"} />
       <.actions id={"node-#{@node.id}"} close={@myself}>Save</.actions>
     </.form>

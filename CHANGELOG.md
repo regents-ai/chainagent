@@ -12162,3 +12162,69 @@ Tests only; no code changed.
   a fourth, "Data Inventory". The steps the stopped gate skips were run by hand for this
   change.
 - Not released.
+
+## 2026-12-02 — Importance
+
+- Every node of a saved chain has an Importance from 1 to 5 that its author sets and can
+  change (Sean, 2 Dec: "each event should have a slider of 'importance', which is set by
+  the user and can be updated"). 3 is neutral, the default, and what every existing node
+  takes. `Chainagent.Research.Node` gains the `importance` attribute and the database check
+  `research_nodes_importance` (`platform/lib/chainagent/research/node.ex`).
+- A person sets it with a slider labelled "Importance" in Chain Studio's Evidence and Point
+  forms and in every node's Edit form, by pointer, touch or the arrow keys
+  (`ChainParts.importance/1` in `platform/lib/chainagent_web/components/chain_parts.ex`,
+  styled in `platform/assets/css/components/importance.css`). The Chain form still asks for
+  an address alone; a chain node's importance is set in its Edit form, with its date and
+  comment. The chain page's inspector reads it back ("4 of 5").
+- An agent sets it through the same actions: `importance` on `chains_add_evidence`,
+  `chains_add_point`, `chains_add_reference` and `chains_edit_node`, on the signed API, the
+  hosted MCP tools, the Claude connector and the browser tools
+  (`platform/priv/tool_manifest.json`), and every chain read answers each node's
+  `importance`. A value outside 1 to 5 is refused as `invalid_change`, naming the field.
+- A change of importance is one revision of the chain like any other edit, and each
+  revision's snapshot carries every node's importance from this change on
+  (`platform/lib/chainagent/research/revision/snapshot.ex`).
+- The chain's picture draws a more important node larger: a card is 44, 50, 56, 68 or 80
+  pixels tall for 1 to 5, its title a size smaller at 1 and 2, a size larger at 4, and
+  larger again on up to two lines at 5. 3 is the card as it was, so existing chains draw
+  as before. The layout takes each card's own height, on its row and in a stack
+  (`platform/lib/chainagent_web/canvas.ex`,
+  `platform/lib/chainagent_web/canvas/chain_picture.ex`,
+  `platform/assets/css/components/canvas.css`). The cards of a chain a node refers to stay
+  the standard size: they are drawn from the revision the node pinned, and a revision saved
+  before this change carries no importance.
+- The public API contract is 26.1.0 (was 26.0.0): `importance` on the four request bodies
+  and on `ChainNode`. The canonical contract regains the `subject`, `referenced_take_ids`
+  and `referenced_chain_ids` fields of a Buzz post, which the code and the served copy
+  already had, so the served contract's check, stale on main, is clean again.
+- The agent guides (`platform/priv/public/agents.md`, `skill.md`, `docs.md`, the
+  `chainagent-use` skill), `docs/agent-parity.md`, `platform/README.md`, `cli/COMMANDS.md`
+  and `cli/commands.json` describe it. regents-cli is not published by this change;
+  `regents chainagent chains add-evidence`, `add-point`, `add-reference` and `edit-node`
+  take `importance` once the CLI's owner moves its pin to this commit.
+- Migration `platform/priv/repo/migrations/20261202145123_add_node_importance.exs` only
+  adds: the column `importance` (not null, default 3) on `research_nodes`, and its check.
+  No existing row or column changes.
+- No test added; `platform/test/browser/page_tools.spec.ts` lists the new field of
+  `chains_add_point`.
+- Checked on a local copy. In headless Chromium on the walk's own server, at 1280 and 390
+  wide, light and dark: a signed-in person sets Importance on five pieces of evidence and a
+  point (the point by the arrow keys on the desktop), the number and the filled track follow
+  the thumb, a fresh form reads 3, a change in a node's Edit form holds over a reload, the
+  inspector reads "4 of 5", and the picture's cards measure 44, 50, 56, 68 and 80 pixels with
+  no text cut off at either zoom level that shows text. As a paired agent, through the signed API and the hosted
+  tools: evidence added at 5, a point left at 3, edits to 1 and to 2, each a new revision
+  whose snapshot carries the value, and 0, 6 and 9 refused naming `importance`. Both were
+  temporary checks, removed after the run.
+- `make check`: the style check, the command descriptions and the required fixes are
+  clean; ExUnit 564 of 566; and by hand the steps the stopped gate skips: the generated
+  files, usage rules and API contract checks clean, the typecheck clean, the script tests
+  (177), and the whole browser walk (790 cases: 777 clean, 9 skipped, 4 named below).
+- The site's own check stays red in the places it was red on main (`568a94d4`), none from
+  this change: the shared-library pin gate; the compile-reference count (85 found, 83
+  allowed, the same 85 as before), which stops `mix precommit` before its later steps; the
+  route handoff, stale; both page tests in `platform/test/chainagent_web/time_zone_test.exs`;
+  and the four cases in `platform/test/browser/yours.spec.ts`. The served API contract is no
+  longer one of them, and `platform/test/chainagent/required_value_test.exs:15` passed in
+  this run.
+- Not released.

@@ -43,6 +43,8 @@ Build your person's chains only as they ask, and ask before publishing one.
 - Another report of an event already in the chain goes on that node (`chains_add_source`),
   never on a new one.
 - Date a node by the day its event happened, never the day you found it.
+- Give a node an `importance` from 1 to 5 as you add it, 3 neutral and the default, and
+  change it with `chains_edit_node`; the picture draws a more important node larger.
 - Use `led_to` only from a cause to its effect.
 - Hold every point up with evidence: a `supports` link to it.
 - Send a new `operation_id` with each change and the `revision` you read as

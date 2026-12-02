@@ -268,6 +268,12 @@ answers `duplicate` and changes nothing.
 Date a node by the day its event happened (`event_on`), never by the day you found the
 report. Leave it out when nobody knows; the report's own day goes in `published_on`.
 
+### Importance
+
+Each node has an `importance` from 1 to 5, 3 neutral and the default: set it when you add the
+node and change it with `chains_edit_node`. The chain's picture draws a more important node
+larger.
+
 ### Links
 
 `led_to` runs only from a cause to its effect, earlier to later: use `supports`,

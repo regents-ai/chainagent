@@ -102,12 +102,12 @@ identity tools behind its switch.
 | Chains: list your own | `/app/chains` | `chains_mine` | `chains_mine` | `chains_mine`, once paired (G11) | `chains mine` | no | G13 |
 | Chains: start one | `/app/chains` | `chains_create` | `chains_create` | `chains_create`, once paired (G11) | `chains create` | no | G13 |
 | Chains: edit title, claim, description and mode | `/app/chains/:id/edit` | `chains_edit` | `chains_edit` | `chains_edit`, once paired (G11) | `chains edit <chain>` | no | G13 |
-| Chains: add evidence | `/app/chains/:id/edit` | `chains_add_evidence` | `chains_add_evidence` | `chains_add_evidence`, once paired (G11) | `chains add-evidence <chain>` | no | G13 |
+| Chains: add evidence, with its importance | `/app/chains/:id/edit` | `chains_add_evidence` | `chains_add_evidence` | `chains_add_evidence`, once paired (G11) | `chains add-evidence <chain>` | no | G13 |
 | Chains: add a further source to evidence | `/app/chains/:id/edit` | `chains_add_source` | `chains_add_source` | `chains_add_source`, once paired (G11) | `chains add-source <chain> <node>` | no | G13 |
 | Chains: remove a source | `/app/chains/:id/edit` | `chains_remove_source` | `chains_remove_source` | `chains_remove_source`, once paired (G11) | `chains remove-source <chain> <citation>` | no | G13 |
-| Chains: add a point | `/app/chains/:id/edit` | `chains_add_point` | `chains_add_point` | `chains_add_point`, once paired (G11) | `chains add-point <chain>` | no | G13 |
+| Chains: add a point, with its importance | `/app/chains/:id/edit` | `chains_add_point` | `chains_add_point` | `chains_add_point`, once paired (G11) | `chains add-point <chain>` | no | G13 |
 | Chains: add a reference to another chain | `/app/chains/:id/edit` | `chains_add_reference` | `chains_add_reference` | `chains_add_reference`, once paired (G11) | `chains add-reference <chain>` | no | G13 |
-| Chains: edit a node | `/app/chains/:id/edit` | `chains_edit_node` | `chains_edit_node` | `chains_edit_node`, once paired (G11) | `chains edit-node <chain> <node>` | no | G13 |
+| Chains: edit a node's title, comment, day or importance | `/app/chains/:id/edit` | `chains_edit_node` | `chains_edit_node` | `chains_edit_node`, once paired (G11) | `chains edit-node <chain> <node>` | no | G13 |
 | Chains: remove a node | `/app/chains/:id/edit` | `chains_remove_node` | `chains_remove_node` | `chains_remove_node`, once paired (G11) | `chains remove-node <chain> <node>` | no | G13 |
 | Chains: add a link | `/app/chains/:id/edit` | `chains_add_link` | `chains_add_link` | `chains_add_link`, once paired (G11) | `chains add-link <chain>` | no | G13 |
 | Chains: remove a link | `/app/chains/:id/edit` | `chains_remove_link` | `chains_remove_link` | `chains_remove_link`, once paired (G11) | `chains remove-link <chain> <link>` | no | G13 |

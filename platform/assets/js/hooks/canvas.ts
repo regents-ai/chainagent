@@ -31,7 +31,7 @@ const STEP = 80
 const ZOOM = 1.25
 const GLIDE = 220
 const SLOP = 4
-const CARD = {w: 216, h: 56}
+const CARD_W = 216
 
 type Point = {x: number; y: number}
 
@@ -155,7 +155,7 @@ export function createCanvas(root: HTMLElement) {
     const key = root.dataset.focus
     const card = key ? root.querySelector<HTMLElement>(`#${CSS.escape(root.id)}-card-${CSS.escape(key)}`) : null
     if (!card) return null
-    return centreOn(port, room(), Number(card.dataset.x) + CARD.w / 2, Number(card.dataset.y) + CARD.h / 2, 1)
+    return centreOn(port, room(), Number(card.dataset.x) + CARD_W / 2, Number(card.dataset.y) + Number(card.dataset.h) / 2, 1)
   }
 
   const resized = () => {
@@ -272,7 +272,7 @@ export function createCanvas(root: HTMLElement) {
     const card = (e.target as Element).closest<HTMLElement>("[data-canvas-card]")
     if (!card) return
     stop()
-    set(reveal(view, port, room(), {x: Number(card.dataset.x), y: Number(card.dataset.y), ...CARD}))
+    set(reveal(view, port, room(), {x: Number(card.dataset.x), y: Number(card.dataset.y), w: CARD_W, h: Number(card.dataset.h)}))
   }
 
   const onTool = (e: MouseEvent) => {

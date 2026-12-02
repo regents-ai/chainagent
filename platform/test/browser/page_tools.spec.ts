@@ -63,7 +63,7 @@ test("a signed tool lists only its own input", async ({page}) => {
   expect(tools).toHaveLength(54)
   expect(tools.map(tool => tool.name).filter(name =>
     !/^(chains_|takes_|lake_|keeps_|sources_|markets_|buzz_|strategies_run$|portfolios_performance$)/.test(name))).toEqual([])
-  expect(tools.find(tool => tool.name === "chains_add_point")!.fields).toEqual(["chain", "comment", "event_on", "expected_revision", "operation_id", "reason", "title"])
+  expect(tools.find(tool => tool.name === "chains_add_point")!.fields).toEqual(["chain", "comment", "event_on", "expected_revision", "importance", "operation_id", "reason", "title"])
 })
 
 test("with no agent signer a signed tool sends nothing and says how to get one", async ({page}) => {

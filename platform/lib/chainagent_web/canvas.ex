@@ -4,7 +4,8 @@ defmodule ChainagentWeb.Canvas do
   out once on the server so the page only moves and scales the whole picture.
 
   Time runs down the page in `rows`, in the order given; a row is as tall as the
-  most cards any lane stacks in it, and a row nothing stands in is left out.
+  tallest stack of cards any lane has in it, and a row nothing stands in is left
+  out. A card is the standard height unless it brings its own.
   `lanes` stand side by side, left to right, in the order of the page's Layers
   list. Every lane keeps its place whether it is on or off, and its cards count
   toward the rows either way, so switching one on or off never moves the rest.
@@ -62,12 +63,9 @@ defmodule ChainagentWeb.Canvas do
   @doc "The chain colour of the layer at `index` in a Layers list: 1 to 8, wrapping."
   def tone(index), do: rem(index, 8) + 1
 
-  @doc "A card's size, which every card shares."
-  def card_size, do: {@card_w, @card_h}
-
   @doc """
   Lays out `rows` (`%{key, label}`) and `lanes`, each `%{key, on?, cards, links}`
-  with each card `%{key, row}` and each link `%{from, to, relation}` between its
+  with each card `%{key, row}`, and optionally its height `h`, and each link `%{from, to, relation}` between its
   own cards, and optionally `join` (`:claim` with `join_word`, or `{:card, key}`
   for a card of an earlier lane). Options: `head`, the first lane's claim
   (`%{title, text}`) drawn at its top; `dots`, each `%{key, row}`; `price`, a
@@ -100,6 +98,7 @@ defmodule ChainagentWeb.Canvas do
 
     heights = grow(rows, heights, top, Enum.map(first, at_x), dots, {left, width}, head_box)
     rows = stack_rows(rows, heights, top)
+    row_y = Map.new(rows, &{&1.key, &1.y})
     on = lanes |> place(rows) |> Enum.map(at_x) |> Enum.filter(& &1.on?)
     cards = for lane <- on, card <- lane.cards, do: card
     by_key = Map.new(cards, &{&1.key, &1})
@@ -122,22 +121,26 @@ defmodule ChainagentWeb.Canvas do
             routes: Map.get(routes, lane.key, [])
           })
         end),
-      cards:
-        Enum.sort_by(cards, &{&1.y - &1.stack * (@card_h + @stack_gap), &1.lane_index, &1.y}),
+      cards: Enum.sort_by(cards, &{row_y[&1.row], &1.lane_index, &1.y}),
       dots: dots,
       bounds: bounds(cards, head_box, dots, taken, routes, price)
     }
   end
 
-  # How many cards each row stacks at most in any one lane, on or off.
+  # How tall each row's cards stand at most in any one lane, on or off: their
+  # heights and the gaps between them.
   defp stacks(lanes) do
-    for lane <- lanes, {row, n} <- Enum.frequencies_by(lane.cards, & &1.row), reduce: %{} do
-      acc -> Map.update(acc, row, n, &max(&1, n))
+    for lane <- lanes, {row, cards} <- Enum.group_by(lane.cards, & &1.row), reduce: %{} do
+      acc ->
+        h = Enum.sum_by(cards, &card_h/1) + (length(cards) - 1) * @stack_gap
+        Map.update(acc, row, h, &max(&1, h))
     end
   end
 
   defp row_h(0), do: @dot_row
-  defp row_h(n), do: n * @card_h + (n - 1) * @stack_gap + 2 * @row_pad
+  defp row_h(stack), do: stack + 2 * @row_pad
+
+  defp card_h(card), do: Map.get(card, :h, @card_h)
 
   defp stack_rows(rows, heights, top) do
     {rows, _bottom} =
@@ -149,27 +152,22 @@ defmodule ChainagentWeb.Canvas do
     rows
   end
 
-  # Each lane's cards on their rows, stacked in the order given, and the links
-  # that ride its spine or run down its gutter, in their slots.
+  # Each lane's cards on their rows, stacked in the order given, each a gap below
+  # the last, and the links that ride its spine or run down its gutter, in their
+  # slots.
   defp place(lanes, rows) do
-    row_y = Map.new(rows, &{&1.key, &1.y})
+    tops = Map.new(rows, &{&1.key, &1.y + @row_pad})
 
     lanes
     |> Enum.with_index()
     |> Enum.map(fn {lane, index} ->
-      {cards, _seen} =
-        Enum.map_reduce(lane.cards, %{}, fn card, seen ->
-          n = Map.get(seen, card.row, 0)
-          y = Map.fetch!(row_y, card.row) + @row_pad + n * (@card_h + @stack_gap)
+      {cards, _next} =
+        Enum.map_reduce(lane.cards, tops, fn card, next ->
+          y = Map.fetch!(next, card.row)
+          h = card_h(card)
 
-          {Map.merge(card, %{
-             y: y,
-             w: @card_w,
-             h: @card_h,
-             stack: n,
-             lane_index: index,
-             tone: lane.tone
-           }), Map.put(seen, card.row, n + 1)}
+          {Map.merge(card, %{y: y, w: @card_w, h: h, lane_index: index, tone: lane.tone}),
+           Map.put(next, card.row, y + h + @stack_gap)}
         end)
 
       Map.merge(lane, %{cards: Enum.sort_by(cards, & &1.y), index: index})
@@ -249,7 +247,7 @@ defmodule ChainagentWeb.Canvas do
     x = lane.x + div(@card_w, 2)
     last = List.last(lane.cards)
     y1 = if lane.index == 0 and head, do: head.y + head.h, else: hd(lane.cards).y - 12
-    %{x: x, y1: y1, y2: last.y + @card_h + 12}
+    %{x: x, y1: y1, y2: last.y + last.h + 12}
   end
 
   # Every line of every lane on, with its word placed, by lane; and the boxes
@@ -302,15 +300,14 @@ defmodule ChainagentWeb.Canvas do
     {a, b} = {by_key[from], by_key[to]}
     x = lane.x + div(@card_w, 2)
 
-    {if(a.y < b.y, do: [{x, a.y + @card_h}, {x, b.y}], else: [{x, a.y}, {x, b.y + @card_h}]),
-     ports}
+    {if(a.y < b.y, do: [{x, a.y + a.h}, {x, b.y}], else: [{x, a.y}, {x, b.y + b.h}]), ports}
   end
 
   defp points(%{to_lane: to_lane} = path, lane, by_key, firsts, ports) do
     {a, b} = {by_key[path.from], firsts[to_lane]}
     gx = lane.x + @card_w + @gutter + path.slot * @slot
     {ya, ports} = port(a, ports)
-    yb = b.y + 30
+    yb = b.y + div(b.h, 2) + 2
     {[{lane.x + @card_w, ya}, {gx, ya}, {gx, yb}, {b.x, yb}], ports}
   end
 
@@ -326,7 +323,7 @@ defmodule ChainagentWeb.Canvas do
   # last, so lines meeting one card never share a point.
   defp port(card, ports) do
     n = Map.get(ports, card.key, 0)
-    {min(card.y + 18 + n * 10, card.y + @card_h - 10), Map.put(ports, card.key, n + 1)}
+    {min(card.y + 18 + n * 10, card.y + card.h - 10), Map.put(ports, card.key, n + 1)}
   end
 
   # Each lane that answers the claim, joined to it by its spine run up and
@@ -504,7 +501,7 @@ defmodule ChainagentWeb.Canvas do
         lane <- lanes,
         card <- lane.cards,
         card.y < row.y + row.h,
-        card.y + @card_h > row.y,
+        card.y + card.h > row.y,
         do: box(card)
       ) ++ if(head, do: [box(head)], else: [])
 

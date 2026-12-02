@@ -13,7 +13,9 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   A node stands on its event date, else the date its earliest source was
   published, else in the Undated band at the foot. Its card shows Jev's label for
   its first labelled source, with the label's reason, and who published that
-  source; Jev's reasons are public, and nothing private reaches a card.
+  source; Jev's reasons are public, and nothing private reaches a card. A card
+  of the chain's own or an attached chain's node is as tall as the node's
+  importance says, 3 the standard card; a pinned chain's cards are standard.
 
   A chain tied to a market shows the market's price beside the lanes, on each
   dated row it has a price for (`ChainagentWeb.Canvas` `price`).
@@ -29,6 +31,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   }
   @reference %{mark: "git-branch", line: :dashdot}
   @kind_marks %{evidence: "file-text", point: "circle-dot", chain: "git-branch"}
+  @heights %{1 => 44, 2 => 50, 3 => 56, 4 => 68, 5 => 80}
 
   @doc "A stance's mark and line, as its lane and its row in Layers wear them."
   def stance_look(stance), do: Map.fetch!(@stances, stance)
@@ -62,6 +65,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
       cards:
         Enum.map(chain.nodes, fn node ->
           card(node, "n-#{node.id}", opts[:select].(node.id))
+          |> sized(node)
           |> Map.merge(%{
             selected: node.id == opts[:selected],
             toggle:
@@ -131,7 +135,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
       cards:
         Enum.map(
           layer.nodes,
-          &(card(&1, prefix <> &1.id, to.(&1.id)) |> Map.put(:line, look.line))
+          &(card(&1, prefix <> &1.id, to.(&1.id)) |> sized(&1) |> Map.put(:line, look.line))
         ),
       links: links(layer.links, prefix, hidden)
     }
@@ -223,6 +227,9 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
       sources: Enum.map(sources, & &1.id)
     }
   end
+
+  defp sized(card, node),
+    do: Map.merge(card, %{importance: node.importance, h: Map.fetch!(@heights, node.importance)})
 
   @doc "The day a node stands on: its event date, else its earliest source's, else none."
   def day(%{event_on: %Date{} = day}), do: day

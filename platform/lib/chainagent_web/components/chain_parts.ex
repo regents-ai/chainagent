@@ -18,6 +18,7 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   alias Chainagent.Research.{Market, MarketPrice}
   alias ChainagentWeb.Components.Shell
+  alias ChainagentWeb.FormErrors
   alias Regent.{Icons, Primitives}
 
   @kinds %{evidence: "Evidence", point: "Point", chain: "Chain"}
@@ -249,6 +250,45 @@ defmodule ChainagentWeb.Components.ChainParts do
     <Primitives.figure value={Integer.to_string(@value)} /> {if @value == 1, do: @one, else: @many}
     """
   end
+
+  attr :id, :string, required: true
+  attr :field, Phoenix.HTML.FormField, required: true, doc: "a node form's `importance`"
+
+  @doc """
+  How much a node matters, 1 to 5, as a slider with its number beside it. The
+  track is filled up to the thumb.
+  """
+  def importance(assigns) do
+    ~H"""
+    <Primitives.field
+      :let={field}
+      id={@id}
+      label="Importance"
+      class="importance"
+      errors={FormErrors.messages(@field)}
+    >
+      <div class="importance__row">
+        <input
+          id={field.id}
+          class="importance__input"
+          type="range"
+          min="1"
+          max="5"
+          step="1"
+          name={@field.name}
+          value={@field.value}
+          style={importance_fill(@field.value)}
+          aria-invalid={field.aria_invalid}
+          aria-describedby={field.described_by}
+        />
+        <output class="importance__value" for={field.id}>{@field.value}</output>
+      </div>
+    </Primitives.field>
+    """
+  end
+
+  defp importance_fill(value) when value in 1..5, do: "--fill: #{(value - 1) * 25}%"
+  defp importance_fill(_value), do: nil
 
   attr :id, :string, required: true
   attr :prefix, :string, default: "", doc: "what each node's and link's anchor starts with"

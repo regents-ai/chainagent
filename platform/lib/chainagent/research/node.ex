@@ -12,7 +12,9 @@ defmodule Chainagent.Research.Node do
     under its own rules.
 
   `event_on` is the date the node is drawn on, only when someone gave one; it is
-  never taken from when the node was added. `inserted_at` is when the site learned
+  never taken from when the node was added. `importance` is how much the author
+  says the node matters, 1 to 5, 3 when they say nothing; the picture draws a
+  more important node larger. `inserted_at` is when the site learned
   of the node, `added_by` the owner it was added for and `via_agent` the paired
   agent that added it, nil when the owner did. A change of `event_on` that would
   make a `led_to` link point backward is refused (`KeepLedToForward`).
@@ -43,6 +45,8 @@ defmodule Chainagent.Research.Node do
   @title_input "What happened or what you say, one line of up to 300 characters."
   @comment_input "More about the node, up to 5,000 characters."
   @event_on_input "The day it happened (YYYY-MM-DD), never the day you found it. Leave it out when nobody knows."
+  @importance_input "How much the node matters, 1 to 5: 3 is neutral and the default. The picture draws a more important node larger."
+  @new_importance_input "How much the node matters, 1 to 5, 3 neutral; left as it is when left out."
   @expected_input "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
   @reason_input "Why you made the change, up to 500 characters, kept with the chain's history."
   @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
@@ -59,6 +63,10 @@ defmodule Chainagent.Research.Node do
     check_constraints do
       check_constraint(:kind, "research_nodes_kind",
         check: "kind IN ('evidence', 'point', 'chain')"
+      )
+
+      check_constraint(:importance, "research_nodes_importance",
+        check: "importance BETWEEN 1 AND 5"
       )
 
       check_constraint(:title, "research_nodes_titled",
@@ -92,6 +100,14 @@ defmodule Chainagent.Research.Node do
     attribute :title, :string, public?: true, constraints: [max_length: 300]
     attribute :comment, :string, public?: true, constraints: [max_length: 5000]
     attribute :event_on, :date, public?: true
+
+    attribute :importance, :integer,
+      allow_nil?: false,
+      public?: true,
+      default: 3,
+      constraints: [min: 1, max: 5],
+      description: "How much the author says the node matters, 1 to 5; 3 is neutral."
+
     attribute :referenced_revision, :integer, public?: true
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
@@ -131,7 +147,7 @@ defmodule Chainagent.Research.Node do
 
     create :add do
       primary? true
-      accept [:chain_id, :kind, :title, :comment, :event_on, :referenced_chain_id]
+      accept [:chain_id, :kind, :title, :comment, :event_on, :importance, :referenced_chain_id]
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
       argument :reason, :string, constraints: [max_length: 500]
 
@@ -176,7 +192,7 @@ defmodule Chainagent.Research.Node do
 
     update :edit do
       primary? true
-      accept [:title, :comment, :event_on]
+      accept [:title, :comment, :event_on, :importance]
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
       argument :reason, :string, constraints: [max_length: 500]
       require_atomic? false
@@ -222,6 +238,10 @@ defmodule Chainagent.Research.Node do
 
       argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
       argument :event_on, :date, description: @event_on_input
+
+      argument :importance, :integer,
+        constraints: [min: 1, max: 5],
+        description: @importance_input
 
       argument :sources, {:array, :map},
         allow_nil?: false,
@@ -273,6 +293,10 @@ defmodule Chainagent.Research.Node do
       argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
       argument :event_on, :date, description: @event_on_input
 
+      argument :importance, :integer,
+        constraints: [min: 1, max: 5],
+        description: @importance_input
+
       argument :expected_revision, :integer,
         allow_nil?: false,
         constraints: [min: 0],
@@ -293,6 +317,10 @@ defmodule Chainagent.Research.Node do
 
       argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
       argument :event_on, :date, description: @event_on_input
+
+      argument :importance, :integer,
+        constraints: [min: 1, max: 5],
+        description: @importance_input
 
       argument :expected_revision, :integer,
         allow_nil?: false,
@@ -319,6 +347,10 @@ defmodule Chainagent.Research.Node do
       argument :event_on, :date,
         description:
           "The day it happened (YYYY-MM-DD), never the day you found it; null removes it."
+
+      argument :importance, :integer,
+        constraints: [min: 1, max: 5],
+        description: @new_importance_input
 
       argument :expected_revision, :integer,
         allow_nil?: false,

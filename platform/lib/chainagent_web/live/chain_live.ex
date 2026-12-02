@@ -1055,6 +1055,10 @@ defmodule ChainagentWeb.ChainLive do
         <dd>{ChainParts.plane_name(@node.event_on)}</dd>
       </div>
       <div>
+        <dt>Importance</dt>
+        <dd>{@node.importance} of 5</dd>
+      </div>
+      <div>
         <dt>Added</dt>
         <dd>{ChainParts.date(DateTime.to_date(@node.inserted_at))}</dd>
       </div>

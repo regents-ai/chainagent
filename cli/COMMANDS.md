@@ -178,7 +178,8 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 - **Answer:** `{"chain": {…}}`: what `chains list` shows, plus `description`, `inserted_at`,
   `nodes`, `links` and `spine` (the `led_to` paths to its last nodes, as lists of node ids).
   Each node has `id`, `kind` (`evidence`, `point` or `chain`), `title`, `comment`, `event_on`,
-  `inserted_at`, `via_agent_id`, `referenced_chain_id`, `referenced_revision`,
+  `importance` (1 to 5, 3 neutral), `inserted_at`, `via_agent_id`, `referenced_chain_id`,
+  `referenced_revision`,
   `referenced_chain` (`{"id", "title", "claim", "visibility", "revision"}`, null when you may
   not read it) and `citations` (`{"id", "first_hand", "via_agent_id", "inserted_at",
   "source"}`). Each link has `id`, `from_node_id`, `to_node_id`, `relation` and `inserted_at`.
@@ -551,7 +552,9 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   "operation_id": "<UUID>"}`: a title of one line of up to 300 characters and 1 to 20 sources,
   each with `url` and `title` and optional `publisher`, `published_on` (YYYY-MM-DD) and
   `first_hand` (true when the source saw the event itself); optional `comment` (up to 5,000),
-  `event_on` (the day it happened, YYYY-MM-DD, never the day you found it) and `reason`.
+  `event_on` (the day it happened, YYYY-MM-DD, never the day you found it), `importance` (how
+  much the node matters, 1 to 5, 3 neutral and the default; the picture draws a more
+  important node larger) and `reason`.
 - **Example:** `echo '{"title": "The strike began", "event_on": "2026-03-01", "sources":
   [{"url": "https://example.com/report", "title": "Strike report"}], "expected_revision": 0,
   "operation_id": "<UUID>"}' | regents chainagent chains add-evidence 5b2e…`
@@ -564,7 +567,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   from evidence before publishing. Signed; needs a pairing.
 - **Arguments:** `<chain>`.
 - **Stdin:** `{"title": "…", "expected_revision": N, "operation_id": "<UUID>"}`, with optional
-  `comment`, `event_on` and `reason` as for `chains add-evidence`.
+  `comment`, `event_on`, `importance` and `reason` as for `chains add-evidence`.
 - **Example:** `echo '{"title": "Prices rose", "expected_revision": 1, "operation_id":
   "<UUID>"}' | regents chainagent chains add-point 5b2e…`
 - **Answer:** 201, as for `chains create`, `id` being the new node's.
@@ -576,8 +579,8 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   that chain's revision now. Signed; needs a pairing.
 - **Arguments:** `<chain>`.
 - **Stdin:** `{"referenced_chain_id": "<chain id>", "expected_revision": N, "operation_id":
-  "<UUID>"}`, with optional `comment`, `event_on` and `reason`. The chain you refer to must be
-  one you may read.
+  "<UUID>"}`, with optional `comment`, `event_on`, `importance` and `reason` as for `chains
+  add-evidence`. The chain you refer to must be one you may read.
 - **Example:** `echo '{"referenced_chain_id": "9c1d…", "expected_revision": 2,
   "operation_id": "<UUID>"}' | regents chainagent chains add-reference 5b2e…`
 - **Answer:** 201, as for `chains create`, `id` being the new node's.
@@ -586,10 +589,11 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
 
 ## chains edit-node \<chain\> \<node\>
 
-- **Does:** changes a node's title, comment or day. Signed; needs a pairing.
+- **Does:** changes a node's title, comment, day or importance. Signed; needs a pairing.
 - **Arguments:** `<chain>`; `<node>`, the node's id from `chains get`.
 - **Stdin:** `{"expected_revision": N, "operation_id": "<UUID>"}` with any of `title`,
-  `comment` and `event_on` (null removes either of the last two), and an optional `reason`.
+  `comment`, `event_on` (null removes either of these two) and `importance` (1 to 5), and an
+  optional `reason`.
 - **Example:** `echo '{"comment": "Shipping costs doubled.", "expected_revision": 4,
   "operation_id": "<UUID>"}' | regents chainagent chains edit-node 5b2e… 7f3a…`
 - **Answer:** 200, as for `chains create`.
@@ -1571,6 +1575,13 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   429 `too_many_requests`.
 
 ## Changes
+
+- 2026-12-02: Importance. The OpenAPI documents move to 26.1.0. Each node has an
+  `importance`, 1 to 5, 3 neutral and the default, and the picture draws a more important
+  node larger. `chains add-evidence`, `chains add-point` and `chains add-reference` take it,
+  `chains edit-node` changes it and `chains get` answers it, as do the browser and hosted MCP
+  tools `chains_add_evidence`, `chains_add_point`, `chains_add_reference`, `chains_edit_node`
+  and `chains_get`. Not in a regents-cli release yet; until then it is the API and the tools.
 
 - 2026-11-29: Autotake V2. New: `takes list`, `takes mine`, `takes get <id>`, `takes create`,
   `takes update <id>`, `takes publish <id>`, `takes fork <id>`, `takes add-evidence <id>`,

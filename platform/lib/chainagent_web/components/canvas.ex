@@ -245,12 +245,14 @@ defmodule ChainagentWeb.Components.Canvas do
       data-canvas-card
       data-x={@card.x}
       data-y={@card.y}
+      data-h={@card.h}
+      data-importance={@card[:importance]}
       data-tone={@card.tone}
       data-label={@card[:label]}
       data-kind={@card[:kind]}
       data-line={@card[:line]}
       data-selected={to_string(@card[:selected] == true)}
-      style={"left: #{@card.x}px; top: #{@card.y}px"}
+      style={"left: #{@card.x}px; top: #{@card.y}px; block-size: #{@card.h}px"}
       phx-remove={JS.transition(leave(), time: 200)}
     >
       <.card_link link={@card.link} class="canvas-card__link">

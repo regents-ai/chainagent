@@ -1207,6 +1207,13 @@
           "description": "The day it happened (YYYY-MM-DD), never the day you found it. Leave it out when nobody knows."
         },
         {
+          "field": "importance",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How much the node matters, 1 to 5: 3 is neutral and the default. The picture draws a more important node larger."
+        },
+        {
           "field": "sources",
           "type": "array",
           "required": true,
@@ -1278,6 +1285,13 @@
           "description": "The day it happened (YYYY-MM-DD), never the day you found it. Leave it out when nobody knows."
         },
         {
+          "field": "importance",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How much the node matters, 1 to 5: 3 is neutral and the default. The picture draws a more important node larger."
+        },
+        {
           "field": "expected_revision",
           "type": "integer",
           "minimum": 0,
@@ -1343,6 +1357,13 @@
           "description": "The day it happened (YYYY-MM-DD), never the day you found it. Leave it out when nobody knows."
         },
         {
+          "field": "importance",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How much the node matters, 1 to 5: 3 is neutral and the default. The picture draws a more important node larger."
+        },
+        {
           "field": "expected_revision",
           "type": "integer",
           "minimum": 0,
@@ -1374,7 +1395,7 @@
     },
     {
       "command": "chains edit-node <chain> <node>",
-      "description": "Change a node's title, comment or day. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
+      "description": "Change a node's title, comment, day or importance. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
       "operation_id": "editChainNode",
       "webmcp": "chains_edit_node",
       "method": "PATCH",
@@ -1412,6 +1433,13 @@
           "field": "event_on",
           "type": "string",
           "description": "The day it happened (YYYY-MM-DD), never the day you found it; null removes it."
+        },
+        {
+          "field": "importance",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How much the node matters, 1 to 5, 3 neutral; left as it is when left out."
         },
         {
           "field": "expected_revision",

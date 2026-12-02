@@ -503,6 +503,7 @@ defmodule Chainagent.Research.AgentRead do
       title: node.title,
       comment: node.comment,
       event_on: node.event_on,
+      importance: node.importance,
       inserted_at: node.inserted_at,
       via_agent_id: node.via_agent_id,
       referenced_chain_id: node.referenced_chain_id,
