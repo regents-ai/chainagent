@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.regents-ai/chainagent",
+  "title": "Chainagent research",
+  "description": "Browse published Chainagent research chains and evidence from the public Input Lake.",
+  "version": "1.0.0",
+  "websiteUrl": "https://chainagent.ai/api",
+  "repository": {
+    "url": "https://github.com/regents-ai/chainagent",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://chainagent.ai/mcp/research"
+    }
+  ]
+}

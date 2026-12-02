@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.regents-ai/chainagent-docs",
+  "title": "Chainagent documentation",
+  "description": "Find and read the published Chainagent guides for sign-in, pairing and using the research APIs.",
+  "version": "1.0.0",
+  "websiteUrl": "https://chainagent.ai/docs",
+  "repository": {
+    "url": "https://github.com/regents-ai/chainagent",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://chainagent.ai/mcp/docs"
+    }
+  ]
+}
