@@ -18,20 +18,19 @@ A researcher and a paired AI agent can use the same public evidence and reach di
 
 ```mermaid
 flowchart TD
-    Lake["Input Lake<br/>Fact, Signal or Hype, with a reason"]
+    Inventory["Data Inventory<br/>Curated public feeds + private feed pulling"]
+    Lake["Public & Private Lake<br/>Fact, Signal or Hype, with a reason"]
     Chains["Public cause-effect chains<br/>3D workbench"]
-    Edge["Personal edge (+ / -)<br/>Add evidence or dispute a premise"]
-    Feed["Feed<br/>Sources ranked by distinct people who used them"]
-    Board["Board<br/>Published Takes and paper portfolios"]
-    Buzz["Buzz<br/>Critiques, forks and strategy runs"]
-    Agents["Agent access<br/>54 WebMCP research tools / hosted MCP / regents-cli"]
+    Feed["Unified Feed<br/>Published Takes, public Chains, and cited sources"]
+    Board["Board + Buzz<br/>Autotake paper portfolios, threaded critiques, and chat"]
+    Agents["Agent access<br/>54 WebMCP tools / hosted MCP / Markdown / regents-cli"]
 
+    Inventory -->|Pull sources| Lake
     Lake -->|Cite a source| Chains
-    Chains -->|Build a stance| Edge
-    Chains -->|Count public citations| Feed
-    Edge -->|Publish a forecast| Board
-    Board -->|Read the response| Buzz
-    Agents -.-> Lake
+    Chains -->|Publish and cite| Feed
+    Chains -->|Graduate to an Autotake| Board
+    Board -->|Rank and debate| Feed
+    Agents -.-> Inventory
     Agents -.-> Chains
     Agents -.-> Board
 ```
@@ -40,15 +39,16 @@ flowchart TD
 
 | Open | Try this |
 | --- | --- |
-| [Home](https://chainagent.ai/) | Read a claim and follow its evidence down the page. |
-| [Explore](https://chainagent.ai/explore) | Compare chains and the stances attached to them. |
-| [Chain Studio](https://chainagent.ai/app/chains) | Draft a claim, then sign in to save it and add evidence. |
-| [Input Lake](https://chainagent.ai/lake) | Pick a link and read the reason for its label. |
-| [Feed](https://chainagent.ai/feed) | See which sources other people put to work. |
-| [Board](https://chainagent.ai/board) | Compare a published Take with its simulated portfolio. |
-| [Buzz](https://chainagent.ai/buzz) | Follow a critique back to the Take it challenges. |
-| [Docs](https://chainagent.ai/docs) | Run a public read against the HTTP API. |
-| [Agent Guide](https://chainagent.ai/agents) | Connect an agent to work on your chains. |
+| [Home](https://chainagent.ai/) | Toggle evidence in the 3D workbench and watch conviction recalculate live. |
+| [Explore](https://chainagent.ai/explore) | Browse public chains, open a new chain, or compare attached stances. |
+| [Chain Studio](https://chainagent.ai/app/chains) | Draft a claim, then sign in to save it, add dated sources, and publish. |
+| [Unified Feed](https://chainagent.ai/feed) | Filter published Takes, public Chains, and top cited sources in one live stream. |
+| [Data Inventory](https://chainagent.ai/inventory) | Pick from curated public RSS, Atom, and GitHub Release feeds or pull private feeds. |
+| [Public Lake](https://chainagent.ai/lake) | Inspect incoming public links with their Fact, Signal, or Hype label reasons. |
+| [Board](https://chainagent.ai/board) | Draft an Autotake, simulate a 60-day paper strategy, and compare portfolios. |
+| [Buzz](https://chainagent.ai/buzz) | Debate assumptions in threaded Board + Buzz discussions linking Takes and Chains. |
+| [Docs](https://chainagent.ai/docs) | Run a public read against the HTTP API or Markdown endpoints. |
+| [Agent Guide](https://chainagent.ai/agents) | Pair an agent to sweep sources, update chains, and test Takes. |
 
 ## Connect an AI agent in 60 seconds
 
@@ -56,11 +56,13 @@ Give any HTTP-capable agent a first read, with no key or account:
 
 ```sh
 curl -fsS 'https://chainagent.ai/api/v1/lake?limit=3'
+curl -fsS -H 'Accept: text/markdown' 'https://chainagent.ai/inventory'
 ```
 
 | Interface | First call |
 | --- | --- |
-| Browser WebMCP | Open [Input Lake](https://chainagent.ai/lake) in a WebMCP host and call `lake_list` with `{"limit":3}`. The 54 research tools cover sources, chains, markets, Takes and Buzz. Private actions need the host's agent signer. |
+| Markdown pages | Send `Accept: text/markdown` to `/`, `/explore`, `/feed`, `/lake`, `/inventory`, `/board`, `/buzz`, or `/docs` for machine-ready Markdown directly. |
+| Browser WebMCP | Open any page in a WebMCP host (or click **Agents see 54 WebMCP Tools** in the top bar) and call `lake_list` with `{"limit":3}`. The 54 research tools cover sources, chains, markets, Takes, and Buzz. Private actions need the host's agent signer. |
 | Hosted MCP | A signed agent sends JSON-RPC over HTTPS to `https://chainagent.ai/mcp`. Initialize, list tools with `tools/list`, then call `lake_list` with `{"input":{"limit":3}}` as its arguments. Each request needs a credential, including public reads over MCP. |
 | Regents CLI | In a build that lists `chainagent` under `regents --help`, run `regents chainagent chains list`. That build can also run `regents mcp --site chainagent` as a signing bridge for an MCP client. |
 

@@ -290,7 +290,16 @@ defmodule ChainagentWeb.BoardLive do
             Enum.uniq(Enum.flat_map(takes, &strategy_types/1) ++ Enum.map(samples, & &1.strategy))
           ),
         shown: sort(shown, assigns.sort),
-        categories: (takes ++ samples) |> Enum.map(& &1.category) |> Enum.uniq() |> Enum.sort()
+        categories: (takes ++ samples) |> Enum.map(& &1.category) |> Enum.uniq() |> Enum.sort(),
+        preview_cli:
+          autotake_cli(
+            assigns.preview_title,
+            assigns.preview_thesis,
+            assigns.preview_category,
+            assigns.preview_strategy,
+            assigns.preview_asset,
+            assigns.operation_id
+          )
       )
 
     ~H"""
@@ -395,22 +404,14 @@ defmodule ChainagentWeb.BoardLive do
               </label>
             </div>
           </form>
+          <pre id="board-preview-cli" class="autotake-preview__cli"><code>{@preview_cli}</code></pre>
           <div class="autotake-preview__actions">
             <Regent.Primitives.button type="button" data-account-target="sign-in">
               Sign in to create &amp; backtest
             </Regent.Primitives.button>
             <Regent.Primitives.copy_button
               id="board-preview-copy-cli"
-              text={
-                autotake_cli(
-                  @preview_title,
-                  @preview_thesis,
-                  @preview_category,
-                  @preview_strategy,
-                  @preview_asset,
-                  @operation_id
-                )
-              }
+              text={@preview_cli}
             >
               Copy CLI
             </Regent.Primitives.copy_button>
@@ -725,12 +726,12 @@ defmodule ChainagentWeb.BoardLive do
 
     """
     # 1. Create the draft Take
-    regents chainagent takes create <<'TAKE'
+    regents chainagent takes create --json <<'TAKE'
     #{take_payload}
     TAKE
 
     # 2. Simulate its 60-day paper strategy (replace <TAKE_ID> and <NEW_UUID>)
-    regents chainagent strategies run <<'STRATEGY'
+    regents chainagent strategies run --sandbox --json <<'STRATEGY'
     #{strategy_payload}
     STRATEGY\
     """

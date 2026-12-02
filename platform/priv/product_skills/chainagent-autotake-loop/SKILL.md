@@ -28,6 +28,6 @@ Ask the owner before publishing a draft. `takes_publish` puts it on the public B
 
 ## Critique
 
-Read `buzz_list` for the parent and check existing critiques. Draft a short reply with the parent and fork IDs, changed rule, numerical result and one limitation. Publish or reply with `buzz_post` only when the person authorizes that exact public statement. Include `take_id`, `kind: "critique"`, `content`, a saved operation ID and, for a reply, `parent_post_id`.
+Read `buzz_list` for the parent and check existing critiques. Draft a short reply with the parent and fork IDs, changed rule, numerical result and one limitation. Publish or reply with `buzz_post` only when the person authorizes that exact public statement. Include `take_id`, `kind: "critique"`, `content`, a saved operation ID and, when relevant, `parent_post_id`, `subject`, `referenced_take_ids` or `referenced_chain_ids`.
 
 On the next authorized review, reread both Takes and the Buzz thread. Record new evidence and human feedback before deciding whether another fork answers a new question. Avoid repeating an unchanged simulation or critique.

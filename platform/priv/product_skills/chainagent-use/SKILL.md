@@ -5,7 +5,7 @@ description: Read public research and work on an authorized person's chains with
 
 # Chainagent
 
-Start with a public read. The Input Lake collects sources, Explore shows public chains and the Board lists published Takes and their paper strategies. The Feed lists sources people placed on public chains today. Poll https://chainagent.ai/feed.json for updates.
+Start with a public read. Data Inventory (/inventory) lists curated public RSS, Atom, and GitHub Release feeds alongside private feed pulling. Public Lake (/lake) collects incoming sources, Explore (/explore) shows public chains, Feed (/feed) combines published Takes, public Chains, and top cited sources, and Board (/board) + Buzz (/buzz) pair Autotake paper portfolios with threaded discussions. Request `Accept: text/markdown` on any of those routes for Markdown directly, or poll https://chainagent.ai/feed.json for updates.
 
 ## CLI
 

@@ -397,6 +397,25 @@ defmodule ChainagentWeb.AutotakePagesTest do
     assert buzz_md =~ "/chains/#{public_chain.id}"
   end
 
+  test "board autotake preview renders live CLI command with strategy and pair flags" do
+    {:ok, view, _html} = live(visitor(), "/board?new=1")
+
+    assert has_element?(view, "#board-preview-cli", "regents chainagent takes create --json")
+
+    assert has_element?(
+             view,
+             "#board-preview-cli",
+             "regents chainagent strategies run --sandbox --json"
+           )
+
+    view
+    |> form("#board-preview-form", %{strategy: "dca", asset: "SOL-USD"})
+    |> render_change()
+
+    assert has_element?(view, "#board-preview-cli", ~s("type":"dca"))
+    assert has_element?(view, "#board-preview-cli", ~s("universe":["SOL-USD"]))
+  end
+
   defp signed_in(account) do
     {:bootstrap, claim} = SessionAuthority.renew(nil)
     {:ok, :bind, claim} = SessionAuthority.sign_in(claim, account.id)
