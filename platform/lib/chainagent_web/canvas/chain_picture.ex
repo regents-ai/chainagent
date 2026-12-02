@@ -61,7 +61,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   press, or nil for none. `price` is the tied market's `%{days, venue, url}`,
   its price by day, or nil for none. `closes` is each own Series' market's
   close by day, by the Series' id, between its start day and its last
-  (`last_day/1`), as far as it has been read.
+  (`spans/1`), as far as it has been read.
   """
   def picture(chain, opts) do
     hidden = Keyword.fetch!(opts, :hidden)
@@ -127,6 +127,16 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   @doc "The day a Series' line ends on: its latest price's, or its start day when that is later."
   def last_day(%{event_on: start, reading: %{latest_hour: hour}}),
     do: Enum.max([start, DateTime.to_date(hour)], Date)
+
+  @doc """
+  Each of the chain's own Series with a reading as `{id, market_id, first,
+  last}`: the days its line runs between, its start day and `last_day/1`, over
+  which its market's closes are read (`Chainagent.Research.MarketPrice.series_closes/1`).
+  """
+  def spans(%{nodes: nodes}) do
+    for %{kind: :series, reading: %{}} = node <- nodes,
+        do: {node.id, node.market_id, node.event_on, last_day(node)}
+  end
 
   defp lane(%{kind: :reference, node: node} = layer, hidden) do
     prefix = "r-#{node.id}-"

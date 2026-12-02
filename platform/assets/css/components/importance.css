@@ -1,9 +1,10 @@
-/* The Importance slider (`ChainParts.importance/1`): a thin rounded track filled
-   in ink up to the thumb (`--fill`, set inline from the value), a round thumb
-   with a hairline and a soft shadow, and the number beside it. The input is
-   44px tall, so a finger finds it, and the shared focus ring circles it. These
-   rules sit outside the layers, like the shared field rules they replace for
-   this input. */
+/* The Importance slider (`ChainParts.importance_slider/1`), wherever it is drawn: a
+   thin rounded track filled in ink up to the thumb (`--fill`, set inline from the
+   value), a round thumb with a hairline and a soft shadow, and the number beside it.
+   It is 44px tall, so a finger finds it, and the shared focus ring circles it. A page
+   that draws it smaller sets `--importance-size`, `--importance-thumb` and
+   `--importance-track` on it. These rules sit outside the layers, like the shared
+   field rules they replace for this input. */
 
 .importance__row {
   display: flex;
@@ -11,13 +12,15 @@
   gap: var(--space-2);
 }
 
-.importance .importance__input {
-  --importance-track: 4px;
-  --importance-thumb: 20px;
+/* In the labelled field (`ChainParts.importance/1`) the slider takes the row's width. */
+.importance__row > .importance__input {
   flex: 1;
   min-inline-size: 0;
-  min-block-size: 2.75rem;
-  block-size: 2.75rem;
+}
+
+.importance__input[type="range"] {
+  min-block-size: var(--importance-size, 2.75rem);
+  block-size: var(--importance-size, 2.75rem);
   margin: 0;
   padding: 0;
   border: 0;
@@ -30,22 +33,22 @@
 }
 
 .importance__input::-webkit-slider-runnable-track {
-  block-size: var(--importance-track);
+  block-size: var(--importance-track, 4px);
   border-radius: var(--radius-full);
   background: linear-gradient(to right in oklch, var(--ash-ink) var(--fill), var(--hairline-strong) var(--fill));
 }
 
 .importance__input::-moz-range-track {
-  block-size: var(--importance-track);
+  block-size: var(--importance-track, 4px);
   border-radius: var(--radius-full);
   background: linear-gradient(to right in oklch, var(--ash-ink) var(--fill), var(--hairline-strong) var(--fill));
 }
 
 .importance__input::-webkit-slider-thumb {
   box-sizing: border-box;
-  inline-size: var(--importance-thumb);
-  block-size: var(--importance-thumb);
-  margin-block-start: calc((var(--importance-track) - var(--importance-thumb)) / 2);
+  inline-size: var(--importance-thumb, 20px);
+  block-size: var(--importance-thumb, 20px);
+  margin-block-start: calc((var(--importance-track, 4px) - var(--importance-thumb, 20px)) / 2);
   appearance: none;
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;
@@ -55,8 +58,8 @@
 
 .importance__input::-moz-range-thumb {
   box-sizing: border-box;
-  inline-size: var(--importance-thumb);
-  block-size: var(--importance-thumb);
+  inline-size: var(--importance-thumb, 20px);
+  block-size: var(--importance-thumb, 20px);
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;
   background: var(--color-surface);

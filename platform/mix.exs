@@ -247,7 +247,9 @@ defmodule Chainagent.MixProject do
         # Autotake V2 adds six: the Autotake domain's six resources (Take, Strategy, Portfolio,
         # TradeReceipt, Evidence, and BuzzPost).
         # Stream leads add one: the Research domain's new resource, StreamLead.
-        "xref graph --label compile-connected --fail-above 83",
+        # The Data Inventory adds two: the Research domain's two new resources (UserFeed and
+        # UserFeedItem).
+        "xref graph --label compile-connected --fail-above 85",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

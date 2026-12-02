@@ -12392,3 +12392,69 @@ Tests only; no code changed.
   `platform/test/chainagent_web/time_zone_test.exs`), and four browser-walk cases of 790
   in `platform/test/browser/yours.spec.ts`.
 - Not released.
+
+## 2026-12-02 — Series follow-ups
+
+- The Series track's name on a chain's picture no longer cuts a title short ("Har…"). The
+  track is 96 wide where a lane is far wider, so its name now sets the title on up to two
+  lines beside its mark when the picture is near, the title alone in between, and the mark
+  alone when far, where the title stays the link's name for assistive tech
+  (`platform/assets/css/components/canvas.css`). The track's width and every other lane's
+  name are as they were.
+- On the homepage, the first chain's Series now runs through its market's price on each
+  day between its start and its latest, as it does on the chain's own page; it was a
+  straight line from start to end, because the homepage never read the days between
+  (`platform/lib/chainagent_web/live/home_live.ex`). The read starts after the page
+  connects, so the line already stands and nothing moves while it reads.
+- Both pages read those prices through one function,
+  `Chainagent.Research.MarketPrice.series_closes/1`, over the spans
+  `ChainagentWeb.Canvas.ChainPicture.spans/1` gives; the chain page's private copy is gone
+  (`platform/lib/chainagent_web/live/chain_live.ex`).
+- Main's older red checks are cleared, each in the place that had gone stale, so the gate
+  that stopped early runs to its end again (the typecheck, the script tests and the
+  browser walk inside `mix precommit`):
+  - the compile-reference limit in `platform/mix.exs` is 85 (was 83), with its reason
+    beside it: the Data Inventory's two resources, `UserFeed` and `UserFeedItem`
+    (`96a03723`), each add one, as every resource before them did;
+  - `platform/priv/handoff/route-catalog.json` and its digest are regenerated, and now
+    hold the Series address and the others added since they were last written;
+  - `platform/test/chainagent_web/time_zone_test.exs` reads the zone's name from the Input
+    Lake, since the Feed no longer shows one (`35068fcd`);
+  - `platform/test/browser/yours.spec.ts` expects the fourth tab, "Data Inventory".
+- One Importance slider. The homepage's Workbench and Chain Studio each drew their own;
+  both now draw `ChainagentWeb.Components.ChainParts.importance_slider/1`, the slider and
+  its number, which Chain Studio's labelled field (`ChainParts.importance/1`) wraps. The
+  look is one set of rules in `platform/assets/css/components/importance.css`; a page that
+  draws it smaller sets three sizes on it, as the Workbench row does in
+  `platform/assets/css/pages/home.css` (1.25rem tall with a 14px thumb, 44px tall on a
+  phone or touch screen). The homepage's slider is therefore ink where it was teal, the
+  same as Chain Studio's, which is unchanged to the pixel. The homepage's own track,
+  thumb and number rules are deleted; its two checks follow the number's new class.
+- The homepage walk's "whole seeded workbench fits" case now waits for the page to
+  connect before it presses a chain's tab, as the case below it already did
+  (`platform/test/browser/home_observatory.spec.ts`). Run beside other work, it pressed
+  before the page could hear it, and the press was lost: seen once, at both widths.
+- `docs/handoffs/regents-cli-chains-commands.md` gains the seventh and eighth notes for
+  the CLI's owner, Importance and Series. regents-cli is not published by this change.
+- No migration, no change to any agent surface or to the public API contract (27.0.0).
+- No test added.
+- Checked: the Series track's name at near, mid and far and the homepage line, at desktop
+  and phone width and at 320 with no sideways scroll; the slider on the homepage at
+  desktop and phone width in both themes, and Chain Studio's before and after. A
+  validated Chain Studio form hands the slider a whole number for 1 to 5, so its fill
+  follows the thumb.
+- `make check` twice on the final tree, then its two heavy gates (`platform-precommit`,
+  `platform-test`) once more, one after the other: `check-style`, `check-required-fixes`,
+  `check-cli` and `check-contracts` clean each time, and inside `mix precommit` every step
+  before the browser walk clean all three times (the typecheck, 177 script tests in 25
+  files).
+  `check-siwa-latest` is red exactly as on the live commit `568a94d4`: the regents-cli and
+  elixir-utils pins are sign-in work and wait for Sean.
+- The Mac was under other lanes' work throughout (load 100 to 400 on 16 cores), and each
+  run lost one to four cases to time, a different set each run and none in a file this
+  change touches but the homepage walk: the browser walk 779 of 790 clean with 9 skipped
+  each time, ExUnit 568 or 569 of 570. Every one is clean run by itself on the same tree:
+  `agent_message.spec.ts` (6), `harbour_sea.spec.ts` at desktop (12 of 12, and the same on
+  a copy of `568a94d4`), `homepage.spec.ts` (its case read a chain's address, another case
+  published a newer chain, and the press landed on that one), the two properties
+  (`led_to_test.exs`, `agent_replay_test.exs`) and `page_rate_limit_test.exs`.

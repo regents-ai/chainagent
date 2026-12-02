@@ -4,7 +4,7 @@ defmodule ChainagentWeb.TimeZoneTest do
   #   at both ends when the clocks change inside it;
   # - a zone whose midnight is UTC's names the slice by its days;
   # - the page's first render, and a zone the zone database does not know, are UTC;
-  #   once connected with a known zone, the Feed and the Lake name it.
+  #   once connected with a known zone, the Lake names it.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -53,21 +53,21 @@ defmodule ChainagentWeb.TimeZoneTest do
     test "the first render is UTC, and the connected page names the reader's zone" do
       local = DateTime.shift_zone!(DateTime.utc_now(), @new_york).zone_abbr
 
-      for {path, name} <- [{"/feed", "#feed-slice-name"}, {"/lake", "#lake-slice-name"}] do
-        first = visitor() |> get(path) |> html_response(200)
-        assert first |> LazyHTML.from_document() |> LazyHTML.query(name) |> LazyHTML.text() =~ "UTC"
+      first = visitor() |> get("/lake") |> html_response(200)
 
-        {:ok, view, _html} = visitor() |> put_connect_params(%{"time_zone" => @new_york}) |> live(path)
-        shown = view |> element(name) |> render()
-        assert shown =~ local, path
-        refute shown =~ "UTC", path
-      end
+      assert first |> LazyHTML.from_document() |> LazyHTML.query("#lake-slice-name") |> LazyHTML.text() =~
+               "UTC"
+
+      {:ok, view, _html} = visitor() |> put_connect_params(%{"time_zone" => @new_york}) |> live("/lake")
+      shown = view |> element("#lake-slice-name") |> render()
+      assert shown =~ local
+      refute shown =~ "UTC"
     end
 
     test "a zone the zone database does not know shows UTC" do
       for zone <- ["Mars/Olympus_Mons", "", "../etc/passwd"] do
-        {:ok, view, _html} = visitor() |> put_connect_params(%{"time_zone" => zone}) |> live("/feed")
-        assert view |> element("#feed-slice-name") |> render() =~ "UTC", zone
+        {:ok, view, _html} = visitor() |> put_connect_params(%{"time_zone" => zone}) |> live("/lake")
+        assert view |> element("#lake-slice-name") |> render() =~ "UTC", zone
       end
     end
   end

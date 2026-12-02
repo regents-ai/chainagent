@@ -4,7 +4,7 @@ defmodule ChainagentWeb.HomeLive do
   use ChainagentWeb, :live_view
 
   alias Chainagent.Research
-  alias Chainagent.Research.{Lake, Slice}
+  alias Chainagent.Research.{Lake, MarketPrice, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, Shell, SiteChrome}
   alias ChainagentWeb.{HomeNetwork, HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
@@ -75,6 +75,7 @@ defmodule ChainagentWeb.HomeLive do
        install_mode: "MCP",
        subtitle: @subtitle,
        chains: %Read{},
+       series_closes: %Read{},
        lake: %Read{},
        workbench: HomeWorkbench.new("alpha", Date.utc_today())
      )
@@ -143,6 +144,10 @@ defmodule ChainagentWeb.HomeLive do
   def handle_info(%{topic: "research:public_chains"}, socket), do: {:noreply, read(socket)}
   def handle_info(%{topic: "research:lake"}, socket), do: {:noreply, read_lake(socket)}
   def handle_info({Read, :failed}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async({Read, _name, _generation} = name, result, socket),
+    do: {:noreply, Read.settle(socket, name, result)}
 
   @impl true
   def render(assigns) do
@@ -415,24 +420,13 @@ defmodule ChainagentWeb.HomeLive do
                             <label class="home-wb__weight-label" for={"home-wb-importance-#{node.id}"}>
                               Importance
                             </label>
-                            <input
+                            <ChainParts.importance_slider
                               id={"home-wb-importance-#{node.id}"}
-                              type="range"
                               name="importance"
-                              min="1"
-                              max="5"
-                              step="1"
                               value={node.importance}
                               class="home-wb__range"
-                              style={"--fill: #{(node.importance - 1) * 25}%"}
                               aria-label={"Importance: #{node.title}"}
                             />
-                            <output
-                              class="home-wb__weight-value"
-                              for={"home-wb-importance-#{node.id}"}
-                            >
-                              {node.importance}
-                            </output>
                           </form>
                         </div>
                         <div :if={node.kind == :series} class="home-wb__reading">
@@ -672,7 +666,7 @@ defmodule ChainagentWeb.HomeLive do
                 id="home-canvas"
                 class="home-chain__canvas"
                 title={@chain.title}
-                picture={picture(@chain)}
+                picture={picture(@chain, @series_closes)}
                 still
               />
             </div>
@@ -943,24 +937,40 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   # The chain's canvas as a still picture, each card opening the chain's page at
-  # that node.
-  defp picture(chain) do
+  # that node, each Series' line through its market's closes once read.
+  defp picture(chain, series_closes) do
     ChainPicture.picture(chain,
       hidden: [],
       layers: [],
+      closes: series_closes.value || %{},
       select: &{:navigate, ~p"/chains/#{chain.id}?#{[node: &1]}"}
     )
   end
 
   # The newest public chains: the first read whole, the rest as tiles.
   defp read(socket) do
-    Read.now(socket, :chains, :everyone, fn ->
-      with {:ok, page} <-
-             Research.list_public_chains(page: [limit: @shown, count: true], load: @tile) do
-        newest(page.results, page.count || length(page.results))
-      end
-    end)
+    socket =
+      Read.now(socket, :chains, :everyone, fn ->
+        with {:ok, page} <-
+               Research.list_public_chains(page: [limit: @shown, count: true], load: @tile) do
+          newest(page.results, page.count || length(page.results))
+        end
+      end)
+
+    case socket.assigns.chains.value do
+      %{chain: chain} -> read_series(socket, ChainPicture.spans(chain))
+      nil -> socket
+    end
   end
+
+  # The first chain's Series' markets' last price each day along their lines,
+  # read after the page connects: each line already stands from its start price
+  # to its latest, so nothing moves while it reads, and it keeps the closes it
+  # has until the new ones land.
+  defp read_series(socket, []), do: socket
+
+  defp read_series(socket, spans),
+    do: Read.start(socket, :series_closes, :everyone, fn -> MarketPrice.series_closes(spans) end)
 
   defp newest([], _total), do: {:ok, nil}
 

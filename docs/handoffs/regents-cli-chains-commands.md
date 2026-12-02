@@ -201,3 +201,64 @@ unhide-attachment", and listed in `cli/commands.json`. The OpenAPI documents mov
 
 `make check-cli` passes on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Importance
+
+A seventh note, for the commit named in it. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: 937a1edf4bb9ec352f2e817edcfc3ddb952c4f24 (live: no)
+Added: none
+Changed: chains add-evidence <chain>, chains add-point <chain>, chains add-reference <chain> - take an optional importance on stdin, a whole number 1 to 5 (3 neutral, the default when left out); chains edit-node <chain> <node> - takes importance beside title, comment and event_on; chains get <chain> - each node answers importance
+Removed: none
+For callers: nothing; a call that leaves importance out works as before
+Docs: cli/COMMANDS.md#chains-get-chain
+```
+
+The field is described in `cli/COMMANDS.md` under "chains get", "chains add-evidence"
+through "chains add-reference" and "chains edit-node", and in the 2026-12-02 Importance
+line under Changes. The OpenAPI documents move to 26.1.0.
+
+- No command is new: `importance` is one more optional whole number in the stdin of the
+  three add commands and of `chains edit-node`, and one more field on each node of
+  `chains get`.
+- Refusal to try: 422 `invalid_change`, naming the field, for an `importance` outside 1 to
+  5.
+
+`make check-cli` is clean on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.
+
+## Series
+
+An eighth note, for the commit named in it. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: 7c93dd7f67b5f9b6593c68eb60da057140463f4f (live: no)
+Added: chains add-series <chain>
+Changed: chains edit-node <chain> <node> - takes rise (supports or disputes) on a Series; chains get <chain> - each node answers series (null on any other kind) and a node's kind may be series; chains add-link <chain> - relation may be bears_on, only from a Series to a point
+Removed: none
+For callers: a reader that lists a node's kinds or a link's relations must accept series and bears_on; nothing else changes for a chain without a Series
+Docs: cli/COMMANDS.md#chains-add-series-chain
+```
+
+The command is described in `cli/COMMANDS.md`, "chains add-series", and listed in
+`cli/commands.json`; the changed ones under "chains get", "chains add-link" and "chains
+edit-node", and in the 2026-12-02 Series line under Changes. The OpenAPI documents move
+to 27.0.0, since `kind` and `relation` each take a new value.
+
+- `chains add-series <chain>` is a signed `POST` change with stdin and an `operation_id`,
+  as `chains add-evidence` is. Stdin: `market` (a UUID from `markets list`), `title`, `rise`
+  (`supports` or `disputes`), `expected_revision` and `operation_id`, with optional
+  `event_on` (the start day, today when left out), `comment`, `importance` and `reason`. It
+  answers 201 as the other add commands do.
+- `series` on a node of `chains get` holds its market, `start_on`, `rise`, `start_price`
+  and `start_hour`, `latest_price` and `latest_hour`, `move`, `reading` and `strength`.
+- Refusals to try: 404 `market_not_found` (a market not on the list); 422 `series_link`
+  (any link to or from a Series but `bears_on` to a point, and a `bears_on` from anything
+  else); 422 `invalid_change`, naming the field, for `rise` on a node that is not a Series,
+  a start after today, or a start on a day the market had no price.
+
+`make check-cli` is clean on this site at the pinned `REGENTS_CLI_REV`. Nothing in
+regents-cli was changed from here.

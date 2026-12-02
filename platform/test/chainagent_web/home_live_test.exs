@@ -203,7 +203,7 @@ defmodule ChainagentWeb.HomeLiveTest do
            )
 
     assert has_element?(view, "[role=meter][aria-valuenow='78']")
-    assert has_element?(view, "#home-wb-node-eth-n4 .home-wb__weight-value", "5")
+    assert has_element?(view, "#home-wb-node-eth-n4 .importance__value", "5")
     assert has_element?(view, "#home-wb-importance-eth-n4[value='5']")
 
     view |> form("#home-wb-weight-alpha-n5", %{importance: "1"}) |> render_change()

@@ -563,47 +563,17 @@ a.home-hero__agents {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.home-wb__weight { display: flex; align-items: center; gap: .45rem; min-width: 0; margin: 0; }
+/* The row's type size is the slider's number's, which takes its size from where it sits. */
+.home-wb__weight { display: flex; align-items: center; gap: .45rem; min-width: 0; margin: 0; font-size: .78rem; }
 .home-wb__weight-label { color: var(--color-text-secondary); font-size: .72rem; }
-.home-wb__weight-value {
-  min-inline-size: 1ch;
-  color: var(--color-text-primary);
-  font: .78rem/1 var(--home-mono);
-  font-variant-numeric: tabular-nums;
-}
-/* A thin track filled with the accent up to the thumb, and a round thumb. Its focus ring
-   is the site's shared one for range inputs. */
+/* The shared Importance slider (components/importance.css), placed in the row and drawn
+   compact: 1.25rem tall with a 14px thumb, at most 5rem wide. */
 .home-wb__range {
-  --track: linear-gradient(to right in oklch, var(--color-accent-solid) var(--fill), var(--color-border-default) var(--fill));
-  appearance: none;
+  --importance-size: 1.25rem;
+  --importance-thumb: 14px;
   flex: 1 1 4.5rem;
   min-width: 3.5rem;
   max-width: 5rem;
-  height: 1.25rem;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.home-wb__range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius-full); background: var(--track); }
-.home-wb__range::-moz-range-track { height: 4px; border-radius: var(--radius-full); background: var(--color-border-default); }
-.home-wb__range::-moz-range-progress { height: 4px; border-radius: var(--radius-full); background: var(--color-accent-solid); }
-.home-wb__range::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-block-start: -5px;
-  border: 2px solid var(--color-accent-solid);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
-}
-.home-wb__range::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--color-accent-solid);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
 }
 .home-wb__spark { width: 3.75rem; height: 1.25rem; overflow: visible; }
 .home-wb__spark path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
@@ -832,8 +802,8 @@ a.home-wb__conc-cta:active { transform: scale(var(--active-scale)); }
     min-height: 2.75rem;
   }
   .home-wb__type,
-  .home-wb__date,
-  .home-wb__range { height: 2.75rem; }
+  .home-wb__date { height: 2.75rem; }
+  .home-wb__range { --importance-size: 2.75rem; }
   .home-wb__remove { min-width: 2.75rem; min-height: 2.75rem; }
 }
 /* Public chains, intake and agent access share one editorial axis. */

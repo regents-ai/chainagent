@@ -72,6 +72,8 @@ for (const width of [1280, 1440]) {
     }
     expect(bench.y + bench.height).toBeLessThanOrEqual(900)
     await expect(hero).toBeInViewport({ratio: 1})
+    // A tab's press is the page's own, so it waits for the page to connect.
+    await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
     for (const id of ["macro", "drag"]) {
       await workshop.locator(`[data-chain-id="${id}"]`).click()
       await expect(workshop.locator(`#home-wb-node-${id}-1`)).toBeVisible()
@@ -269,7 +271,7 @@ test.describe("with motion enabled", () => {
     // An event's Importance moves the conviction and its own number; Reset puts both back.
     const meter = page.getByRole("meter", {name: "Conviction"})
     const slider = page.locator("#home-wb-importance-eth-n4")
-    const weight = page.locator("#home-wb-node-eth-n4 .home-wb__weight-value")
+    const weight = page.locator("#home-wb-node-eth-n4 .importance__value")
     await expect(meter).toHaveAttribute("aria-valuenow", "74")
     await slider.focus()
     await page.keyboard.press("ArrowRight")

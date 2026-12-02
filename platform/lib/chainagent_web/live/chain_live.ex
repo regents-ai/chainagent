@@ -1275,28 +1275,16 @@ defmodule ChainagentWeb.ChainLive do
   # line's last, by the Series' id, read after the page connects: its line
   # already stands from its start price to its latest, so nothing moves while
   # it reads, and the line keeps the closes it has until the new ones land.
-  defp read_series(socket, %Chain{nodes: nodes}) do
-    case for(%{kind: :series, reading: %{}} = node <- nodes, do: node) do
+  defp read_series(socket, %Chain{} = chain) do
+    case ChainPicture.spans(chain) do
       [] ->
         socket
 
-      series ->
-        spans = Enum.map(series, &{&1.id, &1.market_id, &1.event_on, ChainPicture.last_day(&1)})
-        Read.start(socket, :series_closes, reader(socket), fn -> series_closes(spans) end)
+      spans ->
+        Read.start(socket, :series_closes, reader(socket), fn ->
+          MarketPrice.series_closes(spans)
+        end)
     end
-  end
-
-  defp series_closes(spans) do
-    Enum.reduce_while(spans, {:ok, %{}}, fn {id, market_id, first, last}, {:ok, read} ->
-      case MarketPrice.closes_between(market_id, first, last) do
-        {:ok, closes} ->
-          {:cont,
-           {:ok, Map.put(read, id, Map.new(closes, fn {day, close} -> {day, close.price} end))}}
-
-        {:error, _reason} = failed ->
-          {:halt, failed}
-      end
-    end)
   end
 
   # The attachments to the chain (`:attached`), or from it (`:attached_to`), or

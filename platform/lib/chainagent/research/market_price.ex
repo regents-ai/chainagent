@@ -108,6 +108,26 @@ defmodule Chainagent.Research.MarketPrice do
          do: {:ok, closes(prices)}
   end
 
+  @doc """
+  For each span `{id, market_id, first, last}`, its market's last price on each
+  day from `first` to `last` it has one for, by day, under its `id`
+  (`closes_between/3`); the first read that fails answers for them all.
+  """
+  @spec series_closes([{term(), Ecto.UUID.t(), Date.t(), Date.t()}]) ::
+          {:ok, %{term() => %{Date.t() => Decimal.t()}}} | {:error, term()}
+  def series_closes(spans) do
+    Enum.reduce_while(spans, {:ok, %{}}, fn {id, market_id, first, last}, {:ok, read} ->
+      case closes_between(market_id, first, last) do
+        {:ok, closes} ->
+          {:cont,
+           {:ok, Map.put(read, id, Map.new(closes, fn {day, close} -> {day, close.price} end))}}
+
+        {:error, _reason} = failed ->
+          {:halt, failed}
+      end
+    end)
+  end
+
   @doc "The market's last price on each of `days` it has one for, by day (`closes/1`)."
   @spec on_days(Ecto.UUID.t(), [Date.t()]) :: {:ok, %{Date.t() => struct()}} | {:error, term()}
   def on_days(_market_id, []), do: {:ok, %{}}

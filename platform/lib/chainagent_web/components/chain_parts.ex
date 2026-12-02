@@ -284,8 +284,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :field, Phoenix.HTML.FormField, required: true, doc: "a node form's `importance`"
 
   @doc """
-  How much a node matters, 1 to 5, as a slider with its number beside it. The
-  track is filled up to the thumb.
+  How much a node matters, 1 to 5, as a labelled field holding `importance_slider/1`.
   """
   def importance(assigns) do
     ~H"""
@@ -297,22 +296,43 @@ defmodule ChainagentWeb.Components.ChainParts do
       errors={FormErrors.messages(@field)}
     >
       <div class="importance__row">
-        <input
+        <.importance_slider
           id={field.id}
-          class="importance__input"
-          type="range"
-          min="1"
-          max="5"
-          step="1"
           name={@field.name}
           value={@field.value}
-          style={importance_fill(@field.value)}
           aria-invalid={field.aria_invalid}
           aria-describedby={field.described_by}
         />
-        <output class="importance__value" for={field.id}>{@field.value}</output>
       </div>
     </Primitives.field>
+    """
+  end
+
+  attr :id, :string, required: true, doc: "the input's id"
+  attr :name, :string, required: true
+  attr :value, :any, required: true, doc: "1 to 5"
+  attr :class, :string, default: nil, doc: "the page's own class on the input, for its layout"
+  attr :rest, :global
+
+  @doc """
+  The Importance slider, 1 to 5, and its number beside it: the input and the
+  number, with no wrapper. The track is filled up to the thumb.
+  """
+  def importance_slider(assigns) do
+    ~H"""
+    <input
+      id={@id}
+      class={["importance__input", @class]}
+      type="range"
+      min="1"
+      max="5"
+      step="1"
+      name={@name}
+      value={@value}
+      style={importance_fill(@value)}
+      {@rest}
+    />
+    <output class="importance__value" for={@id}>{@value}</output>
     """
   end
 

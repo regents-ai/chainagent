@@ -773,6 +773,37 @@ a.canvas__lane-name:focus-visible {
   border-block-start-style: dotted;
 }
 
+/* Its name over its narrow track: near, its mark beside the first line of a
+   title on up to two lines; between, the title alone; far, the mark alone,
+   the title still the link's name for assistive tech. */
+.canvas__lane--series .canvas__lane-name {
+  align-items: start;
+}
+
+.canvas__lane--series .canvas__lane-name svg {
+  margin-block-start: calc((var(--type-label-line) - 1rem) / 2);
+}
+
+.canvas__lane--series .canvas__lane-title {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.canvas[data-detail="mid"] .canvas__lane--series .canvas__lane-name svg {
+  display: none;
+}
+
+.canvas[data-detail="far"] .canvas__lane--series .canvas__lane-title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .canvas__series {
   position: absolute;
   inset: 0;
