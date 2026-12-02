@@ -223,6 +223,8 @@ defmodule ChainagentWeb.RouteCatalog do
     agents: {:help, %{route_id: :agents, destination: "/agents", page_display_label: "Agents"}},
     agent:
       {:help, %{route_id: :agent, destination: "/agents/:agent", page_display_label: "Agents"}},
+    pricing:
+      {:help, %{route_id: :pricing, destination: "/pricing", page_display_label: "Pricing"}},
     api_reference:
       {:help,
        %{route_id: :api_reference, destination: "/api", page_display_label: "API reference"}},

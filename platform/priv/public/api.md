@@ -2,6 +2,8 @@
 
 Read public research with HTTPS GET requests. The API returns JSON. Start with the [paper strategy sandbox]({{origin}}/sandbox) to try a request against fixed synthetic prices, or [list published chains]({{origin}}/api/v1/chains) to read the live collection.
 
+See [pricing]({{origin}}/pricing) for free public reads and the optional cost of pinning a private note.
+
 ## First request
 
 ```sh

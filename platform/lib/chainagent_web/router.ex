@@ -318,7 +318,7 @@ defmodule ChainagentWeb.Router do
     get "/agents.md", PublicPagesController, :agents
 
     for path <-
-          ~w(/index.md /api.md /sandbox.md /docs.md /about.md /contact.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
+          ~w(/index.md /api.md /sandbox.md /pricing.md /docs.md /about.md /contact.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
       get path, PublicPagesController, :markdown
     end
 
@@ -567,6 +567,7 @@ defmodule ChainagentWeb.Router do
       live "/agents/:agent", ShellLive, :agent
       live "/api", ShellLive, :api_reference
       live "/sandbox", ShellLive, :sandbox
+      live "/pricing", ShellLive, :pricing
       live "/docs/deprecation", ShellLive, :deprecation
       live "/docs", ShellLive, :docs
       live "/changelog", ShellLive, :changelog

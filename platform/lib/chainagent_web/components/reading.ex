@@ -22,6 +22,7 @@ defmodule ChainagentWeb.Components.Reading do
     :docs,
     :api_reference,
     :sandbox,
+    :pricing,
     :deprecation,
     :changelog,
     :about,

@@ -5,7 +5,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
   @directory Application.app_dir(:chainagent, "priv/public")
   @files Enum.map(
-           ~w(docs api sandbox about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
+           ~w(docs api sandbox pricing about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
            &Path.join(@directory, &1 <> ".md")
          )
   for file <- @files, do: @external_resource(file)
@@ -20,7 +20,7 @@ defmodule ChainagentWeb.PublicDocuments do
   @openapi @openapi_path |> File.read!() |> Jason.decode!()
   # The agents' pages join these when served (`documents/0`): which are shown is
   # read at runtime (ChainagentWeb.AgentGuides).
-  @documents ~w(/ /api /sandbox /docs /docs/deprecation /about /contact /changelog /privacy /terms)
+  @documents ~w(/ /api /sandbox /pricing /docs /docs/deprecation /about /contact /changelog /privacy /terms)
   # Listed in the sitemap only when the showcase is public (ChainagentWeb.Showcase).
   @showcase_pages ~w(/showcase /showcase/privy /showcase/wallet /showcase/payments /showcase/funds /showcase/discussion /showcase/figures /showcase/grammar /showcase/grammar/verbs /showcase/grammar/layers /animations /animations/cube /animations/foil /animations/buttons /animations/twin-cube /animations/crown /animations/keyfleet /animations/header-footer /animations/harbour /animations/harbour/inn /animations/harbour/forge /animations/harbour/castle /animations/wonders /animations/swarm-city /animations/swarm-city/inn /animations/swarm-city/forge /animations/swarm-city/castle /animations/datascape /animations/frosted-glass /animations/menu /animations/parts /animations/value /animations/ask /animations/glow /animations/ink /animations/grain /animations/cards /animations/particles /animations/cells /skills)
   @site_name "Chainagent"
@@ -152,6 +152,9 @@ defmodule ChainagentWeb.PublicDocuments do
     "/api" =>
       {"Chainagent API reference",
        "Use the Chainagent HTTP API and MCP servers to read research, find evidence and simulate a paper strategy."},
+    "/pricing" =>
+      {"Chainagent pricing",
+       "Costs for public research, the paper sandbox and optional note pins."},
     "/sandbox" =>
       {"Paper strategy sandbox",
        "Compare two paper strategies with synthetic prices and no account."},
@@ -261,6 +264,12 @@ defmodule ChainagentWeb.PublicDocuments do
   end
 
   defp markdown("/"), do: ChainagentWeb.HomeLive.agent_markdown()
+
+  defp markdown("/pricing") do
+    price = Chainagent.Payments.NotePin.price_atomic() |> RegentPayments.USDC.format()
+    String.replace(source("pricing"), "{{note_pin_usdc}}", price)
+  end
+
   defp markdown("/docs/deprecation"), do: deprecation()
   defp markdown("/contact"), do: @contact
   defp markdown("/privacy"), do: Chainagent.Legal.markdown(:privacy)

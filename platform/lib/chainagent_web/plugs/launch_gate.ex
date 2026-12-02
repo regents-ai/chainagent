@@ -21,6 +21,7 @@ defmodule ChainagentWeb.Plugs.LaunchGate do
     ["docs"],
     ["api"],
     ["sandbox"],
+    ["pricing"],
     ["docs", "deprecation"],
     ["changelog"],
     ["about"],
