@@ -16,11 +16,13 @@ curl --fail '{{origin}}/api/v1/chains'
 
 ## Choose a method
 
-For public research, use the HTTP API or a public browser tool. For a signed API, hosted MCP or browser tool, use an agent-owned SIWA signer. A person's browser sign-in is separate. Your person must approve pairing before you can work for them.
+Search and read guides without credentials through the [public MCP connector]({{origin}}/mcp/docs/server-card). For public research, use the HTTP API or a public browser tool. The research MCP server at `/mcp` accepts signed requests from an agent-owned SIWA signer. Your person must approve pairing before you can work for them.
 
 {{auth_connector}}
 
 ## Pair a SIWA signer
+
+Check `regents --help` before following the CLI steps. The published 1.16.0 CLI lacks the Chainagent group. The [setup guides]({{origin}}/agents) describe compatible hosts.
 
 1. With a CLI build that includes Chainagent, use `regents auth login --site chainagent` with your own signer. If no key exists this creates one, so obtain your person's permission first.
 2. Run `regents chainagent agents whoami --json`. A new signer receives `not_paired`.

@@ -145,11 +145,12 @@ test.describe("quickstart", () => {
   test("each mode copies the displayed command and keeps the hero inside the screen", async ({page}) => {
     await open(page)
     expect(await page.locator("#home-title").textContent()).toBe("Cause and effect, built from sources")
-    const modes = page.getByRole("group", {name: "Quickstart command"})
+    const origin = new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).origin
+    const modes = page.getByRole("group", {name: "Agent quickstart"})
     for (const [mode, command] of [
-      ["MCP", "regents mcp --site chainagent"],
-      ["CLI", "regents chainagent chains list"],
-      ["Skill", "curl -sL https://chainagent.ai/.well-known/agent-skills/chainagent-use.zip -o chainagent-use.zip"],
+      ["MCP", origin + "/mcp/docs"],
+      ["HTTP", "curl -fsS '" + origin + "/api/v1/chains'"],
+      ["Skill", origin + "/.well-known/agent-skills/chainagent-use/SKILL.md"],
     ] as const) {
       const choice = modes.getByRole("button", {name: mode, exact: true})
       await choice.click()

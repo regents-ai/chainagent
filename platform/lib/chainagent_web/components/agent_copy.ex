@@ -1,7 +1,8 @@
 defmodule ChainagentWeb.Components.AgentCopy do
-  @moduledoc "Copy a record's read operation for the CLI, hosted MCP or a paired agent."
+  @moduledoc "Copy a public HTTP read, an authenticated research MCP call or an agent prompt."
   use Phoenix.Component
 
+  alias ChainagentWeb.PublicDocuments
   alias Phoenix.LiveView.JS
   alias Regent.Primitives
 
@@ -10,7 +11,7 @@ defmodule ChainagentWeb.Components.AgentCopy do
   attr :record, :map, required: true
 
   def controls(assigns) do
-    {cli, tool, args, prompt} = operation(assigns.kind, assigns.record)
+    {path, tool, args, prompt} = operation(assigns.kind, assigns.record)
 
     mcp =
       Jason.encode!(%{
@@ -21,7 +22,7 @@ defmodule ChainagentWeb.Components.AgentCopy do
       })
 
     choices = [
-      {"CLI", "Copy CLI command", "regents chainagent " <> cli},
+      {"HTTP", "Copy public HTTP command", "curl -fsS '#{PublicDocuments.url(path)}'"},
       {"MCP", "Copy MCP call", mcp},
       {"Prompt", "Copy agent prompt", prompt}
     ]
@@ -36,6 +37,11 @@ defmodule ChainagentWeb.Components.AgentCopy do
         text={text}
         variant="quiet"
         aria-label={description}
+        title={
+          if label == "MCP",
+            do: "Copy a call for the authenticated research server at /mcp",
+            else: description
+        }
         aria-pressed="false"
         phx-click={
           JS.set_attribute({"aria-pressed", "false"}, to: "##{@id} button")
@@ -48,29 +54,28 @@ defmodule ChainagentWeb.Components.AgentCopy do
 
   defp operation(:chains, _record),
     do:
-      {"chains list", "chains_list", %{},
+      {"/api/v1/chains", "chains_list", %{},
        "List public Chainagent chains, newest first. Summarize their claims and cite the chains you used."}
 
   defp operation(:chain, %{id: id}),
     do:
-      {"chains get #{id}", "chains_get", %{chain: id},
+      {"/api/v1/chains/#{id}", "chains_get", %{chain: id},
        "Read Chainagent chain #{id}. Trace the evidence for its claim and flag any conflicting sources."}
 
   defp operation(:source, %{id: id}),
     do:
-      {"sources get #{id}", "sources_get", %{source: id},
+      {"/api/v1/sources/#{id}", "sources_get", %{source: id},
        "Read Chainagent source #{id} and its citing chains. Identify which claims the source supports and which remain uncertain."}
 
   defp operation(:take, %{id: id}),
     do:
-      {"takes get #{id}", "takes_get", %{id: id},
+      {"/api/v1/takes/#{id}", "takes_get", %{id: id},
        "Read Chainagent Take #{id}. Compare the paper results with its parent or benchmark and explain the largest drawdown."}
 
   defp operation(:buzz, %{id: id, take_id: take_id}) do
-    {filter, args} =
-      if take_id, do: {" --take-id #{take_id}", %{take_id: take_id}}, else: {"", %{}}
+    args = if take_id, do: %{take_id: take_id, limit: 100}, else: %{limit: 100}
 
-    {"buzz list#{filter} --limit 100", "buzz_list", Map.put(args, :limit, 100),
+    {"/api/v1/buzz?" <> URI.encode_query(args), "buzz_list", args,
      "Read Chainagent Buzz post #{id} in the recent Buzz feed#{if take_id, do: " for Take #{take_id}"}. Check the critique against the evidence and report if the post is outside the current feed."}
   end
 end

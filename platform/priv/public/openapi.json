@@ -15413,6 +15413,34 @@
       }
     },
     "schemas": {
+      "PublicGuideMatches": {
+        "type": "object",
+        "required": ["results"],
+        "properties": {
+          "results": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": ["name", "description", "path"],
+              "properties": {
+                "name": {"type": "string"},
+                "description": {"type": "string"},
+                "path": {"type": "string"}
+              }
+            }
+          }
+        }
+      },
+      "PublicGuide": {
+        "type": "object",
+        "required": ["name", "path", "markdown"],
+        "properties": {
+          "name": {"type": "string"},
+          "path": {"type": "string"},
+          "markdown": {"type": "string"}
+        }
+      },
       "ProfileEnvelope": {
         "type": "object",
         "required": [

@@ -15,12 +15,13 @@ defmodule ChainagentWeb.HomeLive do
   @subtitle "Trace a claim to its sources. Add a prior or subtract the noise to see how the conclusion changes."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
-  @install_commands %{
-    "MCP" => "regents mcp --site chainagent",
-    "CLI" => "regents chainagent chains list",
-    "Skill" =>
-      "curl -sL https://chainagent.ai/.well-known/agent-skills/chainagent-use.zip -o chainagent-use.zip"
-  }
+  @install_modes ~w(MCP HTTP Skill)
+
+  defp quickstart("MCP"), do: PublicDocuments.url("/mcp/docs")
+  defp quickstart("HTTP"), do: "curl -fsS '#{PublicDocuments.url("/api/v1/chains")}'"
+
+  defp quickstart("Skill"),
+    do: PublicDocuments.url("/.well-known/agent-skills/chainagent-use/SKILL.md")
 
   @doc "A public text representation saying what the page says, in the page's order."
   def agent_markdown do
@@ -55,7 +56,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Agent surfaces
 
-    Copy a chain read for the CLI, MCP or your agent. #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Data Inventory](#{PublicDocuments.url("/inventory")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
+    Add [public documentation MCP](#{PublicDocuments.url("/mcp/docs")}) to your client, or [read public chains over HTTP](#{PublicDocuments.url("/api/v1/chains")}). #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Data Inventory](#{PublicDocuments.url("/inventory")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
 
     #{SiteChrome.site_footer_credit()}
     """
@@ -85,7 +86,7 @@ defmodule ChainagentWeb.HomeLive do
 
   @impl true
   def handle_event("select_install_mode", %{"mode" => mode}, socket)
-      when is_map_key(@install_commands, mode),
+      when mode in @install_modes,
       do: {:noreply, assign(socket, :install_mode, mode)}
 
   def handle_event("select_install_mode", _params, socket), do: {:noreply, socket}
@@ -178,7 +179,8 @@ defmodule ChainagentWeb.HomeLive do
 
     assigns =
       assign(assigns,
-        install_command: Map.fetch!(@install_commands, assigns.install_mode),
+        install_modes: @install_modes,
+        install_command: quickstart(assigns.install_mode),
         chain: chain,
         others: shown.others,
         chain_total: shown.total,
@@ -275,7 +277,7 @@ defmodule ChainagentWeb.HomeLive do
               >
                 {tick.label}
               </span>
-              <p class="chain-field__hint">Drag to orbit</p>
+              <p class="chain-field__hint">Tap evidence to toggle · Drag to orbit</p>
             </div>
             <div class="home-instrument__foot">
               <ul class="home-instrument__legend" aria-label="Legend">
@@ -513,18 +515,16 @@ defmodule ChainagentWeb.HomeLive do
                       <Icons.icon name="target" />
                       <span>Conclusion</span>
                     </span>
-                    <span
-                      class={["home-wb__conc-score", "home-wb__conc-score--#{@wb_summary.tone}"]}
-                      data-stance={@wb_summary.stance}
-                    >
-                      Conviction {@wb_summary.conviction}%
-                    </span>
                   </div>
 
                   <h3 class="home-wb__conc-title">{@wb_summary.headline}</h3>
-                  <p class="home-wb__conc-dsl"><code>{@wb_summary.dsl}</code></p>
-
-                  <p class="home-wb__drivers">{@wb_summary.drivers}</p>
+                  <p
+                    class={["home-wb__conc-score", "home-wb__conc-score--#{@wb_summary.tone}"]}
+                    data-stance={@wb_summary.stance}
+                  >
+                    <strong>{@wb_summary.conviction}<small>%</small></strong>
+                    <span>Conviction</span>
+                  </p>
 
                   <div
                     class="home-wb__meter"
@@ -541,6 +541,16 @@ defmodule ChainagentWeb.HomeLive do
                     ></span>
                   </div>
 
+                  <details
+                    id="home-wb-reasoning"
+                    class="home-wb__reasoning"
+                    phx-mounted={JS.ignore_attributes(["open"])}
+                  >
+                    <summary>Drivers and strategy</summary>
+                    <p class="home-wb__drivers">{@wb_summary.drivers}</p>
+                    <p class="home-wb__conc-dsl"><code>{@wb_summary.dsl}</code></p>
+                  </details>
+
                   <div class="home-wb__conc-foot">
                     <div class="home-wb__conc-actions">
                       <.link navigate={~p"/app/chains"} class="home-wb__conc-cta">
@@ -548,12 +558,13 @@ defmodule ChainagentWeb.HomeLive do
                         <Icons.icon name="arrow-right" />
                       </.link>
                       <Primitives.copy_button
-                        id="home-wb-copy-cli"
+                        id="home-wb-copy-query"
                         variant="quiet"
-                        text={@wb_summary.cli}
+                        text={"curl -fsS '#{PublicDocuments.url("/api/v1/lake?label=#{@wb_summary.lake_label}")}'"}
+                        title={"Copy a public Input Lake query for #{@wb_summary.lake_label} evidence"}
                         class="home-wb__copy"
                       >
-                        Copy CLI
+                        Copy evidence query
                       </Primitives.copy_button>
                     </div>
                   </div>
@@ -764,9 +775,9 @@ defmodule ChainagentWeb.HomeLive do
             <.link navigate={~p"/agents"}>Agent guide <Icons.icon name="arrow-up-right" /></.link>
           </div>
           <div class="home-install">
-            <div class="home-install__modes" role="group" aria-label="Quickstart command">
+            <div class="home-install__modes" role="group" aria-label="Agent quickstart">
               <button
-                :for={mode <- ~w(MCP CLI Skill)}
+                :for={mode <- @install_modes}
                 type="button"
                 aria-pressed={to_string(@install_mode == mode)}
                 phx-click="select_install_mode"
@@ -774,15 +785,21 @@ defmodule ChainagentWeb.HomeLive do
               >{mode}</button>
             </div>
             <div id={"home-install-line-#{@install_mode}"} class="home-install__line">
-              <span aria-hidden="true">$</span><code id="home-install-command">{@install_command}</code>
+              <span aria-hidden="true">{if @install_mode == "HTTP", do: "$", else: "↗"}</span><code id="home-install-command">{@install_command}</code>
               <Primitives.copy_button
                 id="home-install-copy"
                 class="home-install__copy"
                 text={@install_command}
-              >Copy</Primitives.copy_button>
+              >{if @install_mode == "HTTP", do: "Copy command", else: "Copy URL"}</Primitives.copy_button>
             </div>
           </div>
-          <p class="home-install__note">Public chains are open to read without an account.</p>
+          <p class="home-install__note">
+            {case @install_mode do
+              "MCP" -> "Add this server URL to your MCP client to search and read public guides."
+              "HTTP" -> "Run this command to list public chains without an account."
+              "Skill" -> "Give your agent this guide to using Chainagent."
+            end}
+          </p>
           <div class="home-surfaces__operation">
             <div>
               <h3>{if @chain, do: "Read the latest chain", else: "Find public chains"}</h3>

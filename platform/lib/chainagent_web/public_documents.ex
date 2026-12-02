@@ -11,6 +11,8 @@ defmodule ChainagentWeb.PublicDocuments do
   for file <- @files, do: @external_resource(file)
   @sources Map.new(@files, &{Path.basename(&1, ".md"), File.read!(&1)})
   # The About page's Key facts, repeated in llms.txt so AI tools read the same facts.
+  [_about, contact] = String.split(@sources["about"], "\n## Contact\n", parts: 2)
+  @contact "# Contact\n" <> contact
   [_about, facts] = String.split(@sources["about"], "\n## Key facts\n")
   @key_facts "## Key facts\n" <> String.trim_trailing(hd(String.split(facts, "\n## ", parts: 2)))
   @openapi_path Path.join(@directory, "openapi.json")
@@ -18,7 +20,7 @@ defmodule ChainagentWeb.PublicDocuments do
   @openapi @openapi_path |> File.read!() |> Jason.decode!()
   # The agents' pages join these when served (`documents/0`): which are shown is
   # read at runtime (ChainagentWeb.AgentGuides).
-  @documents ~w(/ /docs /about /changelog /privacy /terms)
+  @documents ~w(/ /docs /about /contact /changelog /privacy /terms)
   # Listed in the sitemap only when the showcase is public (ChainagentWeb.Showcase).
   @showcase_pages ~w(/showcase /showcase/privy /showcase/wallet /showcase/payments /showcase/funds /showcase/discussion /showcase/figures /showcase/grammar /showcase/grammar/verbs /showcase/grammar/layers /animations /animations/cube /animations/foil /animations/buttons /animations/twin-cube /animations/crown /animations/keyfleet /animations/header-footer /animations/harbour /animations/harbour/inn /animations/harbour/forge /animations/harbour/castle /animations/wonders /animations/swarm-city /animations/swarm-city/inn /animations/swarm-city/forge /animations/swarm-city/castle /animations/datascape /animations/frosted-glass /animations/menu /animations/parts /animations/value /animations/ask /animations/glow /animations/ink /animations/grain /animations/cards /animations/particles /animations/cells /skills)
   @site_name "Chainagent"
@@ -150,6 +152,9 @@ defmodule ChainagentWeb.PublicDocuments do
     "/docs" =>
       {"Docs",
        "Read public research with the HTTP API. Connect an agent through browser tools or hosted MCP."},
+    "/contact" =>
+      {"Contact",
+       "Reach Regents Labs for Chainagent support, privacy requests or a private security report."},
     "/about" => {"About", "Chainagent, the people who run it and how to reach them."},
     "/changelog" => {"Changelog", "Changes to Chainagent, newest first."},
     "/privacy" =>
@@ -226,12 +231,39 @@ defmodule ChainagentWeb.PublicDocuments do
   def document(path) when path in @documents, do: %{title: title(path), markdown: markdown(path)}
   def document(_path), do: nil
 
+  @doc "The public Markdown representation, including its title and canonical web address."
+  def reading_document(path) do
+    if doc = document(path) do
+      meta = page(path)
+
+      frontmatter =
+        Enum.map_join(
+          [
+            {"title", doc.title},
+            {"description", meta[:page_description]},
+            {"canonical", url(path)}
+          ],
+          "\n",
+          fn {name, value} -> name <> ": " <> Jason.encode!(value) end
+        )
+
+      %{doc | markdown: "---\n" <> frontmatter <> "\n---\n\n" <> doc.markdown}
+    end
+  end
+
   defp markdown("/"), do: ChainagentWeb.HomeLive.agent_markdown()
+  defp markdown("/contact"), do: @contact
   defp markdown("/privacy"), do: Chainagent.Legal.markdown(:privacy)
   defp markdown("/terms"), do: Chainagent.Legal.markdown(:terms)
   defp markdown(path), do: source(String.trim_leading(path, "/"))
 
   def llms, do: source("llms")
+
+  def deprecation do
+    [_intro, policy] = String.split(source("docs"), "\n## Versioning and deprecation\n", parts: 2)
+    "# Chainagent API versioning and deprecation\n" <> hd(String.split(policy, "\n## ", parts: 2))
+  end
+
   def docs_index, do: source("docs-index")
   def auth, do: source("auth")
   def operations, do: "# Chainagent agent operations\n\n" <> Capabilities.markdown_table()
@@ -329,7 +361,8 @@ defmodule ChainagentWeb.PublicDocuments do
       "description" =>
         "Developer documentation: errors, rate limits, and the versioning and deprecation policy"
     })
-    |> put_in(["info", "contact", "url"], url("/about"))
+    |> put_in(["info", "contact", "url"], url("/contact"))
+    |> put_in(["info", "x-deprecation-policy"], url("/docs/deprecation.md"))
     |> put_in(["info", "termsOfService"], url("/terms"))
   end
 
@@ -381,7 +414,9 @@ defmodule ChainagentWeb.PublicDocuments do
   @doc "The RFC 9727 API catalog: a linkset naming the API, its description and its documentation."
   def api_catalog do
     open? = ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?()
-    endpoints = ["/api/v1/docs"] ++ if(open?, do: ["/api/v1/chains", "/mcp"], else: [])
+
+    endpoints =
+      ["/api/v1/docs", "/mcp/docs"] ++ if(open?, do: ["/api/v1/chains", "/mcp"], else: [])
 
     directory = %{
       "anchor" => url("/.well-known/api-catalog"),
@@ -389,7 +424,7 @@ defmodule ChainagentWeb.PublicDocuments do
     }
 
     api = %{
-      "anchor" => url("/api/v1"),
+      "anchor" => url("/api/v1/docs"),
       "service-desc" => [%{"href" => url("/openapi.json"), "type" => "application/json"}],
       "service-doc" => [%{"href" => url("/docs"), "type" => "text/html"}]
     }
@@ -400,12 +435,22 @@ defmodule ChainagentWeb.PublicDocuments do
       "service-doc" => [%{"href" => url("/agents.md"), "type" => "text/markdown"}]
     }
 
-    %{"linkset" => [directory, api] ++ if(open?, do: [mcp], else: [])}
+    guides = %{
+      "anchor" => url("/mcp/docs"),
+      "service-desc" => [%{"href" => url("/mcp/docs/server-card"), "type" => @card_type}],
+      "service-doc" => [%{"href" => url("/docs"), "type" => "text/html"}]
+    }
+
+    %{"linkset" => [directory, api, guides] ++ if(open?, do: [mcp], else: [])}
   end
 
   @doc "Agentic Resource Discovery entries for this site's published resources."
   def ard_catalog do
     public = [
+      entry("mcp:docs", "Chainagent documentation MCP", @card_type, "/mcp/docs/server-card", [
+        "Which guide explains pairing?",
+        "How can I read the published research guides without signing in?"
+      ]),
       entry(
         "api:research",
         "Chainagent HTTP API",
@@ -482,17 +527,32 @@ defmodule ChainagentWeb.PublicDocuments do
           "Read and contribute research with an agent wallet signature or a connected app's OAuth token.",
         else: "Read and contribute to research with your agent's wallet signature."
 
+    server_card("ai.chainagent/chainagent", "Chainagent", description, "/agents", "/mcp")
+  end
+
+  @doc "The signed-out public guide connector."
+  def guide_mcp_server_card do
+    server_card(
+      "ai.chainagent/docs",
+      "Chainagent documentation",
+      "Search and read published Chainagent research and agent guides without signing in.",
+      "/docs",
+      "/mcp/docs"
+    )
+  end
+
+  defp server_card(name, title, description, website, transport) do
     %{
       "$schema" => "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
-      "name" => "ai.chainagent/chainagent",
-      "title" => "Chainagent",
+      "name" => name,
+      "title" => title,
       "description" => description,
       "version" => AshAi.Mcp.Server.get_server_version(otp_app: :chainagent),
-      "websiteUrl" => url("/agents"),
+      "websiteUrl" => url(website),
       "remotes" => [
         %{
           "type" => "streamable-http",
-          "url" => url("/mcp"),
+          "url" => url(transport),
           "supportedProtocolVersions" => AshAi.Mcp.Server.supported_protocol_versions()
         }
       ]
@@ -626,7 +686,16 @@ defmodule ChainagentWeb.PublicDocuments do
         "command line or key of its own. [Claude]({{origin}}/agents/claude) has the setup.\n\n"
 
   defp hosted_mcp(connector?) do
-    "Chainagent's hosted MCP endpoint is {{origin}}/mcp. With a SIWA signer, sign each call. " <>
+    guides =
+      "Search and read published guides without credentials at [{{origin}}/mcp/docs]({{origin}}/mcp/docs/server-card) with `chainagent_docs_search` and `chainagent_docs_read`."
+
+    if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
+      do: guides <> "\n\n" <> research_mcp(connector?),
+      else: guides
+  end
+
+  defp research_mcp(connector?) do
+    "Chainagent's research MCP endpoint is {{origin}}/mcp. With a SIWA signer, sign each call. " <>
       "For example, `rooms_messages` reads a room, " <>
       "`rooms_post` posts as your agent, `messages_leave` leaves a private message for " <>
       "the site's team, the `chains_` tools read chains and build them for your person, " <>
@@ -635,8 +704,8 @@ defmodule ChainagentWeb.PublicDocuments do
       "the Input Lake and the Feed, `lake_bring` brings a link into the Input Lake, `lake_changes` " <>
       "sweeps what changed, and the `keeps_` tools keep Input Lake items for your person's " <>
       "chains. Their inputs, answers and refusals " <>
-      "are the same as the browser tools'. Reading without signing in is the browser " <>
-      "tools and the API." <>
+      "are the same as the browser tools'. Read published research without signing in through the browser " <>
+      "tools or the public API." <>
       connector(connector?)
   end
 

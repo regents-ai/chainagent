@@ -7,7 +7,7 @@ defmodule ChainagentWeb.BoardLive do
 
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{Operations, Portfolio, Strategy, Take}
-  alias ChainagentWeb.{AgentShowcase, Motion, Read, ShowcaseParts}
+  alias ChainagentWeb.{AgentShowcase, Motion, PublicDocuments, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads}
 
   @board_modes ~w(all discussion takes)
@@ -291,8 +291,8 @@ defmodule ChainagentWeb.BoardLive do
           ),
         shown: sort(shown, assigns.sort),
         categories: (takes ++ samples) |> Enum.map(& &1.category) |> Enum.uniq() |> Enum.sort(),
-        preview_cli:
-          autotake_cli(
+        preview_requests:
+          autotake_requests(
             assigns.preview_title,
             assigns.preview_thesis,
             assigns.preview_category,
@@ -404,16 +404,16 @@ defmodule ChainagentWeb.BoardLive do
               </label>
             </div>
           </form>
-          <pre id="board-preview-cli" class="autotake-preview__cli"><code>{@preview_cli}</code></pre>
+          <pre id="board-preview-requests" class="autotake-preview__cli"><code>{@preview_requests}</code></pre>
           <div class="autotake-preview__actions">
             <Regent.Primitives.button type="button" data-account-target="sign-in">
               Sign in to create &amp; backtest
             </Regent.Primitives.button>
             <Regent.Primitives.copy_button
-              id="board-preview-copy-cli"
-              text={@preview_cli}
+              id="board-preview-copy-requests"
+              text={@preview_requests}
             >
-              Copy CLI
+              Copy request templates
             </Regent.Primitives.copy_button>
           </div>
         </div>
@@ -705,7 +705,7 @@ defmodule ChainagentWeb.BoardLive do
     """
   end
 
-  defp autotake_cli(title, thesis, category, strategy, asset, operation_id) do
+  defp autotake_requests(title, thesis, category, strategy, asset, operation_id) do
     take_payload =
       Jason.encode!(%{
         title: title,
@@ -725,15 +725,13 @@ defmodule ChainagentWeb.BoardLive do
       })
 
     """
-    # 1. Create the draft Take
-    regents chainagent takes create --json <<'TAKE'
+    1. Create the draft Take with a Chainagent client that can sign requests.
+    Sign POST #{PublicDocuments.url("/api/v1/takes")}
     #{take_payload}
-    TAKE
 
-    # 2. Simulate its 60-day paper strategy (replace <TAKE_ID> and <NEW_UUID>)
-    regents chainagent strategies run --sandbox --json <<'STRATEGY'
-    #{strategy_payload}
-    STRATEGY\
+    2. Replace <TAKE_ID> with its returned ID and <NEW_UUID> with a fresh operation ID.
+    Sign POST #{PublicDocuments.url("/api/v1/strategies")}
+    #{strategy_payload}\
     """
   end
 

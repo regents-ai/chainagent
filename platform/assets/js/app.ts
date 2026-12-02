@@ -82,8 +82,11 @@ window.addEventListener("pageshow", syncTheme)
 
 // Only a browser with its own agent loads the site's tools.
 const toolStatus = document.documentElement.dataset
-if ("modelContext" in document) void import("./public_tools").then(tools => tools.installPublicTools())
-else toolStatus.webmcpStatus = "unsupported"
+if (typeof document.modelContext?.registerTool === "function") {
+  void import("./public_tools")
+    .then(({installPublicTools}) => installPublicTools((tool, options) => document.modelContext.registerTool(tool, options)))
+    .catch(() => { toolStatus.webmcpStatus = "error" })
+} else toolStatus.webmcpStatus = "unsupported"
 
 // The element the address's #fragment names, such as the Account page's pairing box.
 const hashTarget = () => {

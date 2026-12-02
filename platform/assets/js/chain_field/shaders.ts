@@ -51,7 +51,11 @@ struct Screen { @builtin(position) p: vec4f, @location(0) ndc: vec2f }
 }
 @fragment fn fs_main(in: Screen) -> @location(0) vec4f {
   let q = in.ndc * vec2f(field.viewport.x / field.viewport.y / 2.2, 0.9);
-  return vec4f(mix(field.ground, field.lift, exp(-dot(q, q) * 2.4)), 1);
+  let paper = mix(field.ground, field.lift, exp(-dot(q, q) * 2.4));
+  // A stationary drafting grid gives the eye a reference while the model orbits.
+  let cell = (fract(in.p.xy / (20.0 * field.pixel)) - 0.5) * 20.0;
+  let dotInk = (1.0 - smoothstep(0.45, 1.2, length(cell))) * 0.17;
+  return vec4f(mix(paper, vec3f(1.0 - field.light), dotInk), 1);
 }`
 
 // One instance per cubic: a link between two rings, one piece of a series' line, or an
@@ -117,10 +121,11 @@ fn project(p: vec3f) -> vec4f { return field.viewProjection * vec4f(p, 1); }
   let lit = clamp(heat * 0.75 + comet + swept * 0.7, 0.0, 1.0);
   let night = 1.0 - field.light;
   let rgb = in.tint.rgb * (1.0 + night * (0.45 * heat + 1.8 * comet + 0.5 * swept));
-  let width = in.radii.z * 2.0 + (comet * 1.4 + swept * 0.8) * field.pixel;
+  let impact = in.motion.w * (1.0 - field.calm);
+  let width = in.radii.z * 2.0 + (comet * 1.4 + swept * 0.8 + impact * 1.6) * field.pixel;
   let alpha = mix(in.tint.a, 1.0, lit) * stroke(in.across, width) * dash;
   if (alpha < 0.004) { discard; }
-  return vec4f(fade(rgb, in.world), alpha);
+  return vec4f(fade(mix(rgb, vec3f(1.0 - field.light), 0.26 * impact), in.world), alpha);
 }`
 
 // Each node is a disc of ground that hides what passes behind it, then a ring drawn on top.
@@ -183,7 +188,12 @@ export const rings = /* wgsl */ `${node}
   let outside = max(0.0, d - radius) / max(radius * 0.6, 4.0 * field.pixel);
   let halo = exp(-outside * outside * 2.2) * (0.38 * charge * lit + 0.42 * focus + 0.5 * flash) * step(radius, d);
   let burst = stroke(d - radius * (1.0 + 2.4 * (1.0 - flash)), width * 1.4) * flash * (1.0 - field.calm);
-  let alpha = max(max(ring, outer), max(centre, max(halo, burst)));
+  // Four sight marks reveal the target without covering the evidence inside its ring.
+  let xy = abs(in.local);
+  let ticks = stroke(min(xy.x, xy.y), field.pixel * 1.4)
+    * smoothstep(radius + 2.0 * field.pixel, radius + 3.0 * field.pixel, d)
+    * (1.0 - smoothstep(radius + 5.0 * field.pixel, radius + 6.0 * field.pixel, d));
+  let alpha = max(ticks * max(focus, flash), max(max(ring, outer), max(centre, max(halo, burst))));
   if (alpha < 0.004) { discard; }
   let night = 1.0 - field.light;
   let glow = 1.0 + night * (0.9 * charge * lit + 0.55 * focus + 1.3 * flash);

@@ -5,16 +5,16 @@ defmodule ChainagentWeb.ProductSurfacesTest do
   alias ChainagentWeb.{Capabilities, ProductMetadata, PublicDocuments}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, Reading}
 
-  test "all four records offer a named hosted call, a CLI command and a prompt" do
+  test "all four records offer a named hosted call, a public HTTP command and a prompt" do
     id = Ecto.UUID.generate()
     take_id = Ecto.UUID.generate()
 
-    for {kind, tool, input, command} <- [
-          {:chain, "chains_get", %{"chain" => id}, "chains get #{id}"},
-          {:source, "sources_get", %{"source" => id}, "sources get #{id}"},
-          {:take, "takes_get", %{"id" => id}, "takes get #{id}"},
+    for {kind, tool, input, path} <- [
+          {:chain, "chains_get", %{"chain" => id}, "/api/v1/chains/#{id}"},
+          {:source, "sources_get", %{"source" => id}, "/api/v1/sources/#{id}"},
+          {:take, "takes_get", %{"id" => id}, "/api/v1/takes/#{id}"},
           {:buzz, "buzz_list", %{"take_id" => take_id, "limit" => 100},
-           "buzz list --take-id #{take_id} --limit 100"}
+           "/api/v1/buzz?limit=100&take_id=#{take_id}"}
         ] do
       html =
         render_component(&AgentCopy.controls/1,
@@ -24,8 +24,8 @@ defmodule ChainagentWeb.ProductSurfacesTest do
         )
 
       buttons = html |> LazyHTML.from_fragment() |> LazyHTML.query("#copy button")
-      [cli, json, prompt] = LazyHTML.attribute(buttons, "data-copy-text")
-      assert cli == "regents chainagent " <> command
+      [http, json, prompt] = LazyHTML.attribute(buttons, "data-copy-text")
+      assert http == "curl -fsS '#{PublicDocuments.url(path)}'"
       assert prompt =~ id
       assert String.to_existing_atom(tool) in Capabilities.hosted_tools()
 

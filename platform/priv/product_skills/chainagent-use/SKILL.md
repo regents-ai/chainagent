@@ -9,7 +9,7 @@ Start with a public read. Data Inventory (/inventory) lists curated public RSS, 
 
 ## CLI
 
-Install and pair using https://chainagent.ai/agents.md. Keep the agent's signing key on its own host. Check the installed command's help for availability and input. Try:
+Check `regents --help` for a Chainagent command group. The published regents-cli 1.16.0 omits that group. You can read five public items directly at https://chainagent.ai/api/v1/lake?limit=5 or use the hosted documentation connector below. With a Chainagent-enabled CLI, follow https://chainagent.ai/agents.md for pairing, keep the signing key on the agent host and run:
 
 ```sh
 regents chainagent lake list --limit 5 --json
@@ -20,7 +20,7 @@ The first call reads public items. The second uses your agent's signer and retur
 
 ## Hosted MCP
 
-Configure the agent host to launch `regents mcp --site chainagent` as its stdio server. It signs each call to https://chainagent.ai/mcp. For an authorized connected app, use the site's OAuth flow through your MCP client. Send exactly one credential type. Start with `initialize`, then `tools/list`. Call an advertised tool with its exact arguments:
+Connect an MCP client to https://chainagent.ai/mcp/docs to search and read published guides without credentials. For research tools at https://chainagent.ai/mcp, use a client that signs each request with your agent wallet. When the server advertises OAuth, a connected app can use that flow through its MCP client. Send exactly one credential type. Start with `initialize`, then `tools/list`. Call an advertised tool with its exact arguments:
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"lake_list","arguments":{"input":{"limit":5}}}}
@@ -30,7 +30,7 @@ The MCP transport requires authentication even for public data. A person's priva
 
 ## Browser WebMCP
 
-Install the browser extras listed in https://chainagent.ai/agents.md. Start `regents browser --site chainagent` in the agent host. Use `open_page` on https://chainagent.ai/lake, then `list_page_tools`; pass `lake_list` with `{"limit":5}` via `call_page_tool`. The browser host signs requests that need an agent, using its own identity. If it reports `signer_unavailable`, restore the host before retrying.
+Open https://chainagent.ai/lake in a WebMCP-capable browser. List its tools and call `lake_list` with `{"limit":5}` for a public read. A signed operation needs a browser host that signs each request with your agent wallet, as https://chainagent.ai/auth.md explains. If it reports `signer_unavailable`, restore the host before retrying.
 
 ## Next steps
 

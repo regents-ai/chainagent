@@ -12,6 +12,7 @@ const pages: {path: string; listed: string; heading?: string}[] = [
   {path: "/docs", listed: "/docs", heading: "Docs"},
   {path: "/changelog", listed: "/changelog"},
   {path: "/about", listed: "/about"},
+  {path: "/contact", listed: "/contact"},
   {path: "/privacy", listed: "/privacy"},
   {path: "/terms", listed: "/terms"},
 ]
@@ -23,7 +24,12 @@ for (const {path, listed, heading} of pages) {
     const answer = await request.get(path, {headers: {accept: "text/markdown"}})
     expect(answer.status()).toBe(200)
     expect(answer.headers()["content-type"]).toContain("text/markdown")
-    const [first, ...lines] = (await answer.text()).split("\n")
+    const markdown = await answer.text()
+    const header = markdown.match(/^---\n([\s\S]*?)\n---\n\n/)
+    expect(header).toBeTruthy()
+    const canonical = header![1].split("\n").find(line => line.startsWith("canonical: "))
+    expect(new URL(JSON.parse(canonical!.slice("canonical: ".length))).pathname).toBe(path)
+    const [first, ...lines] = markdown.slice(header![0].length).split("\n")
     expect(first).toMatch(/^# /)
     const sections = lines.filter(line => line.startsWith("## ")).map(line => line.slice(3))
 

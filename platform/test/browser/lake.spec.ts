@@ -33,8 +33,9 @@ async function sourceCommands(card: Locator) {
   const href = await card.locator('a[href^="/sources/"]').first().getAttribute("href")
   const id = href!.split("/").pop()!
   const copy = card.getByRole("group", {name: "Copy for your agent"})
-  await expect(copy.getByRole("button", {name: "Copy CLI command"}))
-    .toHaveAttribute("data-copy-text", "regents chainagent sources get " + id)
+  const origin = new URL((await card.page().locator('link[rel="canonical"]').getAttribute("href"))!).origin
+  await expect(copy.getByRole("button", {name: "Copy public HTTP command"}))
+    .toHaveAttribute("data-copy-text", "curl -fsS '" + origin + "/api/v1/sources/" + id + "'")
   const call = await copy.getByRole("button", {name: "Copy MCP call"}).getAttribute("data-copy-text")
   expect(JSON.parse(call!).params).toEqual({name: "sources_get", arguments: {input: {source: id}}})
   await expect(copy.getByRole("button", {name: "Copy agent prompt"}))

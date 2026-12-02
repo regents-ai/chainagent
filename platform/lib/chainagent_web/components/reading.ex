@@ -16,7 +16,7 @@ defmodule ChainagentWeb.Components.Reading do
   alias ChainagentWeb.Components.AgentMessage
   alias ChainagentWeb.PublicDocuments
 
-  @pages [:agents, :agent, :docs, :changelog, :about, :privacy, :terms, :skills]
+  @pages [:agents, :agent, :docs, :changelog, :about, :contact, :privacy, :terms, :skills]
 
   @stories [
     {"new-users", "New users", "01–05",

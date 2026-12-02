@@ -591,7 +591,7 @@ defmodule ChainagentWeb.HomeWorkbench do
     Enum.find(@perspectives, hd(@perspectives), &(&1.id == state.perspective))
   end
 
-  @doc "Computes active/subtracted counts, derived conclusion, conviction score, diff chips, and CLI command."
+  @doc "Computes the conclusion, conviction, evidence changes and Input Lake label for this reading."
   def summary(state) do
     all = nodes(state)
     {subtracted, active} = Enum.split_with(all, & &1.subtracted?)
@@ -649,7 +649,7 @@ defmodule ChainagentWeb.HomeWorkbench do
       conviction: conviction,
       drivers: Enum.join(drivers, " · "),
       diffs: build_diffs(active, subtracted, noise > 0),
-      cli: cli_command(state.perspective, risk > 0, noise > 0)
+      lake_label: if(state.perspective == "beta" and risk > 0, do: "signal", else: "fact")
     }
   end
 
@@ -733,12 +733,6 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   defp short_label(title) when byte_size(title) <= 34, do: title
   defp short_label(title), do: String.slice(title, 0, 31) <> "…"
-
-  defp cli_command("beta", true, _hype?),
-    do: "regents chainagent chains list && regents chainagent lake list --label signal"
-
-  defp cli_command(_perspective, _risk?, _hype?),
-    do: "regents chainagent chains list && regents chainagent lake list --label fact"
 
   defp seed_nodes("alpha"), do: @public_nodes ++ [@alpha_prior]
   defp seed_nodes("beta"), do: @public_nodes ++ [@beta_risk]

@@ -269,8 +269,10 @@ defmodule ChainagentWeb.Capabilities do
                "browser tool, or own name, is an AshAi tool"
            )
 
+  @guide_tools Enum.map(AshAi.Info.tools(Chainagent.Guides), &Atom.to_string(&1.name))
   @hosted for row <- @operations,
               name = row.interfaces.hosted_mcp,
+              name not in @guide_tools,
               do: String.to_atom(name)
 
   @doc "The hosted MCP server's tools, by the name AshAi gives each."

@@ -256,17 +256,17 @@ defmodule ChainagentWeb.MyChainsLive do
               disabled={String.trim(@draft.title) == "" or String.trim(@draft.claim) == ""}
             >
               <Primitives.copy_button
-                id="draft-copy-cli"
-                aria-describedby="draft-cli-support"
-                text={ChainDraft.cli(@fields, @draft.operation_id)}
+                id="draft-copy-request"
+                aria-describedby="draft-request-support"
+                text={ChainDraft.request_template(@fields, @draft.operation_id)}
               >
-                Copy CLI
+                Copy request template
               </Primitives.copy_button>
             </fieldset>
           </div>
           <p class="draft-preview__note">
             Included notes carry into your draft chain when you sign in.
-            <span id="draft-cli-support">Run via <code>regents-cli</code> or paired agent tools.</span>
+            <span id="draft-request-support">Give the template to a Chainagent client that can sign the request.</span>
           </p>
         </aside>
       </section>

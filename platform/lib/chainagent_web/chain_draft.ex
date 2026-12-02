@@ -107,9 +107,8 @@ defmodule ChainagentWeb.ChainDraft do
     }
   end
 
-  def cli(fields, operation_id) do
+  def request_template(fields, operation_id) do
     payload = fields |> Map.put("operation_id", operation_id) |> Jason.encode!()
-    # Compact JSON occupies one line, and the quoted delimiter keeps every character literal.
-    "regents chainagent chains create <<'CHAIN'\n#{payload}\nCHAIN"
+    "Sign POST #{ChainagentWeb.PublicDocuments.url("/api/v1/chains")}\n#{payload}"
   end
 end

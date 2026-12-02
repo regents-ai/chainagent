@@ -1,7 +1,7 @@
 {
   "cli": {
     "package": "regents-cli",
-    "release": "1.10.33",
+    "release": "1.16.0",
     "namespace": "chainagent"
   },
   "contract_revision": 2,
@@ -48,6 +48,52 @@
     }
   ],
   "operations": [
+    {
+      "operation": "chainagentDocsSearch",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/docs",
+      "may": null,
+      "cli_release": null,
+      "switch": null,
+      "surfaces": {
+        "webmcp": "The browser offers research tools and links to the published guides.",
+        "hosted_mcp": true,
+        "http": "Search through the public documentation connector at /mcp/docs.",
+        "cli": "Use an MCP client or follow the public documentation index."
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate",
+      "output_schema": {"$ref": "#/components/schemas/PublicGuideMatches"}
+    },
+    {
+      "operation": "chainagentDocsRead",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/docs",
+      "may": null,
+      "cli_release": null,
+      "switch": null,
+      "surfaces": {
+        "webmcp": "The browser can open each published guide directly.",
+        "hosted_mcp": true,
+        "http": "Read through the public documentation connector at /mcp/docs or open the linked Markdown.",
+        "cli": "Use an MCP client or open the public Markdown link."
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate",
+      "output_schema": {"$ref": "#/components/schemas/PublicGuide"}
+    },
     {
       "operation": "getAgentIdentity",
       "effect": "read",

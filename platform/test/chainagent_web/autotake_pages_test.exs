@@ -15,7 +15,7 @@ defmodule ChainagentWeb.AutotakePagesTest do
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Repo, shared: true)
-    on_exit fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
     :ok
   end
 
@@ -216,7 +216,7 @@ defmodule ChainagentWeb.AutotakePagesTest do
     })
     |> render_change()
 
-    assert render(board) =~ "strategies run"
+    assert render(board) =~ "/api/v1/strategies"
     assert render(board) =~ "SOL-USD"
   end
 
@@ -397,23 +397,23 @@ defmodule ChainagentWeb.AutotakePagesTest do
     assert buzz_md =~ "/chains/#{public_chain.id}"
   end
 
-  test "board autotake preview renders live CLI command with strategy and pair flags" do
+  test "board autotake preview renders signed request templates for the chosen strategy and pair" do
     {:ok, view, _html} = live(visitor(), "/board?new=1")
 
-    assert has_element?(view, "#board-preview-cli", "regents chainagent takes create --json")
+    assert has_element?(view, "#board-preview-requests", "/api/v1/takes")
 
     assert has_element?(
              view,
-             "#board-preview-cli",
-             "regents chainagent strategies run --sandbox --json"
+             "#board-preview-requests",
+             "/api/v1/strategies"
            )
 
     view
     |> form("#board-preview-form", %{strategy: "dca", asset: "SOL-USD"})
     |> render_change()
 
-    assert has_element?(view, "#board-preview-cli", ~s("type":"dca"))
-    assert has_element?(view, "#board-preview-cli", ~s("universe":["SOL-USD"]))
+    assert has_element?(view, "#board-preview-requests", ~s("type":"dca"))
+    assert has_element?(view, "#board-preview-requests", ~s("universe":["SOL-USD"]))
   end
 
   defp signed_in(account) do

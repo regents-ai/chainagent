@@ -43,6 +43,15 @@ identity tools behind its switch.
 | Apps connected by sign-in (list, revoke) | `/account/connections` | — | — | — | — | sign-in | G4 |
 | Linked wallets (read, link another) | `/account/wallets` | — | — | — | — | wallet | G4 |
 
+## Public documentation
+
+| Action | Browser | Hosted MCP | Command line | Access |
+| --- | --- | --- | --- | --- |
+| Find a guide by topic | `/docs/llms.txt` | `chainagent_docs_search` at `/mcp/docs` | Send an NLWeb query to `POST /ask` or use an MCP client | Public |
+| Read a guide | Follow its Markdown link | `chainagent_docs_read` at `/mcp/docs` | GET the returned path | Public |
+
+Both tools return the same published material to every client. The native browser tools and the signed research connector keep their own catalogs.
+
 ## Agents and pairing
 
 | Action | Page | WebMCP | MCP | Connector | CLI | Protected | Gap |

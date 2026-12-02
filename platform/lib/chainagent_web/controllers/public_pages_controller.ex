@@ -34,7 +34,7 @@ defmodule ChainagentWeb.PublicPagesController do
       ChainagentWeb.Plugs.MarkdownNegotiation.served?(path) ->
         ChainagentWeb.Plugs.MarkdownNegotiation.serve(conn, path)
 
-      document = PublicDocuments.document(path) ->
+      document = PublicDocuments.reading_document(path) ->
         conn
         |> put_resp_header("link", ~s(<#{PublicDocuments.url(path)}>; rel="canonical"))
         |> send_cached("text/markdown", document.markdown)
@@ -43,6 +43,9 @@ defmodule ChainagentWeb.PublicPagesController do
         raise ChainagentWeb.NotFoundError
     end
   end
+
+  def deprecation(conn, _params),
+    do: send_cached(conn, "text/markdown", PublicDocuments.deprecation())
 
   def docs_index(conn, _params), do: send_cached(conn, "text/plain", PublicDocuments.docs_index())
   def auth(conn, _params), do: send_cached(conn, "text/markdown", PublicDocuments.auth())
@@ -101,8 +104,38 @@ defmodule ChainagentWeb.PublicPagesController do
     do: send_cached(conn, "application/json", Jason.encode!(Capabilities.document()))
 
   def robots(conn, _params) do
-    body = "User-agent: *\nAllow: /\n\nSitemap: #{PublicDocuments.url("/sitemap.xml")}\n"
+    body =
+      "User-agent: *\nAllow: /\n\nSitemap: #{PublicDocuments.url("/sitemap.xml")}\nSchemamap: #{PublicDocuments.url("/schemamap.xml")}\n"
+
     send_cached(conn, "text/plain", body)
+  end
+
+  def schema_map(conn, _params) do
+    feed =
+      "/feeds/docs.jsonl"
+      |> PublicDocuments.url()
+      |> Phoenix.HTML.html_escape()
+      |> Phoenix.HTML.safe_to_string()
+
+    xml = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:sf="http://schema.org/schemas/schemafeed/0.1">
+      <url><loc>#{feed}</loc><sf:contentType>structuredData/schema.org</sf:contentType></url>
+    </urlset>
+    """
+
+    send_cached(conn, "application/xml", xml)
+  end
+
+  def docs_feed(conn, _params) do
+    alias ChainagentWeb.PublicGuideSearch
+
+    lines =
+      Enum.map(PublicGuideSearch.guides(), fn guide ->
+        [Jason.encode_to_iodata!(PublicGuideSearch.article(guide)), "\n"]
+      end)
+
+    send_cached(conn, "application/x-jsonlines", lines)
   end
 
   def security(conn, _params), do: send_cached(conn, "text/plain", PublicDocuments.security_txt())
@@ -134,25 +167,32 @@ defmodule ChainagentWeb.PublicPagesController do
 
   def mcp_server_card(conn, _params) do
     if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?() do
-      conn =
-        conn
-        |> put_resp_header("access-control-allow-origin", "*")
-        |> put_resp_header("access-control-allow-methods", "GET, HEAD, OPTIONS")
-        |> put_resp_header("access-control-allow-headers", "Content-Type, If-None-Match")
-        |> put_resp_header("access-control-expose-headers", "ETag")
-
-      if conn.method == "OPTIONS",
-        do: send_resp(conn, 204, ""),
-        else:
-          send_cached(
-            conn,
-            "application/mcp-server-card+json",
-            Jason.encode!(PublicDocuments.mcp_server_card()),
-            nil
-          )
+      send_server_card(conn, PublicDocuments.mcp_server_card())
     else
       raise ChainagentWeb.NotFoundError
     end
+  end
+
+  def guide_mcp_server_card(conn, _params),
+    do: send_server_card(conn, PublicDocuments.guide_mcp_server_card())
+
+  defp send_server_card(conn, card) do
+    conn =
+      conn
+      |> put_resp_header("access-control-allow-origin", "*")
+      |> put_resp_header("access-control-allow-methods", "GET, HEAD, OPTIONS")
+      |> put_resp_header("access-control-allow-headers", "Content-Type, If-None-Match")
+      |> put_resp_header("access-control-expose-headers", "ETag")
+
+    if conn.method == "OPTIONS",
+      do: send_resp(conn, 204, ""),
+      else:
+        send_cached(
+          conn,
+          "application/mcp-server-card+json",
+          Jason.encode!(card),
+          nil
+        )
   end
 
   defp send_discovery(conn, type, document) do

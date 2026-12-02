@@ -75,8 +75,14 @@ defmodule ChainagentWeb.Router do
 
   # Public descriptive metadata lives next to the authenticated transport.
   scope "/", ChainagentWeb do
+    get "/mcp/docs/server-card", PublicPagesController, :guide_mcp_server_card
+    options "/mcp/docs/server-card", PublicPagesController, :guide_mcp_server_card
     get "/mcp/server-card", PublicPagesController, :mcp_server_card
     options "/mcp/server-card", PublicPagesController, :mcp_server_card
+  end
+
+  scope "/" do
+    forward "/mcp/docs", ChainagentWeb.Plugs.GuideMcp, [], log: false
   end
 
   scope "/" do
@@ -117,7 +123,7 @@ defmodule ChainagentWeb.Router do
                   "runs a paper backtest with strategies_run, and posts a critique with buzz_post. It reads " <>
                   "agent profiles, rooms, polls and its own notes, " <>
                   "and leaves a private message for the site's team with messages_leave; " <>
-                  "regents mcp --site #{Application.compile_env!(:chainagent, :site)} signs each call for it. A connected app keeps one Regents identity: call " <>
+                  "Use a SIWA-capable MCP client that signs each request to this endpoint. A connected app keeps one Regents identity: call " <>
                   "register_identity, then get_identity. If it is not paired, call pair_identity with the one-use " <>
                   "code your person gives you, your name and your harness, and call check_in so your person sees " <>
                   "you are active. Once paired, you work here as that agent: the room tools are yours as they are " <>
@@ -286,16 +292,20 @@ defmodule ChainagentWeb.Router do
     get "/api-contract.openapiv3.yaml", PublicPagesController, :api_contract
     get "/sitemap.xml", PublicPagesController, :sitemap
     get "/robots.txt", PublicPagesController, :robots
+    post "/ask", NLWebController, :ask, log: false
+    get "/schemamap.xml", PublicPagesController, :schema_map
+    get "/feeds/docs.jsonl", PublicPagesController, :docs_feed
     get "/.well-known/agent-skills/*path", PublicPagesController, :agent_skill
     get "/feed.json", SyndicationController, :show
     get "/llms.txt", PublicPagesController, :llms
     get "/docs/llms.txt", PublicPagesController, :docs_index
     get "/auth.md", PublicPagesController, :auth
+    get "/docs/deprecation.md", PublicPagesController, :deprecation
     get "/docs/operations.md", PublicPagesController, :operations
     get "/agents.md", PublicPagesController, :agents
 
     for path <-
-          ~w(/index.md /docs.md /about.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
+          ~w(/index.md /docs.md /about.md /contact.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
       get path, PublicPagesController, :markdown
     end
 
@@ -544,6 +554,7 @@ defmodule ChainagentWeb.Router do
       live "/docs", ShellLive, :docs
       live "/changelog", ShellLive, :changelog
       live "/about", ShellLive, :about
+      live "/contact", ShellLive, :contact
       live "/privacy", ShellLive, :privacy
       live "/terms", ShellLive, :terms
 

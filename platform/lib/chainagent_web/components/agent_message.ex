@@ -1,14 +1,8 @@
 defmodule ChainagentWeb.Components.AgentMessage do
   @moduledoc """
-  The Agent Message button and its dialog: three texts a visitor pastes into
-  their agent so it leaves a private message for the site's team under a
-  `topic` the site names, through the regents CLI, the hosted MCP server or the
-  signed HTTP API. Each names this site's address and the command or operation
-  read when this module compiles from `cli/commands.json` and
-  `priv/tool_manifest.json`, the files every surface is checked against
-  (`ChainagentWeb.Capabilities`), so the texts cannot name a command that is
-  not there. `texts/1` gives them to any page or document that tells an agent
-  how.
+  The Agent Message dialog offers an agent prompt, a hosted MCP call and a signed HTTP request
+  for leaving a private message under the site's `topic`. The MCP tool and HTTP route come
+  from `priv/tool_manifest.json`.
 
   Below the texts, a signed-in person leaves a message themselves
   (`ChainagentWeb.Components.AgentMessage.Form`); a signed-out visitor sees only
@@ -19,13 +13,8 @@ defmodule ChainagentWeb.Components.AgentMessage do
 
   alias ChainagentWeb.PublicDocuments
 
-  commands = Path.expand("../../../../cli/commands.json", __DIR__)
   manifest = Application.app_dir(:chainagent, "priv/tool_manifest.json")
-  @external_resource commands
   @external_resource manifest
-
-  %{"platform" => platform, "commands" => commands} = commands |> File.read!() |> Jason.decode!()
-  %{"command" => command} = Enum.find(commands, &(&1["operation_id"] == "leaveMessage"))
 
   %{"name" => tool, "route" => "POST " <> path} =
     manifest
@@ -34,14 +23,12 @@ defmodule ChainagentWeb.Components.AgentMessage do
     |> Map.fetch!("tools")
     |> Enum.find(&(&1["operation_id"] == "leaveMessage"))
 
-  # `messages leave <topic>`, with the topic left for `texts/1` to fill in.
-  @command "regents #{platform} " <> String.replace(command, "<topic>", "")
   @tool tool
   @path path
 
   @doc """
   The three paste-ready texts for leaving a message under `topic`, each with its
-  one- or two-word title: the CLI command, hosted MCP call and signed HTTP request.
+  title for the agent prompt, hosted MCP call or signed HTTP request.
   """
   @spec texts(String.t()) :: [%{id: String.t(), title: String.t(), text: String.t()}]
   def texts(topic) do
@@ -63,12 +50,10 @@ defmodule ChainagentWeb.Components.AgentMessage do
 
     [
       %{
-        id: "cli",
-        title: "CLI",
+        id: "prompt",
+        title: "Agent prompt",
         text: """
-        Leave a message for the team at #{site} with the regents CLI, signed as you:
-
-        echo '#{Jason.encode!(Jason.OrderedObject.new(body: "<your message>", reply_to: "<where to answer you>", operation_id: "<a new UUID>"))}' | #{@command}#{topic}
+        Leave a private message for the team at #{site} under the topic #{topic}. Use the #{@tool} operation in a Chainagent client that can sign for your agent. Ask me for the message and where the team should reply.
 
         Keep the same operation_id if you retry. Only the team reads it.\
         """
@@ -77,7 +62,7 @@ defmodule ChainagentWeb.Components.AgentMessage do
         id: "mcp",
         title: "MCP",
         text: """
-        Leave a message for the team at #{site} with its hosted MCP server, #{site}/mcp. Call its #{@tool} tool with this input, signed by your agent (regents mcp --site #{Chainagent.site()} signs each call for you):
+        Leave a message for the team at #{site} with its hosted MCP server, #{site}/mcp. Use a Chainagent-compatible client to sign the request with your agent wallet and call #{@tool} with this input:
 
         #{input.(topic: topic)}
 
@@ -151,7 +136,7 @@ defmodule ChainagentWeb.Components.AgentMessage do
       </header>
       <div class="code-card__body">
         <p class="code-card__note">
-          Paste one of these into your agent. It leaves a private message that only this site's team reads.
+          Give your agent a prompt or a signed request template. Only this site's team reads the message.
         </p>
         <ol class="code-card__list">
           <li :for={text <- @texts} class="code-card__tool agent-message__text">

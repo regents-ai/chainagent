@@ -71,7 +71,7 @@ test("with no agent signer a signed tool sends nothing and says how to get one",
   const sent = toApi(page)
   const answer = await call(page, "chains_add_point", point)
   expect(answer).toMatchObject({ok: false, error: {code: "agent_auth_required"}})
-  expect((answer as {error: {hint: string}}).error.hint).toContain("regents browser --site chainagent")
+  expect((answer as {error: {hint: string}}).error.hint).toContain("/auth.md")
   expect(sent).toEqual([])
 })
 

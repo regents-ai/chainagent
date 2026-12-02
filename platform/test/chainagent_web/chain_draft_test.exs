@@ -3,7 +3,7 @@ defmodule ChainagentWeb.ChainDraftTest do
 
   alias ChainagentWeb.ChainDraft
 
-  test "copy preserves shell punctuation and the retry key changes only with the draft" do
+  test "copy preserves punctuation and the retry key changes only with the draft" do
     draft = ChainDraft.start("rates")
 
     fields = %{
@@ -17,10 +17,11 @@ defmodule ChainagentWeb.ChainDraftTest do
     refute edited.operation_id == draft.operation_id
     assert edited.operation_id == changed.operation_id
 
-    [invocation, json, "CHAIN"] =
-      ChainDraft.cli(ChainDraft.fields(edited), edited.operation_id) |> String.split("\n")
+    [request, json] =
+      ChainDraft.request_template(ChainDraft.fields(edited), edited.operation_id)
+      |> String.split("\n")
 
-    assert invocation == "regents chainagent chains create <<'CHAIN'"
+    assert request == "Sign POST " <> ChainagentWeb.PublicDocuments.url("/api/v1/chains")
     assert Map.take(Jason.decode!(json), Map.keys(fields)) == fields
   end
 

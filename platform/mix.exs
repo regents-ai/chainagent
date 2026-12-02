@@ -4,7 +4,7 @@ defmodule Chainagent.MixProject do
   # Shared Regent libraries, each pinned to one published commit. To move a pin,
   # change its ref and run `mix deps.update <name>`.
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
-  @elixir_utils_ref "b695c5a068f7c8a10c51369f1840f6ed8675bffa"
+  @elixir_utils_ref "02a7a97f4a8d2fe66bf773043fb9b438176b8ed8"
   @design_system "https://github.com/regents-ai/design-system.git"
   @design_system_ref "2005cf81498ab7b2e53811c75fa93103de8e089f"
 
@@ -249,7 +249,9 @@ defmodule Chainagent.MixProject do
         # Stream leads add one: the Research domain's new resource, StreamLead.
         # The Data Inventory adds two: the Research domain's two new resources (UserFeed and
         # UserFeedItem).
-        "xref graph --label compile-connected --fail-above 85",
+        # The public guide domain adds one link to its resource. The tool catalog reads the
+        # domain at compile time to exclude those tools from the signed research connector.
+        "xref graph --label compile-connected --fail-above 87",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

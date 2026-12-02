@@ -33,13 +33,13 @@ for (const {path, topic, dialogId} of [
       expect(await code.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
 
-    const cli = texts.first()
-    const copy = cli.getByRole("button", {name: "Copy"})
+    const prompt = texts.first()
+    const copy = prompt.getByRole("button", {name: "Copy"})
     await press(copy)
     await expect.poll(() => copiesShown(copy)).toContainEqual(expect.objectContaining({answer: "copied"}))
     const copied = await page.evaluate(() => navigator.clipboard.readText())
-    expect(copied).toBe(await cli.locator("code").textContent())
-    expect(copied).toContain(`regents chainagent messages leave ${topic}`)
+    expect(copied).toBe(await prompt.locator("code").textContent())
+    expect(copied).toContain(`under the topic ${topic}`)
 
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()

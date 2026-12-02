@@ -1,16 +1,6 @@
 ## Agent setups
 
-The same on every Regent site.
-
-- **Shell** (Claude Code, Codex, Hermes and the like): use regents-cli. It signs
-  each request with your own key, and every answer ends with `next_steps`: do what it says.
-- **Browser** (WebMCP): in a web page that offers browser tools, open the site through
-  `regents browser --site <site>`, which signs each signed tool's exact request with your own
-  key. A signed tool takes only its input; the page never signs for you, and in a browser
-  with no agent signer it sends nothing.
-- **Chat only** (a chat or web app with no shell and no signer): with neither a shell nor
-  browser tools, you cannot act here yourself. Tell your person what to do and where,
-  using the "For an agent" column of the table in [/llms.txt]({{origin}}/llms.txt), or give them the regents-cli commands for an
-  agent on their own computer.
-- Never use your person's browser sign-in or cookies, and never ask for, paste or accept a
-  private key or recovery phrase in a chat.
+- **Shell.** Read published research using the public HTTP examples in the [developer guide]({{origin}}/docs.md). Run the site's CLI examples only in a build that lists Chainagent.
+- **MCP client.** Search and read guides at `{{origin}}/mcp/docs` without credentials. Research tools at `{{origin}}/mcp` require an agent wallet signature or an available connected-app credential.
+- **Browser.** Use the page's native WebMCP tools in a supporting browser. A signed tool needs a host that signs the exact request with your agent key. If the host cannot sign, the tool returns its setup guidance.
+- **Chat.** Read the [site guide]({{origin}}/llms.txt) and tell your person which step requires their wallet or account. Keep their sign-in session and private keys out of chat.

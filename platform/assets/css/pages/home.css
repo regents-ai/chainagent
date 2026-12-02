@@ -301,6 +301,7 @@ a.home-hero__agents {
 }
 .chain-field [data-chain-tag] {
   position: absolute; inset: 0 auto auto 0; max-width: calc(100% - 12px);
+  z-index: var(--rg-layer-tip);
   padding: .45rem .65rem; border: 1px solid var(--color-border-default); border-radius: var(--radius-sm);
   background: var(--color-bg-page); color: var(--color-text-primary); pointer-events: none;
   font-size: .8rem; line-height: 1.25; overflow-wrap: anywhere;
@@ -670,9 +671,32 @@ a.home-hero__agents {
 }
 
 .home-wb__conc-score {
-  font-family: var(--home-mono);
-  font-size: 0.875rem;
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  margin: 0;
   font-variant-numeric: tabular-nums;
+}
+.home-wb__conc-score strong {
+  font: 400 clamp(2rem, 2.75vw, 2.6rem)/1 var(--home-display);
+  letter-spacing: -.045em;
+}
+.home-wb__conc-score small { margin-inline-start: .08em; font-size: .62em; }
+.home-wb__conc-score span { color: var(--color-text-secondary); font-size: .82rem; }
+.home-wb__reasoning summary {
+  width: fit-content;
+  padding-block: .25rem;
+  color: var(--color-text-secondary);
+  font-size: .8rem;
+  cursor: pointer;
+}
+.home-wb__reasoning[open] summary { color: var(--color-text-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .home-wb__reasoning summary:hover { color: var(--color-text-primary); }
+}
+.home-wb__reasoning p { margin: .25rem 0; }
+@media (pointer: coarse) {
+  .home-wb__reasoning summary { box-sizing: border-box; min-height: 2.75rem; align-content: center; }
 }
 
 .home-wb__conc-score--bull { color: var(--color-positive-text); }

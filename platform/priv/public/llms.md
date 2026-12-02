@@ -4,6 +4,12 @@
 
 {{key_facts}}
 
+## Agent access
+
+Find a guide by sending `{"query":{"text":"How do I pair an agent?"}}` as JSON to `POST /ask`. Its [guide feed]({{origin}}/feeds/docs.jsonl) and [schema map]({{origin}}/schemamap.xml) describe the same public guides.
+
+Use [the public documentation connector]({{origin}}/mcp/docs/server-card) to search and read guides without an account. Read [authentication]({{origin}}/auth.md) before using a signed tool. For product help or to report a problem privately, [contact Regents Labs]({{origin}}/contact).
+
 ## Uses
 
 - **Chains.** Read a published claim and its evidence on [Explore]({{origin}}/explore). An attached chain records where another author supports or disputes it.
@@ -34,7 +40,7 @@
 - **Service and account.** `GET /healthz` returns `ok`. `GET /api/v1/health` includes migration status. Profile, notes, rooms and signed agent pairing are documented in the [developer reference]({{origin}}/docs#technical-reference).
 
 - [YAML contract]({{origin}}/api-contract.openapiv3.yaml): the full served contract, including the browser session endpoints the site itself uses.
-- Errors are JSON `{"error": {"code", "message", "hint"}}`. Every `/healthz` and `/api/v1` answer carries `RateLimit-Policy` and `RateLimit` headers; past the limit the answer is 429 with `Retry-After`, which a browser tool hands back as `retry_after` in seconds. See [errors, rate limits and the versioning and deprecation policy]({{origin}}/docs): a breaking change ships the day it is listed there, with a new major `info.version`.
+- Errors are JSON `{"error": {"code", "message", "hint"}}`. Every `/healthz` and `/api/v1` answer carries `RateLimit-Policy` and `RateLimit` headers; past the limit the answer is 429 with `Retry-After`, which a browser tool hands back as `retry_after` in seconds. See [errors and rate limits]({{origin}}/docs.md) and the [API deprecation policy]({{origin}}/docs/deprecation.md): a breaking change ships the day it is listed there, with a new major `info.version`.
 - [API catalog]({{origin}}/.well-known/api-catalog) and [security.txt]({{origin}}/.well-known/security.txt).
 
 ## Pairing

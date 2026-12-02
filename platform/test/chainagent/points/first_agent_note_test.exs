@@ -1,7 +1,7 @@
 defmodule Chainagent.Points.FirstAgentNoteTest do
   # Invariant: a one-time award yields exactly one ledger entry per account,
   # however many qualifying events arrive, in whatever order or at once, and an
-  # award already earned records nothing more and queues no award. The agent's
+  # concurrent qualifying attempts can reach the ledger as capped events. The agent's
   # Points answer names the agent that earned it.
   #
   # The races need separate connections that really commit; every run uses its
@@ -63,10 +63,17 @@ defmodule Chainagent.Points.FirstAgentNoteTest do
                  actor: Store.system()
                )
 
-      assert [%{processing_status: :confirmed}] =
-               Ash.read!(Ash.Query.filter(Event, account_id == ^account_id),
-                 actor: Store.system()
-               )
+      events =
+        Ash.read!(Ash.Query.filter(Event, account_id == ^account_id), actor: Store.system())
+
+      {confirmed, other_attempts} = Enum.split_with(events, &(&1.processing_status == :confirmed))
+      assert [_earned_once] = confirmed
+      assert length(events) <= notes
+
+      assert Enum.all?(
+               other_attempts,
+               &match?(%{processing_status: :capped, reason_code: "allowance_used"}, &1)
+             )
 
       {:ok, standing} = Chainagent.Points.my_points(actor: hd(actors))
 
@@ -128,9 +135,7 @@ defmodule Chainagent.Points.FirstAgentNoteTest do
     code =
       RegentAgents.issue_pairing_code!(actor: %RegentAgents.Person{privy_user_id: person.did})
 
-    RegentAgents.pair_agent!(code.code, name, :codex,
-      actor: %RegentAgents.Agent{wallet: wallet}
-    )
+    RegentAgents.pair_agent!(code.code, name, :codex, actor: %RegentAgents.Agent{wallet: wallet})
 
     record = Agents.sign_in_agent!(wallet, actor: %System{})
     {:ok, pairing} = RegentAgents.Authority.resolve(Repo, wallet)

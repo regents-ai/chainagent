@@ -130,9 +130,9 @@ defmodule ChainagentWeb.Endpoint do
   plug :public_reading_format
 
   plug RegentAgentAccess.Plug,
-    documents: &ChainagentWeb.PublicDocuments.document/1,
+    documents: &ChainagentWeb.PublicDocuments.reading_document/1,
     guide: "/llms.txt",
-    json_prefixes: ["api", "mcp"]
+    json_prefixes: ["api", "mcp", "ask"]
 
   # After the error format is chosen, so a slash address is answered as any
   # address that names nothing.
@@ -171,23 +171,7 @@ defmodule ChainagentWeb.Endpoint do
     reading? = PublicDocuments.reading_page?(path)
 
     if reading? or MarkdownNegotiation.served?(path) do
-      conn =
-        register_before_send(conn, fn conn ->
-          vary = RegentAgentAccess.merge_vary(["User-Agent" | get_resp_header(conn, "vary")])
-          conn = put_resp_header(conn, "vary", vary)
-
-          if reading? and conn.status in [200, 304] do
-            links = [
-              ~s(<#{PublicDocuments.markdown_path(path)}>; rel="alternate"; type="text/markdown"),
-              ~s(</.well-known/ard.json>; rel="ard service-meta"; type="application/json"),
-              ~s(</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json")
-            ]
-
-            put_resp_header(conn, "link", Enum.join(get_resp_header(conn, "link") ++ links, ", "))
-          else
-            conn
-          end
-        end)
+      conn = register_before_send(conn, &public_reading_headers(&1, path, reading?))
 
       reader? =
         Enum.any?(get_req_header(conn, "user-agent"), fn agent ->
@@ -204,6 +188,25 @@ defmodule ChainagentWeb.Endpoint do
 
   defp public_reading_format(conn, _opts), do: conn
 
+  defp public_reading_headers(conn, path, reading?) do
+    vary = RegentAgentAccess.merge_vary(["User-Agent" | get_resp_header(conn, "vary")])
+    conn = put_resp_header(conn, "vary", vary)
+
+    if reading? and conn.status in [200, 304] do
+      alternate = ChainagentWeb.PublicDocuments.markdown_path(path)
+
+      links = [
+        ~s(<#{alternate}>; rel="alternate"; type="text/markdown"),
+        ~s(</.well-known/ard.json>; rel="ard service-meta"; type="application/json"),
+        ~s(</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json")
+      ]
+
+      put_resp_header(conn, "link", Enum.join(get_resp_header(conn, "link") ++ links, ", "))
+    else
+      conn
+    end
+  end
+
   defp limit_rate(%Plug.Conn{path_info: ["healthz"]} = conn, _opts),
     do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)
 
@@ -215,8 +218,9 @@ defmodule ChainagentWeb.Endpoint do
     if conn.halted, do: conn, else: RegentAgentAccess.RateLimit.call(conn, @pair_rate_limit)
   end
 
-  defp limit_rate(%Plug.Conn{method: "POST", path_info: ["visit-log"]} = conn, _opts),
-    do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)
+  defp limit_rate(%Plug.Conn{method: "POST", path_info: [path]} = conn, _opts)
+       when path in ["visit-log", "ask"],
+       do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)
 
   defp limit_rate(%Plug.Conn{path_info: ["api" | _]} = conn, _opts),
     do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)

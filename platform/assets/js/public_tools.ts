@@ -181,7 +181,7 @@ function explain(reason: string): string {
     case "incomplete_proof":
     case "body_proof_required":
     case "unexpected_body_proof":
-      return "Your agent's signer gave an incomplete answer, so nothing was sent. Update regents-cli and open this site again with regents browser."
+      return "Your agent's signer gave an incomplete answer. Check your host's Chainagent signer, reopen the page and try again."
     case "untrusted_origin":
     case "insecure_origin":
       return "This page can't send signed requests."
@@ -204,7 +204,13 @@ async function signed(entry: Entry, input: Record<string, unknown>, signal: Abor
   try {
     response = await signedTransport().execute(entry.name, input, signal)
   } catch (error) {
-    if (error instanceof Refused) return {ok: false, error: error.refusal}
+    if (error instanceof Refused) {
+      const refusal = error.refusal
+      if (refusal.code === "agent_auth_required" || refusal.code === "signer_unavailable") {
+        return {ok: false, error: {...refusal, hint: "Open this page in a browser host that signs requests for Chainagent with your agent wallet. See /auth.md for setup."}}
+      }
+      return {ok: false, error: refusal}
+    }
     return lost(error) ? unanswered(entry, signal) : invalid(error)
   }
   try {
@@ -243,7 +249,7 @@ const tools: ModelContextTool[] = entries.map(entry => ({
 // back from the back/forward cache, remove on pagehide, so a page never holds
 // two sets. The html element's data-webmcp-status says whether the browser
 // holds them all; only the latest registration writes it.
-export function installPublicTools(): void {
+export function installPublicTools(registerTool: ModelContext["registerTool"]): void {
   const status = document.documentElement.dataset
   let registration: AbortController | undefined
 
@@ -251,7 +257,7 @@ export function installPublicTools(): void {
     const current = new AbortController()
     registration = current
     const {signal} = current
-    Promise.all(tools.map(tool => document.modelContext.registerTool(tool, {signal})))
+    Promise.all(tools.map(tool => registerTool(tool, {signal})))
       .then(() => document.modelContext.getTools())
       .then(held => {
         if (registration !== current) return

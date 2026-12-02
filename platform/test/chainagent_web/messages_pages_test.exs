@@ -25,7 +25,10 @@ defmodule ChainagentWeb.MessagesPagesTest do
 
   # The agents' reading page and the /app home, both in the shell, place it the same
   # way, each under its own topic.
-  for {path, topic, dialog} <- [{"/agents", "agents", "agents-message"}, {"/app", "app", "app-message"}] do
+  for {path, topic, dialog} <- [
+        {"/agents", "agents", "agents-message"},
+        {"/app", "app", "app-message"}
+      ] do
     test "#{path} offers the Agent Message texts to everyone, and the form only to a signed-in person" do
       signed_out = page(build_conn(), unquote(path))
 
@@ -35,8 +38,8 @@ defmodule ChainagentWeb.MessagesPagesTest do
         |> Enum.map(&LazyHTML.text/1)
 
       assert texts == Enum.map(AgentMessage.texts(unquote(topic)), & &1.text)
-      assert [cli, mcp, api] = texts
-      assert cli =~ "messages leave #{unquote(topic)}"
+      assert [prompt, mcp, api] = texts
+      assert prompt =~ "under the topic #{unquote(topic)}"
       assert mcp =~ "messages_leave"
       assert api =~ "/api/v1/messages/#{unquote(topic)}"
 
@@ -86,7 +89,12 @@ defmodule ChainagentWeb.MessagesPagesTest do
       )
 
   defp page(conn, path),
-    do: conn |> put_req_header("accept", "text/html") |> get(path) |> html_response(200) |> LazyHTML.from_document()
+    do:
+      conn
+      |> put_req_header("accept", "text/html")
+      |> get(path)
+      |> html_response(200)
+      |> LazyHTML.from_document()
 
   defp signed_in do
     did = "did:privy:messages-page-" <> Ecto.UUID.generate()

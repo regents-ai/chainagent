@@ -28,6 +28,7 @@ defmodule ChainagentWeb.RouteCatalog do
       %{route_id: :docs, label: "Documentation", path: "/docs"},
       %{route_id: :changelog, label: "Changelog", path: "/changelog"},
       %{route_id: :about, label: "About", path: "/about"},
+      %{route_id: :contact, label: "Contact", path: "/contact"},
       %{route_id: :privacy, label: "Privacy", path: "/privacy"},
       %{route_id: :terms, label: "Terms", path: "/terms"}
     ]
@@ -225,6 +226,8 @@ defmodule ChainagentWeb.RouteCatalog do
     docs: {:help, %{route_id: :docs, destination: "/docs", page_display_label: "Docs"}},
     changelog:
       {:help, %{route_id: :changelog, destination: "/changelog", page_display_label: "Changelog"}},
+    contact:
+      {:help, %{route_id: :contact, destination: "/contact", page_display_label: "Contact"}},
     about: {:help, %{route_id: :about, destination: "/about", page_display_label: "About"}},
     privacy:
       {:help, %{route_id: :privacy, destination: "/privacy", page_display_label: "Privacy"}},

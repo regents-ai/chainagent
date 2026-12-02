@@ -124,6 +124,7 @@ export function createDirector(first: Scene, chosen: number, calm: () => boolean
   let timeline = choreograph(scene, nodes, links, camera, sweep, selected)
   let settling: JSAnimation | undefined
   let reshaping: JSAnimation | undefined
+  let impactUntil = 0
   const goal = {id: undefined as string | undefined, lane: undefined as number | undefined}
   const focusOf = (target: unknown) => {
     const {spec} = target as LiveNode
@@ -137,7 +138,7 @@ export function createDirector(first: Scene, chosen: number, calm: () => boolean
     camera,
     sweep,
     seek(seconds) {
-      timeline.seek(seconds * 1000 % timeline.duration)
+      if (performance.now() >= impactUntil) timeline.seek(seconds * 1000 % timeline.duration)
     },
     focus(id, lane) {
       Object.assign(goal, {id, lane})
@@ -147,9 +148,13 @@ export function createDirector(first: Scene, chosen: number, calm: () => boolean
     },
     burst(id) {
       const node = nodes.find(each => each.spec.id === id)
-      if (!node) return
-      if (calm()) animate(node, {flash: {from: 0.8, to: 0}, duration: 700, ease: "linear", onUpdate: nudge})
-      else animate(node, {flash: {from: 1, to: 0}, ease: spring({bounce: 0.15}).stretch(900), onUpdate: nudge})
+      if (!node || calm()) return
+      // Hold only the ambient sweep on the confirmed edit. Input, the camera and
+      // the reading stay live, including when several edits arrive together.
+      impactUntil = performance.now() + 45
+      node.flash = 1
+      animate(node, {flash: {from: 1, to: 0}, delay: 45, duration: 190, ease: "outCubic", onUpdate: nudge})
+      nudge()
     },
     retarget(next, nextSelected) {
       const time = timeline.currentTime

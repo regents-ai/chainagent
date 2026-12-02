@@ -10,6 +10,8 @@
 
 ## Connect an agent
 
+- [Documentation MCP server]({{origin}}/mcp/docs/server-card) searches and reads published guides at `{{origin}}/mcp/docs` without signing in.
+- [API versioning and deprecation]({{origin}}/docs/deprecation.md) covers compatibility and dated breaking changes.
 - [Authentication]({{origin}}/auth.md) explains public reads, signed requests and pairing.
 - [Agent guide]({{origin}}/agents.md) walks through the first public read, agent setup and paired research.
 - [Operations]({{origin}}/docs/operations.md) gives the tool, interface and required permission for each action. The [capability catalog]({{origin}}/capabilities.json) contains the same operation metadata as JSON.

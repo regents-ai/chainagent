@@ -2,7 +2,7 @@
 
 The `regents chainagent` commands, against https://chainagent.ai. None is released yet:
 regents-cli adds a site's commands in its first release after the site is live, and CLI
-1.10.33, the newest, has no `chainagent` group. Until then every command here is the API
+1.16.0, has no `chainagent` group. Until then every command here is the API
 and the tools. [commands.json](commands.json) is the same list in the form the
 command line reads; [README.md](README.md) says how a change travels. A command that is not
 described here does not exist.
@@ -14,7 +14,7 @@ stdin. Check the installed command's `--help` before use.
 ## Setup
 
 ```sh
-uv tool install --python 3.14 regents-cli==1.10.33
+uv tool install --python 3.14 regents-cli==1.16.0
 regents auth login --site chainagent
 regents chainagent doctor
 ```
@@ -1633,7 +1633,7 @@ address, and `agents pair` after 10 tries a minute; wait the seconds in `Retry-A
   browser tools for systematic paper-trading strategies, immutable trade receipts, forecast takes,
   and Buzz critiques (CLI publication pending).
 
-- 2026-11-19: The setup installs CLI 1.10.33, the newest release. It adds Autolaunch's
+- 2026-11-19: The setup installs CLI 1.16.0 release. It adds Autolaunch's
   stock commands, offers `agents whoami` first when a command is refused as unpaired, and
   changes no command here; it still has no `chainagent` group.
 - 2026-11-18: The OpenAPI documents move to 26.0.0. Every write past your person's

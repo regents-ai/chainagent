@@ -15,6 +15,7 @@ type FieldHook = {
   island?: CanvasIslandController
   scope?: Scope
   sync?: () => void
+  cancelPress?: () => void
 }
 
 const sceneOf = (root: HTMLElement): Scene => JSON.parse(root.dataset.scene!)
@@ -47,8 +48,10 @@ export const ChainField = {
     let nudge = () => {}
     let view = () => {}
     let director!: Director
+    const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
+    const stillFeedback = () => calm.matches || (workbench.contains(document.activeElement) && document.activeElement?.matches(":focus-visible") === true)
     const scope = createScope({root}).add(() => {
-      director = createDirector(sceneOf(root), selectedOf(root), () => calm.matches, () => nudge())
+      director = createDirector(sceneOf(root), selectedOf(root), stillFeedback, () => nudge())
     })
     scope.add("focus", director.focus).add("burst", director.burst).add("retarget", director.retarget).add("release", director.release)
     this.scope = scope
@@ -57,7 +60,6 @@ export const ChainField = {
     const pitchOf = (pitch: number) => clamp(pitch, -0.45, 0.9)
     this.connected = true
 
-    const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
     this.handleEvent("home:evidence-added", ({id}) => {
       const row = document.getElementById(`home-wb-node-${id}`)
       const list = row?.closest<HTMLOListElement>(".home-wb__list")
@@ -66,6 +68,15 @@ export const ChainField = {
       if (list.scrollHeight > list.clientHeight) list.scrollTop = list.scrollHeight
     })
     this.tabKeys = new AbortController()
+    // The input owns the visitor's proposed weight. The conclusion and the graph
+    // keep showing the LiveView's last calculation until the change comes back.
+    workbench.addEventListener("input", event => {
+      const input = event.target
+      if (!(input instanceof HTMLInputElement) || !input.matches(".home-wb__range")) return
+      const output = input.form?.querySelector<HTMLOutputElement>("output")
+      if (output) output.value = input.value
+      input.style.setProperty("--fill", `${100 * (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min))}%`)
+    }, {signal: this.tabKeys.signal})
     workbench.addEventListener("keydown", event => {
       if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return
       const tabs = Array.from(workbench.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
@@ -100,10 +111,10 @@ export const ChainField = {
           target instanceof Element ? target.closest<HTMLElement>("[data-node-id], [data-chain-id]") : null
         const outputOf = (chain: string) => director.scene.nodes.find(node => node.kind === "output" && node.chain === chain)
         let hovered: SceneNode | undefined
-        let dragged = false
         let drag: {
           id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean
           last: number; yawVelocity: number; pitchVelocity: number
+          nodeId?: string; lastHit: number
         } | undefined
         const placeTag = (node: SceneNode) => {
           const anchor = island.renderer()?.nodeAnchor(node.id)
@@ -183,10 +194,12 @@ export const ChainField = {
           return island.renderer()?.nodeAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height)?.spec
         }
         const stopDrag = () => {
-          if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id)
+          const id = drag?.id
           drag = undefined
+          if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
           hideTag()
         }
+        this.cancelPress = stopDrag
 
         island.onReady(() => {
           view()
@@ -203,11 +216,13 @@ export const ChainField = {
         }, {signal})
         canvas.addEventListener("pointerdown", event => {
           if (!event.isPrimary || event.button !== 0 || !island.renderer()) return
-          hideTag()
-          dragged = false
+          const node = nodeAt(event)
+          if (node) showTag(node)
+          else hideTag()
           director.hold()
           const {yaw, pitch} = director.camera
-          drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch, moved: false, last: event.timeStamp, yawVelocity: 0, pitchVelocity: 0}
+          drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch, moved: false,
+            last: event.timeStamp, yawVelocity: 0, pitchVelocity: 0, nodeId: node?.id, lastHit: event.timeStamp}
           canvas.setPointerCapture(event.pointerId)
         }, {signal})
         canvas.addEventListener("pointermove", event => {
@@ -215,8 +230,12 @@ export const ChainField = {
             if (event.pointerId !== drag.id) return
             const dx = event.clientX - drag.x
             const dy = event.clientY - drag.y
-            if (!drag.moved && Math.hypot(dx, dy) < 5) return
+            if (!drag.moved && Math.hypot(dx, dy) < 5) {
+              if (nodeAt(event)?.id === drag.nodeId) drag.lastHit = event.timeStamp
+              return
+            }
             drag.moved = true
+            if (hovered) hideTag()
             canvas.style.cursor = "grabbing"
             const yaw = yawOf(drag.yaw - 2.8 * dx / canvas.clientWidth)
             const pitch = pitchOf(drag.pitch + 1.4 * dy / canvas.clientHeight)
@@ -237,20 +256,23 @@ export const ChainField = {
         canvas.addEventListener("pointerup", event => {
           if (!drag || event.pointerId !== drag.id) return
           const ended = drag
-          dragged = ended.moved
           stopDrag()
-          if (ended.moved && event.timeStamp - ended.last < 80) {
-            scope.methods.release!(
-              yawOf(director.camera.yaw + clamp(ended.yawVelocity * 140, -0.28, 0.28)),
-              pitchOf(director.camera.pitch + clamp(ended.pitchVelocity * 140, -0.16, 0.16)),
-            )
+          if (ended.moved || Math.hypot(event.clientX - ended.x, event.clientY - ended.y) >= 5) {
+            if (ended.moved && event.timeStamp - ended.last < 80) {
+              scope.methods.release!(
+                yawOf(director.camera.yaw + clamp(ended.yawVelocity * 140, -0.28, 0.28)),
+                pitchOf(director.camera.pitch + clamp(ended.pitchVelocity * 140, -0.16, 0.16)),
+              )
+            }
+            return
           }
-        }, {signal})
-        // A Workbench node presses its row's toggle when the row is on screen, or toggles
-        // on the server; an output opens its chain's tab.
-        canvas.addEventListener("click", event => {
-          if (dragged || !this.connected) return
-          const node = nodeAt(event)
+          // The orbit can carry a small ring off the pointer between down and up.
+          // Give that same ring 90ms of grace over empty space. A different ring,
+          // a drag, a cancellation or removal can never activate the first one.
+          if (!this.connected || !ended.nodeId) return
+          const hit = nodeAt(event)
+          if (hit ? hit.id !== ended.nodeId : event.timeStamp - ended.lastHit > 90) return
+          const node = director.scene.nodes.find(node => node.id === ended.nodeId)
           if (!node) return
           if (node.kind === "output") return tabFor(node.chain)?.click()
           const button = rowFor(node.id)?.querySelector<HTMLButtonElement>(".home-wb__row-btn")
@@ -297,6 +319,7 @@ export const ChainField = {
           nudge = () => {}
           view = () => {}
           this.sync = undefined
+          this.cancelPress = undefined
         }
       },
     })
@@ -305,6 +328,7 @@ export const ChainField = {
   updated(this: FieldHook) { this.sync?.() },
   disconnected(this: FieldHook) {
     this.connected = false
+    this.cancelPress?.()
     this.island?.pause()
   },
   reconnected(this: FieldHook) {

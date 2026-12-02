@@ -209,7 +209,7 @@ async function build(
         ...a, 0, ...c, 0, ...d, 0, ...b, k === pieces.length - 1 ? node.r : 0,
         width, Number(!powered), node.presence, node.presence,
         ...inks[ink], alpha,
-        -1, 0.8 * node.focus, node.trail, 0,
+        -1, 0.8 * node.focus, node.trail, node.flash,
       ))
       const at = shows * node.trail > 0 ? pointAtX(pieces, cursor) : undefined
       if (at) beads.append(...at, 2.6, ...inks[ink], shows * node.trail * node.presence)

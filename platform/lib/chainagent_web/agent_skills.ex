@@ -101,6 +101,18 @@ defmodule ChainagentWeb.AgentSkills do
             |> Map.merge(zip)
           end)
   @skills for(skill <- skills, skill.name in @build, do: Map.take(skill, [:name, :description]))
+  product_guides =
+    for skill <- skills, skill.name in @products do
+      path = "#{skill.name}/SKILL.md"
+      {:product, {_type, source}} = Map.fetch!(@served, path)
+      [_, title] = Regex.run(~r/^# (.+)$/m, source)
+      %{name: title, description: skill.description, path: "#{@base}/#{path}"}
+    end
+
+  @product_guides product_guides
+
+  @doc "The public product guides included in the documentation search and feed."
+  def product_guides, do: @product_guides
 
   @doc "The address every served path hangs from."
   def base, do: @base
