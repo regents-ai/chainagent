@@ -1,6 +1,6 @@
 defmodule Chainagent.Research.Node do
   @moduledoc """
-  One node of a chain, of one of three kinds:
+  One node of a chain, of one of four kinds:
 
   - **evidence**: something that happened, with a title and at least one source,
     each through a `Chainagent.Research.Citation`. Another report of the same
@@ -10,6 +10,14 @@ defmodule Chainagent.Research.Node do
     at when the reference was added. References never form a loop
     (`PinReference`), and a reference grants nothing: the referenced chain is read
     under its own rules.
+  - **series**: a market from the site's list (`market`) followed from a start
+    day (`event_on`, today when left out), with a title and its `rise`: which
+    way a rise in the market's price reads for the chain's claim (`supports` or
+    `disputes`). It starts no later than today, on a day the market already had
+    a price (`SeriesStart`), and its market never changes. Its `reading` is
+    worked out from the stored prices whenever it is read
+    (`Chainagent.Research.Series`), and its only links are `bears_on` links to
+    points (`Chainagent.Research.Link.CheckEnds`).
 
   `event_on` is the date the node is drawn on, only when someone gave one; it is
   never taken from when the node was added. `importance` is how much the author
@@ -34,10 +42,15 @@ defmodule Chainagent.Research.Node do
   require Ash.Query
 
   alias Chainagent.Research.AgentChange
+  alias Chainagent.Research.Chain.ListedMarket
   alias Chainagent.Research.Changes.{RecordRevision, TakeTurn}
-  alias Chainagent.Research.Node.{KeepLedToForward, KeepOff, PinReference}
+  alias Chainagent.Research.Node.{KeepLedToForward, KeepOff, PinReference, Reading, SeriesStart}
 
   @shown_text "Use letters, numbers and marks you can see."
+  @choose_market "Choose a market from the list."
+  @choose_rise "Choose Supports or Disputes."
+  @only_series_market "Only a Series has a market."
+  @only_series_rise "Only a Series has a rise."
 
   # The words every agent tool gives the inputs it shares.
   @chain_input "The chain's id, as chains_list, chains_mine or chains_create gives it."
@@ -50,6 +63,7 @@ defmodule Chainagent.Research.Node do
   @expected_input "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
   @reason_input "Why you made the change, up to 500 characters, kept with the chain's history."
   @operation_input "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+  @rise_input "supports or disputes: which way a rise in the market's price reads for the chain's claim."
 
   postgres do
     table "research_nodes"
@@ -62,7 +76,16 @@ defmodule Chainagent.Research.Node do
 
     check_constraints do
       check_constraint(:kind, "research_nodes_kind",
-        check: "kind IN ('evidence', 'point', 'chain')"
+        check: "kind IN ('evidence', 'point', 'chain', 'series')"
+      )
+
+      check_constraint(:rise, "research_nodes_rise",
+        check: "rise IS NULL OR rise IN ('supports', 'disputes')"
+      )
+
+      check_constraint(:market_id, "research_nodes_series",
+        check:
+          "(kind = 'series') = (market_id IS NOT NULL) AND (kind = 'series') = (rise IS NOT NULL) AND (kind <> 'series' OR event_on IS NOT NULL)"
       )
 
       check_constraint(:importance, "research_nodes_importance",
@@ -95,7 +118,7 @@ defmodule Chainagent.Research.Node do
     attribute :kind, :atom,
       allow_nil?: false,
       public?: true,
-      constraints: [one_of: [:evidence, :point, :chain]]
+      constraints: [one_of: [:evidence, :point, :chain, :series]]
 
     attribute :title, :string, public?: true, constraints: [max_length: 300]
     attribute :comment, :string, public?: true, constraints: [max_length: 5000]
@@ -107,6 +130,11 @@ defmodule Chainagent.Research.Node do
       default: 3,
       constraints: [min: 1, max: 5],
       description: "How much the author says the node matters, 1 to 5; 3 is neutral."
+
+    attribute :rise, :atom,
+      public?: true,
+      constraints: [one_of: [:supports, :disputes]],
+      description: "A Series' rise: which way a rise in its market's price reads for the claim."
 
     attribute :referenced_revision, :integer, public?: true
     create_timestamp :inserted_at, public?: true
@@ -125,6 +153,9 @@ defmodule Chainagent.Research.Node do
       attribute_writable? true
     end
 
+    # A Series' market, which never changes. Nothing reads nodes by it: no index.
+    belongs_to :market, Chainagent.Research.Market, public?: true, attribute_public?: true
+
     belongs_to :added_by, Chainagent.Accounts.HumanAccount do
       attribute_type :integer
       allow_nil? false
@@ -142,12 +173,32 @@ defmodule Chainagent.Research.Node do
     has_one :keep, Chainagent.Research.Keep, destination_attribute: :node_id
   end
 
+  calculations do
+    # A Series' reading at `at`, now when left out; nil for any other kind.
+    calculate :reading, :map, Reading do
+      public? true
+      argument :at, :utc_datetime_usec, allow_nil?: false, default: &DateTime.utc_now/0
+    end
+  end
+
   actions do
     defaults [:read]
 
     create :add do
       primary? true
-      accept [:chain_id, :kind, :title, :comment, :event_on, :importance, :referenced_chain_id]
+
+      accept [
+        :chain_id,
+        :kind,
+        :title,
+        :comment,
+        :event_on,
+        :importance,
+        :referenced_chain_id,
+        :market_id,
+        :rise
+      ]
+
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
       argument :reason, :string, constraints: [max_length: 500]
 
@@ -172,9 +223,31 @@ defmodule Chainagent.Research.Node do
       validate absent(:sources), where: [attribute_does_not_equal(:kind, :evidence)]
       validate present(:referenced_chain_id), where: [attribute_equals(:kind, :chain)]
       validate absent(:referenced_chain_id), where: [attribute_does_not_equal(:kind, :chain)]
+
+      validate present(:market_id),
+        message: @choose_market,
+        where: [attribute_equals(:kind, :series)]
+
+      validate present(:rise), message: @choose_rise, where: [attribute_equals(:kind, :series)]
+
+      validate absent(:market_id),
+        message: @only_series_market,
+        where: [attribute_does_not_equal(:kind, :series)]
+
+      validate absent(:rise),
+        message: @only_series_rise,
+        where: [attribute_does_not_equal(:kind, :series)]
+
+      validate ListedMarket, where: [attribute_equals(:kind, :series), present(:market_id)]
       validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
       validate match(:comment, RegentFormat.Text.pattern()), message: @shown_text
       validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
+
+      # A Series starts today when nobody gave its start.
+      change set_attribute(:event_on, &Date.utc_today/0),
+        where: [attribute_equals(:kind, :series), absent(:event_on)]
+
+      validate SeriesStart, where: [attribute_equals(:kind, :series)], only_when_valid?: true
 
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
@@ -192,12 +265,25 @@ defmodule Chainagent.Research.Node do
 
     update :edit do
       primary? true
-      accept [:title, :comment, :event_on, :importance]
+      accept [:title, :comment, :event_on, :importance, :rise]
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
       argument :reason, :string, constraints: [max_length: 500]
       require_atomic? false
 
       validate present(:title), where: [attribute_does_not_equal(:kind, :chain)]
+      validate present(:rise), message: @choose_rise, where: [attribute_equals(:kind, :series)]
+
+      validate absent(:rise),
+        message: @only_series_rise,
+        where: [attribute_does_not_equal(:kind, :series)]
+
+      validate present(:event_on),
+        message: "Choose a start day.",
+        where: [attribute_equals(:kind, :series)]
+
+      validate SeriesStart,
+        where: [attribute_equals(:kind, :series), changing(:event_on)],
+        only_when_valid?: true
 
       validate match(:title, RegentFormat.Name.pattern()),
         message: @shown_text,
@@ -332,6 +418,43 @@ defmodule Chainagent.Research.Node do
       run {AgentChange, change: :add_reference}
     end
 
+    action :agent_add_series, :map do
+      argument :chain, :uuid, allow_nil?: false, description: @chain_input
+
+      argument :market, :uuid,
+        allow_nil?: false,
+        description: "The market's id, as markets_list gives it."
+
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description: "What the Series follows, one line of up to 300 characters."
+
+      argument :comment, :string, constraints: [max_length: 5000], description: @comment_input
+
+      argument :event_on, :date,
+        description:
+          "The day the Series starts (YYYY-MM-DD): no later than today, on a day the market already had a price. Today when left out. Its reading is the move in the market's price since the end of that day."
+
+      argument :rise, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:supports, :disputes]],
+        description: @rise_input
+
+      argument :importance, :integer,
+        constraints: [min: 1, max: 5],
+        description: @importance_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :add_series}
+    end
+
     action :agent_edit_node, :map do
       argument :chain, :uuid, allow_nil?: false, description: @chain_input
       argument :node, :uuid, allow_nil?: false, description: @node_input
@@ -346,11 +469,15 @@ defmodule Chainagent.Research.Node do
 
       argument :event_on, :date,
         description:
-          "The day it happened (YYYY-MM-DD), never the day you found it; null removes it."
+          "The day it happened (YYYY-MM-DD), never the day you found it; null removes it. A Series' start: never null, no later than today, on a day its market had a price."
 
       argument :importance, :integer,
         constraints: [min: 1, max: 5],
         description: @new_importance_input
+
+      argument :rise, :atom,
+        constraints: [one_of: [:supports, :disputes]],
+        description: "A Series' new rise, " <> @rise_input <> " Left as it is when left out."
 
       argument :expected_revision, :integer,
         allow_nil?: false,
@@ -383,6 +510,7 @@ defmodule Chainagent.Research.Node do
              :agent_add_evidence,
              :agent_add_point,
              :agent_add_reference,
+             :agent_add_series,
              :agent_edit_node,
              :agent_remove_node
            ]) do

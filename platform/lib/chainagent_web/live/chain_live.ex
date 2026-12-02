@@ -58,6 +58,13 @@ defmodule ChainagentWeb.ChainLive do
   node has none. A price is context, never advice, and is drawn in no colour of
   its own.
 
+  A Series says its reading wherever it shows, as it reads now
+  (`Chainagent.Research.Series`); in a chain node's chain, as it read when that
+  revision was made. On the canvas each of the chain's own Series runs as a
+  line from its start day to its latest price's: its start and latest price
+  come with the chain, and its market's close on each day between is read once
+  the page connects, filling the line in where it stands.
+
   The chain, its attachments and the attached chains on are read as the reader
   for the page, and again each time the shell says the chain or one of those
   layers changed (`Chainagent.Research.Chain.topic/1`, `ChainagentWeb.ShellLive.hear_layers/2`),
@@ -71,7 +78,7 @@ defmodule ChainagentWeb.ChainLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Chain, Market, MarketPrice, Revision}
+  alias Chainagent.Research.{Chain, Market, MarketPrice, Revision, Series}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.{Canvas, ChainParts}
@@ -104,7 +111,7 @@ defmodule ChainagentWeb.ChainLive do
   @unchanged "That couldn’t be changed. Try again."
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
   @views [%{value: "timeline", label: "Timeline"}, %{value: "canvas", label: "Canvas"}]
-  @layer_load [:owner_person, :links, nodes: [citations: :source]]
+  @layer_load [:owner_person, :links, nodes: [:reading, citations: :source]]
   @lake_most 300
 
   @impl true
@@ -124,6 +131,7 @@ defmodule ChainagentWeb.ChainLive do
        layer_chains: %Read{},
        lake: %Read{},
        closes: %Read{},
+       series_closes: %Read{},
        layers: nil,
        full?: false,
        editable?: false,
@@ -238,6 +246,10 @@ defmodule ChainagentWeb.ChainLive do
   def handle_event(event, %{"attachment" => id}, socket)
       when event in ~w(confirm detach hide unhide),
       do: {:noreply, attachment_change(socket, id, attachment_action(event))}
+
+  @impl true
+  def handle_async({Read, _name, _generation} = name, result, socket),
+    do: {:noreply, Read.settle(socket, name, result)}
 
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
   defp take_account(socket, account),
@@ -387,7 +399,7 @@ defmodule ChainagentWeb.ChainLive do
       >
         <span id="chain-relations-title" class="chain-relations__title">Links</span>
         <button
-          :for={{name, relation} <- ChainParts.relations()}
+          :for={{name, relation} <- ChainParts.toggles()}
           id={"chain-relation-#{relation}"}
           type="button"
           class="chain-relation"
@@ -692,6 +704,7 @@ defmodule ChainagentWeb.ChainLive do
       layers: layers,
       lake: lake,
       price: price,
+      closes: assigns.series_closes.value || %{},
       selected: assigns.node_id,
       select: &{:patch, chain_path(assigns, node_id: &1)},
       toggle: fn node ->
@@ -1050,10 +1063,45 @@ defmodule ChainagentWeb.ChainLive do
     </div>
     <h2 id="chain-inspector-title" class="chain-inspector__title">{ChainParts.label(@node)}</h2>
     <dl class="chain-facts">
-      <div>
+      <div :if={@node.kind != :series}>
         <dt>Date</dt>
         <dd>{ChainParts.plane_name(@node.event_on)}</dd>
       </div>
+      <%= if @node.kind == :series do %>
+        <div>
+          <dt>Market</dt>
+          <dd>
+            <.link id="chain-inspector-market" navigate={~p"/markets/#{@node.market_id}"}>
+              {@node.market.name} · {@node.market.outcome}
+            </.link>
+          </dd>
+        </div>
+        <div>
+          <dt>Start</dt>
+          <dd>{ChainParts.date(@node.event_on)}</dd>
+        </div>
+        <div>
+          <dt>Rise</dt>
+          <dd>{ChainParts.rise(@node.rise)}</dd>
+        </div>
+        <div>
+          <dt>Reading</dt>
+          <dd
+            id="chain-inspector-reading"
+            class="chain-series__reading"
+            data-reading={ChainParts.side(@node)}
+          >
+            <span class="chain-series__side">{ChainParts.reading(@node)}</span>
+            <span :if={@node.reading && @node.reading.strength > 0}>
+              {@node.reading.strength} of 5
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Price</dt>
+          <dd id="chain-inspector-price">{ChainParts.sentence(@node)}</dd>
+        </div>
+      <% end %>
       <div>
         <dt>Importance</dt>
         <dd>{@node.importance} of 5</dd>
@@ -1175,8 +1223,7 @@ defmodule ChainagentWeb.ChainLive do
 
   # Each relation as `?hide=` names it, in the order the page lists them.
   defp relation_names,
-    do:
-      for({_label, relation} <- ChainParts.relations(), do: {Atom.to_string(relation), relation})
+    do: for({_label, relation} <- ChainParts.toggles(), do: {Atom.to_string(relation), relation})
 
   # The relations `?hide=` turns off; any other word in it names none.
   defp hidden(nil), do: []
@@ -1206,6 +1253,7 @@ defmodule ChainagentWeb.ChainLive do
         socket
         |> assign(:editable?, editable?(actor, chain))
         |> read_closes(chain.market, ChainPicture.dates(chain))
+        |> read_series(chain)
         |> ShellLive.cites(chain)
         |> layer()
 
@@ -1222,6 +1270,34 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   defp read_closes(socket, _market, _dates), do: socket
+
+  # Each own Series' market's last price each day from its start day to its
+  # line's last, by the Series' id, read after the page connects: its line
+  # already stands from its start price to its latest, so nothing moves while
+  # it reads, and the line keeps the closes it has until the new ones land.
+  defp read_series(socket, %Chain{nodes: nodes}) do
+    case for(%{kind: :series, reading: %{}} = node <- nodes, do: node) do
+      [] ->
+        socket
+
+      series ->
+        spans = Enum.map(series, &{&1.id, &1.market_id, &1.event_on, ChainPicture.last_day(&1)})
+        Read.start(socket, :series_closes, reader(socket), fn -> series_closes(spans) end)
+    end
+  end
+
+  defp series_closes(spans) do
+    Enum.reduce_while(spans, {:ok, %{}}, fn {id, market_id, first, last}, {:ok, read} ->
+      case MarketPrice.closes_between(market_id, first, last) do
+        {:ok, closes} ->
+          {:cont,
+           {:ok, Map.put(read, id, Map.new(closes, fn {day, close} -> {day, close.price} end))}}
+
+        {:error, _reason} = failed ->
+          {:halt, failed}
+      end
+    end)
+  end
 
   # The attachments to the chain (`:attached`), or from it (`:attached_to`), or
   # its keeps for (`:supporting`) or against (`:contradicting`) its claim, on
@@ -1292,18 +1368,42 @@ defmodule ChainagentWeb.ChainLive do
   defp editable?(_actor, _chain), do: false
 
   # What a chain node opens on: the chain it refers to as its revision pinned
-  # here recorded it, read as the reader, with each source it cites.
+  # here recorded it, read as the reader, with each source it cites, and each
+  # Series with its market and its reading as it stood when the revision was made.
   defp open_reference(%{assigns: %{chain: %Read{value: chain}, actor: actor}}, node_id) do
     with %Chain{} <- chain,
          %{kind: :chain, referenced_chain: %Chain{}} = node <-
            Enum.find(chain.nodes, &(&1.id == node_id)),
-         {:ok, %Revision{snapshot: snapshot}} <-
+         {:ok, %Revision{snapshot: snapshot, inserted_at: at}} <-
            Research.get_revision(node.referenced_chain_id, node.referenced_revision, actor: actor),
          {:ok, sources} <-
-           Research.list_sources(ChainParts.cited_sources(snapshot), actor: actor) do
-      {:ok, ChainParts.from_revision(snapshot, sources)}
+           Research.list_sources(ChainParts.cited_sources(snapshot), actor: actor),
+         shape = ChainParts.from_revision(snapshot, sources),
+         series = for({_id, %{kind: :series} = one} <- shape.nodes, do: one),
+         {:ok, markets} <- markets(series, actor) do
+      readings = Series.readings(series, at)
+
+      nodes =
+        Map.new(shape.nodes, fn {id, node} ->
+          {id, Map.merge(node, %{reading: readings[id], market: markets[node.market_id]})}
+        end)
+
+      {:ok, %{shape | nodes: nodes}}
     else
       _unavailable -> :unavailable
     end
+  end
+
+  # The markets `series` follow, by id.
+  defp markets(series, actor) do
+    series
+    |> Enum.map(& &1.market_id)
+    |> Enum.uniq()
+    |> Enum.reduce_while({:ok, %{}}, fn id, {:ok, markets} ->
+      case Research.get_market(id, actor: actor) do
+        {:ok, %Market{} = market} -> {:cont, {:ok, Map.put(markets, id, market)}}
+        _unavailable -> {:halt, :unavailable}
+      end
+    end)
   end
 end

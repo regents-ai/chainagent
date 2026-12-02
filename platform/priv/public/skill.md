@@ -46,7 +46,12 @@ Build your person's chains only as they ask, and ask before publishing one.
 - Give a node an `importance` from 1 to 5 as you add it, 3 neutral and the default, and
   change it with `chains_edit_node`; the picture draws a more important node larger.
 - Use `led_to` only from a cause to its effect.
-- Hold every point up with evidence: a `supports` link to it.
+- A Series (`chains_add_series`) follows a market from `markets_list` from its start day,
+  today when left out; `rise` says whether a rise in the price `supports` or `disputes`
+  the claim. Its `series` reads Supports, Disputes or Neither (a move under 2 points), as
+  in "41.5%, up 6.2 since 3 Nov". Link it only to a point, with `bears_on`.
+- Hold every point up with evidence: a `supports` link to it. A Series' `bears_on` does
+  not count.
 - Send a new `operation_id` with each change and the `revision` you read as
   `expected_revision`; keep the `operation_id` when you retry.
 - To add to or argue with someone else's public chain, build your person's own chain (one

@@ -39,11 +39,11 @@ defmodule Chainagent.Research.AgentChange do
   chain to attach to the agent may not read `target_not_found`, an attachment
   that is not the chain's `attachment_not_found`, a writer past their allowance
   `too_many_requests` with `retry_after`, and input the change cannot take
-  `invalid_change`. A market to tie a chain to that is not on the site's list
-  is `market_not_found`. An item to keep the agent may not read is
-  `source_not_found`, a keep that is not its person's `keep_not_found`, one its
-  person removed `keep_removed`, and a keep for no chain or already placed
-  `keep_loose` or `keep_placed`. Publishing a chain already public is
+  `invalid_change`. A market to tie a chain to, or for a Series to follow, that
+  is not on the site's list is `market_not_found`. An item to keep the agent
+  may not read is `source_not_found`, a keep that is not its person's
+  `keep_not_found`, one its person removed `keep_removed`, and a keep for no
+  chain or already placed `keep_loose` or `keep_placed`. Publishing a chain already public is
   `already_public`, and unpublishing one already private `already_private`.
   """
 
@@ -241,11 +241,21 @@ defmodule Chainagent.Research.AgentChange do
            )
   end
 
+  defp change(:add_series, chain, args, actor) do
+    with {:ok, %Market{id: id}} <-
+           found(Research.get_listed_market(args.market), "market_not_found") do
+      params = take(args, [:title, :comment, :event_on, :rise, :importance])
+      add_node(chain, :series, Map.put(params, :market_id, id), actor)
+    end
+  end
+
   defp change(:edit_node, chain, args, actor) do
     with {:ok, node} <-
            in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found"),
          do:
-           Research.edit_node(node, take(args, [:title, :comment, :event_on, :importance]),
+           Research.edit_node(
+             node,
+             take(args, [:title, :comment, :event_on, :importance, :rise]),
              actor: actor
            )
   end

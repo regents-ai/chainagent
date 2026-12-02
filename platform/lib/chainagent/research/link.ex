@@ -3,7 +3,9 @@ defmodule Chainagent.Research.Link do
   A link from one node of a chain to another node of the same chain:
 
   - `led_to`: cause to effect;
-  - `supports`, `contradicts`, `related`: how one node bears on another.
+  - `supports`, `contradicts`, `related`: how one node bears on another;
+  - `bears_on`: a Series to a point, which reads as its Series reads
+    (`Chainagent.Research.Series`).
 
   The database holds the rules it can: no link from a node to itself, both ends
   in the link's chain (each end's foreign key matches the node and the chain
@@ -12,7 +14,8 @@ defmodule Chainagent.Research.Link do
   (`Chainagent.Research.Changes.ReturnExisting`).
 
   `CheckEnds` holds the rest, with the chain locked: a `led_to` link never points
-  from a later date to an earlier one, and `led_to` links never form a loop.
+  from a later date to an earlier one, `led_to` links never form a loop, and a
+  Series' only links are `bears_on` links to points.
 
   Each add and removal is one change to the chain (`Chainagent.Research`).
   """
@@ -59,7 +62,7 @@ defmodule Chainagent.Research.Link do
       )
 
       check_constraint(:relation, "research_links_relation",
-        check: "relation IN ('led_to', 'supports', 'contradicts', 'related')"
+        check: "relation IN ('led_to', 'supports', 'contradicts', 'related', 'bears_on')"
       )
     end
   end
@@ -70,7 +73,7 @@ defmodule Chainagent.Research.Link do
     attribute :relation, :atom,
       allow_nil?: false,
       public?: true,
-      constraints: [one_of: [:led_to, :supports, :contradicts, :related]]
+      constraints: [one_of: [:led_to, :supports, :contradicts, :related, :bears_on]]
 
     create_timestamp :inserted_at, public?: true
   end
@@ -154,9 +157,9 @@ defmodule Chainagent.Research.Link do
 
       argument :relation, :atom,
         allow_nil?: false,
-        constraints: [one_of: [:led_to, :supports, :contradicts, :related]],
+        constraints: [one_of: [:led_to, :supports, :contradicts, :related, :bears_on]],
         description:
-          "led_to only for cause to effect, never from a later day to an earlier one; supports or contradicts for how one node bears on another; related for anything else."
+          "led_to only for cause to effect, never from a later day to an earlier one; supports or contradicts for how one node bears on another; related for anything else; bears_on only from a Series to a point, its word following the Series' reading."
 
       argument :expected_revision, :integer,
         allow_nil?: false,

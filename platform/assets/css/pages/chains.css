@@ -258,6 +258,17 @@
   border-block-start: 1px solid var(--chain-faint);
 }
 
+/* A Series' links carry its reading, either side. */
+.chain-relation[data-relation="bears_on"] .chain-relation__line {
+  block-size: 2px;
+  border: 0;
+  background: linear-gradient(
+    in oklch to right,
+    var(--color-positive-text) 50%,
+    var(--color-negative-text) 50%
+  );
+}
+
 .chain-relation[aria-pressed="false"] .chain-relation__line {
   opacity: 0.3;
 }
@@ -543,7 +554,9 @@ a.chain-node__title {
   min-width: 0;
 }
 
+/* The term stays whole; a long answer, such as a Series' market, wraps. */
 .chain-facts dt {
+  flex: none;
   color: var(--ash-quiet);
 }
 
@@ -684,7 +697,7 @@ a.chain-node__title {
   min-width: 0;
 }
 
-.chain-add__forms > form {
+.chain-add__forms > * {
   grid-area: 1 / 1;
   align-content: start;
   visibility: hidden;
@@ -692,6 +705,7 @@ a.chain-node__title {
 
 #chain-add:has(#chain-add-kind input[value="evidence"]:checked) #evidence-form,
 #chain-add:has(#chain-add-kind input[value="point"]:checked) #point-form,
+#chain-add:has(#chain-add-kind input[value="series"]:checked) :is(#series-form, #series-markets-none),
 #chain-add:has(#chain-add-kind input[value="link"]:checked) #link-form,
 #chain-add:has(#chain-add-kind input[value="chain"]:checked) #reference-form {
   visibility: visible;
@@ -2163,6 +2177,58 @@ a.chain-node__title {
   font-size: 0.875em;
 }
 
+/* A Series in a list: its market, quiet (a link takes the colour around it),
+   then its reading's word in the reading's colour (canvas.css) and the sentence
+   of its move. */
+.chain-series {
+  display: grid;
+  gap: var(--space-0);
+  min-width: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.chain-series__market {
+  justify-self: start;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chain-series__market:hover {
+    text-decoration: underline;
+  }
+}
+
+.chain-series__reading {
+  margin: 0;
+  color: var(--ash-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-series__reading > * + *::before {
+  content: " · ";
+  color: var(--ash-quiet);
+}
+
+.chain-series__side {
+  color: var(--reading);
+  font-weight: var(--font-weight-medium);
+}
+
+/* A Series' link says its reading where another link's relation is chosen, in a
+   field's own box (its least height, its padding and the room of its edge), so
+   choosing From never moves the field under it. */
+.chain-form__reading {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: 2.75rem;
+  padding-block: 10px;
+  border-block: 1px solid transparent;
+}
+
 /* The price over the chain's dates, heading its Timeline: one thin line in the
    ink's quiet tone, the chain's dated days as hairlines across it. */
 .chain-spark {
@@ -2323,8 +2389,10 @@ a.chain-node__title {
 }
 }
 
-/* The editor also uses a narrow form column on desktop. */
-#chain-add-control .rg-segmented__cell { padding-inline: .25rem; }
+/* The editor's form column is narrow on desktop too, and its five kinds share it:
+   their words a size down and the cells unpadded, so "Evidence" reads whole. */
+#chain-add-control .rg-segmented { font-size: var(--type-caption-size); }
+#chain-add-control .rg-segmented__cell { padding-inline: 0; }
 
 @media (max-width: 28rem) {
   .edition-switch .rg-segmented__cell { padding-inline: .25rem; }

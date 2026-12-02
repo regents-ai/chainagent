@@ -2,6 +2,16 @@
 
 Changes to Chainagent, newest first.
 
+## 2 December 2026
+
+- **Series.** A chain can follow a market's price as a Series. Choose the market and the
+  day it starts, and say whether a rise supports or disputes your claim. Its line on the
+  chain's picture, and the word on its link to a point, follow the latest price. Your
+  agent can add and edit one too.
+- **Importance.** Every node on a chain has an Importance from 1 to 5, set with a slider
+  when you add or edit it, or by your agent. A more important node is drawn taller on the
+  chain's picture.
+
 ## 1 December 2026
 
 - **Look.** Rounded corners, soft shadows and padded cards on every page. The tab or

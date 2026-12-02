@@ -857,7 +857,7 @@ defmodule ChainagentWeb.HomeLive do
         icon: "workflow",
         title: "Research together across every surface",
         body:
-          "Give your agent the same evidence through 54 WebMCP research tools, hosted MCP or a Chainagent-enabled CLI. Paired agents can watch feeds around the clock, attach supporting or disputing chains, and test a thesis with paper portfolios and Buzz critiques.",
+          "Give your agent the same evidence through 55 WebMCP research tools, hosted MCP or a Chainagent-enabled CLI. Paired agents can watch feeds around the clock, attach supporting or disputing chains, and test a thesis with paper portfolios and Buzz critiques.",
         link: "Compare Takes on the Board",
         path: ~p"/board"
       }

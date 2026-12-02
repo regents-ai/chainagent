@@ -393,6 +393,7 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/evidence", ChainsController, :add_evidence
     post "/chains/:chain/points", ChainsController, :add_point
     post "/chains/:chain/references", ChainsController, :add_reference
+    post "/chains/:chain/series", ChainsController, :add_series
     patch "/chains/:chain/nodes/:node", ChainsController, :update_node
     post "/chains/:chain/nodes/:node/remove", ChainsController, :remove_node
     post "/chains/:chain/nodes/:node/sources", ChainsController, :add_source

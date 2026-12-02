@@ -6,6 +6,8 @@ defmodule Chainagent.Research.Link.CheckEnds do
 
   - both ends are nodes of the chain (`not_in_chain`), which the database also
     holds;
+  - a link from a Series is a `bears_on` link to a point, a `bears_on` link
+    starts at a Series, and no other link reaches one (`series_link`);
   - a `led_to` link between two dated nodes points from the earlier date to the
     same or a later one (`led_to_backward`);
   - a `led_to` link does not close a loop of `led_to` links, which it would when
@@ -38,7 +40,8 @@ defmodule Chainagent.Research.Link.CheckEnds do
            Node
            |> Ash.Query.filter(chain_id == ^chain_id and id in ^[from, to])
            |> Ash.read(scope: context),
-         {:ok, ends} <- both(ends, from, to) do
+         {:ok, ends} <- both(ends, from, to),
+         :ok <- series(ends[from].kind, ends[to].kind, relation, from, to) do
       if relation == :led_to, do: led_to(chain_id, ends, from, to, context), else: :ok
     end
   end
@@ -51,6 +54,14 @@ defmodule Chainagent.Research.Link.CheckEnds do
       _ -> {:error, Refused.exception(code: :not_in_chain, ids: [from, to])}
     end
   end
+
+  defp series(:series, :point, :bears_on, _from, _to), do: :ok
+
+  defp series(from_kind, to_kind, relation, from, to)
+       when :series in [from_kind, to_kind] or relation == :bears_on,
+       do: {:error, Refused.exception(code: :series_link, ids: [from, to])}
+
+  defp series(_from_kind, _to_kind, _relation, _from, _to), do: :ok
 
   defp led_to(chain_id, ends, from, to, context) do
     with :ok <- forward(ends[from].event_on, ends[to].event_on, from, to),

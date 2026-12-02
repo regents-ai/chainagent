@@ -19,6 +19,12 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
 
   A chain tied to a market shows the market's price beside the lanes, on each
   dated row it has a price for (`ChainagentWeb.Canvas` `price`).
+
+  A Series' card says its reading and its move since its start day, in any
+  lane. Each of the chain's own Series with a price to compare also runs as a
+  line down a track of its own beside the lanes, to its latest price's day
+  (`ChainagentWeb.Canvas` `series`), in its reading's look; its link to the
+  point it bears on says its reading too.
   """
 
   alias ChainagentWeb.Canvas
@@ -30,7 +36,12 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
     none: %{mark: "diamond", line: :dotted, word: "related"}
   }
   @reference %{mark: "git-branch", line: :dashdot}
-  @kind_marks %{evidence: "file-text", point: "circle-dot", chain: "git-branch"}
+  @kind_marks %{
+    evidence: "file-text",
+    point: "circle-dot",
+    chain: "git-branch",
+    series: "chart-line"
+  }
   @heights %{1 => 44, 2 => 50, 3 => 56, 4 => 68, 5 => 80}
 
   @doc "A stance's mark and line, as its lane and its row in Layers wear them."
@@ -48,10 +59,13 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   the chain's dates while the Lake is on, else nil. `select` gives a node card's
   link (`{:patch, to}` or `{:navigate, to}`) and `toggle` a chain node's Open
   press, or nil for none. `price` is the tied market's `%{days, venue, url}`,
-  its price by day, or nil for none.
+  its price by day, or nil for none. `closes` is each own Series' market's
+  close by day, by the Series' id, between its start day and its last
+  (`last_day/1`), as far as it has been read.
   """
   def picture(chain, opts) do
     hidden = Keyword.fetch!(opts, :hidden)
+    series = series(chain.nodes, opts[:select], Keyword.get(opts, :closes, %{}))
 
     main = %{
       key: "chain",
@@ -61,7 +75,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
       mark: nil,
       tone: :ink,
       line: :solid,
-      links: links(chain.links, "n-", hidden),
+      links: links(chain.links, Map.new(chain.nodes, &{&1.id, &1}), "n-", hidden),
       cards:
         Enum.map(chain.nodes, fn node ->
           card(node, "n-#{node.id}", opts[:select].(node.id))
@@ -76,14 +90,43 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
     }
 
     lanes = [main | Enum.map(Keyword.fetch!(opts, :layers), &lane(&1, hidden))]
-    rows = rows(lanes)
+    rows = rows(lanes, Enum.map(series, & &1.day))
 
     Canvas.layout(rows, lanes,
       head: %{title: chain.title, text: chain.claim},
       dots: dots(opts[:lake], lanes, rows),
-      price: opts[:price]
+      price: opts[:price],
+      series: series
     )
   end
+
+  # Each of the chain's own Series with a reading, as its line down its track.
+  defp series(nodes, select, closes) do
+    for %{kind: :series, reading: %{} = reading} = node <- nodes do
+      last = last_day(node)
+
+      %{
+        key: "s-#{node.id}",
+        card: "n-#{node.id}",
+        day: last,
+        start_row: row_key(node.event_on),
+        end_row: row_key(last),
+        start: reading.start_price,
+        latest: reading.latest_price,
+        closes: Map.get(closes, node.id, %{}),
+        title: ChainParts.label(node),
+        link: select.(node.id),
+        reading: reading.side,
+        importance: node.importance,
+        move: ChainParts.move(reading),
+        sentence: ChainParts.sentence(node)
+      }
+    end
+  end
+
+  @doc "The day a Series' line ends on: its latest price's, or its start day when that is later."
+  def last_day(%{event_on: start, reading: %{latest_hour: hour}}),
+    do: Enum.max([start, DateTime.to_date(hour)], Date)
 
   defp lane(%{kind: :reference, node: node} = layer, hidden) do
     prefix = "r-#{node.id}-"
@@ -96,7 +139,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
              plane <- shape.planes,
              id <- plane.node_ids,
              do: card(shape.nodes[id], prefix <> id, to.(id))
-           ), links(shape.links, prefix, hidden)}
+           ), links(shape.links, shape.nodes, prefix, hidden)}
 
         _closed ->
           {[], []}
@@ -137,20 +180,28 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
           layer.nodes,
           &(card(&1, prefix <> &1.id, to.(&1.id)) |> sized(&1) |> Map.put(:line, look.line))
         ),
-      links: links(layer.links, prefix, hidden)
+      links: links(layer.links, Map.new(layer.nodes, &{&1.id, &1}), prefix, hidden)
     }
   end
 
-  # The dated rows every lane's cards stand on, in date order, then Undated.
-  defp rows(lanes) do
-    for(%{cards: cards} <- lanes, card <- cards, uniq: true, do: card.day)
+  # The dated rows every lane's cards stand on, and the days the Series' lines
+  # end on, in date order, then Undated.
+  defp rows(lanes, ends) do
+    for(%{cards: cards} <- lanes, card <- cards, do: card.day)
+    |> Enum.concat(ends)
+    |> Enum.uniq()
     |> Enum.sort_by(&{is_nil(&1), &1 && Date.to_iso8601(&1)})
     |> Enum.map(&%{key: row_key(&1), day: &1, label: ChainParts.plane_name(&1)})
   end
 
-  @doc "The first and last dates the chain's picture stands on, nil when none is dated."
+  @doc """
+  The first and last dates the chain's picture stands on, its Series' lines'
+  last days among them, nil when none is dated.
+  """
   def dates(%{nodes: nodes}) do
-    case nodes |> Enum.map(&day/1) |> Enum.reject(&is_nil/1) do
+    ends = for %{kind: :series, reading: %{}} = node <- nodes, do: last_day(node)
+
+    case nodes |> Enum.map(&day/1) |> Enum.concat(ends) |> Enum.reject(&is_nil/1) do
       [] -> nil
       days -> Enum.min_max_by(days, & &1, Date)
     end
@@ -185,14 +236,36 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
   defp row_key(nil), do: "undated"
   defp row_key(day), do: Date.to_iso8601(day)
 
-  defp links(links, prefix, hidden) do
+  # The links on, among `nodes` by id; a Series' link with its reading.
+  defp links(links, nodes, prefix, hidden) do
     for link <- links,
         link.relation not in hidden,
         do: %{
           from: prefix <> link.from_node_id,
           to: prefix <> link.to_node_id,
-          relation: link.relation
+          relation: link.relation,
+          reading: if(link.relation == :bears_on, do: ChainParts.side(nodes[link.from_node_id]))
         }
+  end
+
+  # A Series' card: its reading's word beside its title, its move under it.
+  defp card(%{kind: :series} = node, key, link) do
+    day = day(node)
+
+    %{
+      key: key,
+      row: row_key(day),
+      day: day,
+      kind: :series,
+      link: link,
+      title: ChainParts.label(node),
+      mark: @kind_marks.series,
+      kicker: ChainParts.kind(:series),
+      reading: ChainParts.side(node),
+      reading_word: node.reading && ChainParts.reading(node),
+      sentence: ChainParts.figures(node),
+      sources: []
+    }
   end
 
   defp card(node, key, link) do

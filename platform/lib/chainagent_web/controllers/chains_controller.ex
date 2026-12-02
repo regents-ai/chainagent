@@ -72,6 +72,8 @@ defmodule ChainagentWeb.ChainsController do
       {422, "The led_to link would close a loop.",
        "led_to runs from cause to effect, which never loops back."},
     "not_in_chain" => {422, "Both ends of a link must be nodes of this chain.", @rule_hint},
+    "series_link" =>
+      {422, "A Series links only to a point, with the relation bears_on.", @rule_hint},
     "not_evidence" => {422, "Only an evidence node cites sources.", @rule_hint},
     "last_citation" =>
       {422, "An evidence node keeps at least one source.",
@@ -272,6 +274,7 @@ defmodule ChainagentWeb.ChainsController do
   def add_evidence(conn, _params), do: change(conn, &Research.agent_add_evidence/2, :created)
   def add_point(conn, _params), do: change(conn, &Research.agent_add_point/2, :created)
   def add_reference(conn, _params), do: change(conn, &Research.agent_add_reference/2, :created)
+  def add_series(conn, _params), do: change(conn, &Research.agent_add_series/2, :created)
   def update_node(conn, _params), do: change(conn, &Research.agent_edit_node/2, :ok)
   def remove_node(conn, _params), do: change(conn, &Research.agent_remove_node/2, :ok)
   def add_source(conn, _params), do: change(conn, &Research.agent_add_source/2, :created)

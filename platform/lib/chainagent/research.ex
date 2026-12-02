@@ -9,10 +9,12 @@ defmodule Chainagent.Research do
   - A **Chain** (`Chainagent.Research.Chain`) argues for one sentence, its claim.
     It starts private; its owner publishes it.
   - A **Node** (`Chainagent.Research.Node`) is evidence (citing sources through
-    `Chainagent.Research.Citation`), a point the author makes, or a reference to
-    another chain pinned at that chain's revision.
+    `Chainagent.Research.Citation`), a point the author makes, a reference to
+    another chain pinned at that chain's revision, or a Series: a market's price
+    followed from a start day.
   - A **Link** (`Chainagent.Research.Link`) joins two nodes of one chain:
-    `led_to`, `supports`, `contradicts` or `related`.
+    `led_to`, `supports`, `contradicts`, `related` or `bears_on` (a Series to a
+    point).
   - A **Revision** (`Chainagent.Research.Revision`) records each accepted change.
   - An **Attachment** (`Chainagent.Research.Attachment`) puts one public chain
     beside another, with its owner's stance on the other's claim as it stood
@@ -227,6 +229,7 @@ defmodule Chainagent.Research do
       define :agent_add_evidence, action: :agent_add_evidence
       define :agent_add_point, action: :agent_add_point
       define :agent_add_reference, action: :agent_add_reference
+      define :agent_add_series, action: :agent_add_series
       define :agent_edit_node, action: :agent_edit_node
       define :agent_remove_node, action: :agent_remove_node
     end
@@ -310,6 +313,7 @@ defmodule Chainagent.Research do
           {:chains_add_evidence, Node, :agent_add_evidence},
           {:chains_add_point, Node, :agent_add_point},
           {:chains_add_reference, Node, :agent_add_reference},
+          {:chains_add_series, Node, :agent_add_series},
           {:chains_edit_node, Node, :agent_edit_node},
           {:chains_remove_node, Node, :agent_remove_node},
           {:chains_add_source, Citation, :agent_add_source},

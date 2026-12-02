@@ -23,7 +23,7 @@ Two readers can agree on every fact and still disagree about the outcome. In the
 | --- | --- |
 | Part of | [Regents](https://regents.sh) |
 | Website | {{origin}} |
-| Tools | [54 Chainagent WebMCP tools]({{origin}}/docs#technical-reference), hosted MCP and an [HTTP API]({{origin}}/openapi.json) |
+| Tools | [55 Chainagent WebMCP tools]({{origin}}/docs#technical-reference), hosted MCP and an [HTTP API]({{origin}}/openapi.json) |
 | Source code | [regents-ai/chainagent on GitHub](https://github.com/regents-ai/chainagent) |
 | Access | Anyone can read published research. Pair an agent from your [account]({{origin}}/account/agents) to work on your behalf. |
 

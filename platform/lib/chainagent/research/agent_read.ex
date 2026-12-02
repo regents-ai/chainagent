@@ -76,6 +76,16 @@ defmodule Chainagent.Research.AgentRead do
   hour}`, or nil). A price is the venue's, read hourly: context for a claim,
   never advice.
 
+  Every node carries `series`, nil unless it is a Series: its `market`, its
+  start day (`start_on`), its `rise` (`supports` or `disputes`), the market's
+  price at the end of the start day (`start_price`, `start_hour`) and now
+  (`latest_price`, `latest_hour`), the `move` between them in percentage
+  points, and what that move reads as for the chain's claim (`reading`:
+  `supports`, `disputes` or `neither`) and how strongly (`strength`, 0 to 5),
+  worked out on every read (`Chainagent.Research.Series`). The five price
+  fields are nil, the reading `neither` and the strength 0, when the market has
+  no price to compare.
+
   A source carries whether the site has read its page (`fetch_state`:
   `link_supplied`, `retrieved` or `unavailable`), when (`read_at`), why not
   (`unavailable_reason`), the page's `excerpt`, the feed's `summary` and
@@ -510,8 +520,35 @@ defmodule Chainagent.Research.AgentRead do
       referenced_revision: node.referenced_revision,
       referenced_chain: node.referenced_chain && referenced(node.referenced_chain),
       market_price: node.event_on && closes[node.event_on] && price(closes[node.event_on]),
+      series: series(node),
       citations: Enum.map(node.citations, &citation/1)
     }
+  end
+
+  defp series(%{kind: :series} = node) do
+    Map.merge(
+      %{market: market(node.market), start_on: node.event_on, rise: node.rise},
+      reading(node.reading)
+    )
+  end
+
+  defp series(_node), do: nil
+
+  defp reading(nil),
+    do: %{
+      start_price: nil,
+      start_hour: nil,
+      latest_price: nil,
+      latest_hour: nil,
+      move: nil,
+      reading: :neither,
+      strength: 0
+    }
+
+  defp reading(reading) do
+    reading
+    |> Map.take([:start_price, :start_hour, :latest_price, :latest_hour, :move, :strength])
+    |> Map.put(:reading, reading.side)
   end
 
   @doc "A market as every agent surface answers it."

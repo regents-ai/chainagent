@@ -1394,8 +1394,92 @@
       ]
     },
     {
+      "command": "chains add-series <chain>",
+      "description": "Add a Series to your person's chain: a market from markets_list followed from a start day, today when left out. Its reading is the move in the market's price since the end of that day: under 2 points it reads neither; past that a rise reads as rise says (supports or disputes) and a fall the other way, with a strength from 1 to 5 that steps up at 2, 5, 10, 20 and 35 points. Link it to a point with a bears_on link; a Series takes no other link, and it never holds a point up for publishing. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
+      "operation_id": "addChainSeries",
+      "webmcp": "chains_add_series",
+      "method": "POST",
+      "path": "/api/v1/chains/{chain}/series",
+      "authority": "paired_agent",
+      "effect": "write",
+      "arguments": [
+        {
+          "name": "chain",
+          "type": "uuid",
+          "in": "path",
+          "field": "chain",
+          "description": "The chain's id, as chains_list, chains_mine or chains_create gives it."
+        }
+      ],
+      "stdin_fields": [
+        {
+          "field": "market",
+          "type": "uuid",
+          "required": true,
+          "description": "The market's id, as markets_list gives it."
+        },
+        {
+          "field": "title",
+          "type": "string",
+          "required": true,
+          "description": "What the Series follows, one line of up to 300 characters."
+        },
+        {
+          "field": "comment",
+          "type": "string",
+          "description": "More about the node, up to 5,000 characters."
+        },
+        {
+          "field": "event_on",
+          "type": "string",
+          "description": "The day the Series starts (YYYY-MM-DD): no later than today, on a day the market already had a price. Today when left out. Its reading is the move in the market's price since the end of that day."
+        },
+        {
+          "field": "rise",
+          "type": "string",
+          "required": true,
+          "description": "supports or disputes: which way a rise in the market's price reads for the chain's claim."
+        },
+        {
+          "field": "importance",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "How much the node matters, 1 to 5: 3 is neutral and the default. The picture draws a more important node larger."
+        },
+        {
+          "field": "expected_revision",
+          "type": "integer",
+          "minimum": 0,
+          "required": true,
+          "description": "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+        },
+        {
+          "field": "reason",
+          "type": "string",
+          "description": "Why you made the change, up to 500 characters, kept with the chain's history."
+        },
+        {
+          "field": "operation_id",
+          "type": "uuid",
+          "required": true,
+          "description": "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+        }
+      ],
+      "next_steps": [
+        {
+          "kind": "run",
+          "say": "Read the chain back, with its revision for your next change.",
+          "command": "chains get <chain>",
+          "arguments": {
+            "chain": "chain_id"
+          }
+        }
+      ]
+    },
+    {
       "command": "chains edit-node <chain> <node>",
-      "description": "Change a node's title, comment, day or importance. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
+      "description": "Change a node's title, comment, day or importance, or a Series' rise. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing.",
       "operation_id": "editChainNode",
       "webmcp": "chains_edit_node",
       "method": "PATCH",
@@ -1432,7 +1516,7 @@
         {
           "field": "event_on",
           "type": "string",
-          "description": "The day it happened (YYYY-MM-DD), never the day you found it; null removes it."
+          "description": "The day it happened (YYYY-MM-DD), never the day you found it; null removes it. A Series' start: never null, no later than today, on a day its market had a price."
         },
         {
           "field": "importance",
@@ -1440,6 +1524,11 @@
           "minimum": 1,
           "maximum": 5,
           "description": "How much the node matters, 1 to 5, 3 neutral; left as it is when left out."
+        },
+        {
+          "field": "rise",
+          "type": "string",
+          "description": "A Series' new rise, supports or disputes: which way a rise in the market's price reads for the chain's claim. Left as it is when left out."
         },
         {
           "field": "expected_revision",
@@ -1672,7 +1761,7 @@
     },
     {
       "command": "chains add-link <chain>",
-      "description": "Link two nodes of your person's chain: led_to only for cause to effect, supports or contradicts for how one bears on another, related for anything else. A link already there answers as a duplicate. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying.",
+      "description": "Link two nodes of your person's chain: led_to only for cause to effect, supports or contradicts for how one bears on another, related for anything else, bears_on only from a Series to a point. A link already there answers as a duplicate. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying.",
       "operation_id": "addChainLink",
       "webmcp": "chains_add_link",
       "method": "POST",
@@ -1705,7 +1794,7 @@
           "field": "relation",
           "type": "string",
           "required": true,
-          "description": "led_to only for cause to effect, never from a later day to an earlier one; supports or contradicts for how one node bears on another; related for anything else."
+          "description": "led_to only for cause to effect, never from a later day to an earlier one; supports or contradicts for how one node bears on another; related for anything else; bears_on only from a Series to a point, its word following the Series' reading."
         },
         {
           "field": "expected_revision",

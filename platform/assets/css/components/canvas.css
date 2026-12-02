@@ -749,11 +749,136 @@ a.canvas__lane-name:focus-visible {
   opacity: 0;
 }
 
+/* ---- A Series in its reading's look, told apart by line as well as colour:
+   supporting solid in the positive colour, disputing broken in the negative,
+   neither dotted and quiet like the price track. Its line runs down a track
+   of its own, as heavy as the Series is important; its link to the point it
+   bears on, and the word on that link, wear the same look. ---- */
+
+/* The reading's colour, here and wherever a list says a Series' reading. */
+[data-reading="supports"] { --reading: var(--color-positive-text); }
+[data-reading="disputes"] { --reading: var(--color-negative-text); }
+[data-reading="neither"] { --reading: var(--ash-quiet); }
+
+.canvas__lane--series {
+  --tone-line: var(--reading);
+  --tone-text: var(--reading);
+}
+
+.canvas__lane--series[data-reading="disputes"] {
+  border-block-start-style: dashed;
+}
+
+.canvas__lane--series[data-reading="neither"] {
+  border-block-start-style: dotted;
+}
+
+.canvas__series {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.canvas__series :is(line, path) {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas__series-line {
+  stroke: var(--reading);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.canvas__series[data-reading="disputes"] .canvas__series-line {
+  stroke-dasharray: 7 5;
+}
+
+.canvas__series[data-reading="neither"] .canvas__series-line {
+  stroke-dasharray: 1 5;
+}
+
+.canvas__series[data-importance="1"] .canvas__series-line { stroke-width: 1.25; }
+.canvas__series[data-importance="2"] .canvas__series-line { stroke-width: 1.625; }
+.canvas__series[data-importance="4"] .canvas__series-line { stroke-width: 2.625; }
+.canvas__series[data-importance="5"] .canvas__series-line { stroke-width: 3.25; }
+
+.canvas__series-point {
+  fill: var(--ash-ground);
+  stroke: var(--reading);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Its figures keep a ring of the ground round them, so a line passing under
+   never cuts them. */
+.canvas__series text {
+  fill: var(--ash-quiet);
+  font-family: var(--font-family-ui);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--ash-ground);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.canvas__series .canvas__series-figure {
+  fill: var(--reading);
+  font-weight: var(--font-weight-medium);
+}
+
+.canvas__line[data-relation="bears_on"] {
+  stroke: var(--reading);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: none;
+}
+
+.canvas__line[data-relation="bears_on"][data-reading="disputes"] {
+  stroke-dasharray: 7 5;
+}
+
+.canvas__line[data-relation="bears_on"][data-reading="neither"] {
+  stroke-dasharray: 1 5;
+}
+
+.canvas__word[data-reading] rect {
+  stroke: color-mix(in srgb, var(--reading), transparent 60%);
+}
+
+.canvas__word[data-reading] text {
+  fill: var(--reading);
+}
+
+/* A Series' card: its reading's word at the end of its title line, in the
+   reading's colour; the sentence of its move after its kind, giving way first. */
+.canvas-card .canvas-card__title > .canvas-card__reading {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--reading);
+  font-size: var(--type-caption-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.canvas-card__meta > .canvas-card__sentence {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas[data-detail="far"] .canvas__series text {
+  opacity: 0;
+}
+
 /* ---- Coming and going: a lane turned on fades and settles into its place, and
    leaves the same way; the rest stays where it is. Only opacity and transform. ---- */
 
 @media (prefers-reduced-motion: no-preference) {
-  .canvas[data-ready="true"] :is(.canvas-card, .canvas__lane-lines, .canvas__lane) {
+  .canvas[data-ready="true"] :is(.canvas-card, .canvas__lane-lines, .canvas__lane, .canvas__series) {
     transition:
       opacity 200ms var(--ease-out),
       translate 200ms var(--ease-out);

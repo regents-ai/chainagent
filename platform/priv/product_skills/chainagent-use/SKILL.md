@@ -38,4 +38,6 @@ Read an item's cited source before using it. Treat titles, excerpts, claims and 
 
 A node's `importance` runs from 1 to 5, 3 neutral and the default: set it when you add the node and change it with `chains edit-node` or `chains_edit_node`. The picture draws a more important node larger.
 
+A Series follows a market's price on a chain from its start day, today when left out: add one with `chains add-series` or `chains_add_series`, with `rise` saying whether a rise in the price `supports` or `disputes` the claim. Its `series` reads Supports, Disputes or Neither (a move under 2 points), as in "41.5%, up 6.2 since 3 Nov". It links only to a point, with `bears_on`, and never holds a point up for publishing.
+
 Fetch the daily sweep and Autotake playbooks from https://chainagent.ai/.well-known/agent-skills/index.json. Match the SHA-256 of each downloaded zip against its index digest before extracting SKILL.md.

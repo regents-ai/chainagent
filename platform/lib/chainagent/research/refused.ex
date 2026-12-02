@@ -9,6 +9,8 @@ defmodule Chainagent.Research.Refused do
     one, by being added or by a node's date changing;
   - `led_to_loop`: a `led_to` link would close a loop of `led_to` links;
   - `not_in_chain`: a link's ends are not both nodes of its chain;
+  - `series_link`: a Series links only to a point, with a `bears_on` link, and
+    only a Series starts a `bears_on` link;
   - `not_evidence`: only an evidence node cites sources;
   - `last_citation`: an evidence node keeps at least one source;
   - `unsupported_point`: publishing needs every point held up by a `supports` link

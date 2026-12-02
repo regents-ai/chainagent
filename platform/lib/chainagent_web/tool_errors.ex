@@ -62,6 +62,7 @@ defmodule ChainagentWeb.ToolErrors do
     :agent_add_evidence,
     :agent_add_point,
     :agent_add_reference,
+    :agent_add_series,
     :agent_edit_node,
     :agent_remove_node,
     :agent_add_source,

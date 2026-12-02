@@ -11,7 +11,9 @@ defmodule ChainagentWeb.Components.Canvas do
   on none of the lanes on are dots beneath them, each a link to its item. A
   market's price runs down a quiet track left of the lanes, each row's figure
   beside it, named Price over its venue's name, a link to the market there;
-  the Timeline gives the same prices in words.
+  the Timeline gives the same prices in words. Each Series runs down a track of
+  its own between them, named by its title, a link to its node like its card,
+  in its reading's colour and line, the sentence of its move its name.
 
   The Canvas hook (`assets/js/hooks/canvas.ts`) pans and zooms the whole
   picture by its transform, keeps the lane names and the dates in view at its
@@ -87,6 +89,7 @@ defmodule ChainagentWeb.Components.Canvas do
           phx-mounted={JS.ignore_attributes(["style"])}
         >
           <.lines id={@id} picture={@picture} />
+          <.series_line :for={track <- @picture.series} id={@id} picture={@picture} track={track} />
           <div
             :if={@picture.head}
             id={"#{@id}-head"}
@@ -134,6 +137,21 @@ defmodule ChainagentWeb.Components.Canvas do
             >
               {@picture.price.venue}
             </a>
+          </li>
+          <li
+            :for={track <- @picture.series}
+            id={"#{@id}-lane-#{track.key}"}
+            class="canvas__lane canvas__lane--series"
+            data-canvas-lane
+            data-x={track.x}
+            data-w={track.w}
+            data-reading={track.reading}
+            phx-mounted={JS.ignore_attributes(["style"])}
+          >
+            <.card_link link={track.link} class="canvas__lane-name">
+              <Icons.icon name="chart-line" />
+              <span class="canvas__lane-title">{track.title}</span>
+            </.card_link>
           </li>
           <li
             :for={lane <- @picture.lanes}
@@ -251,6 +269,7 @@ defmodule ChainagentWeb.Components.Canvas do
       data-label={@card[:label]}
       data-kind={@card[:kind]}
       data-line={@card[:line]}
+      data-reading={@card[:reading]}
       data-selected={to_string(@card[:selected] == true)}
       style={"left: #{@card.x}px; top: #{@card.y}px; block-size: #{@card.h}px"}
       phx-remove={JS.transition(leave(), time: 200)}
@@ -259,9 +278,11 @@ defmodule ChainagentWeb.Components.Canvas do
         <span class="canvas-card__title">
           <Icons.icon name={@card.mark} />
           <span>{@card.title}</span>
+          <span :if={@card[:reading_word]} class="canvas-card__reading">{@card.reading_word}</span>
         </span>
         <span class="canvas-card__meta">
           <span class="canvas-card__kicker">{@card.kicker}</span>
+          <span :if={@card[:sentence]} class="canvas-card__sentence">{@card.sentence}</span>
           <span :if={@card[:reason]} class="canvas-card__reason">{@card.reason}</span>
           <span :if={@card[:origin]} class="canvas-card__origin">{@card.origin}</span>
           <span :if={@card[:when]}>{@card.when}</span>
@@ -401,11 +422,18 @@ defmodule ChainagentWeb.Components.Canvas do
           :for={route <- lane.routes}
           class="canvas__line"
           data-relation={route.relation}
+          data-reading={route[:reading]}
           data-line={route.line}
           d={route.d}
           marker-end={route.arrow && "url(##{@id}-arrow-#{lane.key})"}
         />
-        <g :for={route <- lane.routes} :if={route.word} class="canvas__word" data-canvas-word>
+        <g
+          :for={route <- lane.routes}
+          :if={route.word}
+          class="canvas__word"
+          data-canvas-word
+          data-reading={route[:reading]}
+        >
           <rect x={route.word.x} y={route.word.y} width={route.word.w} height={route.word.h} rx="4" />
           <text x={route.word.x + div(route.word.w, 2)} y={route.word.y + div(route.word.h, 2)}>
             {route.word.text}
@@ -418,6 +446,56 @@ defmodule ChainagentWeb.Components.Canvas do
 
   defp tl_or_empty([]), do: []
   defp tl_or_empty([_first | rest]), do: rest
+
+  attr :id, :string, required: true
+  attr :picture, :map, required: true
+  attr :track, :map, required: true
+
+  # One Series' line down its track, a picture of its own named by the sentence
+  # of its move: the track's edges, the line out of its card in its reading's
+  # colour, line and weight, a point on each row it has a close for, its start
+  # figure, and its latest figure with the move under it.
+  defp series_line(assigns) do
+    ~H"""
+    <svg
+      id={"#{@id}-series-#{@track.key}"}
+      class="canvas__series"
+      data-reading={@track.reading}
+      data-importance={@track.importance}
+      width={@picture.width}
+      height={@picture.height}
+      viewBox={"0 0 #{@picture.width} #{@picture.height}"}
+      role="img"
+      aria-labelledby={"#{@id}-series-#{@track.key}-name"}
+    >
+      <title id={"#{@id}-series-#{@track.key}-name"}>{@track.sentence}</title>
+      <line
+        :for={x <- [@track.x, @track.x + @track.line_w]}
+        class="canvas__price-edge"
+        x1={x}
+        x2={x}
+        y1={@track.y}
+        y2={@track.y + @track.h}
+      />
+      <path class="canvas__series-line" d={@track.d} />
+      <circle
+        :for={point <- @track.points}
+        class="canvas__series-point"
+        data-canvas-series={point.key}
+        cx={point.x}
+        cy={point.y}
+        r="3"
+      />
+      <text :if={@track.from} class="canvas__series-start" x={@track.from.x} y={@track.from.y}>
+        {MarketPrice.figure(@track.from.value)}
+      </text>
+      <text class="canvas__series-figure" x={@track.to.x} y={@track.to.y}>
+        {MarketPrice.figure(@track.to.value)}
+      </text>
+      <text class="canvas__series-move" x={@track.to.x} y={@track.to.y + 13}>{@track.move}</text>
+    </svg>
+    """
+  end
 
   attr :id, :string, required: true
 

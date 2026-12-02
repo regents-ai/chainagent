@@ -157,7 +157,7 @@ defmodule ChainagentWeb.McpAgentTest do
     listed = mcp(rpc("tools/list"), from: from, proof: wallet())
 
     chains =
-      ~w(add_evidence add_link add_point add_reference add_source attach attached_to
+      ~w(add_evidence add_link add_point add_reference add_series add_source attach attached_to
          attachments bearings confirm_stance create detach edit edit_node get hide_attachment list
          mine my_attachments publish remove_link remove_node remove_source revisions
          set_stance tie_market unhide_attachment unpublish untie_market)

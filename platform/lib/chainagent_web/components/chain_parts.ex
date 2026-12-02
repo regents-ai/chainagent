@@ -21,10 +21,19 @@ defmodule ChainagentWeb.Components.ChainParts do
   alias ChainagentWeb.FormErrors
   alias Regent.{Icons, Primitives}
 
-  @kinds %{evidence: "Evidence", point: "Point", chain: "Chain"}
-  @kind_names %{"evidence" => :evidence, "point" => :point, "chain" => :chain}
+  @kinds %{evidence: "Evidence", point: "Point", chain: "Chain", series: "Series"}
+
+  @kind_names %{
+    "evidence" => :evidence,
+    "point" => :point,
+    "chain" => :chain,
+    "series" => :series
+  }
+
+  # The relations a person chooses for a link. A Series' link to the point it
+  # bears on (`bears_on`) is never chosen: it says the Series' reading.
   @relations [:led_to, :supports, :contradicts, :related]
-  @relation_names Map.new(@relations, &{Atom.to_string(&1), &1})
+  @relation_names Map.new([:bears_on | @relations], &{Atom.to_string(&1), &1})
 
   # Each relation as the node it leaves says it, then as the node it reaches does.
   @relation_words %{
@@ -34,6 +43,18 @@ defmodule ChainagentWeb.Components.ChainParts do
     related: {"Related", "Related"}
   }
 
+  # A Series' reading (`Chainagent.Research.Series`) as its lists say it, and as
+  # its link says it from the Series, then from the point it bears on.
+  @readings %{
+    supports: {"Supports", "Supported by"},
+    disputes: {"Disputes", "Disputed by"},
+    neither: {"Neither", "Neither"}
+  }
+
+  # Which way a rise in a Series' market reads, as a person chooses it.
+  @rises [supports: "Supports", disputes: "Disputes"]
+  @rise_names %{"supports" => :supports, "disputes" => :disputes}
+
   @refusals %{
     led_to_backward: "A cause can’t come after its effect.",
     led_to_loop: "That would make a loop.",
@@ -41,6 +62,7 @@ defmodule ChainagentWeb.Components.ChainParts do
     unsupported_point: "Each point needs supporting evidence.",
     private_reference: "Publish the chains it refers to first.",
     not_in_chain: "Both ends must be in this chain.",
+    series_link: "A Series links only to a point.",
     not_evidence: "Only evidence has sources.",
     last_citation: "Evidence keeps one source at least.",
     same_chain: "A chain can’t be attached to itself.",
@@ -114,6 +136,13 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   @doc "The relations a link takes, in the order a person chooses from them."
   def relations, do: Enum.map(@relations, &{elem(@relation_words[&1], 0), &1})
+
+  @doc "The links a chain's page turns off and on: each relation, then the Series' links."
+  def toggles, do: relations() ++ [{"Series", :bears_on}]
+
+  @doc "Which way a Series' rise reads, as `Regent.Primitives.segmented/1` options."
+  def rises,
+    do: for({rise, label} <- @rises, do: %{value: Atom.to_string(rise), label: label})
 
   @doc "The stances an attachment takes, as `Regent.Primitives.segmented/1` options."
   def stances,
@@ -531,6 +560,7 @@ defmodule ChainagentWeb.Components.ChainParts do
       <div :if={@node.kind == :chain} class="chain-node__reference">
         {render_slot(@reference, @node)}
       </div>
+      <.series :if={@node.kind == :series} id={"#{@prefix}node-#{@node.id}"} node={@node} />
       <.sources
         :if={@node.kind == :evidence}
         citations={@node.citations}
@@ -576,17 +606,42 @@ defmodule ChainagentWeb.Components.ChainParts do
     ~H"""
     <ul :if={@leaving != [] or @reaching != []} class="chain-links">
       <li :for={link <- @leaving} id={@anchored && "#{@prefix}link-#{link.id}"} class="chain-link">
-        <span class="chain-link__relation">{leaving(link.relation)}</span>
+        <span class="chain-link__relation">{leaving(link, @nodes)}</span>
         <a href={"##{@prefix}node-#{link.to_node_id}"}>{label(Map.fetch!(@nodes, link.to_node_id))}</a>
         {render_slot(@link_actions, link)}
       </li>
       <li :for={link <- @reaching} class="chain-link">
-        <span class="chain-link__relation">{reaching(link.relation)}</span>
+        <span class="chain-link__relation">{reaching(link, @nodes)}</span>
         <a href={"##{@prefix}node-#{link.from_node_id}"}>
           {label(Map.fetch!(@nodes, link.from_node_id))}
         </a>
       </li>
     </ul>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :node, :map, required: true, doc: "a Series, with its `market` and `reading`"
+
+  @doc """
+  A Series in a list: its market's name and outcome, opening the market's page,
+  then its reading's word, in the reading's colour, and the sentence of the move.
+  """
+  def series(assigns) do
+    ~H"""
+    <div class="chain-series">
+      <.link
+        id={"#{@id}-market"}
+        navigate={~p"/markets/#{@node.market_id}"}
+        class="chain-series__market"
+      >
+        {@node.market.name} · {@node.market.outcome}
+      </.link>
+      <p id={"#{@id}-reading"} class="chain-series__reading" data-reading={side(@node)}>
+        <span :if={@node.reading} class="chain-series__side">{reading(@node)}</span>
+        <span>{sentence(@node)}</span>
+      </p>
+    </div>
     """
   end
 
@@ -797,7 +852,8 @@ defmodule ChainagentWeb.Components.ChainParts do
   own, is left out (`Chainagent.Research.Source` `in_lake`). The nodes come on
   their dated planes the way `Chainagent.Research.Graph.planes/1` orders them, by
   the order the revision lists them in, which is the order the site learned of
-  them. A chain node in it names the chain it refers to only by its id.
+  them. A chain node in it names the chain it refers to only by its id; a Series
+  names its market by its id, and its reading is the page's to add.
   """
   def from_revision(%{"nodes" => nodes, "citations" => citations, "links" => links}, sources) do
     sources = Map.new(sources, &{&1.id, &1})
@@ -812,6 +868,8 @@ defmodule ChainagentWeb.Components.ChainParts do
           comment: node["comment"],
           event_on: node["event_on"] && Date.from_iso8601!(node["event_on"]),
           referenced_chain_id: node["referenced_chain_id"],
+          market_id: node["market_id"],
+          rise: node["rise"] && Map.fetch!(@rise_names, node["rise"]),
           citations:
             for citation <- Map.get(cited, node["id"], []),
                 {:ok, source} <- [Map.fetch(sources, citation["source_id"])] do
@@ -871,11 +929,64 @@ defmodule ChainagentWeb.Components.ChainParts do
   def bearing(bearing), do: Keyword.fetch!(@bearings, bearing)
 
   def kind(kind), do: Map.fetch!(@kinds, kind)
-  def leaving(relation), do: elem(Map.fetch!(@relation_words, relation), 0)
-  def reaching(relation), do: elem(Map.fetch!(@relation_words, relation), 1)
+
+  @doc """
+  A link's word as the node it leaves says it, among `nodes` by id: its
+  relation's, or for a Series' link, the Series' reading.
+  """
+  def leaving(link, nodes), do: elem(link_words(link, nodes), 0)
+
+  @doc "A link's word as the node it reaches says it (`leaving/2`)."
+  def reaching(link, nodes), do: elem(link_words(link, nodes), 1)
+
+  defp link_words(%{relation: :bears_on, from_node_id: id}, nodes),
+    do: Map.fetch!(@readings, side(Map.fetch!(nodes, id)))
+
+  defp link_words(%{relation: relation}, _nodes), do: Map.fetch!(@relation_words, relation)
+
+  @doc "Which way a Series reads now: its reading's side, or neither with no price to compare."
+  def side(%{reading: %{side: side}}), do: side
+  def side(%{reading: nil}), do: :neither
+
+  @doc "A Series' reading in a person's words: Supports, Disputes or Neither."
+  def reading(node), do: elem(Map.fetch!(@readings, side(node)), 0)
+
+  @doc "A Series' rise in a person's words: Supports or Disputes."
+  def rise(rise), do: Keyword.fetch!(@rises, rise)
+
+  @doc """
+  A Series' move as every page says it: its market's latest price, how far it
+  moved since the start day, to one place, and that day, such as "41.5%, up 6.2
+  since 3 Nov"; with no price to compare, "No price yet".
+  """
+  def sentence(%{reading: nil} = node), do: figures(node)
+  def sentence(%{event_on: day} = node), do: "#{figures(node)} since #{short_date(day)}"
+
+  @doc """
+  A Series' latest price and its move, for a card that already stands on its
+  start day, such as "41.5%, up 6.2"; with no price to compare, "No price yet".
+  """
+  def figures(%{reading: nil}), do: "No price yet"
+
+  def figures(%{reading: reading}),
+    do: "#{MarketPrice.figure(reading.latest_price)}, #{move(reading)}"
+
+  @doc ~s(A reading's move to one place: "up 6.2", "down 6.2", or "flat".)
+  def move(%{move: move}) do
+    move = Decimal.round(move, 1)
+
+    case Decimal.compare(move, 0) do
+      :gt -> "up #{Decimal.to_string(move, :normal)}"
+      :lt -> "down #{move |> Decimal.abs() |> Decimal.to_string(:normal)}"
+      :eq -> "flat"
+    end
+  end
 
   @doc "A day as every chain page writes one, such as 3 Mar 2024."
   def date(%Date{} = date), do: Calendar.strftime(date, "%-d %b %Y")
+
+  @doc "A day inside a sentence, such as 3 Nov."
+  def short_date(%Date{} = date), do: Calendar.strftime(date, "%-d %b")
 
   @doc "The days a chain's dated nodes span, or that it has none."
   def span(nil, nil), do: "Undated"

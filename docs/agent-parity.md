@@ -107,7 +107,8 @@ identity tools behind its switch.
 | Chains: remove a source | `/app/chains/:id/edit` | `chains_remove_source` | `chains_remove_source` | `chains_remove_source`, once paired (G11) | `chains remove-source <chain> <citation>` | no | G13 |
 | Chains: add a point, with its importance | `/app/chains/:id/edit` | `chains_add_point` | `chains_add_point` | `chains_add_point`, once paired (G11) | `chains add-point <chain>` | no | G13 |
 | Chains: add a reference to another chain | `/app/chains/:id/edit` | `chains_add_reference` | `chains_add_reference` | `chains_add_reference`, once paired (G11) | `chains add-reference <chain>` | no | G13 |
-| Chains: edit a node's title, comment, day or importance | `/app/chains/:id/edit` | `chains_edit_node` | `chains_edit_node` | `chains_edit_node`, once paired (G11) | `chains edit-node <chain> <node>` | no | G13 |
+| Chains: add a Series, with its market, start and rise | Chain Studio's Series form on `/app/chains/:id/edit` | `chains_add_series` | `chains_add_series` | `chains_add_series`, once paired (G11) | `chains add-series <chain>` | no | G13 |
+| Chains: edit a node's title, comment, day or importance, or a Series' rise | `/app/chains/:id/edit` | `chains_edit_node` | `chains_edit_node` | `chains_edit_node`, once paired (G11) | `chains edit-node <chain> <node>` | no | G13 |
 | Chains: remove a node | `/app/chains/:id/edit` | `chains_remove_node` | `chains_remove_node` | `chains_remove_node`, once paired (G11) | `chains remove-node <chain> <node>` | no | G13 |
 | Chains: add a link | `/app/chains/:id/edit` | `chains_add_link` | `chains_add_link` | `chains_add_link`, once paired (G11) | `chains add-link <chain>` | no | G13 |
 | Chains: remove a link | `/app/chains/:id/edit` | `chains_remove_link` | `chains_remove_link` | `chains_remove_link`, once paired (G11) | `chains remove-link <chain> <link>` | no | G13 |
@@ -220,7 +221,9 @@ identity tools behind its switch.
   commands wait on the same release (the Keeps note in that handoff). Confirming a stance
   on a changed claim, and hiding and showing an attached chain, followed on 14 Nov, the
   same way, and their commands wait on the same release (the Earlier claim and Hidden note
-  in that handoff). Owner: regents-cli chief for the release.
+  in that handoff). Adding a Series, and changing a Series' rise, followed on 2 Dec, the
+  same way, and `chains add-series` waits on the same release. Owner: regents-cli chief
+  for the release.
 - **G14. Keeps: an agent keeps, its person steers.** Approving, moving and removing a keep
   are the person's own on Private, by Sean's brief of 14 Nov: they are how a person corrects
   their agent, which reads each one in `lake_changes` and learns from it, so no agent

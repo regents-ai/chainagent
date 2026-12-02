@@ -102,19 +102,20 @@ Your person's own profile is shared by every Regent site and made when they sign
 ## Chains
 
 A chain is a claim and what holds it up: evidence (something that happened, with the
-reports of it as sources), points the evidence supports, references to other chains, and
-links between them. Anyone reads the public chains (`chains_list`, `GET /api/v1/chains`) and
-asks whether a link is already here (`sources_find`, `GET /api/v1/sources?url=…`) or reads a
-source by its id (`sources_get`, `GET /api/v1/sources/{source}`), and reads the Input Lake of
-every public link and the Feed of what public chains placed (`lake_list` and
-`lake_feed`, below) and the markets a chain may be tied to (`markets_list` and
-`markets_get`, Markets below). Signed,
+reports of it as sources), points the evidence supports, references to other chains, Series
+that follow a market's price, and links between them. Anyone reads the public chains
+(`chains_list`, `GET /api/v1/chains`) and asks whether a link is already here
+(`sources_find`, `GET /api/v1/sources?url=…`) or reads a source by its id
+(`sources_get`, `GET /api/v1/sources/{source}`), and reads the Input Lake of every public
+link and the Feed of what public chains placed (`lake_list` and `lake_feed`, below) and
+the markets a chain may be tied to (`markets_list` and `markets_get`, Markets below). Signed,
 you read a chain you may read (`chains_get`), its history (`chains_revisions`) and its items
 for and against its claim (`chains_bearings`, below). Once
 paired, you list your person's chains, private ones included (`chains_mine`), and build them
 as they can on the chain's page: `chains_create`, `chains_edit`, `chains_add_evidence`,
-`chains_add_source`, `chains_add_point`, `chains_add_reference`, `chains_add_link`,
-`chains_edit_node`, `chains_remove_node`, `chains_remove_source`, `chains_remove_link`,
+`chains_add_source`, `chains_add_point`, `chains_add_reference`, `chains_add_series`,
+`chains_add_link`, `chains_edit_node`, `chains_remove_node`, `chains_remove_source`,
+`chains_remove_link`,
 `chains_publish` and `chains_unpublish`, tie one to a market (`chains_tie_market` and
 `chains_untie_market`), and keep Input Lake items for them (Keeps, below). The same tools are on the hosted MCP endpoint, and
 [the developer reference](/docs#technical-reference) has every address. A new chain is private until published, and
@@ -257,6 +258,30 @@ day, published by Polymarket, with both prices and their hours in its excerpt an
 `market_id` naming the market. Jev labels it like any other item. A price is what the
 venue's traders gave the outcome then: context for the claim, never advice.
 
+### Series
+
+A Series follows one market's price on a chain from its start day. Once paired,
+`chains_add_series` adds one to your person's chain with the `market` from `markets_list`,
+a `title` and `rise`: `supports` or `disputes`, which way a rise in the price reads for the
+chain's claim. Its start (`event_on`) is today when left out; a start after today, or on a
+day before the market's first price, is refused (`invalid_change`). Its market never
+changes; `chains_edit_node` changes its title, comment, start, importance and `rise`.
+
+`chains_get` answers `series` on every node, null on any other kind. A Series answers its
+`market`, `start_on` and `rise`, the price as it stood at the end of the start day (UTC) as
+`start_price` and `start_hour`, the latest as `latest_price` and `latest_hour`, the `move`
+between them in percentage points, its `reading` and its `strength`. A move under 2 points
+reads `neither`, strength 0. A larger one reads the Series' `rise` when the price went up
+and the other side when it went down, its strength stepping up at 2, 5, 10, 20 and 35
+points, from 1 to 5. The chain's page shows it as Supports, Disputes or Neither, with a
+line such as "41.5%, up 6.2 since 3 Nov", and draws its price from its start day as a line
+beside the chain's picture, in its reading's colour. It is worked out on every read, never
+saved.
+
+A Series links only to a point, with `bears_on`, whose word follows its reading: any other
+link to or from a Series, and a `bears_on` from anything else, is refused (`series_link`).
+A Series never holds a point up for publishing.
+
 ### Coverage
 
 One event is one evidence node. Another report of an event already in the chain goes on
@@ -278,12 +303,14 @@ larger.
 
 `led_to` runs only from a cause to its effect, earlier to later: use `supports`,
 `contradicts` or `related` for anything else. A `led_to` that points back in time
-(`led_to_backward`) or closes a loop (`led_to_loop`) is refused.
+(`led_to_backward`) or closes a loop (`led_to_loop`) is refused. `bears_on` runs only from
+a Series to a point (Series, above).
 
 ### Points
 
 Hold every point up with evidence: link the evidence, or a chain, to it with `supports`. A
-chain with an unsupported point is refused at publishing (`unsupported_point`).
+chain with an unsupported point is refused at publishing (`unsupported_point`); a Series'
+`bears_on` does not hold a point up.
 
 ### Retries
 

@@ -2,8 +2,10 @@ defmodule ChainagentWeb.ChainEditLive do
   @moduledoc """
   A chain's editor, for its owner alone (`Chainagent.Research`): its details and
   whether it is public above its Timeline, and beside it one control that shows
-  one adding form at a time: evidence, a point, a link between nodes, or a
-  reference to another chain.
+  one adding form at a time: evidence, a point, a Series on a market from the
+  site's list, a link between nodes, or a reference to another chain. A link
+  from a Series reaches only a point and carries the Series' reading, which the
+  link form shows instead of a relation to choose.
 
   Every change is sent at the revision the page shows. One that meets a newer
   revision is refused as a conflict: the page says so, reads the chain again and
@@ -48,6 +50,7 @@ defmodule ChainagentWeb.ChainEditLive do
     "details" => :details,
     "evidence" => :evidence,
     "point" => :point,
+    "series" => :series,
     "reference" => :reference,
     "link" => :link,
     "market" => :market,
@@ -62,6 +65,7 @@ defmodule ChainagentWeb.ChainEditLive do
   @adding [
     %{value: "evidence", label: "Evidence"},
     %{value: "point", label: "Point"},
+    %{value: "series", label: "Series"},
     %{value: "link", label: "Link"},
     %{value: "chain", label: "Chain"}
   ]
@@ -540,6 +544,58 @@ defmodule ChainagentWeb.ChainEditLive do
               <.comment_field form={@forms.point} id="point-comment" />
               <.actions id="point" said={@said[:point]}>Add</.actions>
             </.form>
+            <p :if={@markets.value == []} id="series-markets-none" class="chain-panel__note">
+              No markets are listed yet.
+            </p>
+            <.form
+              :if={@markets.value not in [nil, []]}
+              for={@forms.series}
+              id="series-form"
+              class="chain-form"
+              phx-change="validate"
+              phx-submit="submit"
+              phx-target={@myself}
+            >
+              <input type="hidden" name="form" value="series" />
+              <Primitives.field
+                :let={field}
+                id="series-market"
+                label="Market"
+                errors={FormErrors.messages(@forms.series[:market_id])}
+              >
+                <select
+                  id={field.id}
+                  name={@forms.series[:market_id].name}
+                  aria-invalid={field.aria_invalid}
+                  aria-describedby={field.described_by}
+                >
+                  <option
+                    :for={market <- @markets.value}
+                    value={market.id}
+                    selected={to_string(@forms.series[:market_id].value) == market.id}
+                  >
+                    {market.name} · {market.outcome}
+                  </option>
+                </select>
+              </Primitives.field>
+              <.text_field form={@forms.series} field={:title} id="series-title" label="Title" />
+              <.text_field
+                form={@forms.series}
+                field={:event_on}
+                id="series-start"
+                label="Start"
+                type="date"
+                max={Date.to_iso8601(Date.utc_today())}
+              />
+              <.rise
+                field={@forms.series[:rise]}
+                id="series-rise"
+                round={@shown_chain.revision}
+              />
+              <ChainParts.importance field={@forms.series[:importance]} id="series-importance" />
+              <.comment_field form={@forms.series} id="series-comment" />
+              <.actions id="series" said={@said[:series]}>Add</.actions>
+            </.form>
             <.form
               for={@forms.link}
               id="link-form"
@@ -556,33 +612,56 @@ defmodule ChainagentWeb.ChainEditLive do
                 label="From"
                 nodes={@ordered}
               />
-              <Primitives.field
-                :let={field}
-                id="link-relation"
-                label="Relation"
-                errors={FormErrors.messages(@forms.link[:relation])}
-              >
-                <select
-                  id={field.id}
-                  name={@forms.link[:relation].name}
-                  aria-describedby={field.described_by}
-                >
-                  <option
-                    :for={{label, relation} <- ChainParts.relations()}
-                    value={relation}
-                    selected={to_string(@forms.link[:relation].value) == to_string(relation)}
+              <%= case @nodes[to_string(@forms.link[:from_node_id].value)] do %>
+                <% %{kind: :series} = from -> %>
+                  <div id="link-relation" class="rg-field">
+                    <span class="rg-field__label">Relation</span>
+                    <p
+                      id="link-relation-reading"
+                      class="chain-series__reading chain-form__reading"
+                      data-reading={ChainParts.side(from)}
+                    >
+                      <span class="chain-series__side">{ChainParts.reading(from)}</span>
+                    </p>
+                    <input type="hidden" name={@forms.link[:relation].name} value="bears_on" />
+                    <div class="rg-field-errors"></div>
+                  </div>
+                  <.node_select
+                    form={@forms.link}
+                    field={:to_node_id}
+                    id="link-to"
+                    label="To"
+                    nodes={Enum.filter(@ordered, &(&1.kind == :point))}
+                  />
+                <% _other -> %>
+                  <Primitives.field
+                    :let={field}
+                    id="link-relation"
+                    label="Relation"
+                    errors={FormErrors.messages(@forms.link[:relation])}
                   >
-                    {label}
-                  </option>
-                </select>
-              </Primitives.field>
-              <.node_select
-                form={@forms.link}
-                field={:to_node_id}
-                id="link-to"
-                label="To"
-                nodes={@ordered}
-              />
+                    <select
+                      id={field.id}
+                      name={@forms.link[:relation].name}
+                      aria-describedby={field.described_by}
+                    >
+                      <option
+                        :for={{label, relation} <- ChainParts.relations()}
+                        value={relation}
+                        selected={to_string(@forms.link[:relation].value) == to_string(relation)}
+                      >
+                        {label}
+                      </option>
+                    </select>
+                  </Primitives.field>
+                  <.node_select
+                    form={@forms.link}
+                    field={:to_node_id}
+                    id="link-to"
+                    label="To"
+                    nodes={Enum.reject(@ordered, &(&1.kind == :series))}
+                  />
+              <% end %>
               <.actions id="link" said={@said[:link]}>Add</.actions>
             </.form>
             <.form
@@ -706,11 +785,27 @@ defmodule ChainagentWeb.ChainEditLive do
         label="Title"
       />
       <.text_field
+        :if={@node.kind != :series}
         form={@forms.node}
         field={:event_on}
         id={"node-#{@node.id}-date"}
         label="Date"
         type="date"
+      />
+      <.text_field
+        :if={@node.kind == :series}
+        form={@forms.node}
+        field={:event_on}
+        id={"node-#{@node.id}-start"}
+        label="Start"
+        type="date"
+        max={Date.to_iso8601(Date.utc_today())}
+      />
+      <.rise
+        :if={@node.kind == :series}
+        field={@forms.node[:rise]}
+        id={"node-#{@node.id}-rise"}
+        round={@node.rise}
       />
       <p
         :if={@offered && to_string(@forms.node[:event_on].value) == ""}
@@ -770,6 +865,7 @@ defmodule ChainagentWeb.ChainEditLive do
   attr :label, :string, required: true
   attr :type, :string, default: "text"
   attr :errors, :list, default: []
+  attr :rest, :global, include: ~w(max)
 
   defp text_field(assigns) do
     ~H"""
@@ -788,8 +884,36 @@ defmodule ChainagentWeb.ChainEditLive do
         phx-debounce="blur"
         aria-invalid={field.aria_invalid}
         aria-describedby={field.described_by}
+        {@rest}
       />
     </Primitives.field>
+    """
+  end
+
+  attr :field, Phoenix.HTML.FormField, required: true, doc: "a Series form's `rise`"
+  attr :id, :string, required: true
+  attr :round, :any, required: true, doc: "drawn again from `field` each time it changes"
+
+  # Which way a rise in a Series' market's price reads for the claim, the two
+  # sides side by side; the person's press stays until `round` changes.
+  defp rise(assigns) do
+    ~H"""
+    <div class="rg-field">
+      <span class="rg-field__label" aria-hidden="true">Rise</span>
+      <div id={"#{@id}-#{@round}"} phx-update="ignore">
+        <Primitives.segmented
+          id={@id}
+          label="Rise"
+          name={@field.name}
+          phx-hook="MotionTravel"
+          options={ChainParts.rises()}
+          value={to_string(@field.value)}
+        />
+      </div>
+      <div id={"#{@id}-errors"} class="rg-field-errors" aria-live="polite">
+        <p :for={message <- FormErrors.messages(@field)}>{message}</p>
+      </div>
+    </div>
     """
   end
 
@@ -950,6 +1074,11 @@ defmodule ChainagentWeb.ChainEditLive do
                 <Primitives.status :if={node.keep} id={"chain-preview-bearing-#{node.id}"}>
                   {ChainParts.bearing(node.keep.bearing)}
                 </Primitives.status>
+                <ChainParts.series
+                  :if={node.kind == :series}
+                  id={"chain-preview-series-#{node.id}"}
+                  node={node}
+                />
                 <span :if={node.comment} class="chain-preview__comment">{node.comment}</span>
                 <ul :if={node.citations != []} class="chain-preview__sources">
                   <li :for={citation <- node.citations}>
@@ -969,7 +1098,7 @@ defmodule ChainagentWeb.ChainEditLive do
             <ul class="chain-preview__items">
               <li :for={link <- @chain.links} id={"chain-preview-link-#{link.id}"}>
                 {ChainParts.label(Map.fetch!(@nodes, link.from_node_id))}
-                <span class="chain-preview__relation">{ChainParts.leaving(link.relation)}</span>
+                <span class="chain-preview__relation">{ChainParts.leaving(link, @nodes)}</span>
                 {ChainParts.label(Map.fetch!(@nodes, link.to_node_id))}
               </li>
             </ul>
@@ -1190,6 +1319,7 @@ defmodule ChainagentWeb.ChainEditLive do
       |> Map.put(:market, kept(forms[:market], market_form(chain, actor)))
       |> Map.put_new_lazy(:evidence, fn -> evidence_form(chain, actor) end)
       |> Map.put_new_lazy(:point, fn -> point_form(chain, actor) end)
+      |> Map.put_new_lazy(:series, fn -> series_form(chain, actor) end)
       |> Map.put_new_lazy(:reference, fn -> reference_form(chain, actor) end)
       |> Map.put_new_lazy(:link, fn -> link_form(chain, actor) end)
 
@@ -1298,6 +1428,19 @@ defmodule ChainagentWeb.ChainEditLive do
       as: "point",
       warn_on_unhandled_errors?: false,
       prepare_params: fn params, _phase -> Map.put(params, "kind", "point") end
+    )
+    |> to_form()
+  end
+
+  # A Series starts today and reads a rise as support until the person says otherwise.
+  defp series_form(chain, actor) do
+    chain.id
+    |> Research.form_to_add_node(
+      actor: actor,
+      as: "series",
+      warn_on_unhandled_errors?: false,
+      params: %{"event_on" => Date.to_iso8601(Date.utc_today()), "rise" => "supports"},
+      prepare_params: fn params, _phase -> Map.put(params, "kind", "series") end
     )
     |> to_form()
   end

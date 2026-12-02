@@ -189,17 +189,28 @@ defmodule Chainagent.Research.Chain do
   actions do
     defaults [:read]
 
-    # One chain with everything drawn of it: its nodes, each with its sources and
-    # any chain it refers to, its links, and the node ids on their dated planes
-    # and along its spine. Every node, source and referenced chain is read under
-    # its own rules, so a reference to a chain the reader may not see has none.
+    # One chain with everything drawn of it: its nodes, each with its sources, any
+    # chain it refers to and a Series' market and reading now, its links, and the
+    # node ids on their dated planes and along its spine. Every node, source and
+    # referenced chain is read under its own rules, so a reference to a chain the
+    # reader may not see has none.
     read :display do
       get? true
       argument :id, :uuid, allow_nil?: false
       filter expr(id == ^arg(:id))
 
       prepare build(
-                load: [:planes, :spine, :links, nodes: [:referenced_chain, citations: :source]]
+                load: [
+                  :planes,
+                  :spine,
+                  :links,
+                  nodes: [
+                    :referenced_chain,
+                    :reading,
+                    market: [:latest_price, :latest_hour],
+                    citations: :source
+                  ]
+                ]
               )
     end
 

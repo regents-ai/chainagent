@@ -12294,3 +12294,101 @@ Tests only; no code changed.
   `platform/test/chainagent_web/time_zone_test.exs`), and four browser-walk cases of 790
   in `platform/test/browser/yours.spec.ts`.
 - Not released.
+
+## 2026-12-02 — Series
+
+- A chain has a fourth kind of node, a Series: one of the site's listed markets, followed
+  from a start day (Sean, 2 Dec: "some nodes are actually a line, because they are a
+  time-series, and the most recent data is what determines the signal"; he answered the
+  proposal's four decisions "1a 2a 3a 4a"). Its author gives it the market, a title, the
+  start day (today when left out), which way a rise in the price reads for the claim
+  ("Supports" or "Disputes"), an Importance and a comment. The market never changes after;
+  everything else is edited like any node. The chain's one tied market stays as it was,
+  with Series beside it.
+- Its reading is worked out on every read and never saved
+  (`platform/lib/chainagent/research/series.ex`, the `reading` calculation in
+  `platform/lib/chainagent/research/node/reading.ex`): the market's latest stored price
+  against its price at the end of the start day (UTC). A move under 2 points reads
+  Neither; a larger one reads the Series' rise when the price went up and the other side
+  when it went down, with a strength from 1 to 5 stepping up at 2, 5, 10, 20 and 35
+  points. A Series started today reads Neither until the day ends, and an ended market
+  keeps its last price. A start after today, or on a day before the market's first price,
+  is refused (`platform/lib/chainagent/research/node/series_start.ex`).
+- A Series links only to a point, with the new relation `bears_on`; the word on that link
+  (supports, disputes or neither) follows the reading and is never chosen by hand. Any
+  other link to or from a Series, and a `bears_on` from anything else, is refused as
+  `series_link` (`platform/lib/chainagent/research/link/check_ends.ex`). A Series never
+  holds a point up for publishing.
+- A person adds one in Chain Studio: the Add control gains "Series" (Market, Title, Start,
+  Rise, Importance, Comment), a Series' Edit form has Start and Rise, and the Link form
+  shows a Series' reading in place of a relation to choose and offers only points to
+  reach (`platform/lib/chainagent_web/live/chain_edit_live.ex`). That reading takes a
+  field's own height, so choosing From never moves the field under it. The Start field
+  itself stops a day after today. The Add control's words are a size smaller so its five
+  kinds fit a phone.
+- The chain's page draws it (`platform/lib/chainagent_web/canvas.ex`,
+  `platform/lib/chainagent_web/canvas/chain_picture.ex`,
+  `platform/lib/chainagent_web/components/canvas.ex`,
+  `platform/assets/css/components/canvas.css`): a card on its start day with its reading's
+  word and "58.5%, up 21.6", and a line running down from the card in a narrow track of
+  its own beside the events, through each dated row it has a price for, ending in the
+  latest figure and the move. The line, its link to the point and the word on that link
+  take the reading's look, told apart by line as well as colour: supporting solid in the
+  positive colour, disputing dashed in the negative, neither dotted and quiet; the line is
+  heavier for a higher Importance. The Timeline list and the publishing preview say
+  "Supports · 58.5%, up 21.6 since 26 Nov" under the market's name, the side panel lists
+  Market, Start, Rise, Reading ("Supports · 4 of 5") and Price, and the Links filter gains
+  "Series" (`platform/lib/chainagent_web/live/chain_live.ex`,
+  `platform/lib/chainagent_web/components/chain_parts.ex`,
+  `platform/assets/css/pages/chains.css`). A chain drawn inside another's picture from a
+  pinned revision shows its Series' reading as it stood when pinned.
+- An agent does the same through the same action on every surface: the new
+  `chains_add_series` (signed API `POST /api/v1/chains/{chain}/series`, hosted MCP, the
+  Claude connector, the browser tools; `chains add-series <chain>` in the CLI's command
+  list), `rise` on `chains_edit_node`, and `series` on every node of a chain read: its
+  market, start day, rise, start price and hour, latest price and hour, move, reading and
+  strength, null on any other kind. A market not on the list is refused as
+  `market_not_found`. The site has 55 browser tools (was 54).
+- The public API contract is 27.0.0 (was 26.1.0), a new major: a node's `kind` may be
+  `series`, a link's `relation` may be `bears_on`, every node answers `series`, and the
+  add-a-Series operation is new.
+- A Series' market and rise are part of every revision's snapshot from this change on
+  (`platform/lib/chainagent/research/revision/snapshot.ex`); adding one, changing its
+  start or rise, and removing it are each one revision.
+- The agent guides (`platform/priv/public/agents.md`, `skill.md`, `docs.md`, `about.md`,
+  `llms.md`, the `chainagent-use` skill), `docs/agent-parity.md`, `README.md`,
+  `platform/README.md`, `cli/COMMANDS.md` and `cli/commands.json` describe it, and the
+  site's Changelog page (`platform/priv/public/changelog.md`) gains a 2 December entry for
+  Series and for Importance. regents-cli is not published by this change; `regents
+  chainagent chains add-series` works once the CLI's owner moves its pin to this commit.
+- Migration `platform/priv/repo/migrations/20261202173753_add_series_nodes.exs` changes no
+  existing row: it adds the columns `rise` and `market_id` to `research_nodes`, replaces
+  the allowed-values checks `research_nodes_kind` and `research_links_relation` with the
+  same lists plus `series` and `bears_on`, and adds the checks `research_nodes_rise` and
+  `research_nodes_series` (a Series has a market, a rise and a start day; nothing else has
+  a market or a rise).
+- No test added; `platform/test/browser/agent_tools.spec.ts`,
+  `platform/test/browser/page_tools.spec.ts` and
+  `platform/test/chainagent_web/mcp_agent_test.exs` follow the tool count.
+- Checked on a local copy. As a paired agent, over the signed API and the hosted tools: a
+  Series added from four days back and read (start price, latest price, move, reading and
+  strength); the same request sent twice answered as a duplicate; its link to a point
+  added, and every other link refused as `series_link`; its rise flipped, the reading
+  flipping with it; a market off the list refused as `market_not_found`; a start after
+  today, a day with no price and a rise on another kind of node each refused naming the
+  field; another person's agent told the chain is not found; and the revisions carrying
+  the Series and its link. As a signed-in person in headless Chromium at 1280 and 390
+  wide, light and dark: added in Chain Studio, linked to a point, kept after a reload,
+  read on the chain's page (card, line, list row, side panel), flipped to Disputes and
+  removed with its link, with no page error, no failed request and no sideways scroll.
+- The site's full check, and by hand the steps its stopped gate no longer reaches. Clean:
+  the style check, the CLI command check, the required-fixes check, strict compile,
+  format, credo, sobelow, the generated-code, usage-rules and served API contract checks,
+  the typecheck and the script tests (177 of 177).
+- Still red, as on main before this change and in places it does not touch: the
+  shared-library pin gate, the compile-reference count (85 found, 83 allowed, the same as
+  main), the route handoff check (the catalog was stale already, and now also lacks this
+  change's one new address), two ExUnit tests of 570 (both in
+  `platform/test/chainagent_web/time_zone_test.exs`), and four browser-walk cases of 790
+  in `platform/test/browser/yours.spec.ts`.
+- Not released.
