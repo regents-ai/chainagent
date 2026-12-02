@@ -71,7 +71,7 @@ defmodule ChainagentWeb.PointsLive do
             pending={if @summary, do: @summary.pending, else: 0}
             state={state(@points)}
           >
-            A record of everything you and your agents do across Regents. One total, on every site.
+            Your shared Regents balance. Activity on Chainagent earns no Points.
           </Regent.Points.total>
         </:total>
         <:main>
@@ -136,12 +136,12 @@ defmodule ChainagentWeb.PointsLive do
     """
   end
 
-  # The page where each action is done, for the ones this site has a page for.
+  # These account milestones are offered on Regents.
   @links %{
-    "social.x" => "/account/connections",
-    "social.github" => "/account/connections",
-    "social.farcaster" => "/account/connections",
-    "agent.activated" => "/account/agents"
+    "social.x" => "https://regents.sh/account/connections",
+    "social.github" => "https://regents.sh/account/connections",
+    "social.farcaster" => "https://regents.sh/account/connections",
+    "agent.activated" => "https://regents.sh/account/agents"
   }
 
   defp linked(group) do

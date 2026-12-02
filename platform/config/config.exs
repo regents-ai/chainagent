@@ -68,16 +68,14 @@ config :chainagent, Chainagent.Agents.HostedAddress,
 # Background jobs live in the site's own schema, beside its tables. Queues hear
 # about new jobs through Erlang process groups. Each queue holds one class of work
 # (skills/elixir-stack/references/oban.md, "Queues"), so a slow or failing service
-# holds up only the jobs that wait on it: `default` and `points` work on the
-# database alone; `ens` and `points_chain` read a chain; `chat_responses`,
+# holds up only the jobs that wait on it: `default` works on the
+# database alone; `ens` reads a chain; `chat_responses`,
 # `conversations`, `labels` and `lake_labels` ask a model; `source_reads` reads a
 # cited link's page once (Chainagent.Research.Source); `stream_reads` reads the
 # feeds the site collects (Chainagent.Research.Stream); `market_reads` reads the
 # prices of the markets chains are tied to (Chainagent.Research.Market);
 # `outside_calls` makes every other call to another website (the notes webhook,
-# IndexNow). `ens` keeps a crowd
-# signing in at once (one lookup each, seconds long for a name with a picture) from
-# holding up the Points chain reads. Within a class, a kind that comes in bursts has
+# IndexNow). Within a class, a kind that comes in bursts has
 # its own queue: every feed falls due together, so `stream_reads` never holds up the
 # one read of a page someone just cited, and a Lake full of new items never holds up
 # a note's label. AshOban adds each trigger's sweep to `cron`.
@@ -85,13 +83,9 @@ config :chainagent, Oban,
   repo: Chainagent.Repo,
   prefix: "chainagent_app",
   notifier: Oban.Notifiers.PG,
-  # A database job holds a connection while it runs, so `default` and `points`
-  # together take 3 of the pool's 5 (Chainagent.DatabaseConfig) and leave 2 for
-  # page requests.
+  # Award jobs left in this site’s own queues must stay unprocessed.
   queues: [
     default: 1,
-    points: 2,
-    points_chain: 2,
     ens: 3,
     chat_responses: [limit: 10],
     conversations: [limit: 10],
@@ -113,8 +107,6 @@ config :chainagent, Oban,
       # job only queues the sending, which runs in `outside_calls`, so it is
       # database work.
       {"@hourly", Chainagent.IndexNow, queue: :default},
-      # From the Points start, the one-time points for what accounts already had.
-      {"@hourly", RegentPoints.StartAwards},
       # One line for each kind of shared reading a producer rereads on notice.
       {"* * * * *", Chainagent.SharedReading.Heal, args: %{kind: "room_activity"}},
       {"* * * * *", Chainagent.SharedReading.Heal, args: %{kind: "points_board"}}
@@ -358,10 +350,7 @@ config :error_tracker,
 
 config :phoenix, :json_library, Jason
 
-# Points launch is explicit: nothing earns until a start time is set, and the hosted
-# template's is in config/prod.exs. The five
-# start actions are approved (Sean, 13 November), so the Points page lists them.
-# Every site reads the one shared regent_points schema; Regents owns its migrations.
+# Read shared Regents balances and seasons. Chainagent earns no Points.
 config :regent_points,
   repo: Chainagent.Repo,
   pubsub: Chainagent.PubSub,
@@ -370,7 +359,7 @@ config :regent_points,
   ash_domains: [RegentPoints],
   program_id: "regents-points-v1",
   starts_at: nil,
-  approved_rules: ~w(account.activated social.x social.github social.farcaster agent.activated),
+  approved_rules: [],
   adapters: %{
     "account.activated" => Chainagent.Points.AccountActivated,
     "agent.activated" => Chainagent.Points.PairedAgent,

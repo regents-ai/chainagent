@@ -87,7 +87,7 @@ defmodule ChainagentWeb.PointsPageTest do
              |> LazyHTML.query(~s(#points-todo li[data-done="false"] a))
              |> Enum.filter(&(LazyHTML.text(&1) == Rules.label("social.x")))
 
-    assert LazyHTML.attribute(x, "href") == ["/account/connections"]
+    assert LazyHTML.attribute(x, "href") == ["https://regents.sh/account/connections"]
 
     # Two accounts level on points share first place; only the reader's row is marked.
     # Other tests' awards commit on purpose and sit below them.
