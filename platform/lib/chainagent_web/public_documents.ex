@@ -549,6 +549,9 @@ defmodule ChainagentWeb.PublicDocuments do
       "description" => description,
       "version" => AshAi.Mcp.Server.get_server_version(otp_app: :chainagent),
       "websiteUrl" => url(website),
+      "icons" => [
+        %{"src" => url("/favicon-192.png"), "mimeType" => "image/png", "sizes" => ["192x192"]}
+      ],
       "remotes" => [
         %{
           "type" => "streamable-http",

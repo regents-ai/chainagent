@@ -250,7 +250,11 @@ defmodule ChainagentWeb.Capabilities do
                      http: http
                    },
                    cli_release: row["cli_release"],
-                   surfaces: surfaces,
+                   surfaces:
+                     if(row["cli_pending"],
+                       do: %{surfaces | "cli" => "The CLI command has not been released."},
+                       else: surfaces
+                     ),
                    auth_modes: row["auth_modes"],
                    fresh_proof: row["fresh_proof"],
                    actor: row["actor"],

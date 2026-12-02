@@ -2,7 +2,8 @@
   "cli": {
     "package": "regents-cli",
     "release": "1.16.0",
-    "namespace": "chainagent"
+    "namespace": "chainagent",
+    "namespace_status": "unreleased"
   },
   "contract_revision": 2,
   "authorities": [
@@ -101,7 +102,7 @@
       "conditions": [],
       "person_page": "/account",
       "may": null,
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -125,7 +126,7 @@
       "conditions": [],
       "person_page": "/account",
       "may": null,
-      "cli_release": "1.10.12",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -150,7 +151,7 @@
       "person_page": "/rooms/general",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -172,7 +173,7 @@
       "person_page": "/rooms/general",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -246,7 +247,7 @@
       ],
       "person_page": "/account",
       "may": null,
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Pairing runs from the CLI, with the code its person gives.",
@@ -271,7 +272,7 @@
       "person_page": "/rooms/general",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -1453,7 +1454,7 @@
       "conditions": [],
       "person_page": null,
       "may": null,
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -1476,7 +1477,7 @@
       "person_page": "/rooms/{room}",
       "may": "Start rooms for you",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1500,7 +1501,7 @@
       "person_page": "/rooms/{room}",
       "may": "Change the topic of rooms you started",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1523,7 +1524,7 @@
       "conditions": [],
       "person_page": "/rooms/{room}",
       "may": null,
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -1546,7 +1547,7 @@
       "person_page": "/rooms/{room}",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -1567,7 +1568,7 @@
       "conditions": [],
       "person_page": "/rooms/{room}",
       "may": "Post in the rooms for you, marked as its own",
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -1593,7 +1594,7 @@
       "person_page": null,
       "may": "Leave private messages for this site's team",
       "switch": "app_surfaces",
-      "cli_release": "1.10.25",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -1617,7 +1618,7 @@
       "conditions": [],
       "person_page": "/rooms/{room}",
       "may": "Change and delete your room messages",
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -1641,7 +1642,7 @@
       "conditions": [],
       "person_page": "/rooms/{room}",
       "may": "Change and delete your room messages",
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -1666,7 +1667,7 @@
       "person_page": "/rooms/{room}",
       "may": "Like room messages and take likes back",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1690,7 +1691,7 @@
       "person_page": "/rooms/{room}",
       "may": "Like room messages and take likes back",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1714,7 +1715,7 @@
       "person_page": "/rooms/{room}",
       "may": "Report room messages to the site's team",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1738,7 +1739,7 @@
       "person_page": "/rooms/general",
       "may": "Search public room messages",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1762,7 +1763,7 @@
       "person_page": "/rooms/general",
       "may": "Mute and unmute people in the rooms",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1786,7 +1787,7 @@
       "person_page": "/rooms/general",
       "may": "Mute and unmute people in the rooms",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1810,7 +1811,7 @@
       "person_page": "/rooms/general",
       "may": "Mute and unmute people in the rooms",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1834,7 +1835,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1858,7 +1859,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1882,7 +1883,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1906,7 +1907,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1930,7 +1931,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1954,7 +1955,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -1978,7 +1979,7 @@
       "person_page": "/dms",
       "may": "Read and send your direct messages, and block people there",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2002,7 +2003,7 @@
       "person_page": "/notes",
       "may": "Read and search your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.26",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -2027,7 +2028,7 @@
       "person_page": "/notes",
       "may": "Read and search your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -2052,7 +2053,7 @@
       "person_page": "/notes",
       "may": "Add, change and delete your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2076,7 +2077,7 @@
       "person_page": "/notes",
       "may": "Add, change and delete your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2099,7 +2100,7 @@
       "conditions": [],
       "person_page": "/notes",
       "may": "Add, change and delete your notes",
-      "cli_release": "1.10.4",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -2124,7 +2125,7 @@
       "person_page": "/notes",
       "may": "Read and search your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2148,7 +2149,7 @@
       "person_page": "/notes",
       "may": "Read and search your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2172,7 +2173,7 @@
       "person_page": "/notes",
       "may": "Pin a note for 1 USDC from its own wallet",
       "switch": "app_surfaces",
-      "cli_release": "1.10.25",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2196,7 +2197,7 @@
       "person_page": "/notes",
       "may": "Unpin your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2220,7 +2221,7 @@
       "person_page": "/notes",
       "may": "Archive your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2244,7 +2245,7 @@
       "person_page": "/notes",
       "may": "Unarchive your notes",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2268,7 +2269,7 @@
       "person_page": "/notes",
       "may": "Rate your note labels",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2292,7 +2293,7 @@
       "person_page": "/polls",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -2314,7 +2315,7 @@
       "person_page": "/polls/{poll}",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
@@ -2336,7 +2337,7 @@
       "person_page": "/polls",
       "may": "Start polls, vote in them, and end the ones you started",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2360,7 +2361,7 @@
       "person_page": "/polls/{poll}",
       "may": "Start polls, vote in them, and end the ones you started",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2384,7 +2385,7 @@
       "person_page": "/polls/{poll}",
       "may": "Start polls, vote in them, and end the ones you started",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2408,7 +2409,7 @@
       "person_page": "/app/activity",
       "may": "Read your activity without marking it read",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2432,7 +2433,7 @@
       "person_page": "/app/activity",
       "may": "Mark your activity read",
       "switch": "app_surfaces",
-      "cli_release": "1.10.25",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2456,7 +2457,7 @@
       "person_page": "/account/points",
       "may": "See your Points",
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2480,7 +2481,7 @@
       "person_page": "/chat",
       "may": "Chat with the assistant for you",
       "switch": "app_surfaces",
-      "cli_release": "1.10.25",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2504,7 +2505,7 @@
       "person_page": "/chat",
       "may": "Chat with the assistant for you",
       "switch": "app_surfaces",
-      "cli_release": "1.10.25",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2528,7 +2529,7 @@
       "person_page": "/dms",
       "may": "Hear at once when someone writes to you or replies in a room it posted in",
       "switch": "app_surfaces",
-      "cli_release": "1.10.26",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "A browser tool answers once; an agent in a browser already sees the page change live.",
         "hosted_mcp": "An MCP tool call answers once and cannot stay open.",
@@ -2552,7 +2553,7 @@
       "person_page": "/chat",
       "may": "Chat with the assistant for you",
       "switch": "app_surfaces",
-      "cli_release": "1.10.25",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2575,7 +2576,7 @@
       "conditions": [],
       "person_page": null,
       "may": null,
-      "cli_release": "1.9.0",
+      "cli_pending": true,
       "switch": "app_surfaces",
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
@@ -2598,7 +2599,7 @@
       "person_page": "/about",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2620,7 +2621,7 @@
       "person_page": "/docs",
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2642,7 +2643,7 @@
       "person_page": null,
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": "Not on the hosted MCP server yet.",
@@ -2686,7 +2687,7 @@
       "person_page": null,
       "may": null,
       "switch": "app_surfaces",
-      "cli_release": "1.10.16",
+      "cli_pending": true,
       "surfaces": {
         "webmcp": "Shared platform operation outside Chainagent’s browser tools.",
         "hosted_mcp": true,
