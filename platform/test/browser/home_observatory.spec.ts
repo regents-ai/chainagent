@@ -29,7 +29,10 @@ async function findNode(canvas: Locator, feeder = "") {
     const rect = element.getBoundingClientRect()
     const tag = document.querySelector<HTMLElement>("[data-chain-tag]")!
     const root = element.closest<HTMLElement>("#home-observatory")!
-    const feeders: {id: string; nodes: {id: string; title: string}[]}[] = JSON.parse(root.dataset.feedingChains!)
+    const scene: {chains: {id: string; lane: number}[]; nodes: {id: string; title: string; kind: string; lane: number}[]} =
+      JSON.parse(root.dataset.scene!)
+    const lane = scene.chains.find(chain => chain.id === feeder)?.lane
+    const feederNodes = scene.nodes.filter(node => node.kind === "chain" && node.lane === lane)
     const titles = [...document.querySelectorAll<HTMLElement>("#home-workbench [phx-click=toggle_node]")]
       .map(row => ({id: row.getAttribute("phx-value-id")!, title: row.querySelector(".home-wb__row-title")!.textContent!.trim()}))
     for (let y = Math.max(2, rect.top + 2); y < Math.min(innerHeight, rect.bottom) - 2; y += 6) {
@@ -38,8 +41,8 @@ async function findNode(canvas: Locator, feeder = "") {
         element.dispatchEvent(new PointerEvent("pointermove", {clientX: x, clientY: y, pointerType: "mouse"}))
         if (feeder) {
           const chip = document.querySelector(`[data-chain-id="${feeder}"][data-hovered-chain="true"]`)
-          const hit = feeders.find(chain => chain.id === feeder)?.nodes.find(node => tag.textContent!.includes(node.title))
-          if (chip && hit && !tag.hidden) return {...hit, x, y}
+          const hit = feederNodes.find(node => tag.textContent!.includes(node.title))
+          if (chip && hit && !tag.hidden) return {id: hit.id, title: hit.title, x, y}
           continue
         }
         const hit = !tag.hidden && titles.find(node => tag.textContent!.includes(node.title))
@@ -134,7 +137,7 @@ test("the chain tabs follow arrow keys and each composer adds evidence to its ow
     await input.fill(title)
     await input.press("Enter")
     await expect(input).toHaveValue("")
-    await expect(stage(page).locator(`[data-station^=custom-][data-lane="${lane}"]`)).toHaveCount(1)
+    await expect(stage(page).locator(`[data-field-node^=custom-][data-lane="${lane}"]`)).toHaveCount(1)
     await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", String(score))
     await page.getByRole("button", {name: `Remove custom node: ${title}`}).click()
     await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "74")
@@ -241,14 +244,14 @@ test.describe("with motion enabled", () => {
 test.describe("without JavaScript", () => {
   test.use({javaScriptEnabled: false})
 
-  test("the isometric chain remains visible above the workbench", async ({page}) => {
+  test("the evidence network remains visible above the workbench", async ({page}) => {
     await page.goto("/")
     const drawing = stage(page).locator('svg[aria-hidden="true"]').first()
     await expect(drawing).toBeVisible()
     await expect(stage(page).locator("canvas")).toHaveCSS("opacity", "0")
-    await expect(drawing.locator("[data-station]")).toHaveCount(15)
-    await expect(drawing.locator("[data-feeder-lane] path")).toHaveCount(6)
-    await expect(drawing.locator(".chain-field__feed[data-lane='1'], .chain-field__feed[data-lane='2']")).toHaveCount(10)
+    await expect(drawing.locator("[data-field-node]")).toHaveCount(15)
+    await expect(drawing.locator("path[data-feeder-lane]")).toHaveCount(2)
+    await expect(drawing.locator(".chain-field__link--feed[data-lane='1'], .chain-field__link--feed[data-lane='2']")).toHaveCount(10)
     await expect(page.locator("#home-wb-conclusion")).toContainText("Constructive thesis tempered by unlock drag")
 
     await page.locator('#home-intake a[href="/lake?label=signal"]').click()

@@ -225,36 +225,61 @@ a.home-hero__agents {
 .home-frontier__plus { color: var(--color-positive-text); }
 .home-frontier__minus { color: var(--color-negative-text); }
 .chain-field {
+  /* The picture's inks, from the page's tokens where one is close. The canvas reads the same values. */
+  --field-ring: light-dark(oklch(0.5 0.15 268), oklch(0.7 0.13 268));
+  --field-ground: light-dark(var(--color-bg-page), oklch(0.17 0.03 262));
+  --field-lift: light-dark(
+    color-mix(in oklch, var(--color-bg-page) 93%, var(--color-accent-text)),
+    color-mix(in oklch, var(--field-ground) 90%, var(--field-ring))
+  );
+  --field-link: color-mix(in oklch, var(--field-ring) 45%, var(--color-border-subtle));
+  --field-ghost: color-mix(in oklch, var(--color-text-secondary) 62%, var(--field-ground));
+  --field-lit: color-mix(in oklch, var(--color-positive-text) 45%, var(--color-accent-text));
+  --field-fact: var(--color-positive-text);
+  --field-signal: var(--color-accent-text);
+  --field-event: var(--color-text-secondary);
+  --field-hype: var(--color-caution-text);
+  --field-risk: var(--color-negative-text);
   isolation: isolate;
   position: relative;
   overflow: hidden;
+  container-type: size;
   min-width: 0;
-  min-height: clamp(13rem, 45vw, 27rem);
-  color: var(--color-positive-text);
-  background: var(--color-bg-page);
+  height: clamp(13rem, 45vw, 27rem);
+  background: var(--field-ground);
 }
 .chain-field__plate,
 .chain-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.chain-field__plate { pointer-events: none; }
-.chain-field__plate [data-powered="false"] { opacity: .35; }
-.chain-field__grid { fill: none; stroke: var(--color-border-subtle); stroke-width: .65; }
-.chain-field__convergence { stroke-linecap: round; }
-.chain-field__rail { fill: none; stroke: currentColor; stroke-width: 1.3; }
-.chain-field__feed { fill: none; stroke: currentColor; opacity: .72; }
-.chain-field__feed--fact, .chain-field__feed--prior { color: var(--color-positive-text); }
+.chain-field__plate { overflow: visible; pointer-events: none; fill: none; }
+.chain-field__ink--ground { color: var(--field-ground); }
+.chain-field__ink--lift { color: var(--field-lift); }
+.chain-field__ink--ring { color: var(--field-ring); }
+.chain-field__ink--link { color: var(--field-link); }
+.chain-field__ink--ghost { color: var(--field-ghost); }
+.chain-field__ink--lit { color: var(--field-lit); }
+.chain-field__ink--fact { color: var(--field-fact); }
+.chain-field__ink--signal { color: var(--field-signal); }
+.chain-field__ink--event { color: var(--field-event); }
+.chain-field__ink--hype { color: var(--field-hype); }
+.chain-field__ink--risk { color: var(--field-risk); }
+.chain-field__axes { stroke: var(--field-ghost); stroke-width: .8; stroke-linecap: round; }
+.chain-field__link { stroke: currentColor; stroke-linecap: round; }
+.chain-field__link--mesh { stroke-width: .8; }
+.chain-field__link--ghost { stroke-width: .8; stroke-dasharray: 2 4; opacity: .5; }
+.chain-field__link--feed { stroke-width: 1; opacity: .75; }
+.chain-field__link--rail { stroke-width: 1.8; }
+.chain-field__link[data-powered="false"]:not(.chain-field__link--ghost) { stroke-dasharray: 3 4; opacity: .35; }
+.chain-field__node circle { fill: var(--field-ground); stroke: currentColor; stroke-width: 1.2; }
+.chain-field__node .chain-field__halo { fill: none; stroke-width: .7; opacity: .45; }
+.chain-field__node .chain-field__centre { fill: none; stroke-width: 1; }
+.chain-field__node[data-terminal] circle { stroke-width: 1.8; }
+.chain-field__node[data-terminal] .chain-field__halo { stroke-width: 1.4; opacity: .6; }
+.chain-field__node[data-powered="false"] circle { stroke: color-mix(in oklch, currentColor 38%, var(--field-ground)); }
+.chain-field__feed--fact { color: var(--color-positive-text); }
 .chain-field__feed--signal { color: var(--color-accent-text); }
 .chain-field__feed--event { color: var(--color-text-secondary); }
 .chain-field__feed--hype { color: var(--color-caution-text); }
 .chain-field__feed--risk { color: var(--color-negative-text); }
-.chain-field__core { fill: color-mix(in oklch, currentColor 17%, var(--color-bg-page)); }
-.chain-field__cap { fill: color-mix(in oklch, currentColor 31%, var(--color-bg-page)); }
-.chain-field__side { fill: color-mix(in oklch, currentColor 8%, var(--color-bg-page)); }
-.chain-field__engraving { fill: none; opacity: .65; stroke-width: .9; }
-.chain-field__base { fill: var(--color-bg-page); opacity: .7; }
-.chain-field__footprint, .chain-field__output { fill: none; stroke: currentColor; }
-.chain-field__footprint { opacity: .45; }
-.chain-field__output { color: var(--color-positive-text); }
-.chain-field__output.is-negative { color: var(--color-negative-text); }
 .chain-field canvas { opacity: 0; touch-action: pan-y; transition: opacity 220ms ease; }
 .chain-field[data-chain-ready="true"] canvas { opacity: 1; cursor: grab; }
 .chain-field[data-chain-ready="true"] canvas:active { cursor: grabbing; }
@@ -264,6 +289,13 @@ a.home-hero__agents {
   color: var(--color-text-secondary); font-size: .72rem; pointer-events: none;
 }
 .chain-field[data-chain-ready="true"] .chain-field__hint { display: block; }
+.chain-field__axis {
+  /* The still's x-axis end, carried from its 760 × 320 view box into the box it fits. */
+  position: absolute; translate: -100% calc(-100% - .35rem);
+  left: calc(50cqw + (var(--axis-x) - .5) * min(100cqw, 100cqh * 760 / 320));
+  top: calc(50cqh + (var(--axis-y) - .5) * min(100cqh, 100cqw * 320 / 760));
+  color: var(--color-text-secondary); font-size: .72rem; line-height: 1; pointer-events: none;
+}
 .chain-field [data-chain-tag] {
   position: absolute; inset: 0 auto auto 0; max-width: calc(100% - 12px);
   padding: .45rem .65rem; border: 1px solid var(--color-border-default); border-radius: var(--radius-sm);
@@ -282,7 +314,7 @@ a.home-hero__agents {
 }
 @media (min-width: 52rem) {
   .home-hero { grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr); }
-  .chain-field { min-height: clamp(16rem, 20vw, 22rem); }
+  .chain-field { height: clamp(16rem, 20vw, 22rem); }
 }
 @media (min-width: 56rem) and (max-height: 56.25rem) {
   .home-hero { row-gap: .75rem; padding-block: .75rem; }

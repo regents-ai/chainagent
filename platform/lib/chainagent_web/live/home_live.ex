@@ -7,7 +7,7 @@ defmodule ChainagentWeb.HomeLive do
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, Shell, SiteChrome}
-  alias ChainagentWeb.{HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
+  alias ChainagentWeb.{HomeNetwork, HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
   alias Regent.{Icons, Primitives}
 
   # The site's one line, on the page and in the agent copy.
@@ -63,7 +63,7 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:public_chains")
       Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:lake")
@@ -77,6 +77,7 @@ defmodule ChainagentWeb.HomeLive do
        subtitle: @subtitle,
        chains: %Read{},
        lake: %Read{},
+       look: HomeNetwork.look(params["look"]),
        workbench: HomeWorkbench.new("alpha")
      )
      |> read()
@@ -136,7 +137,7 @@ defmodule ChainagentWeb.HomeLive do
     wb_summary = HomeWorkbench.summary(wb)
     wb_meta = HomeWorkbench.current_perspective(wb)
     feeders = HomeWorkbench.feeding_chains(wb)
-    scene_nodes = scene_nodes(wb_nodes, 0)
+    scene = HomeNetwork.scene(wb_nodes, feeders, wb_summary.terminal_effect, assigns.look)
 
     core_tab = %{
       id: "core",
@@ -154,7 +155,7 @@ defmodule ChainagentWeb.HomeLive do
     selected_tab = Enum.find(tabs, &(&1.id == wb.selected_chain))
 
     frontier =
-      scene_nodes
+      wb_nodes
       |> List.update_at(-1, &%{&1 | effect: wb_summary.terminal_effect})
       |> Enum.take(-@frontier_size)
 
@@ -168,20 +169,12 @@ defmodule ChainagentWeb.HomeLive do
         chain_total: shown.total,
         nodes: if(chain, do: Map.new(chain.nodes, &{&1.id, &1}), else: %{}),
         wb_nodes: HomeWorkbench.selected_nodes(wb),
-        scene_nodes: scene_nodes,
+        core_count: length(wb_nodes),
         tabs: tabs,
         selected_tab: selected_tab,
         at_limit?: HomeWorkbench.custom_limit?(wb),
-        field_chains:
-          Enum.map(feeders, fn chain ->
-            %{
-              id: chain.id,
-              title: chain.title,
-              impact: chain.impact,
-              lane: chain.lane,
-              nodes: scene_nodes(chain.nodes, chain.lane)
-            }
-          end),
+        scene: scene,
+        still: HomeNetwork.still(scene),
         frontier_positive: length(frontier) - negative,
         frontier_negative: negative,
         wb_summary: wb_summary,
@@ -232,7 +225,7 @@ defmodule ChainagentWeb.HomeLive do
                 phx-hook="MotionCount"
                 data-variant={Motion.standard("count")}
               >
-                3 chains · <Primitives.figure value={to_string(length(@scene_nodes))} /> core nodes
+                3 chains · <Primitives.figure value={to_string(@core_count)} /> core nodes
               </span>
             </figcaption>
             <div
@@ -240,22 +233,34 @@ defmodule ChainagentWeb.HomeLive do
               class="chain-field"
               phx-hook="ChainField"
               phx-mounted={JS.ignore_attributes(["data-chain-ready"])}
-              data-nodes={Jason.encode!(@scene_nodes)}
-              data-feeding-chains={Jason.encode!(@field_chains)}
+              data-scene={Jason.encode!(@scene)}
+              data-look={@look}
               data-terminal-effect={@wb_summary.terminal_effect}
               data-selected-chain={@selected_tab.lane}
-              data-perspective={@workbench.perspective}
               data-chain-count={@chain_total}
               role="group"
               aria-label="Three connected evidence chains"
             >
-              <.field_drawing
-                nodes={@scene_nodes}
-                feeding_chains={@field_chains}
-                terminal_effect={@wb_summary.terminal_effect}
-              />
+              <.field_drawing still={@still} />
+              <span data-chain-inks hidden>
+                <span
+                  :for={ink <- HomeNetwork.inks()}
+                  class={"chain-field__ink--#{ink}"}
+                  data-ink={ink}
+                ></span>
+              </span>
               <canvas id="home-field-canvas" data-chain-canvas phx-update="ignore" aria-hidden="true"></canvas>
               <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
+              <span
+                id="home-field-axis"
+                class="chain-field__axis"
+                data-chain-axis
+                phx-update="ignore"
+                aria-hidden="true"
+                style={"--axis-x: #{@still.label.x}; --axis-y: #{@still.label.y}"}
+              >
+                Time
+              </span>
               <p class="chain-field__hint">Drag to orbit</p>
             </div>
             <div class="home-instrument__foot">
@@ -801,171 +806,52 @@ defmodule ChainagentWeb.HomeLive do
     ]
   end
 
-  defp scene_nodes(nodes, lane) do
-    Enum.map(nodes, fn node ->
-      %{
-        id: node.id,
-        title: node.title,
-        tag: node.tag,
-        polarity: node.polarity,
-        effect: node.effect,
-        subtracted: node.subtracted?,
-        lane: lane
-      }
-    end)
-  end
+  attr :still, :map, required: true
 
-  defp stations(nodes, lane, terminal_effect) do
-    count = length(nodes)
-
-    nodes
-    |> Enum.with_index()
-    |> Enum.map(fn {node, i} ->
-      t = i / max(count - 1, 1)
-      terminal? = lane == 0 and i == count - 1
-
-      drag? = node.polarity in [:bearish, :risk_cap] or (lane > 0 and node.polarity == :noise)
-      intake = if drag?, do: :risk, else: node.tag
-
-      %{
-        node: node,
-        lane: lane,
-        powered?: !(drag? and node.subtracted),
-        intake: "chain-field__feed--#{intake}",
-        colour: "chain-field__feed--#{if node.subtracted, do: :risk, else: intake}",
-        x: round(111 + t * (506 - lane * 48) - lane * 15),
-        y: round(295 - t * (106 - lane * 15) - lane * 86 + 12 * :math.sin(t * :math.pi())),
-        scale: Float.round((0.65 + t * 0.38) * min(1, 6 / count) / (1 + 0.38 * lane), 3),
-        recent?: lane == 0 and i >= count - @frontier_size,
-        terminal?: terminal?,
-        negative?: if(terminal?, do: terminal_effect, else: node.effect) < 0
-      }
-    end)
-  end
-
-  attr :nodes, :list, required: true
-  attr :feeding_chains, :list, required: true
-  attr :terminal_effect, :integer, required: true
-
+  # The network as the look's resting camera sees it, for the moment before the canvas
+  # draws and for every visitor whose browser cannot.
   defp field_drawing(assigns) do
-    core = stations(assigns.nodes, 0, assigns.terminal_effect)
-
-    feeders =
-      Enum.map(assigns.feeding_chains, &stations(&1.nodes, &1.lane, assigns.terminal_effect))
-
-    lanes = Enum.reverse([core | feeders])
-
-    conduits =
-      Enum.zip_with(feeders, assigns.feeding_chains, fn stations, chain ->
-        %{
-          source: List.last(stations),
-          impact: chain.impact,
-          strength: abs(chain.impact) / if(chain.lane == 1, do: 12, else: 10)
-        }
-      end)
-
-    assigns =
-      assign(assigns,
-        stations: List.flatten(lanes),
-        terminal: List.last(core),
-        conduits: conduits,
-        rails: Enum.flat_map(lanes, &Enum.zip(&1, Enum.drop(&1, 1)))
-      )
-
     ~H"""
-    <svg aria-hidden="true" viewBox="0 0 760 388" class="chain-field__plate" focusable="false">
-      <defs>
-        <pattern id="home-field-grid" width="58" height="32" patternUnits="userSpaceOnUse">
-          <path d="M-29 0L29 32L87 0M-29 32L29 0L87 32" class="chain-field__grid" />
-        </pattern>
-        <g id="home-field-prism" stroke-linejoin="round" stroke-width="1.3">
-          <path d="M-40 5L0 25L40 5V-31L0 -51L-40 -31Z" class="chain-field__core" />
-          <path d="M-40 -31L0 -9L40 -31L0 -52Z" class="chain-field__cap" />
-          <path d="M0 -9L40 -31V5L0 27Z" class="chain-field__side" />
-          <path
-            d="M-36 -24L-5 -8M-36 -19L-5 -3M-36 -14L-5 2M-36 -9L-5 7M-36 -4L-5 12"
-            class="chain-field__engraving"
-          />
-          <path d="M-30 -31L0 -46L30 -31L0 -15Z M3 11L35 -6" fill="none" />
-          <path d="M-40 10L0 31L40 10M-36 17L0 36L36 17" class="chain-field__engraving" />
-        </g>
-      </defs>
-      <rect width="760" height="388" fill="url(#home-field-grid)" />
-      <g
-        :for={station <- @stations}
-        class={["chain-field__feed", station.intake]}
-        data-lane={station.lane}
-        data-powered={to_string(station.powered?)}
-      >
-        <path
-          :for={strand <- [-1, 0, 1]}
-          d={"M-15,#{station.y + 45 + strand * 6} C#{station.x * 0.35},#{station.y + 52 + strand * 8} #{station.x - 52},#{station.y + 40 + strand * 4} #{station.x},#{station.y}"}
-          stroke-width={if strand == 0, do: 1.65, else: 0.65}
-        />
-      </g>
-      <g
-        :for={%{source: source, impact: impact, strength: strength} <- @conduits}
-        data-feeder-lane={source.lane}
-        class={[
-          "chain-field__convergence",
-          "chain-field__rail",
-          if(impact > 0, do: "chain-field__feed--fact", else: "chain-field__feed--risk")
-        ]}
-        opacity={min(1, 0.24 + 0.68 * strength)}
-      >
-        <path
-          :for={strand <- [-1, 0, 1]}
-          d={"M#{source.x},#{source.y} C#{source.x + 80 + strand * 14},#{source.y - 22} #{@terminal.x + source.lane * 58 + strand * 10},#{@terminal.y - 65} #{@terminal.x},#{@terminal.y}"}
-          stroke-width={if(strand == 0, do: 2.8, else: 1) * (0.3 + 0.7 * strength)}
-        />
-      </g>
-      <g
-        :for={{source, dest} <- @rails}
-        data-lane={source.lane}
-        data-powered={to_string(source.powered?)}
-        class={["chain-field__rail", source.colour]}
-      >
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 760 320" class="chain-field__plate">
+      <g class="chain-field__axes">
+        <line :for={line <- @still.axes} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />
         <line
-          :for={dy <- [0, 5, 8]}
-          x1={source.x}
-          y1={source.y + dy}
-          x2={dest.x}
-          y2={dest.y + dy}
+          :for={tick <- @still.ticks}
+          x1={tick.x1}
+          y1={tick.y1}
+          x2={tick.x2}
+          y2={tick.y2}
         />
       </g>
+      <path
+        :for={link <- @still.links}
+        d={link.d}
+        class={[
+          "chain-field__link",
+          "chain-field__link--#{link.kind}",
+          "chain-field__ink--#{link.ink}"
+        ]}
+        data-lane={link.lane}
+        data-powered={to_string(link.powered)}
+        data-feeder-lane={link.kind == "merge" && link.lane}
+        stroke-width={link.width}
+      />
       <g
-        :for={station <- @stations}
-        data-station={station.node.id}
-        data-subtracted={to_string(station.node.subtracted)}
-        data-lane={station.lane}
-        data-powered={to_string(station.powered?)}
-        transform={"translate(#{station.x} #{station.y}) scale(#{station.scale})"}
-        class={["chain-field__station", station.colour]}
+        :for={node <- @still.nodes}
+        class={[
+          "chain-field__node",
+          "chain-field__node--#{node.kind}",
+          "chain-field__ink--#{node.ink}"
+        ]}
+        data-field-node={node.kind == "chain" && node.id}
+        data-lane={node.lane}
+        data-subtracted={node.kind == "chain" && to_string(node.subtracted)}
+        data-powered={node.kind == "chain" && to_string(node.powered)}
+        data-terminal={node.terminal && "true"}
       >
-        <ellipse cy="46" rx="58" ry="20" class="chain-field__base" />
-        <path
-          d="M-58 46L0 16L58 46L0 76Z M-47 46L0 22L47 46L0 70Z M0 26V61"
-          class="chain-field__footprint"
-        />
-        <use href="#home-field-prism" stroke="currentColor" />
-        <path
-          d={if station.negative?, do: "M-7 -33L6 -26", else: "M-7 -33L6 -26M-7 -26L6 -33"}
-          fill="none"
-          stroke="currentColor"
-          stroke-width="3"
-          stroke-linecap="round"
-        />
-        <g :if={station.recent?} class={["chain-field__output", station.negative? && "is-negative"]}>
-          <ellipse :if={station.terminal?} cy="-52" rx="34" ry="13" stroke-width="2.4" />
-          <path d="M0 -49Q14 -73 50 -87" stroke-dasharray="2 5" />
-          <ellipse cy="-52" rx="23" ry="9" />
-          <g
-            :for={{x, y, k} <- [{23, -72, 0.6}, {48, -88, 1.0}, {73, -102, 0.7}]}
-            transform={"translate(#{x} #{y}) scale(#{k})"}
-          >
-            <path d={if station.negative?, do: "M-5 0H5", else: "M-5 0H5M0 -5V5"} stroke-width="2.7" />
-          </g>
-        </g>
+        <circle :if={node.lit} cx={node.cx} cy={node.cy} r={node.halo} class="chain-field__halo" />
+        <circle cx={node.cx} cy={node.cy} r={node.radius} />
+        <circle :if={node.lit} cx={node.cx} cy={node.cy} r={node.centre} class="chain-field__centre" />
       </g>
     </svg>
     """

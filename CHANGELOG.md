@@ -12096,3 +12096,69 @@ Tests only; no code changed.
   (`c6db1815`): it asks for regents-cli 1.15.0 and a newer elixir-utils pin, which is
   sign-in work outside this change.
 - Not released. Live is still v13 (`479d1611`).
+
+## 2026-12-02 — Homepage evidence network
+
+- The homepage picture is now a draggable evidence network in three dimensions, in the
+  style of the founder's three reference images: ring nodes on a deep navy ground (the
+  page's paper by day), sigmoid links between time steps, the three Workbench chains as
+  lit mint paths with travelling pulses, the wider pool of sources as periwinkle rings
+  with dots moving along their links, and grey rings with dashed links on the rims. Time
+  runs along x and the picture's only new word is "Time" at the end of that axis; y and z
+  carry no unit. Each chain node is fed from an earlier source, and the dot that arrives
+  on that feed takes the node's tag ink from the legend. All three chains converge on the
+  core's last node, which glows positive or negative with the verdict.
+- Four looks, chosen with `?look=` on the homepage: `lens` (the default, widest in the
+  middle), `strata` (three sheets in depth), `braid` (the chains twist round the time
+  axis) and `funnel` (wide at the start, narrowing to the verdict). An unknown or absent
+  value shows `lens`.
+- The server lays the network out once, deterministically, in the new
+  `platform/lib/chainagent_web/home_network.ex`, encoded into the picture's `data-scene`;
+  the still drawn for browsers without WebGPU is the same network seen from the look's
+  resting camera, in a 760 × 320 view box. The picture's box takes a fixed height in
+  place of a minimum height, the same size as before, so the label can be placed from the
+  box's size. `data-nodes`, `data-feeding-chains` and `data-perspective` are gone.
+- In the browser, Anime.js directs and vgpu draws: one paused timeline, seeked by the
+  island's clock, runs the loop (`platform/assets/js/chain_field/director.ts`), and the
+  renderer draws node discs, links as one curved strip per link, rings with halos and
+  bursts, travelling dots and the bloom. The inks come from the page's tokens through a
+  hidden probe read with `utils.parseColor`. The old prism stations, their shaders and
+  their unit tests are removed.
+- Everything the Workbench did with the picture still works: row and tab hover show the
+  tag over the node, canvas hover marks the row or chain chip, a press on a chain node
+  toggles it, a toggle bursts at the node and at the verdict when it changes, and reduced
+  motion shows a composed still moment that can still be dragged.
+- A drag turns the network about its centre. Turned away from its resting view the camera
+  steps back just far enough to hold every node and the axes in frame
+  (`fitDistance` in `platform/assets/js/chain_field/camera.ts`), and the "Time" label
+  follows the end of the time axis and keeps inside the picture.
+- The site moved from Anime.js 4.5.0 to 5.0.0 (`platform/package.json`,
+  `platform/package-lock.json`). Two existing moves needed it: version 5 plays an easing
+  written as a string with arguments as plain linear, so the leaving rows of the bounce
+  and pop lists name the ease `"outQuint"` (`platform/assets/js/hooks/motion/moments.ts`),
+  and it re-scales a numeric scroll `sync`, so the frosted glass moves from 0.12 to 0.3
+  to keep its feel (`platform/assets/js/hooks/frosted_glass.ts`).
+- No migration. No test added; `platform/test/chainagent_web/home_live_test.exs` and
+  `platform/test/browser/home_observatory.spec.ts` check the same facts through the new
+  markup.
+- Checked on a local copy: format, strict compile, credo, the typecheck, the script tests
+  (177), every shader prepared and validated with `vgpu check`, the homepage LiveView
+  tests (6), the whole ExUnit run (562 of 565; the three that fail are named below) and
+  the whole browser walk (790 cases: 777 clean, 9 skipped, and the 4 named below; the
+  homepage's own 16 cases are clean). In headless Chromium with WebGPU,
+  all four looks in dark and light at 1440 and 390 wide, at rest, after a drag and after
+  a hard drag each way, with reduced motion and with scripts off: the first frame is
+  drawn, no WebGPU errors in the console, the network and the "Time" label stay inside
+  the picture, the picture survives a toggle and an added node, and no page scrolls
+  sideways at 390 or 320 wide.
+- The site's own check was already red on main (`90c0e651`) in six places, none from this
+  change (the first five reproduced on a clean copy of main): the shared-library pin
+  gate; the compile-reference count (85 found, 83 allowed), which stops `mix precommit`
+  before its typecheck, script tests and browser walk; the route handoff and the served
+  API contract, both stale; three ExUnit tests (both page tests in
+  `platform/test/chainagent_web/time_zone_test.exs` and
+  `platform/test/chainagent/required_value_test.exs:15`); and four browser-walk cases in
+  `platform/test/browser/yours.spec.ts`, which expect three tabs where the site now shows
+  a fourth, "Data Inventory". The steps the stopped gate skips were run by hand for this
+  change.
+- Not released.

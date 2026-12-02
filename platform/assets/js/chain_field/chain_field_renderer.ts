@@ -2,37 +2,33 @@ import {prepareShader} from "@vgpu/wgsl/prepare"
 import {draw, effect, frame, geometry, sampler, surface, target, uniforms, type Gpu} from "vgpu"
 import type {IslandRenderer} from "../canvas_island"
 import {pageDevice, release} from "../value_cards/shared_device"
-import {fieldCamera, rayThrough} from "./camera"
+import {fieldCamera, fitDistance, type FieldCamera} from "./camera"
 import {
-  HEIGHT, burstOrigin, chainPosition, convergencePoint, frontierIndices, intakePoint, nextTime, nodeAtRay, nodeScale, outputSign, palette, project, STILL_TIME,
-  type FeedingChain, type Sign, type FieldCamera, type FieldNode, type FieldState, type Theme, type Vec3,
+  bezier, nextTime, nodeAt, project, screenRadius, STILL_TIME,
+  type Inks, type Live, type LiveLink, type LiveNode, type SceneLink, type Vec3,
 } from "./model"
 import * as shaders from "./shaders"
 
+export type Anchor = {u: number; v: number}
 export type ChainFieldRenderer = IslandRenderer & {
-  nodeAt(u: number, v: number): FieldNode | null
-  setHovered(id: string | undefined): void
-  setHoveredChain(lane: number | undefined): void
-  nodeAnchor(id: string): {u: number; v: number} | undefined
-  setState(state: FieldState): void
-  burst(id: string, sign: 1 | -1): void
-  setTheme(theme: Theme): void
+  nodeAt(u: number, v: number): LiveNode | undefined
+  /** Where a node's ring tops out, in 0..1 of the canvas. */
+  nodeAnchor(id: string): Anchor | undefined
+  /** Where the time axis ends, in 0..1 of the canvas. */
+  axisAnchor(): Anchor
+  setInks(inks: Inks, light: boolean): void
   setCalm(calm: boolean): void
 }
 
-const STRANDS = 5
-const CURVE_STEPS = 20
-const BRIDGE_STEPS = 10
-// HomeWorkbench allows five seeded nodes plus six authored nodes.
-const MAX_ACTIVE = 11
-const CONVERGE_STEPS = 28
-const FEEDERS = 2
-const MAX_HOUSINGS = MAX_ACTIVE * 3
-const MAX_CONDUITS = MAX_HOUSINGS * STRANDS * CURVE_STEPS
-  + (MAX_HOUSINGS - 3) * 3 * BRIDGE_STEPS + FEEDERS * 3 * CONVERGE_STEPS
-const MAX_BURSTS = 6
-const MAX_GLYPHS = 3 * 7 + FEEDERS * 4 + MAX_BURSTS * 8
-export const capacity = {housings: MAX_HOUSINGS, conduits: MAX_CONDUITS, glyphs: MAX_GLYPHS}
+const NODES = 128
+const LINKS = 256
+const AXES = 16
+const TICK = 0.16
+
+// Line widths in page pixels, and how strongly each kind of link is drawn at rest.
+const WIDTH: Record<SceneLink["kind"], number> = {mesh: 1.3, ghost: 1.1, feed: 1.3, rail: 2.2, merge: 0.8}
+const ALPHA: Record<SceneLink["kind"], number> = {mesh: 0.8, ghost: 0.45, feed: 0.75, rail: 0.85, merge: 0.9}
+const STYLE = {lake: 0, ghost: 1, lit: 2, dim: 3, terminal: 4}
 
 function instances(gpu: Gpu, label: string, capacity: number, attributes: string[]) {
   const stride = attributes.length * 4
@@ -50,6 +46,7 @@ function instances(gpu: Gpu, label: string, capacity: number, attributes: string
     get count() { return count },
     reset() { count = 0 },
     append(...values: number[]) {
+      if (count === capacity) return
       data.set(values, count * stride)
       count++
     },
@@ -59,133 +56,13 @@ function instances(gpu: Gpu, label: string, capacity: number, attributes: string
   }
 }
 
-type InstanceWriter = {append(...values: number[]): void}
-
-export function writeChainGeometry(
-  activeNodes: readonly FieldNode[], feedingChains: readonly FeedingChain[], terminalEffect: Sign, colours: ReturnType<typeof palette>, body: InstanceWriter, paths: InstanceWriter,
-) {
-  function tintOf(tag: string): Vec3 {
-    switch (tag.toLowerCase()) {
-      case "risk": return colours.minus
-      case "hype": return colours.hype
-      case "event": return colours.event
-      case "signal": return colours.signal
-      default: return colours.plus
-    }
-  }
-
-  // Draw the two distant chains first. The nearer rails can then cover them at crossings.
-  const mutedTint = colours.minus.map((v, i) => v * 0.35 + colours.ground[i]! * 0.65) as Vec3
-  const terminal = chainPosition(activeNodes.length - 1, activeNodes.length, 0)
-  for (const chain of feedingChains) {
-    const {lane, impact, nodes} = chain
-    const colour: Vec3 = impact === 0 ? mutedTint : impact > 0 ? colours.plus : colours.minus
-    const strength = Math.sqrt(Math.abs(impact) / (lane === 1 ? 12 : 10))
-    const width = 0.28 + 0.72 * strength
-    const source = chainPosition(nodes.length - 1, nodes.length, lane)
-    for (const strand of [-1, 0, 1]) {
-      let a = source
-      for (let step = 1; step <= CONVERGE_STEPS; step++) {
-        const t = step / CONVERGE_STEPS
-        const b = convergencePoint(source, terminal, lane, strand, t)
-        paths.append(...a, (step - 1) / CONVERGE_STEPS, ...b, t, ...colour,
-          (strand === 0 ? 0.056 : 0.024) * width, lane, activeNodes.length - 1, strength, impact === 0 ? 3 : 2)
-        a = b
-      }
-    }
-  }
-  const lanes = [activeNodes, ...feedingChains.map(chain => chain.nodes)]
-  for (let lane = lanes.length - 1; lane >= 0; lane--) {
-    const nodes = lanes[lane]!
-    const count = nodes.length
-    for (let i = 0; i < count; i++) {
-      const node = nodes[i]!
-      const p = chainPosition(i, count, lane)
-      const scale = nodeScale(i, count, lane)
-      const drag = node.polarity === "bearish" || node.polarity === "risk_cap" || (lane > 0 && node.polarity === "noise")
-      const dimmed = drag && node.subtracted
-      const tint = dimmed ? mutedTint : drag ? colours.minus : tintOf(node.tag)
-      const nodeColour = dimmed ? mutedTint : node.subtracted ? colours.minus : tint
-      const isTerminal = lane === 0 && i === count - 1
-      const sign = isTerminal ? terminalEffect : outputSign(node)
-      body.append(...p, scale, ...nodeColour, dimmed ? 0 : 1, lane, i, sign, Number(isTerminal))
-      for (let strand = 0; strand < STRANDS; strand++) {
-        let a = intakePoint(p, strand, 0, lane)
-        for (let step = 1; step <= CURVE_STEPS; step++) {
-          const t = step / CURVE_STEPS
-          const b = intakePoint(p, strand, t, lane)
-          paths.append(...a, (step - 1) / CURVE_STEPS, ...b, t, ...tint, strand === 2 ? 0.031 : 0.014, lane, i, (strand - 2) * 0.13, dimmed ? 3 : 0)
-          a = b
-        }
-      }
-      if (i + 1 === count) continue
-      const next = chainPosition(i + 1, count, lane)
-      for (const offset of [-0.22, 0, 0.22]) {
-        const rail = (t: number): Vec3 => [
-          p[0] + (next[0] - p[0]) * t,
-          p[1] + (next[1] - p[1]) * t - 0.14 * Math.sin(t * Math.PI),
-          p[2] + (next[2] - p[2]) * t + offset * scale,
-        ]
-        let a = rail(0)
-        for (let step = 1; step <= BRIDGE_STEPS; step++) {
-          const t = step / BRIDGE_STEPS
-          const b = rail(t)
-          paths.append(...a, (step - 1) / BRIDGE_STEPS, ...b, t, ...nodeColour, offset ? 0.025 : 0.055, lane, i + 1, 0, dimmed ? 3 : 1)
-          a = b
-        }
-      }
-    }
-  }
-}
-
-type Burst = {id: string; sign: Sign; born: number}
-
-export function writeOutletGeometry(activeNodes: readonly FieldNode[], terminalEffect: Sign, bursts: readonly Burst[], marks: InstanceWriter, feedingChains: readonly FeedingChain[] = []) {
-  function outlet(index: number, sign: number, born: number, strength: number, countInLane = activeNodes.length, lane = 0) {
-    const origin = chainPosition(index, countInLane, lane)
-    const scale = nodeScale(index, countInLane, lane)
-    const negative = sign < 0
-    origin[1] += (negative ? 0.98 : 0.79) * scale
-    origin[0] += sign * 0.38 * scale
-    origin[2] += (negative ? 0.38 : 0.18) * scale
-    const burst = born >= 0
-    const count = burst ? 7 : strength
-    for (let k = 0; k < count; k++) {
-      const fan = (k % 3 - 1) * (burst ? 0.18 : 0.1)
-      const velocity: Vec3 = [
-        negative ? -0.48 + 2 * fan : 0.48 + fan,
-        negative ? 0.98 + 0.10 * (k % 3) : 0.82 + 0.14 * (k % 2),
-        (negative ? 0.36 : -0.45) + (k % 4 - 1) * 0.19,
-      ]
-      const phase = (k / count + index * 0.19) % 1
-      const size = scale * (burst ? 0.21 : 0.235) * (negative ? 1.22 : 1) * (1 - (k % 3) * 0.12)
-      marks.append(...origin, sign, ...velocity, 0, phase, born, size, 0)
-    }
-    marks.append(...origin, sign, sign * 0.28, 0.65, 0.05, 0, index * 0.23, born, 0.26 * scale, 1)
-  }
-
-  for (const i of frontierIndices(activeNodes.length)) {
-    const node = activeNodes[i]!
-    const sign = i === activeNodes.length - 1 ? terminalEffect : outputSign(node)
-    outlet(i, sign, -1, i === activeNodes.length - 1 || sign < 0 || node.tag === "prior" ? 6 : 3)
-  }
-  for (const chain of feedingChains) {
-    if (chain.nodes.length && chain.impact !== 0) {
-      outlet(chain.nodes.length - 1, Math.sign(chain.impact), -1, 3, chain.nodes.length, chain.lane)
-    }
-  }
-  for (const burst of bursts) {
-    const i = activeNodes.findIndex(n => n.id === burst.id)
-    if (i >= 0) {
-      const index = burstOrigin(i, activeNodes.length)
-      outlet(index, index === activeNodes.length - 1 ? terminalEffect : burst.sign, burst.born, 7)
-    }
-  }
-}
+const styleOf = ({spec}: LiveNode) =>
+  spec.kind === "lake" ? STYLE.lake : spec.kind === "ghost" ? STYLE.ghost
+    : spec.terminal ? STYLE.terminal : spec.powered ? STYLE.lit : STYLE.dim
 
 export async function createChainFieldRenderer(
   canvas: HTMLCanvasElement, size: readonly [number, number], onDeviceLost: () => void,
-  camera: FieldCamera, state: FieldState, theme: Theme, calm: boolean,
+  live: Live, inks: Inks, light: boolean, calm: boolean, onView: () => void,
 ): Promise<ChainFieldRenderer> {
   let disposed = false
   const onLost = () => { if (!disposed) onDeviceLost() }
@@ -196,7 +73,7 @@ export async function createChainFieldRenderer(
     pageDevice.leave(shared, onLost)
   }
   try {
-    return await build(shared.gpu, canvas, size, camera, state, theme, calm, leave)
+    return await build(shared.gpu, canvas, size, live, inks, light, calm, onView, leave)
   } catch (error) {
     leave()
     throw error
@@ -204,8 +81,8 @@ export async function createChainFieldRenderer(
 }
 
 async function build(
-  gpu: Gpu, canvas: HTMLCanvasElement, size: readonly [number, number], view: FieldCamera,
-  state: FieldState, theme: Theme, calm: boolean, leave: () => void,
+  gpu: Gpu, canvas: HTMLCanvasElement, size: readonly [number, number], live: Live,
+  inks: Inks, light: boolean, calm: boolean, onView: () => void, leave: () => void,
 ): Promise<ChainFieldRenderer> {
   // The device is the page's, so everything made on it here is given back on dispose.
   const owned: unknown[] = []
@@ -218,31 +95,43 @@ async function build(
     const stage = own(surface(gpu, canvas, {autoResize: false, alphaMode: "opaque", label: "chain-field"}))
     stage.resize(size)
     const quarter = (w: number, h: number): [number, number] => [Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4))]
-    const scene = own(target(gpu, {size, format: "rgba16float", depth: true, msaa: true, label: "chain-field.scene"}))
+    const scene = own(target(gpu, {size, format: "rgba16float", depth: true, label: "chain-field.scene"}))
     const glow = own(target(gpu, {size: quarter(...size), label: "chain-field.highlights"}))
     const across = own(target(gpu, {size: quarter(...size), label: "chain-field.horizontal"}))
     const linear = sampler(gpu, {minFilter: "linear", magFilter: "linear"})
-    let camera = fieldCamera(view, size[0] / size[1])
-    let previousView = {...view}
-    let colours = palette(theme)
+
+    // Turned away from its resting view the network needs more room, so the camera steps
+    // back just far enough to keep all of it in frame.
+    const viewOf = (aspect: number) => {
+      const {look, axis, nodes} = live.scene
+      const points = [axis.origin, axis.x, axis.y, axis.z, ...nodes.map(node => node.p)]
+      const yaw = live.camera.yaw + look.sway * live.camera.sway
+      const {pitch} = live.camera
+      const room = fitDistance(points, yaw, pitch, aspect) / fitDistance(points, look.yaw, look.pitch, aspect)
+      return {yaw, pitch, distance: look.distance * Math.max(1, room)}
+    }
+    let camera: FieldCamera = fieldCamera(viewOf(size[0] / size[1]), size[0] / size[1])
     const fieldValues = {
-      viewProjection: camera.matrix, eye: camera.eye, time: STILL_TIME, right: camera.right, light: Number(theme === "light"),
-      up: camera.up, aspect: camera.aspect, ground: colours.ground, flow: 0.32, plus: colours.plus, flashIndex: -1,
-      minus: colours.minus, flashTime: 10, hoveredLane: -1, hoveredIndex: -1, hoveredChain: -1, selectedChain: state.selectedChain,
+      viewProjection: camera.matrix, eye: camera.eye, focal: camera.focal, right: camera.right, light: Number(light),
+      up: camera.up, calm: Number(calm), ground: inks.ground, pixel: 1, lift: inks.lift, curve: live.scene.look.curve,
+      viewport: [size[0], size[1]] as [number, number], fogNear: 0, fogFar: 1,
     }
     const field = own(uniforms(gpu, fieldValues))
-    const body = instances(gpu, "housings", MAX_HOUSINGS, ["body", "tint", "info"])
-    const paths = instances(gpu, "conductors", MAX_CONDUITS, ["start", "end", "colour", "info"])
-    const marks = instances(gpu, "outlets", MAX_GLYPHS, ["origin", "flight", "timing"])
-    for (const each of [body, paths, marks]) own(each.mesh)
-    const scenePart = (name: "backdrop" | "housing" | "conduits" | "emissions") => ({
+    const marks = instances(gpu, "nodes", NODES, ["body", "tint", "live"])
+    const strips = instances(gpu, "links", LINKS, ["a", "b", "form", "tint", "motion"])
+    const axes = instances(gpu, "axes", AXES, ["a", "b", "form", "tint", "motion"])
+    const beads = instances(gpu, "dots", LINKS, ["body", "tint"])
+    for (const each of [marks, strips, axes, beads]) own(each.mesh)
+    const part = (name: "backdrop" | "discs" | "links" | "rings" | "dots") => ({
       shader: prepareShader(shaders[name], `chain_field_${name}.wgsl`), set: {field}, label: `chain-field.${name}`,
     })
-    const ground = own(draw(gpu, {...scenePart("backdrop"), depth: false, vertices: 3}))
-    const shell = own(draw(gpu, {...scenePart("housing"), geometry: body.mesh, vertices: shaders.HOUSING_VERTICES}))
-    const translucent = {depth: {write: false}, blend: "alpha", vertices: 6} as const
-    const conductors = own(draw(gpu, {...scenePart("conduits"), geometry: paths.mesh, ...translucent}))
-    const glyphs = own(draw(gpu, {...scenePart("emissions"), geometry: marks.mesh, ...translucent}))
+    const translucent = {depth: {write: false}, blend: "alpha"} as const
+    const ground = own(draw(gpu, {...part("backdrop"), depth: false, vertices: 3}))
+    const discs = own(draw(gpu, {...part("discs"), geometry: marks.mesh, vertices: 6}))
+    const axisLines = own(draw(gpu, {...part("links"), geometry: axes.mesh, ...translucent, vertices: shaders.SEGMENTS * 6}))
+    const links = own(draw(gpu, {...part("links"), geometry: strips.mesh, ...translucent, vertices: shaders.SEGMENTS * 6}))
+    const rings = own(draw(gpu, {...part("rings"), geometry: marks.mesh, ...translucent, vertices: 6}))
+    const dots = own(draw(gpu, {...part("dots"), geometry: beads.mesh, depth: {write: false}, blend: "premultiplied", vertices: 6}))
     const paper = own(uniforms(gpu, {light: fieldValues.light}))
     const bright = own(effect(gpu, prepareShader(shaders.bright, "chain_field_bright.wgsl"), {
       set: {src: scene, srcSampler: linear, paper},
@@ -255,92 +144,88 @@ async function build(
       set: {scene, glow, screenSampler: linear, paper},
     }))
     await Promise.all([
-      ...[ground, shell, conductors, glyphs].map(pass => pass.compile(scene)),
+      ...[ground, discs, axisLines, links, rings, dots].map(pass => pass.compile(scene)),
       bright.compile(glow), horizontal.compile(across), vertical.compile(glow), finish.compile(stage),
     ])
 
     let time = STILL_TIME
-    let activeNodes = state.nodes.slice(0, MAX_ACTIVE)
     let previousTime: number | undefined
-    let hoveredLane = -1
-    let hoveredIndex = -1
-    let hoveredChain = -1
-    let flashId = ""
-    let flashedAt = -Infinity
-    let bursts: Burst[] = []
+    let previousView = ""
 
-    function writeOutlets() {
+    const writeNodes = () => {
       marks.reset()
-      writeOutletGeometry(activeNodes, state.terminalEffect, bursts, marks, state.feedingChains)
+      for (const node of live.nodes) {
+        marks.append(node.x, node.y, node.z, node.r, ...inks[node.spec.ink], styleOf(node), node.presence, node.charge, node.focus, node.flash)
+      }
       marks.upload()
     }
 
-    function writeScene() {
-      body.reset()
-      paths.reset()
-      writeChainGeometry(activeNodes, state.feedingChains, state.terminalEffect, colours, body, paths)
-      body.upload()
-      paths.upload()
-      writeOutlets()
-      fieldValues.flow = 0.32 + 0.018 * Math.log1p(Math.max(0, state.publicCount))
-    }
-
-    function locate(id: string | undefined) {
-      for (const nodes of [activeNodes, ...state.feedingChains.map(chain => chain.nodes)]) {
-        const index = nodes.findIndex(node => node.id === id)
-        if (index >= 0) return {index, count: nodes.length, lane: nodes[index]!.lane}
+    const writeLink = (link: LiveLink) => {
+      const {spec, from, to} = link
+      const comet = (spec.kind === "rail" || spec.kind === "merge") && link.head > 0 && link.head < 1 ? link.head : -1
+      const width = spec.kind === "merge" ? WIDTH.merge + 2.4 * spec.strength : WIDTH[spec.kind]
+      const dashed = spec.kind === "ghost" || !spec.powered
+      const alpha = spec.powered || spec.kind === "ghost" ? ALPHA[spec.kind] : 0.35
+      strips.append(
+        from.x, from.y, from.z, from.r, to.x, to.y, to.z, to.r,
+        width, Number(dashed), from.presence, to.presence,
+        ...inks[spec.ink], alpha, comet, link.heat, 0, 0,
+      )
+      if ((spec.kind === "mesh" || spec.kind === "feed") && link.head > 0 && link.head < 1) {
+        const at = bezier([from.x, from.y, from.z], [to.x, to.y, to.z], live.scene.look.curve, link.head)
+        const ends = Math.min(1, link.head * 8, (1 - link.head) * 8) * Math.min(from.presence, to.presence)
+        const ink = spec.kind === "mesh" ? inks.lit : inks[spec.ink]
+        beads.append(...at, spec.kind === "mesh" ? 1.8 : 2.6, ...ink, (spec.kind === "mesh" ? 0.8 : 1) * ends)
       }
     }
 
-    writeScene()
+    const writeLinks = () => {
+      strips.reset()
+      beads.reset()
+      for (const link of live.links) writeLink(link)
+      strips.upload()
+      beads.upload()
+    }
+
+    const writeAxes = () => {
+      const {origin, x, y, z, ticks} = live.scene.axis
+      const line = (a: Vec3, b: Vec3) =>
+        axes.append(...a, 0, ...b, 0, 1, 0, 1, 1, ...inks.ghost, 0.6, -1, 0, 0, 0)
+      axes.reset()
+      for (const end of [x, y, z]) line(origin, end)
+      for (const tick of ticks) line(tick, [tick[0], tick[1] - TICK, tick[2]])
+      axes.upload()
+    }
+
+    const anchor = (p: Vec3, lift = 0): Anchor => {
+      const at = project(camera.matrix, p)
+      return {u: at.u, v: at.v - lift / Math.max(1, canvas.clientHeight)}
+    }
+
     return {
       nodeAt(u, v) {
-        return nodeAtRay(camera.eye, rayThrough(camera, u, v), activeNodes, state.feedingChains)
+        return nodeAt(camera.matrix, camera.focal, live.nodes, u, v, canvas.clientWidth, canvas.clientHeight)
       },
-      setHovered(id) {
-        const hit = locate(id)
-        hoveredLane = hit?.lane ?? -1
-        hoveredIndex = hit?.index ?? -1
-      },
-      setHoveredChain(lane) { hoveredChain = lane ?? -1 },
       nodeAnchor(id) {
-        const hit = locate(id)
-        if (!hit) return
-        const {index, count, lane} = hit
-        const roof = chainPosition(index, count, lane)
-        roof[1] += HEIGHT * nodeScale(index, count, lane)
-        return project(camera.matrix, roof)
+        const node = live.nodes.find(each => each.spec.id === id)
+        if (!node) return
+        const w = project(camera.matrix, [node.x, node.y, node.z]).w
+        return anchor([node.x, node.y, node.z], screenRadius(node.r, w, camera.focal, canvas.clientHeight))
       },
-      setState(next) {
-        if (next === state) return
-        if (next.perspective !== state.perspective) bursts = []
-        fieldValues.selectedChain = next.selectedChain
-        state = next
-        activeNodes = state.nodes.slice(0, MAX_ACTIVE)
-        writeScene()
+      axisAnchor() {
+        return anchor(live.scene.axis.x)
       },
-      burst(id, sign) {
-        flashId = id
-        flashedAt = time
-        bursts = [...bursts.filter(b => !calm && time - b.born < 1.18), {id, sign, born: calm ? time - 0.4 : time}].slice(-MAX_BURSTS)
-        writeOutlets()
-      },
-      setTheme(next) {
-        if (next === theme) return
-        theme = next
-        colours = palette(theme)
-        Object.assign(fieldValues, {ground: colours.ground, plus: colours.plus, minus: colours.minus, light: Number(theme === "light")})
+      setInks(next, nextLight) {
+        inks = next
+        Object.assign(fieldValues, {ground: inks.ground, lift: inks.lift, light: Number(nextLight)})
         paper.set({light: fieldValues.light})
-        writeScene()
       },
       setCalm(next) {
         if (calm === next) return
         calm = next
         previousTime = undefined
-        bursts = []
-        flashedAt = -Infinity
+        fieldValues.calm = Number(calm)
         if (calm) time = STILL_TIME
-        writeOutlets()
       },
       resize(w, h) {
         stage.resize([w, h])
@@ -354,27 +239,35 @@ async function build(
         const now = performance.now() / 1000
         time = nextTime(time, previousTime === undefined ? 0 : now - previousTime, calm)
         previousTime = now
+        live.seek(time)
         return !calm
       },
       present() {
-        const aspect = stage.size[0] / stage.size[1]
-        if (aspect !== camera.aspect || view.yaw !== previousView.yaw || view.pitch !== previousView.pitch || view.distance !== previousView.distance) {
-          camera = fieldCamera(view, aspect)
-          previousView = {...view}
+        const [width, height] = stage.size
+        const view = viewOf(width / height)
+        const key = `${view.yaw} ${view.pitch} ${view.distance} ${width} ${height}`
+        if (key !== previousView) {
+          camera = fieldCamera(view, width / height)
+          previousView = key
+          onView()
         }
         Object.assign(fieldValues, {
-          viewProjection: camera.matrix, right: camera.right, up: camera.up, eye: camera.eye, aspect, time,
-          hoveredLane, hoveredIndex, hoveredChain,
-          flashIndex: activeNodes.findIndex(n => n.id === flashId),
-          flashTime: Math.min(10, Math.max(0, time - flashedAt)),
+          viewProjection: camera.matrix, eye: camera.eye, focal: camera.focal, right: camera.right, up: camera.up,
+          pixel: width / Math.max(1, canvas.clientWidth), curve: live.scene.look.curve, viewport: [width, height],
+          fogNear: view.distance - 3.5, fogFar: view.distance + 4.5,
         })
         field.set(fieldValues)
+        writeNodes()
+        writeLinks()
+        writeAxes()
         frame(gpu, current => {
           current.pass({target: scene, clear: true}, pass => {
             pass.draw(ground)
-            pass.draw(shell, {instances: body.count})
-            pass.draw(conductors, {instances: paths.count})
-            if (marks.count) pass.draw(glyphs, {instances: marks.count})
+            pass.draw(discs, {instances: marks.count})
+            pass.draw(axisLines, {instances: axes.count})
+            pass.draw(links, {instances: strips.count})
+            pass.draw(rings, {instances: marks.count})
+            if (beads.count) pass.draw(dots, {instances: beads.count})
           })
           current.pass(glow, bright)
           current.pass(across, horizontal)

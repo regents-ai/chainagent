@@ -1,8 +1,9 @@
-import {animate, createScope, utils, type Scope} from "animejs"
+import {createScope, utils, type Scope} from "animejs"
 
 import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
 import type {ChainFieldRenderer} from "../chain_field/chain_field_renderer"
-import {framing, outputSign, type FieldCamera, type FieldNode, type FieldState} from "../chain_field/model"
+import {createDirector, type Director} from "../chain_field/director"
+import {outputSign, type Ink, type Inks, type Scene, type SceneNode} from "../chain_field/model"
 import {showingTheme, watchTheme} from "../theme"
 
 type FieldHook = {
@@ -16,27 +17,34 @@ type FieldHook = {
   sync?: () => void
 }
 
-const stateOf = (root: HTMLElement): FieldState => ({
-  selectedChain: Number(root.dataset.selectedChain),
-  nodes: JSON.parse(root.dataset.nodes!),
-  feedingChains: JSON.parse(root.dataset.feedingChains!),
-  terminalEffect: root.dataset.terminalEffect === "1" ? 1 : -1,
-  perspective: root.dataset.perspective!,
-  publicCount: Number(root.dataset.chainCount),
-})
+const sceneOf = (root: HTMLElement): Scene => JSON.parse(root.dataset.scene!)
+const selectedOf = (root: HTMLElement) => Number(root.dataset.selectedChain)
+
+// The page's inks, as the theme currently paints them.
+const inksOf = (root: HTMLElement): Inks => Object.fromEntries(
+  Array.from(root.querySelectorAll<HTMLElement>("[data-chain-inks] [data-ink]"), probe => {
+    const [r, g, b] = utils.parseColor(getComputedStyle(probe).color)
+    return [probe.dataset.ink as Ink, [r / 255, g / 255, b / 255]]
+  }),
+) as Inks
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
-const yawOf = (yaw: number) => clamp(yaw, -0.9, 0.95)
-const pitchOf = (pitch: number) => clamp(pitch, 0.14, 0.88)
 
 export const ChainField = {
   mounted(this: FieldHook) {
     const root = this.el
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const scope = createScope({root})
+    let nudge = () => {}
+    let view = () => {}
+    let director!: Director
+    const scope = createScope({root}).add(() => {
+      director = createDirector(sceneOf(root), selectedOf(root), () => calm.matches, () => nudge())
+    })
+    scope.add("focus", director.focus).add("burst", director.burst).add("retarget", director.retarget).add("release", director.release)
     this.scope = scope
-    let state = stateOf(root)
-    const camera = framing(state.perspective)
+    const {look} = director.scene
+    const yawOf = (yaw: number) => clamp(yaw, look.yaw - 1.15, look.yaw + 1.15)
+    const pitchOf = (pitch: number) => clamp(pitch, -0.45, 0.9)
     this.connected = true
 
     const workbench = root.closest(".home-hero")!.querySelector<HTMLElement>("#home-workbench")!
@@ -67,43 +75,65 @@ export const ChainField = {
       continuous: true,
       async browserLoad(canvas, size, lost) {
         const {createChainFieldRenderer} = await import("../chain_field/chain_field_renderer")
-        return createChainFieldRenderer(canvas, size, lost, camera, state, showingTheme(), calm.matches)
+        return createChainFieldRenderer(canvas, size, lost, director, inksOf(root), showingTheme() === "light", calm.matches, () => view())
       },
       interact: island => {
+        nudge = island.nudge
         const canvas = island.canvas()
         const tag = root.querySelector<HTMLElement>("[data-chain-tag]")!
+        const axis = root.querySelector<HTMLElement>("[data-chain-axis]")!
         const listeners = new AbortController()
         const {signal} = listeners
         const rowFor = (id: string) => workbench.querySelector<HTMLElement>(`#home-wb-node-${CSS.escape(id)}`)
         const chipFor = (id: string) => workbench.querySelector<HTMLButtonElement>(`[data-chain-id="${CSS.escape(id)}"]`)
         const eventRow = (target: EventTarget | null) =>
           target instanceof Element ? target.closest<HTMLElement>("[data-node-id], [data-chain-id]") : null
-        let hovered: FieldNode | undefined
+        const chainNodes = () => director.scene.nodes.filter(node => node.kind === "chain")
+        const lastOf = (lane: number) => chainNodes().filter(node => node.lane === lane).at(-1)
+        let hovered: SceneNode | undefined
         let chainSummary = false
         let dragged = false
         let drag: {
           id: number; x: number; y: number; yaw: number; pitch: number; moved: boolean
           last: number; yawVelocity: number; pitchVelocity: number
         } | undefined
+        const placeTag = (node: SceneNode) => {
+          const anchor = island.renderer()?.nodeAnchor(node.id)
+          if (!anchor) return
+          const rect = root.getBoundingClientRect()
+          const x = clamp(anchor.u * rect.width - tag.offsetWidth / 2, 6, rect.width - tag.offsetWidth - 6)
+          const y = clamp(anchor.v * rect.height - tag.offsetHeight - 5, 6, rect.height - tag.offsetHeight - 6)
+          tag.style.translate = `${x}px ${y}px`
+        }
+        view = () => {
+          const end = island.renderer()?.axisAnchor()
+          if (end) {
+            // The label rides the end of the time axis, and keeps to the frame when a drag carries that end past it.
+            const {width, height} = root.getBoundingClientRect()
+            Object.assign(axis.style, {
+              left: `${clamp(end.u * width, axis.offsetWidth + 6, width - 6)}px`,
+              top: `${clamp(end.v * height, axis.offsetHeight + 12, height - 6)}px`,
+            })
+          }
+          if (hovered && !tag.hidden) placeTag(hovered)
+        }
         const hideTag = () => {
           if (hovered) {
             rowFor(hovered.id)?.removeAttribute("data-hovered")
             workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
-            island.renderer()?.setHoveredChain(undefined)
-            island.renderer()?.setHovered(undefined)
-            island.nudge()
+            scope.methods.focus!(undefined, undefined)
           }
           hovered = undefined
           tag.hidden = true
           canvas.style.cursor = ""
         }
-        const showTag = (node: FieldNode, summary = false) => {
-          const chain = state.feedingChains.find(chain => chain.lane === node.lane)
-          if (hovered?.id !== node.id || chainSummary !== summary) island.nudge()
-          chainSummary = summary
+        const showTag = (node: SceneNode, summary = false) => {
+          const chain = director.scene.chains.find(chain => chain.lane === node.lane)
           if (hovered?.id !== node.id) hideTag()
-          island.renderer()?.setHovered(summary ? undefined : node.id)
-          island.renderer()?.setHoveredChain(summary ? node.lane : undefined)
+          if (hovered?.id !== node.id || chainSummary !== summary) {
+            scope.methods.focus!(summary ? undefined : node.id, summary ? node.lane : undefined)
+          }
+          chainSummary = summary
           const chip = chipFor(chain?.id ?? "core")
           workbench.querySelector("[data-hovered-chain]")?.removeAttribute("data-hovered-chain")
           if (summary || !rowFor(node.id)) chip?.setAttribute("data-hovered-chain", "true")
@@ -111,28 +141,20 @@ export const ChainField = {
           const row = rowFor(node.id)
           if (row && !summary) row.dataset.hovered = "true"
           else row?.removeAttribute("data-hovered")
-          const anchor = island.renderer()?.nodeAnchor(node.id)
-          if (!anchor) return
-          const rect = root.getBoundingClientRect()
-          const label = node.tag.charAt(0).toUpperCase() + node.tag.slice(1)
+          if (!island.renderer()) return
+          const label = node.tag!.charAt(0).toUpperCase() + node.tag!.slice(1)
           const status = node.subtracted ? "− Disagreed" : outputSign(node) < 0 ? "− Active" : "+ Active"
           tag.textContent = summary && chip ? chip.ariaLabel
-            : [chain?.title, status, label, node.title].filter(Boolean).join(" · ")
-          if (node.lane === 0 && node.id === state.nodes[state.nodes.length - 1]?.id) {
-            tag.textContent += state.terminalEffect > 0 ? " · Terminal +" : " · Terminal −"
-          }
+            : [node.lane ? chain?.title : undefined, status, label, node.title].filter(Boolean).join(" · ")
+          if (node.terminal) tag.textContent += root.dataset.terminalEffect === "1" ? " · Terminal +" : " · Terminal −"
           tag.hidden = false
-          const x = clamp(anchor.u * rect.width - tag.offsetWidth / 2, 6, rect.width - tag.offsetWidth - 6)
-          const y = clamp(anchor.v * rect.height - tag.offsetHeight - 5, 6, rect.height - tag.offsetHeight - 6)
-          tag.style.translate = `${x}px ${y}px`
+          placeTag(node)
         }
         const enterRow = (event: Event) => {
           const row = eventRow(event.target)
-          const chain = state.feedingChains.find(chain => chain.id === row?.dataset.chainId)
-          if (chain) return showTag(chain.nodes[chain.nodes.length - 1]!, true)
-          if (row?.dataset.chainId === "core") return showTag(state.nodes[state.nodes.length - 1]!, true)
-          const node = [...state.nodes, ...state.feedingChains.flatMap(chain => chain.nodes)].find(node => node.id === row?.dataset.nodeId)
-          if (node) showTag(node)
+          const chain = director.scene.chains.find(chain => chain.id === row?.dataset.chainId)
+          const node = chain ? lastOf(chain.lane) : chainNodes().find(node => node.id === row?.dataset.nodeId)
+          if (node) showTag(node, Boolean(chain))
         }
         const leaveRow = (event: PointerEvent | FocusEvent) => {
           if (eventRow(event.target) !== eventRow(event.relatedTarget)) hideTag()
@@ -150,15 +172,8 @@ export const ChainField = {
         }, {signal})
         const nodeAt = (event: MouseEvent) => {
           const rect = canvas.getBoundingClientRect()
-          return island.renderer()?.nodeAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height)
+          return island.renderer()?.nodeAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height)?.spec
         }
-        scope.add("frame", (destination: Partial<FieldCamera>, duration: number) => {
-          hideTag()
-          utils.remove(camera)
-          if (calm.matches) Object.assign(camera, destination)
-          else animate(camera, {...destination, duration, ease: "outCubic", onUpdate: island.nudge})
-          island.nudge()
-        })
         const stopDrag = () => {
           if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id)
           drag = undefined
@@ -166,22 +181,15 @@ export const ChainField = {
         }
 
         island.onReady(() => {
-          const renderer = island.renderer()!
-          renderer.setState(state)
-          renderer.setTheme(showingTheme())
-          renderer.setCalm(calm.matches)
-          if (hovered) {
-            renderer.setHovered(hovered.id)
-            showTag(hovered, chainSummary)
-          }
+          view()
+          if (hovered) showTag(hovered, chainSummary)
         })
 
         const unwatchTheme = watchTheme(theme => {
-          island.renderer()?.setTheme(theme)
+          island.renderer()?.setInks(inksOf(root), theme === "light")
           island.nudge()
         })
         calm.addEventListener("change", () => {
-          if (calm.matches) scope.methods.frame!(framing(state.perspective), 0)
           island.renderer()?.setCalm(calm.matches)
           island.nudge()
         }, {signal})
@@ -189,11 +197,9 @@ export const ChainField = {
           if (!event.isPrimary || event.button !== 0 || !island.renderer()) return
           hideTag()
           dragged = false
-          utils.remove(camera)
-          drag = {
-            id: event.pointerId, x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch,
-            moved: false, last: event.timeStamp, yawVelocity: 0, pitchVelocity: 0,
-          }
+          director.hold()
+          const {yaw, pitch} = director.camera
+          drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch, moved: false, last: event.timeStamp, yawVelocity: 0, pitchVelocity: 0}
           canvas.setPointerCapture(event.pointerId)
         }, {signal})
         canvas.addEventListener("pointermove", event => {
@@ -207,10 +213,10 @@ export const ChainField = {
             const yaw = yawOf(drag.yaw - 2.8 * dx / canvas.clientWidth)
             const pitch = pitchOf(drag.pitch + 1.4 * dy / canvas.clientHeight)
             const elapsed = Math.max(8, event.timeStamp - drag.last)
-            drag.yawVelocity = (yaw - camera.yaw) / elapsed
-            drag.pitchVelocity = (pitch - camera.pitch) / elapsed
+            drag.yawVelocity = (yaw - director.camera.yaw) / elapsed
+            drag.pitchVelocity = (pitch - director.camera.pitch) / elapsed
             drag.last = event.timeStamp
-            Object.assign(camera, {yaw, pitch})
+            Object.assign(director.camera, {yaw, pitch})
             island.nudge()
             return
           }
@@ -225,11 +231,11 @@ export const ChainField = {
           const ended = drag
           dragged = ended.moved
           stopDrag()
-          if (ended.moved && !calm.matches && event.timeStamp - ended.last < 80) {
-            scope.methods.frame!({
-              yaw: yawOf(camera.yaw + clamp(ended.yawVelocity * 140, -0.28, 0.28)),
-              pitch: pitchOf(camera.pitch + clamp(ended.pitchVelocity * 140, -0.16, 0.16)),
-            }, 460)
+          if (ended.moved && event.timeStamp - ended.last < 80) {
+            scope.methods.release!(
+              yawOf(director.camera.yaw + clamp(ended.yawVelocity * 140, -0.28, 0.28)),
+              pitchOf(director.camera.pitch + clamp(ended.pitchVelocity * 140, -0.16, 0.16)),
+            )
           }
         }, {signal})
         canvas.addEventListener("click", event => {
@@ -246,28 +252,25 @@ export const ChainField = {
         }, {signal})
         canvas.addEventListener("pointerleave", hideTag, {signal})
 
+        let drawn = {scene: root.dataset.scene, selected: root.dataset.selectedChain, effect: root.dataset.terminalEffect}
         this.sync = () => {
-          const next = stateOf(root)
-          const field = island.renderer()
-          field?.setState(next)
-          const changedPerspective = state.perspective !== next.perspective
-          if (changedPerspective) {
-            stopDrag()
-            scope.methods.frame!(framing(next.perspective), 640)
-          }
-          const terminal = next.nodes[next.nodes.length - 1]
-          const feederChanged = next.feedingChains.some(chain =>
-            chain.impact !== state.feedingChains.find(previous => previous.id === chain.id)?.impact)
-          let burstTerminal = feederChanged || state.terminalEffect !== next.terminalEffect
+          const now = {scene: root.dataset.scene, selected: root.dataset.selectedChain, effect: root.dataset.terminalEffect}
+          if (now.scene === drawn.scene && now.selected === drawn.selected && now.effect === drawn.effect) return
+          const before = director.scene
+          const next = sceneOf(root)
+          scope.methods.retarget!(next, selectedOf(root))
+          const was = new Map(before.nodes.map(node => [node.id, node]))
+          let terminal = now.effect !== drawn.effect || next.chains.some(chain =>
+            chain.impact !== before.chains.find(previous => previous.id === chain.id)?.impact)
           for (const node of next.nodes) {
-            const before = state.nodes.find(previous => previous.id === node.id)
-            if (before?.subtracted === node.subtracted) continue
-            if (node.id === terminal?.id) burstTerminal = true
-            else field?.burst(node.id, outputSign(node))
+            if (node.kind !== "chain" || was.get(node.id)?.subtracted === node.subtracted) continue
+            if (node.terminal) terminal = true
+            else scope.methods.burst!(node.id)
           }
-          if (terminal && burstTerminal) field?.burst(terminal.id, next.terminalEffect)
-          state = next
-          const nextHover = [...next.nodes, ...next.feedingChains.flatMap(chain => chain.nodes)].find(node => node.id === hovered?.id)
+          const end = next.nodes.find(node => node.terminal)
+          if (end && terminal) scope.methods.burst!(end.id)
+          drawn = now
+          const nextHover = next.nodes.find(node => node.id === hovered?.id)
           if (nextHover) showTag(nextHover, chainSummary)
           else hideTag()
           island.nudge()
@@ -276,6 +279,8 @@ export const ChainField = {
           listeners.abort()
           unwatchTheme()
           stopDrag()
+          nudge = () => {}
+          view = () => {}
           this.sync = undefined
         }
       },

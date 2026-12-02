@@ -123,8 +123,8 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#{hype}[aria-pressed=false]")
     assert has_element?(view, "#{prior}[aria-pressed=true]")
     assert has_element?(view, "#home-frontier .home-frontier__minus", "−1")
-    assert has_element?(view, ".chain-field__rail[data-lane='0'].chain-field__feed--risk line")
-    assert has_element?(view, ".chain-field__feed.chain-field__feed--hype path")
+    assert has_element?(view, "path.chain-field__link--rail[data-lane='0'].chain-field__ink--risk")
+    assert has_element?(view, "path.chain-field__link--feed.chain-field__ink--hype")
 
     view |> element(hype) |> render_click()
     assert has_element?(view, "#home-wb-node-eth-n3[data-just-toggled=true]")
@@ -141,8 +141,8 @@ defmodule ChainagentWeb.HomeLiveTest do
              "Mixed consensus with unverified hype"
            )
 
-    assert has_element?(view, ".chain-field__rail[data-lane='0'].chain-field__feed--hype line")
-    refute has_element?(view, ".chain-field__rail[data-lane='0'].chain-field__feed--risk")
+    assert has_element?(view, "[data-field-node='eth-n3'].chain-field__ink--lit")
+    refute has_element?(view, "path.chain-field__link--rail[data-lane='0'].chain-field__ink--risk")
 
     view |> element(prior) |> render_click()
     assert has_element?(view, "#{prior}[aria-pressed=false]")
@@ -165,7 +165,7 @@ defmodule ChainagentWeb.HomeLiveTest do
     |> form("#home-wb-composer", %{title: "Protocol hack forces liquidity halt", tag: "fact"})
     |> render_submit()
 
-    assert has_element?(view, "[data-station='custom-2'].chain-field__feed--risk")
+    assert has_element?(view, "[data-field-node='custom-2'].chain-field__ink--risk")
     assert has_element?(view, "#home-wb-node-custom-2 .home-wb__toggle--sub")
     assert has_element?(view, "#home-observatory[data-terminal-effect='-1']")
 
@@ -191,8 +191,8 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#{drag}[data-stance=disputing]", "−10%")
 
     for lane <- [1, 2] do
-      assert has_element?(view, ".chain-field__convergence[data-feeder-lane='#{lane}'] path")
-      assert has_element?(view, "[data-station][data-lane='#{lane}']")
+      assert has_element?(view, "path[data-feeder-lane='#{lane}']")
+      assert has_element?(view, "[data-field-node][data-lane='#{lane}']")
     end
 
     for {tab, id, score, label, title, added_score} <- [
@@ -211,7 +211,7 @@ defmodule ChainagentWeb.HomeLiveTest do
 
       assert has_element?(
                view,
-               "[data-station='custom-1'][data-lane='#{if tab == macro, do: 1, else: 2}']"
+               "[data-field-node='custom-1'][data-lane='#{if tab == macro, do: 1, else: 2}']"
              )
 
       view |> element("button[aria-label='Remove custom node: #{title}']") |> render_click()

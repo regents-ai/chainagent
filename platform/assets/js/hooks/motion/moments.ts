@@ -28,12 +28,12 @@ export const LAYOUTS: Record<string, () => LayoutAnimationParams> = {
   bounce: () => ({
     ease: spring({bounce: 0.12, duration: 280}),
     enterFrom: {opacity: 0},
-    leaveTo: {opacity: 0, transform: "scale(.96)", ease: "cubicBezier(0.23, 1, 0.32, 1)", duration: FAST},
+    leaveTo: {opacity: 0, transform: "scale(.96)", ease: "outQuint", duration: FAST},
   }),
   pop: () => ({
     ease: spring({bounce: 0.15, duration: 260}),
     enterFrom: {opacity: 0},
-    leaveTo: {opacity: 0, transform: "scale(.96)", ease: "cubicBezier(0.23, 1, 0.32, 1)", duration: FAST},
+    leaveTo: {opacity: 0, transform: "scale(.96)", ease: "outQuint", duration: FAST},
   }),
 }
 
