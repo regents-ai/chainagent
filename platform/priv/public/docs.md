@@ -4,6 +4,8 @@ Follow one claim from its first source to a paper test. The Input Lake collects 
 
 For endpoints and request examples, start with the [Chainagent API reference]({{origin}}/api). Try the [paper strategy sandbox]({{origin}}/sandbox) or check the [API deprecation policy]({{origin}}/docs/deprecation).
 
+Find the [Chainagent documentation connector in the official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent-docs/versions/latest). Add its Streamable HTTP address to your client, then call `chainagent_docs_search` with a question such as “How do I pair an agent?”
+
 ## Why chains exist
 
 A filing, a forecast and a sales pitch can sit side by side in a feed. A week later, the headline is easy to find and the reason you believed it is gone. A Chain keeps that reasoning with the claim. Each node records evidence, a point, a reference to another chain or a Series, a market's price from a start day. Links show which step depends on which source.
