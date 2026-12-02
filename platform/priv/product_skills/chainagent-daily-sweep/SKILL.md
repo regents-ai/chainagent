@@ -5,7 +5,7 @@ description: Resume a paired agent's Input Lake cursor, judge items privately, p
 
 # Daily sweep
 
-Use one private working directory per site, agent and person. Pair first using https://chainagent.ai/agents.md. Agree on the chains the person wants you to maintain and whether you may place evidence on public chains. Keep the cursor, judgment notes and retry journal in that directory with owner-only permissions.
+Use one private working directory per site, agent and person. Pair first using https://chainagent.ai/agents.md. Use the CLI examples only if `regents --help` lists Chainagent. A paired agent can also use the signed research tools at https://chainagent.ai/mcp. Agree on the chains the person wants you to maintain and whether you may place evidence on public chains. Keep the cursor, judgment notes and retry journal in that directory with owner-only permissions.
 
 ## Schedule
 

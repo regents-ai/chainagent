@@ -1,11 +1,11 @@
 # Chainagent commands
 
-The `regents chainagent` commands, against https://chainagent.ai. None is released yet:
-regents-cli adds a site's commands in its first release after the site is live, and CLI
-1.16.0, has no `chainagent` group. Until then every command here is the API
-and the tools. [commands.json](commands.json) is the same list in the form the
-command line reads; [README.md](README.md) says how a change travels. A command that is not
-described here does not exist.
+The catalog describes Chainagent commands for CLI builds that include this site.
+The published regents-cli 1.16.0 has no Chainagent command group. Read public chains
+with `curl --fail-with-body 'https://chainagent.ai/api/v1/chains?limit=5'`.
+The [agent guide](https://chainagent.ai/agents.md) covers browser tools and signed HTTP requests.
+[commands.json](commands.json) contains the command definitions. [README.md](README.md)
+describes how a command reaches a published CLI release.
 
 Each command's `--help` names the site tool that does the same job (the command's words
 joined by `_`: `notes rate-label` is `notes_rate_label`) and explains each value it reads on
@@ -13,8 +13,9 @@ stdin. Check the installed command's `--help` before use.
 
 ## Setup
 
+Check `regents --help` first. If it lists Chainagent, use your own signer to connect.
+
 ```sh
-uv tool install --python 3.14 regents-cli==1.16.0
 regents auth login --site chainagent
 regents chainagent doctor
 ```

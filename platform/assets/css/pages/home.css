@@ -652,6 +652,10 @@ a.home-hero__agents {
   min-width: 0;
 }
 
+@media (min-width: 56rem) and (max-height: 56.25rem) {
+  .home-wb__conclusion { gap: .4rem; }
+}
+
 .home-wb__conc-head {
   display: flex;
   align-items: center;
