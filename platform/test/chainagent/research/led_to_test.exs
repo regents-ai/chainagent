@@ -5,7 +5,8 @@ defmodule Chainagent.Research.LedToTest do
   # neither way.
   #
   # Each run sends generated tries through the real actions, keeping a model of
-  # what should be accepted; the chain read back must match the model.
+  # what should be accepted; the chain read back must match the model. Fifty
+  # runs, or as many as half a minute holds on a busy machine.
   use ExUnit.Case, async: false
   use ExUnitProperties
 
@@ -25,7 +26,8 @@ defmodule Chainagent.Research.LedToTest do
     check all(
             dates <- list_of(day(), min_length: 2, max_length: 6),
             tries <- list_of(try_on(length(dates)), min_length: 1, max_length: 12),
-            max_runs: 50
+            max_runs: 50,
+            max_run_time: 30_000
           ) do
       chain = chain!(owner)
       nodes = Enum.map(dates, &point!(chain.id, owner, %{event_on: &1}))

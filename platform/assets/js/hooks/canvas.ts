@@ -88,7 +88,7 @@ export function createCanvas(root: HTMLElement) {
         ? Math.max(0, r.right - side!.getBoundingClientRect().left)
         : 0
     const dates = root.querySelector<HTMLElement>(".canvas__rows")
-    return {top: still ? 0 : HEAD, right, bottom, left: dates?.offsetWidth ?? 0}
+    return {top: HEAD, right, bottom, left: dates?.offsetWidth ?? 0}
   }
 
   const draw = () => {

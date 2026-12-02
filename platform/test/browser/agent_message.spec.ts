@@ -67,8 +67,9 @@ for (const {path, topic, dialogId} of [
 }
 
 // A press before /app has joined opens the dialog from the page's script; the join's
-// first patch, which brings the page the server renders, leaves it open. The server's
-// replies are held until after the press, as on a slow connection.
+// first patch, which brings the page the server renders, leaves it open and leaves
+// it the page's one window, so Escape still closes it. The server's replies are held
+// until after the press, as on a slow connection.
 test("on /app, a dialog opened before the page joins stays open once it has", async ({page, hasTouch}) => {
   let held = true
   const queued: (() => void)[] = []
@@ -91,4 +92,6 @@ test("on /app, a dialog opened before the page joins stays open once it has", as
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
   await expect(dialog).toBeVisible()
   await expect(dialog.locator(".agent-message__text")).toHaveCount(3)
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
 })

@@ -12485,3 +12485,98 @@ Tests only; no code changed.
   them; a chain that has gained a Series does not open on v23 until the Series is removed.
 - The check record is in "Series follow-ups" above. Releases v14 to v23 have no record
   in this file.
+
+## 2026-12-02 — Release records for v1 to v23
+
+- No release of chainagent.ai before v24 has a record in this file. This entry rebuilds
+  them from the two sources that still hold them: Fly's own list of the site's releases
+  (`fly releases -a chainagent-ai --image`, which gives each version's time and the image
+  it switched to, named after its commit) and this repository's history. Times are UTC.
+- Each row names the commit that went live and the changes since the release before it.
+  The checks run before each release, the pages read after it and the rollback named at
+  the time were not written down, so none is stated here. The rollback for any of them is
+  the version before it, image only, with one caution: v15 and v18 each added a
+  migration, and both only add tables and columns.
+
+| Version | Switched | Commit | Carried |
+| --- | --- | --- | --- |
+| v1, v2, v3 | 30 Nov 17:13, 17:23, 17:25 | `b33f50d8` | The first release, sent three times from the same commit: Autotake V2, shared-state fixes, security updates and the site's Fly settings. |
+| v4 | 30 Nov 18:55 | `87f8662f` | The homepage redesigned around the chain workbench; motion on Chainagent's own pages. |
+| v5 | 30 Nov 20:26 | `fe6cf47b` | The Board, 71 browser tools and the public skills; mdex 0.15.0 for its security fixes; a harder first-deploy check in `scripts/deploy.sh`; structured data on `/agents`. |
+| v6 | 30 Nov 21:15 | `27e411d7` | The 3D observatory, Geist type and the stream legend; Board and Buzz drafts kept across live updates. |
+| v7 | 30 Nov 22:35 | `71825361` | The site's header and footer, a new hero, the footer theme switch, and overflow fixes at 320 and 390 wide. |
+| v8 | 30 Nov 23:22 | `6a7a3ef6` | The workbench above the fold with its 3D picture in step, New Chain Studio, and Public, Private and Input Lake; homepage grid fixes at phone width. |
+| v9 | 1 Dec 00:45 | `641141f2` | Three chains converging, with their synthesis and hover focus; muted chains and caution tones; the narrow chip layout. |
+| v10 | 1 Dec 02:15 | `64888ee3` | Agree and disagree for each node across three chains, and facts of a person's own for each chain; pills, tips and small-width button padding. |
+| v11 | 1 Dec 02:36 | `33b0430d` | The Graphite Teal colours across the site. |
+| v12 | 1 Dec 03:38 | `7180830d` | Browser tools narrowed to Chainagent's own 54; agent previews a person can try. |
+| v13 | 1 Dec 04:13 | `479d1611` | The Why Chains page, docs that lead with Chainagent, Workspace and Watch polish, and the README. |
+| v14 | 1 Dec 16:17 | `3bffd60e` | Rounded corners (`c6db1815`), a sans interface with serif headings (`00c14109`), and visible subheadings on Board, Buzz, Feed, Lake, Private and Explore. |
+| v15 | 1 Dec 17:00 | `35068fcd` | One Feed, and Board and Buzz as one threaded room. Migration `20261201163531_buzz_multi_references`, adding only. |
+| v16 | 1 Dec 17:20 | `0037de34` | The Private Chain pages removed; New and Edit Existing buttons on Explore. |
+| v17 | 1 Dec 17:40 | `b373fddd` | Starting an Autotake made prominent on Board, Chains and draft Takes. |
+| v18 | 1 Dec 18:42 | `96a03723` | Data Inventory with 14 public feeds and private feed pulling. Migration `20261201182901_data_inventory`, adding only. |
+| v19 | 1 Dec 19:05 | `4db55ac6` | Form and CLI fixes; agent work across the browser tools, Inventory and Markdown. |
+| v20 | 1 Dec 19:12 | `b78c2aeb` | The browser tools' search row width and Inventory's export button size. |
+| v21 | 1 Dec 20:51 | `f7cdf7dc` | Requests to the `.fly.dev` address sent on to chainagent.ai. |
+| v22 | 1 Dec 22:41 | `90c0e651` | Sign in, and the signed-in account link, in the homepage's top bar. |
+| v23 | 2 Dec 14:03 | `568a94d4` | The homepage picture as a draggable 3D evidence network in four looks, on Anime.js 5 (`ff470520`); the README and product skills brought in line with the live site. |
+
+## 2026-12-02 — Left for later: the claim card, the homepage picture, the Agent Message window, steadier checks
+
+- A chain's claim card shows both lines of a two-line claim. The card had been 72 high
+  since `8e816b3f`, which left 54 for its "Claim" line and two lines of words that need
+  60; it is 80 (`platform/lib/chainagent_web/canvas.ex`,
+  `platform/assets/css/components/canvas.css`).
+- On the homepage picture the strip of lane names no longer covers the top of the claim
+  card. A still picture fitted itself into its whole frame, the strip included; it now
+  leaves the strip's 52 clear, as a chain's own picture does
+  (`platform/assets/js/hooks/canvas.ts`), and its frame is that much taller at its
+  tallest, so the picture is drawn no smaller than before.
+- The Agent Message window, opened before its page had finished connecting, stayed open
+  on Escape and lost its shade. The shell drew the element that keeps the head's address
+  and graph in step with navigation (`ChainagentWeb.ProductMetadata.navigation`) only
+  once connected, and ahead of the page; an element arriving ahead of the page makes the
+  browser take the whole page out of the document and put it back, and a window open in
+  it is then no longer the page's one window. The element is drawn after the page
+  (`platform/lib/chainagent_web/live/shell_live.ex`). Every page in the shell connected
+  this way, on the live site too. It is what failed
+  `platform/test/browser/agent_message.spec.ts:17` on a busy machine, where the press
+  came before the page had connected; the case under it, which opens the window before
+  the page joins, now presses Escape as well.
+- Left as it is: at phone width, zoomed in, a Series line's upright stretch sits under the
+  dates column until the picture is moved. A phone's frame is 358 wide, and the dates
+  column (64), the line with its figures (120) and one card (216) need 400 at reading
+  size, so one of the three leaves the frame. The cards stay whole; keeping the line in
+  view instead would cut about a third off every card.
+- Four checks that failed only on a busy machine:
+  - `platform/test/browser/harbour_sea.spec.ts` ran the pointer over the whole sea inside
+    the 7 seconds between two sailings. Each ship it finds is now looked for again on its
+    own spot, which takes a moment, and the first still there is pressed; when every one
+    has sailed on, the sea is run over again.
+  - `platform/test/browser/homepage.spec.ts` read the newest public chain, then pressed
+    its card; another case publishing a chain in between put a different chain under the
+    press. The homepage is opened and pressed again when that happens.
+  - `platform/test/chainagent_web/page_rate_limit_test.exs` expected 600 loads to fall
+    inside one of the server's minutes. It loads until it is refused and counts the last
+    minute's loads from the budget each answer states.
+  - `platform/test/chainagent/research/led_to_test.exs` and `agent_replay_test.exs` make
+    their 50 and 25 runs, or as many as half a minute holds.
+- Checked, in a browser at 1280 and 390 wide, light and dark:
+  - A chain's page and the homepage, photographed: the claim card shows two whole lines,
+    its words 7 to 11 inside the card; on the homepage the claim card starts 24 below the
+    strip, and the lowest drawn part ends 26 to 29 above the frame's foot.
+  - The Agent Message window opened before the page had connected: still the page's one
+    window once it has, and Escape closes it, 14 runs of 14. The head's address and graph
+    still follow a visit from `/agents` to `/docs` and back.
+  - The harbour walk 16 runs of 16 with the machine's load between 36 and 100; the
+    homepage walk three times over; the three Elixir checks.
+  - The live site (v24), read signed out: a window opened on `/agents` before the page
+    connected was not the page's one window afterwards and Escape left it open.
+- `make check` on the finished tree, with the machine's load between 38 and 78: every
+  gate clean but `check-siwa-latest`, which is red on main for its own reason (the
+  regents-cli and elixir-utils pins, on the founder's hold). Browser walk 781 clean and 9
+  skipped by design, none retried; script tests 177; Elixir 570. The whole check took
+  4 minutes 52 seconds (`platform-precommit` 242 s, `platform-test` 291 s).
+- No migration, no change to any agent surface or to the public API contract (27.0.0).
+- No test added.

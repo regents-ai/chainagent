@@ -96,18 +96,28 @@ for (const [who, use] of [["a visitor", {}], ["a signed-in person", signedIn]] a
 }
 
 test("a card pressed in the picture opens on the chain's page", async ({page, hasTouch}) => {
+  test.setTimeout(90_000)
   const problems = watch(page)
-  await open(page)
-  const chain = await page.locator("#home-chain-claim a").getAttribute("href")
-  await picture(page).scrollIntoViewIfNeeded()
-  await expect(picture(page)).toHaveAttribute("data-ready", "true")
+  let name = ""
 
-  // The Spine's first node, as its card in the picture.
-  const name = (await page.locator("#home-spine li a").first().textContent())!.trim()
-  const card = picture(page).locator("a.canvas-card__link", {hasText: name}).first()
-  await (hasTouch ? card.tap() : card.click())
+  // The homepage shows the newest public chain, and other checks publish chains
+  // while this one runs. One published between reading the chain shown and
+  // pressing its card puts another chain under the press, so the homepage is
+  // opened and pressed again.
+  await expect(async () => {
+    await open(page)
+    const chain = await page.locator("#home-chain-claim a").getAttribute("href")
+    await picture(page).scrollIntoViewIfNeeded()
+    await expect(picture(page)).toHaveAttribute("data-ready", "true")
 
-  await expect(page).toHaveURL(new RegExp(`${chain}\\?node=[0-9a-f-]{36}$`))
+    // The Spine's first node, as its card in the picture.
+    name = (await page.locator("#home-spine li a").first().textContent())!.trim()
+    const card = picture(page).locator("a.canvas-card__link", {hasText: name}).first()
+    await (hasTouch ? card.tap() : card.click())
+
+    await expect(page).toHaveURL(new RegExp(`${chain}\\?node=[0-9a-f-]{36}$`))
+  }).toPass({timeout: 60_000})
+
   await expect(page.locator("#chain-inspector-title")).toHaveText(name)
   await problems.expect()
 })
