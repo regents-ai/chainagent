@@ -158,7 +158,7 @@ test.describe("quickstart", () => {
     const origin = new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).origin
     const modes = page.getByRole("group", {name: "Agent quickstart"})
     for (const [mode, command] of [
-      ["MCP", origin + "/mcp/docs"],
+      ["MCP", origin + "/mcp/research"],
       ["HTTP", "curl -fsS '" + origin + "/api/v1/chains'"],
       ["Skill", origin + "/.well-known/agent-skills/chainagent-use/SKILL.md"],
     ] as const) {

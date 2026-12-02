@@ -550,10 +550,10 @@ extension is missing it says so and stops, and it never creates it. On a
 deployment it connects on the serving login, so the login's statement timeout
 bounds it and it sees that login's own statements.
 
-The image is built from `Dockerfile` with the repository root as its context:
-the app is in `platform/`, and when it compiles it reads the build skills it
-serves from `skills/` and the commands its capability list names from
-`cli/commands.json` (`.dockerignore` at the root admits only those). The build fetches every dependency at the version the lockfiles pin.
+The image is built from `Dockerfile` with the repository root as its context.
+The app in `platform/` reads the shared build skills from `skills/`, the research
+plugin from `plugins/chainagent/` and the command list from `cli/commands.json`.
+The build fetches every dependency at the version the lockfiles pin.
 The shared libraries' repositories are public, so the build takes no
 credentials. The Fly configuration lives in `fly.toml` and `fly.staging.toml`;
 `fly.toml` names no app, so every site deploys it under its own name.
@@ -603,7 +603,7 @@ not a completed Privy sign-in.
 
 It stops unless every change is committed, then runs `make check`; a failing
 gate stops it before anything is built. `../scripts/release.sh` then builds
-the image from `git archive` of HEAD's `platform/` and `skills/` folders and
+the image from `git archive` of HEAD's `platform/`, `skills/` and `plugins/chainagent/` folders and
 `cli/commands.json`, reusing no cached layers, so nothing uncommitted or outside the repository
 enters it, and tags it `chainagent:<commit>`. The smoke check starts a throwaway PostgreSQL at the
 version `.tool-versions` names (it stops unless the server's version equals it) on

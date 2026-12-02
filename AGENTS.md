@@ -7,7 +7,7 @@
   commit, then `make check-cli`, then the change note to the regents-cli chief
   (`cli/README.md`).
 - `contracts/`: optional Foundry workspace, empty until contracts are needed.
-- `plugins/`: home for standalone runtime plugin packages; none exist yet.
+- `plugins/chainagent/`: the portable research plugin and the product skills the site serves.
 - `skills/`: a copy of the shared skills Regent writes in ash-template (each
   product's own agent skill lives in that product's repository); the Regent
   workspace's `.agents/skills` and `.claude/skills` link to ash-template's, not

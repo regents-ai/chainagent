@@ -294,14 +294,14 @@ defmodule Chainagent.Autotake.MarketFeed do
 
   @doc "Deterministic historical series for sandbox/offline backtesting."
   @spec synthetic_series(String.t(), pos_integer()) :: [price_bar()]
-  def synthetic_series(asset, days) do
+  @spec synthetic_series(String.t(), pos_integer(), Date.t()) :: [price_bar()]
+  def synthetic_series(asset, days, ending_on \\ Date.utc_today()) do
     base = OnchainStocks.baseline_price(asset) || Map.get(@baseline_prices, asset, 100.0)
     seed = :erlang.phash2(asset, 100) / 100.0
-    today = Date.utc_today()
 
     for idx <- (days - 1)..0//-1 do
       step = days - 1 - idx
-      date = Date.add(today, -idx)
+      date = Date.add(ending_on, -idx)
       {:ok, ts} = DateTime.new(date, ~T[00:00:00.000000], "Etc/UTC")
       trend = 1.0 + step * (0.0018 + seed * 0.0006)
       wave = 1.0 + 0.045 * :math.sin(step / 5.5 + seed * 3.14)

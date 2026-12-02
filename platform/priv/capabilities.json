@@ -50,6 +50,28 @@
   ],
   "operations": [
     {
+      "operation": "simulateSandboxStrategy",
+      "effect": "read",
+      "authority": "public",
+      "conditions": [],
+      "person_page": "/sandbox",
+      "may": null,
+      "cli_release": null,
+      "switch": null,
+      "surfaces": {
+        "webmcp": "The sandbox guide links directly to each public simulation.",
+        "hosted_mcp": "A sandbox run needs only a public GET request.",
+        "http": true,
+        "cli": "Use curl with the sandbox example URL."
+      },
+      "auth_modes": [],
+      "fresh_proof": false,
+      "actor": "anonymous",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
       "operation": "chainagentDocsSearch",
       "effect": "read",
       "authority": "public",

@@ -10,7 +10,7 @@
 # site built from the template. The image is labelled with the short commit it
 # was built from and carries the full commit, which /capabilities.json names.
 # The build runs on Fly's builders from the repository root, where
-# .dockerignore admits only platform/, skills/ and cli/commands.json.
+# .dockerignore includes the app, shared skills, Chainagent plugin and command list.
 #
 # Run it as it is, never inside lockf: it takes its own locks.
 set -euo pipefail

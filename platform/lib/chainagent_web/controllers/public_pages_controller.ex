@@ -47,6 +47,9 @@ defmodule ChainagentWeb.PublicPagesController do
   def deprecation(conn, _params),
     do: send_cached(conn, "text/markdown", PublicDocuments.deprecation())
 
+  def agents_index(conn, _params),
+    do: send_cached(conn, "text/plain", PublicDocuments.agents_index())
+
   def docs_index(conn, _params), do: send_cached(conn, "text/plain", PublicDocuments.docs_index())
   def auth(conn, _params), do: send_cached(conn, "text/markdown", PublicDocuments.auth())
 
@@ -165,9 +168,15 @@ defmodule ChainagentWeb.PublicPagesController do
   def ai_catalog(conn, _params),
     do: send_discovery(conn, "application/ai-catalog+json", PublicDocuments.ai_catalog())
 
-  def mcp_server_card(conn, _params) do
+  def mcp_server_card(conn, _params),
+    do: open_product_card(conn, &PublicDocuments.mcp_server_card/0)
+
+  def public_research_mcp_server_card(conn, _params),
+    do: open_product_card(conn, &PublicDocuments.public_research_mcp_server_card/0)
+
+  defp open_product_card(conn, card) do
     if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?() do
-      send_server_card(conn, PublicDocuments.mcp_server_card())
+      send_server_card(conn, card.())
     else
       raise ChainagentWeb.NotFoundError
     end

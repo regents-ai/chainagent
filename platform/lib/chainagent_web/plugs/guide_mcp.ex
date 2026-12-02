@@ -15,6 +15,7 @@ defmodule ChainagentWeb.Plugs.GuideMcp do
         mcp_name: "chainagent-docs",
         instructions:
           "Search the published Chainagent guides with chainagent_docs_search, then use a result path with chainagent_docs_read. Start at /docs.md for an overview. Both tools work without signing in.",
+        tool_definition_transformer: &Chainagent.ToolDescriptions.describe_public_input/3,
         allowed_origins: &(&1 == ChainagentWeb.Endpoint.url())
       )
 

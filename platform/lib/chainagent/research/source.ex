@@ -676,6 +676,15 @@ defmodule Chainagent.Research.Source do
     # The Lake's slice, as every agent surface answers it
     # (`Chainagent.Research.AgentRead`).
     action :read_lake, :map do
+      allow_nil? false
+
+      constraints fields: [
+                    slice: [type: :map, allow_nil?: false],
+                    counts: [type: :map, allow_nil?: false],
+                    items: [type: {:array, :map}, allow_nil?: false],
+                    pagination: [type: :map, allow_nil?: false]
+                  ]
+
       argument :slice, :atom,
         constraints: [one_of: [:hour, :day]],
         description: "hour or day, in UTC; hour when left out."

@@ -75,10 +75,21 @@ defmodule ChainagentWeb.Router do
 
   # Public descriptive metadata lives next to the authenticated transport.
   scope "/", ChainagentWeb do
+    get "/mcp/research/server-card", PublicPagesController, :public_research_mcp_server_card
+    options "/mcp/research/server-card", PublicPagesController, :public_research_mcp_server_card
     get "/mcp/docs/server-card", PublicPagesController, :guide_mcp_server_card
     options "/mcp/docs/server-card", PublicPagesController, :guide_mcp_server_card
     get "/mcp/server-card", PublicPagesController, :mcp_server_card
     options "/mcp/server-card", PublicPagesController, :mcp_server_card
+  end
+
+  pipeline :public_research_mcp do
+    plug ChainagentWeb.Plugs.LaunchGate
+  end
+
+  scope "/" do
+    pipe_through :public_research_mcp
+    forward "/mcp/research", ChainagentWeb.Plugs.PublicResearchMcp, [], log: false
   end
 
   scope "/" do
@@ -93,6 +104,7 @@ defmodule ChainagentWeb.Router do
             [
               otp_app: :chainagent,
               tools: ChainagentWeb.Capabilities.hosted_tools(),
+              mcp_resources: [],
               mcp_name: "chainagent",
               instructions:
                 "Chainagent, where people keep notes, talk in rooms, build chains of cause and effect from shared " <>
@@ -299,13 +311,14 @@ defmodule ChainagentWeb.Router do
     get "/feed.json", SyndicationController, :show
     get "/llms.txt", PublicPagesController, :llms
     get "/docs/llms.txt", PublicPagesController, :docs_index
+    get "/agents/llms.txt", PublicPagesController, :agents_index
     get "/auth.md", PublicPagesController, :auth
     get "/docs/deprecation.md", PublicPagesController, :deprecation
     get "/docs/operations.md", PublicPagesController, :operations
     get "/agents.md", PublicPagesController, :agents
 
     for path <-
-          ~w(/index.md /docs.md /about.md /contact.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
+          ~w(/index.md /api.md /sandbox.md /docs.md /about.md /contact.md /changelog.md /privacy.md /terms.md /agents/index.md /board.md /buzz.md /explore.md /feed.md /inventory.md /lake.md) do
       get path, PublicPagesController, :markdown
     end
 
@@ -329,6 +342,7 @@ defmodule ChainagentWeb.Router do
 
   scope "/api/v1", ChainagentWeb do
     pipe_through :open_api
+    get "/sandbox/simulate", SandboxController, :simulate
     get "/health", HealthController, :status
     get "/about", PublicPagesController, :document, assigns: %{document: "/about"}
     get "/docs", PublicPagesController, :document, assigns: %{document: "/docs"}
@@ -551,6 +565,9 @@ defmodule ChainagentWeb.Router do
       # The reading pages (ChainagentWeb.Components.Reading).
       live "/agents", ShellLive, :agents
       live "/agents/:agent", ShellLive, :agent
+      live "/api", ShellLive, :api_reference
+      live "/sandbox", ShellLive, :sandbox
+      live "/docs/deprecation", ShellLive, :deprecation
       live "/docs", ShellLive, :docs
       live "/changelog", ShellLive, :changelog
       live "/about", ShellLive, :about

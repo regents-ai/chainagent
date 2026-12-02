@@ -223,6 +223,23 @@ defmodule ChainagentWeb.RouteCatalog do
     agents: {:help, %{route_id: :agents, destination: "/agents", page_display_label: "Agents"}},
     agent:
       {:help, %{route_id: :agent, destination: "/agents/:agent", page_display_label: "Agents"}},
+    api_reference:
+      {:help,
+       %{route_id: :api_reference, destination: "/api", page_display_label: "API reference"}},
+    sandbox:
+      {:help,
+       %{
+         route_id: :sandbox,
+         destination: "/sandbox",
+         page_display_label: "Paper strategy sandbox"
+       }},
+    deprecation:
+      {:help,
+       %{
+         route_id: :deprecation,
+         destination: "/docs/deprecation",
+         page_display_label: "API deprecation policy"
+       }},
     docs: {:help, %{route_id: :docs, destination: "/docs", page_display_label: "Docs"}},
     changelog:
       {:help, %{route_id: :changelog, destination: "/changelog", page_display_label: "Changelog"}},

@@ -1,8 +1,7 @@
 # Plugins
 
-This folder is the home for runtime plugin packages: anything an agent runtime
-installs on its own rather than through the `chainagent` command. None exist
-yet.
+The [Chainagent plugin](chainagent/) bundles three research skills with public
+research and documentation MCP connections. Its skill files also supply the
+site's individual skill downloads.
 
-When one is needed, put it at `plugins/<runtime>/` with its own README,
-manifest and checks, and add a root Make target for it.
+Run `make check-plugin` to validate its manifests.

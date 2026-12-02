@@ -399,6 +399,13 @@ defmodule Chainagent.Research.Chain do
 
     # What every agent surface answers (`AgentRead`, `AgentChange`).
     action :public_chains, :map do
+      allow_nil? false
+
+      constraints fields: [
+                    chains: [type: {:array, :map}, allow_nil?: false],
+                    pagination: [type: :map, allow_nil?: false]
+                  ]
+
       argument :limit, :integer, constraints: [min: 1, max: 50], description: @limit_input
       argument :after, :string, constraints: [max_length: 2048], description: @after_input
       run {AgentRead, read: :public_chains}

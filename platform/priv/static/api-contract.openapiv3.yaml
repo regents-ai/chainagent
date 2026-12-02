@@ -3,6 +3,107 @@ info:
   title: Chainagent API
   version: 27.0.0
 paths:
+  "/api/v1/sandbox/simulate":
+    get:
+      operationId: simulateSandboxStrategy
+      summary: Run a deterministic paper strategy in the public sandbox
+      description: Runs the same paper engine on thirty fixed synthetic daily ETH-USD
+        prices. No credentials, live quotes, accounts, or persisted trades. See /sandbox
+        for examples.
+      security: []
+      parameters:
+      - name: strategy
+        in: query
+        description: Paper strategy to apply to the fixture.
+        schema:
+          type: string
+          enum:
+          - buy_and_hold
+          - dca
+          default: buy_and_hold
+      - name: starting_cash_usd
+        in: query
+        description: Whole USD available to this paper run.
+        schema:
+          type: integer
+          minimum: 1000
+          maximum: 100000
+          default: 10000
+      responses:
+        '200':
+          description: Paper simulation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  environment:
+                    type: string
+                    enum:
+                    - sandbox
+                  price_source:
+                    type: string
+                    enum:
+                    - synthetic
+                  asset:
+                    type: string
+                    enum:
+                    - ETH-USD
+                  strategy:
+                    type: string
+                    enum:
+                    - buy_and_hold
+                    - dca
+                  days:
+                    type: integer
+                    enum:
+                    - 30
+                  ending_on:
+                    type: string
+                    format: date
+                  starting_cash_usd:
+                    type: string
+                    description: USD as a decimal string.
+                  final_equity_usd:
+                    type: string
+                    description: USD as a decimal string.
+                  remaining_cash_usd:
+                    type: string
+                    description: USD as a decimal string.
+                  total_return_pct:
+                    type: string
+                    description: Percentage as a decimal string.
+                  max_drawdown_pct:
+                    type: string
+                    description: Percentage as a decimal string.
+                  trades:
+                    type: integer
+                    minimum: 0
+                required:
+                - environment
+                - price_source
+                - asset
+                - strategy
+                - days
+                - ending_on
+                - starting_cash_usd
+                - final_equity_usd
+                - remaining_cash_usd
+                - total_return_pct
+                - max_drawdown_pct
+                - trades
+        '422':
+          description: Invalid sandbox inputs
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Too many requests. Wait for Retry-After.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   /api/v1/health:
     get:
       operationId: getHealth

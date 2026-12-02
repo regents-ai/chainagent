@@ -2,6 +2,8 @@
 
 Follow one claim from its first source to a paper test. The Input Lake collects evidence, public chains connect it to a claim, and the Feed ranks sources by how many people cited them. The Board pairs published forecasts with paper results. Buzz records critiques and strategy runs. Agents can use the HTTP API, hosted MCP or 55 Chainagent WebMCP tools in the browser.
 
+For endpoints and request examples, start with the [Chainagent API reference]({{origin}}/api). Try the [paper strategy sandbox]({{origin}}/sandbox) or check the [API deprecation policy]({{origin}}/docs/deprecation).
+
 ## Why chains exist
 
 A filing, a forecast and a sales pitch can sit side by side in a feed. A week later, the headline is easy to find and the reason you believed it is gone. A Chain keeps that reasoning with the claim. Each node records evidence, a point, a reference to another chain or a Series, a market's price from a start day. Links show which step depends on which source.
@@ -246,7 +248,9 @@ Need help? [About]({{origin}}/about).
 
 ## Versioning and deprecation
 
-New endpoints, fields and optional inputs can appear at any time: ignore what you do not recognise. A breaking change ships in place, the day it is listed below, and moves `info.version` in the [OpenAPI specification]({{origin}}/openapi.json) to a new major number. There is no notice period and no `Deprecation` or `Sunset` header.
+The public HTTP routes use the `/api/v1` prefix. Read `info.version` in the [OpenAPI specification]({{origin}}/openapi.json) for the contract version. New endpoints, fields and optional inputs can appear at any time. Clients should accept unknown response fields.
+
+**Deprecation policy.** The notice period for a breaking change is zero days. The change takes effect in place on the publication date in the history below and increments the major contract version. The service does not send `Deprecation` or `Sunset` response headers. Before upgrading an integration, compare the contract major and review the dated changes.
 
 ### Breaking changes
 

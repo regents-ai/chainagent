@@ -55,15 +55,23 @@ const point = {
   operation_id: "6f1c1f43-4b8a-4d3b-9d2f-0c6a2b7e9a10",
 }
 
-test("a signed tool lists only its own input", async ({page}) => {
+test("the linked catalog describes every registered tool and a signed tool lists only its own input", async ({page}) => {
   await open(page, "none")
-  const tools = await page.evaluate(() =>
-    [...(window as unknown as {pageTools: Map<string, {name: string; inputSchema: {properties: object}}>}).pageTools.values()]
-      .map(tool => ({name: tool.name, fields: Object.keys(tool.inputSchema.properties).sort()})))
+  const tools = await page.evaluate(() => {
+    type Tool = {name: string; title: string; description: string; inputSchema: {properties: object}; annotations: object}
+    const {pageTools} = window as unknown as {pageTools: Map<string, Tool>}
+    return [...pageTools.values()].map(({name, title, description, inputSchema, annotations}) =>
+      ({name, title, description, inputSchema, annotations}))
+  })
+  const href = await page.locator('head link[rel="describedby"][type="application/json"]').getAttribute("href")
+  expect(href).toBe("/capabilities.json")
+  const catalog = await page.request.get(href!)
+  expect(catalog.ok()).toBe(true)
+  expect((await catalog.json()).webmcp).toEqual(tools)
   expect(tools).toHaveLength(55)
   expect(tools.map(tool => tool.name).filter(name =>
     !/^(chains_|takes_|lake_|keeps_|sources_|markets_|buzz_|strategies_run$|portfolios_performance$)/.test(name))).toEqual([])
-  expect(tools.find(tool => tool.name === "chains_add_point")!.fields).toEqual(["chain", "comment", "event_on", "expected_revision", "importance", "operation_id", "reason", "title"])
+  expect(Object.keys(tools.find(tool => tool.name === "chains_add_point")!.inputSchema.properties).sort()).toEqual(["chain", "comment", "event_on", "expected_revision", "importance", "operation_id", "reason", "title"])
 })
 
 test("with no agent signer a signed tool sends nothing and says how to get one", async ({page}) => {
