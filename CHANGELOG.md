@@ -12580,3 +12580,26 @@ Tests only; no code changed.
   4 minutes 52 seconds (`platform-precommit` 242 s, `platform-test` 291 s).
 - No migration, no change to any agent surface or to the public API contract (27.0.0).
 - No test added.
+
+## 2026-12-02 — Released v25: the claim card, the homepage picture, the Agent Message window
+
+- `d3644b7c` is v25 on chainagent.ai, switched on 2 Dec at 22:19 UTC with
+  `scripts/release.sh` then `scripts/deploy.sh chainagent-ai` (image
+  `chainagent-ai:d3644b7`). It carries the one commit since v24's, the entry above
+  ("Left for later"), and v24's own release record.
+- No migration. API contract 27.0.0 as on v24. No pin moved: the sign-in library pins
+  wait on the founder, so `check-siwa-latest` is red as it was on v24 and `make release`
+  was not the path.
+- Read back signed out after the switch: `/healthz` and `/api/v1/health` ok with
+  migrations applied; `/capabilities.json` names `d3644b7c`; `/`, `/agents` and `/docs`
+  answer 200. On `/agents`, the Agent Message window opened before the page had connected
+  is still the page's one window once it has, and Escape closes it; connecting adds one
+  element after the page and takes nothing out (on v24 it took the page out and put it
+  back). The served stylesheet has the claim card at 80 and the still picture's frame
+  with room for the strip. No error line in the site's logs since the switch beyond the
+  one health check that ran as the machine started; Sentinel's read shows nothing open,
+  no crash and no error line.
+- Not read live: the two picture changes on a picture. The site has no public chain yet
+  (`/api/v1/chains` answers an empty list), so the homepage shows no chain and no chain's
+  page opens signed out; both were photographed on a local copy, as the entry above says.
+- Rollback: v24 (`6d3146f8`), image only. Nothing in the database changed.
