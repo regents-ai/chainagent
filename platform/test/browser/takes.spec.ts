@@ -57,6 +57,7 @@ test("an owner can share a paper Take while the draft stays private", async ({pa
     expect(markdown).toContain(title)
     expect(markdown).toContain(critique)
     await page.goto("/buzz")
+    await ready(page)
     const critiquePost = page.locator(".board-post--critique").filter({hasText: critique})
     await page.getByRole("searchbox", {name: "Search"}).fill(title)
     await page.getByRole("button", {name: "Critique", exact: true}).click()
