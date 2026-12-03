@@ -12698,3 +12698,24 @@ Tests only; no code changed.
   descriptions follow main's new closing sentence for signed tools, and the tool count is
   58 on the homepage and in the root README.
 - No migration.
+- Seen in headless Chromium on a local copy, at 1280 by 900 and at 390 by 844, light and
+  dark, signed in as the walk's person, with the lookup answered by a stand-in (two events
+  and one market): the control at top centre; Add with nothing looked up, with cards, with
+  a card leaning, with a market card, done, and with Manual open; Edit; Timeline; a node
+  open beside the Timeline and as a sheet. Two flaws found there are fixed in `5c276e5b`:
+  the word on a leaning card sat over the day, and the lookup field's ring was cut at the
+  view's edge on a phone. A third was in the deck itself: a card pulled right and flung
+  back to the middle was kept Against. `platform/test/browser/lookup.spec.ts` now pulls a
+  card and flings it back before the real throw; it is clean at desktop and phone.
+- Full check on `5c276e5b`, with the Mac's load between 26 and 72: every gate clean except
+  four cases that lost to time, each clean when run alone and none in a file this work
+  touches. ExUnit 588 of 590: the two 60-second properties
+  (`platform/test/chainagent/research/attachments_test.exs:370`,
+  `platform/test/chainagent/research/agent_replay_test.exs:24`). Browser walk 888 of 899
+  with 9 skipped: `platform/test/browser/chat.spec.ts:11` at desktop and
+  `platform/test/browser/busy_room.spec.ts:104` at phone. `check-siwa-latest` is clean
+  again, by main's own commits.
+- Real calls, made earlier at the function, not through the page: a lookup took 8 to 15
+  seconds and cost one to two cents at OpenRouter.
+- Not run: a real microphone (the walk stands in for the browser's speech recognition), a
+  real phone, and a real lookup through the page, which needs a signed-in person.
