@@ -342,6 +342,9 @@ defmodule ChainagentWeb.HomeLive do
                 <span>{@chain_label}</span>
               </p>
               <%= if @incoming do %>
+                <span class="home-incoming__stream" aria-hidden="true">
+                  <span class="home-incoming__flow"></span>
+                </span>
                 <div id={"home-incoming-#{@incoming.id}"} class="home-incoming__item">
                   <p class="home-incoming__source">
                     <Icons.icon name={HomeWorkbench.tag_meta(@incoming.tag).icon} />

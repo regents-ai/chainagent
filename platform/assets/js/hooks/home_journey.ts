@@ -6,26 +6,32 @@
  * the camera pulls back to the whole picture. At the top of the scroll the picture
  * is exactly as the page drew it.
  *
+ * Light flows in, and what it reaches lights up: comets run the wires as they draw,
+ * each card lights as it lands and settles back to the newest alone, and the thesis
+ * and the running Autotake light when the light reaches them, each with the light
+ * running once round its border.
+ *
  * Every box is measured when the hook mounts and again when the stage changes size,
- * never while scrolling. Only transform, opacity and the wires' stroke dash move.
+ * never while scrolling. Only transform, opacity and the stroke dash move.
  * With less motion asked for, nothing moves: the hook only names the chapter in view
  * on the section, and the stylesheet shows each chapter's picture.
  */
-import {createScope, createTimeline, onScroll, splitText, stagger, type Scope, type Timeline} from "animejs"
+import {createScope, createTimeline, onScroll, splitText, stagger, type AnimationParams, type Scope, type Timeline} from "animejs"
 import {EASE_IN_OUT, EASE_OUT, still} from "./motion/shared"
-import {cubeAt, odometer, onScreen, river} from "./home_motion"
+import {RUN, ambient, arrival, cometOf, cubeAt, odometer, onScreen, river, runner, sendComet} from "./home_motion"
 
 // The timeline's length; each chapter takes the share of the scroll its words do.
 const T = 10_000
 
 type Box = {x: number; y: number; w: number; h: number}
 type Pose = {x: number; y: number; scale: number}
-type JourneyHook = {el: HTMLElement; scope?: Scope; resized?: ResizeObserver; calm?: MutationObserver}
+type JourneyHook = {el: HTMLElement; scope?: Scope; resized?: ResizeObserver; calm?: MutationObserver; due?: number}
 
 const REST: Pose = {x: 0, y: 0, scale: 1}
 const all = <E extends Element = HTMLElement>(root: ParentNode, selector: string) => [...root.querySelectorAll<E>(selector)]
 const shown = (el: Element) => getComputedStyle(el).display !== "none"
 const px = (value: string) => Number.parseFloat(value) || 0
+const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity)
 
 export const HomeJourney = {
   mounted(this: JourneyHook) {
@@ -43,13 +49,16 @@ export const HomeJourney = {
       }
     })
 
-    // A new stage size moves every box, so the story is measured and built again.
+    // A new stage size moves every box, so the story is measured and built again: in the
+    // next frame, since built inside the observer's own pass its scroll watcher would start
+    // observing mid-pass, which the browser reports as a page error.
     let size = `${stage.clientWidth}x${stage.clientHeight}`
     this.resized = new ResizeObserver(() => {
       const next = `${stage.clientWidth}x${stage.clientHeight}`
       if (next === size) return
       size = next
-      scope.refresh()
+      cancelAnimationFrame(this.due ?? 0)
+      this.due = requestAnimationFrame(() => scope.refresh())
     })
     this.resized.observe(stage)
 
@@ -59,6 +68,7 @@ export const HomeJourney = {
   },
 
   destroyed(this: JourneyHook) {
+    cancelAnimationFrame(this.due ?? 0)
     this.resized?.disconnect()
     this.calm?.disconnect()
     this.scope?.revert()
@@ -115,8 +125,7 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   const [c1, c2, c3, c4, c5] = [0, 1, 2, 3, 4].map(k => at[k]!) as [number, number, number, number, number]
   const [l1, l2, l3, l4, l5] = [0, 1, 2, 3, 4].map(span) as [number, number, number, number, number]
 
-  const scenery = river(picture)
-  const ambient = onScreen(stage, scenery)
+  const gate = onScreen(stage, ambient(() => [river(picture)]))
 
   const tl: Timeline = createTimeline({
     defaults: {ease: "linear"},
@@ -127,9 +136,17 @@ function journey(root: HTMLElement, stage: HTMLElement) {
       sync: 0.5,
     }),
     // The river runs only while the story rests at its start.
-    onUpdate: self => ambient.hold(self.progress > 0.002),
+    onUpdate: self => gate.hold(self.progress > 0.002),
   })
   ;[c1, c2, c3, c4, c5].forEach((time, i) => tl.label(`chapter-${i + 1}`, time))
+  const add = (target: Element, params: AnimationParams, at: number) => tl.add(target, params, at)
+  // The outlines the light runs round, laid over their things while the story is built.
+  const outlines: Element[] = []
+  const outline = (target: Element, round = false) => {
+    const shape = runner(target, round)
+    outlines.push(shape.parentElement!)
+    return shape
+  }
 
   // The camera: poses from the boxes in focus, held while something happens in them.
   // On a phone it zooms until the focused words read at 11px or more and pans across
@@ -211,14 +228,20 @@ function journey(root: HTMLElement, stage: HTMLElement) {
     return [next, to]
   })
 
-  // 1. Chain. The wires let go, a cursor sweeps the days from the first to today, and
-  // as it passes each cube pings, the droplets it carries run in, and the cube's
-  // wire draws into the orb.
+  // 1. Chain. The wires and streams let go and the orb's arc empties; a cursor sweeps
+  // the days from the first to today, and as it passes each cube pings, the droplet it
+  // carries runs in, its stream fills, its wire draws and a comet runs it into the
+  // orb, whose arc grows back to the conviction as the comets land.
   const wires = all<SVGPathElement>(simple, ".chain-pic__chain > .chain-pic__wires--in path[data-wire]")
   const solid = wires.filter(wire => wire.dataset.side !== "off")
   const dashed = wires.filter(wire => wire.dataset.side === "off")
   tl.add(solid, {strokeDasharray: ["100 100", "100 100"], strokeDashoffset: [0, 100], duration: l1 * 0.08}, c1)
   tl.add(dashed, {opacity: [1, 0], duration: l1 * 0.08}, c1)
+  tl.add(all(simple, ".chain-pic__stream"), {opacity: [1, 0], duration: l1 * 0.08}, c1)
+  const arc = simple.querySelector<SVGElement>(".chain-pic__arc:not(.chain-pic__arc--flash)")
+  const level = arc?.getAttribute("stroke-dasharray") ?? "0 100"
+  if (arc) tl.add(arc, {strokeDasharray: [level, "0 100"], duration: l1 * 0.08}, c1)
+  const landings: number[] = []
 
   const cursor = simple.querySelector<HTMLElement>(".chain-pic__cursor")!
   const firstTrack = simple.querySelector<HTMLElement>(".chain-pic__track")!
@@ -241,25 +264,39 @@ function journey(root: HTMLElement, stage: HTMLElement) {
       tl.add(drop, {scale: [1, 1.9, 1], duration: l1 * 0.06, ease: EASE_OUT}, passes(x) - l1 * 0.01)
     }
     if (!on) continue
-    const ride = track.querySelector<HTMLElement>(".chain-pic__drift--ride")
+    const ride = track.querySelector<HTMLElement>(".chain-pic__ride")
     if (ride) {
       tl.add(ride, {opacity: [0, 1], duration: l1 * 0.03}, sweepFrom - l1 * 0.02)
       tl.add(ride, {x: [cubeBox / 2, cube.centre], duration: reached - sweepFrom}, sweepFrom)
       tl.add(ride, {opacity: [1, 0], scale: [1, 0.4], duration: l1 * 0.03}, reached)
     }
     tl.add(track.querySelector(".cube")!, {scale: [1, 1.24, 1], duration: l1 * 0.09, ease: EASE_OUT}, reached)
-    tl.add(track.querySelector(".cube__glow")!, {opacity: [0, 1, 0], duration: l1 * 0.12}, reached)
+    const glow = track.querySelector(".cube__glow")!
+    const glowRest = opacityOf(glow)
+    tl.add(glow, {opacity: [glowRest, 1, glowRest], duration: l1 * 0.12}, reached)
+    const stream = track.querySelector(".chain-pic__stream")
+    if (stream) tl.add(stream, {opacity: [0, 1], duration: l1 * 0.08}, reached - l1 * 0.04)
     const wire = solid.find(path => path.dataset.wire === lane.dataset.node)
     if (wire) tl.add(wire, {strokeDashoffset: [100, 0], duration: l1 * 0.12, ease: EASE_OUT}, reached + l1 * 0.02)
+    const comet = cometOf(simple.querySelector(".chain-pic__chain"), lane.dataset.node!)
+    const lands = sendComet(add, comet, reached + l1 * 0.04, l1 * 0.1, l1 * 0.06)
+    if (comet.length) landings.push(lands)
   }
   tl.add(dashed, {opacity: [0, 1], duration: l1 * 0.06}, sweepFrom + sweepFor)
+  const firstLanding = landings.length ? Math.min(...landings) : sweepFrom + sweepFor
+  const lastLanding = landings.length ? Math.max(...landings) : firstLanding + l1 * 0.08
+  if (arc) tl.add(arc, {strokeDasharray: ["0 100", level], duration: lastLanding - firstLanding}, firstLanding)
+  const flash = simple.querySelector(".chain-pic__arc--flash")
+  if (flash) tl.add(flash, {opacity: [0, 0.9, 0], duration: l1 * 0.08}, lastLanding)
+  tl.add(outline(simple.querySelector(":scope > .chain-pic__thesis")!, true), {...RUN, duration: l1 * 0.1}, lastLanding)
   tl.add(simple.querySelector(".chain-pic__orb")!, {scale: [1, 1.06, 1], duration: l1 * 0.1, ease: EASE_OUT}, sweepFrom + sweepFor + l1 * 0.1)
 
   // 2. Detail. The simple view gives way, each cube flies toward its card and fades
-  // as the card grows out of its place, one after another in the Chain's order; the
-  // figures count up, the card wires and sparklines draw and the feeds tick in.
+  // as the card grows out of its place and lights, the light running round it, one
+  // after another in the Chain's order; the figures count up, the card wires and
+  // sparklines draw and the feeds tick in. Then only the newest card stays lit.
   const scenery2 = all(simple, [
-    ":scope > .chain-pic__label", ".chain-pic__name", ".chain-pic__line", ".chain-pic__drop", ".chain-pic__axis",
+    ":scope > .chain-pic__label", ".chain-pic__name", ".chain-pic__stream", ".chain-pic__line", ".chain-pic__drop", ".chain-pic__axis",
     ".chain-pic__chain > .chain-pic__wires", ":scope > .chain-pic__thesis", ":scope > .chain-pic__takes",
     ".cube__floor",
   ].join(", "))
@@ -282,6 +319,13 @@ function journey(root: HTMLElement, stage: HTMLElement) {
       tl.add(card, {x: [dx, 0], y: [dy, 0], scale: [Math.max(0.12, from.w / to.w), 1], opacity: [0, 1], duration: grow, ease: EASE_OUT}, time)
     } else {
       tl.add(card, {opacity: [0, 1], duration: grow}, time)
+    }
+    const lit = card.querySelector(":scope > .chain-pic__lit")
+    if (lit) {
+      const rest = opacityOf(lit)
+      tl.add(outline(card), {...RUN, duration: l2 * 0.12}, time + grow * 0.5)
+      tl.add(lit, {opacity: [0, 1], duration: l2 * 0.1}, time + grow * 0.5)
+      tl.add(lit, {opacity: [1, rest], duration: l2 * 0.08}, c2 + l2 * 0.8)
     }
     const spark = card.querySelector(".chain-pic__spark path")
     if (spark) tl.add(spark, {strokeDasharray: ["100 100", "100 100"], strokeDashoffset: [100, 0], duration: l2 * 0.16, ease: EASE_OUT}, time + grow * 0.6)
@@ -311,25 +355,28 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   const chain = detail.querySelector<HTMLElement>(":scope > .chain-pic__chain")!
   const rows = all(policy, ".chain-pic__rows li")
   const sides = all(policy, ".chain-pic__row-side")
+  const policyLit = policy.querySelector(":scope > .chain-pic__lit")!
+  const runningCard = takes.querySelector<HTMLElement>(".chain-pic__take-card[data-running]")
+  const runningLit = runningCard?.querySelector(":scope > .chain-pic__lit")
+  const [policyRest, runningRest] = [policyLit, runningLit].map(lit => (lit ? opacityOf(lit) : 0))
   tl.add(thesis, {opacity: [0, 1], duration: l2 * 0.12}, c2 + l2 * 0.4)
+  tl.add(policyLit, {opacity: [0, 0], duration: 1}, c2 + l2 * 0.4)
+  if (runningLit) tl.add(runningLit, {opacity: [0, 0], duration: 1}, c2 + l2 * 0.4)
   tl.add(takes, {opacity: [0, 0.5], duration: l2 * 0.12}, c2 + l2 * 0.45)
   tl.add(rows, {opacity: [0.35, 0.35], duration: 1}, c2 + l2 * 0.4)
   tl.add(sides, {opacity: [0, 0], duration: 1}, c2 + l2 * 0.4)
   tl.add(closing, {opacity: [0, 0], duration: 1}, c2 + l2 * 0.4)
 
-  // 3. Thesis. Packets run from the cards into the thesis; as each arrives its row
-  // lights and its figure appears, and conviction counts up alongside. The headline
-  // comes last.
-  tl.add(policy.querySelector(":scope > .chain-pic__lit")!, {opacity: [0, 1], duration: l3 * 0.08}, c3 + l3 * 0.04)
-  const packets = detailWires.flatMap(svg => all<SVGPathElement>(svg, ".chain-pic__packet"))
+  // 3. Thesis. Comets run from the cards into the thesis; the first to arrive runs
+  // round its border and lights it, and as each arrives its row lights and its figure
+  // appears, and conviction counts up alongside. The headline comes last.
   const run = l3 * 0.14
   const step = rows.length > 1 ? (l3 * 0.4) / (rows.length - 1) : 0
-  const firstArrival = c3 + l3 * 0.1 + run * 0.85
+  const firstArrival = arrival(c3 + l3 * 0.1, run)
+  tl.add(outline(policy), {...RUN, duration: l3 * 0.12}, firstArrival)
+  tl.add(policyLit, {opacity: [0, policyRest], duration: l3 * 0.1}, firstArrival)
   rows.forEach((row, i) => {
-    const time = c3 + l3 * 0.1 + i * step
-    const packet = packets.find(path => path.dataset.packet === row.dataset.node)
-    if (packet) tl.add(packet, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: run}, time)
-    const arrives = time + run * 0.85
+    const arrives = sendComet(add, cometOf(chain, row.dataset.node!), c3 + l3 * 0.1 + i * step, run, run * 0.5)
     tl.add(row, {opacity: [0.35, 1], duration: l3 * 0.05}, arrives)
     const lit = row.querySelector(":scope > .chain-pic__lit")
     if (lit) tl.add(lit, {opacity: row.dataset.latest ? [0, 1] : [0, 1, 0], duration: l3 * 0.12}, arrives)
@@ -341,19 +388,20 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   }
   tl.add(closing, {opacity: [0, 1], y: [6, 0], duration: l3 * 0.08, delay: stagger(l3 * 0.03), ease: EASE_OUT}, c3 + l3 * 0.68)
 
-  // 4. Autotake. The wire to the running Autotake draws and lights, its card takes
-  // the accent, its strategy types in behind a caret and the bars grow.
+  // 4. Autotake. The wire to the running Autotake draws and a comet runs it; the light
+  // runs round the card, which stays lit while its strategy types in behind a caret,
+  // and the bars grow.
   tl.add(chain, {opacity: [1, 0.45], duration: l4 * 0.1}, c4)
   tl.add(thesis, {opacity: [1, 0.45], duration: l4 * 0.1}, c4)
   tl.add(takes, {opacity: [0.5, 1], duration: l4 * 0.1}, c4)
   const takeWires = all(takes, ":scope > .chain-pic__wires--out").filter(shown)
   const running = takeWires.flatMap(svg => all<SVGPathElement>(svg, "path[data-running]"))
-  const runningId = takes.querySelector<HTMLElement>(".chain-pic__take-card[data-running]")?.dataset.autotake
-  const runningPacket = takeWires.flatMap(svg => all<SVGPathElement>(svg, `.chain-pic__packet[data-packet="${runningId}"]`))
   tl.add(running, {strokeDasharray: ["100 100", "100 100"], strokeDashoffset: [100, 0], duration: l4 * 0.12, ease: EASE_OUT}, c4 + l4 * 0.1)
-  tl.add(runningPacket, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: l4 * 0.12}, c4 + l4 * 0.1)
-  const runningLit = takes.querySelector(".chain-pic__take-card[data-running] > .chain-pic__lit")
-  if (runningLit) tl.add(runningLit, {opacity: [0, 1], duration: l4 * 0.06}, c4 + l4 * 0.2)
+  const reachesTake = sendComet(add, cometOf(takes, runningCard?.dataset.autotake ?? ""), c4 + l4 * 0.1, l4 * 0.12, l4 * 0.06)
+  if (runningCard && runningLit) {
+    tl.add(outline(runningCard), {...RUN, duration: l4 * 0.12}, reachesTake)
+    tl.add(runningLit, {opacity: [0, runningRest], duration: l4 * 0.08}, reachesTake)
+  }
 
   const dsl = takes.querySelector<HTMLElement>(".chain-pic__dsl")
   if (dsl?.clientHeight) {
@@ -379,7 +427,8 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   tl.add({duration: 1}, T - 1)
 
   return () => {
-    ambient.stop()
+    gate.stop()
+    for (const svg of outlines) svg.remove()
     for (const figure of [...figures, policyFigure]) figure.restore()
     delete root.dataset.scrub
   }

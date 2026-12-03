@@ -11,9 +11,13 @@ defmodule ChainagentWeb.Components.HomePicture do
   Every node carries `data-node`, `data-side` and its own id in both views, and the
   wires are drawn here, so the whole picture stands without scripts.
 
-  The parts that only move are drawn here too, unseen at rest: a packet beside each
-  wire, a drop that drifts along each line into its cube, a glow in each cube, a light
-  on each card, row and Autotake, and the cursor that sweeps the day axis.
+  Light flows in, and what it reaches lights up. The newest switched-on node, the
+  thesis, the running Autotake and the orb's ring stand lit at rest; every
+  switched-on lane carries a stream of tiny lights into its cube; the orb's ring is
+  an arc as long as the conviction. The parts that only move are drawn here too,
+  unseen at rest: a comet beside each wire with the trace it leaves, the droplet the
+  journey's cursor carries, a glow in each cube, a light on each card, row and
+  Autotake, and the cursor that sweeps the day axis.
   """
 
   use Phoenix.Component
@@ -23,6 +27,9 @@ defmodule ChainagentWeb.Components.HomePicture do
   alias Regent.Icons
 
   @chain_icon "git-branch"
+
+  # The light's spectrum, with each hue's place along a gradient.
+  @spectrum [amber: 0, pink: 0.25, violet: 0.5, blue: 0.75, cyan: 1]
 
   @doc "Everything the picture draws, from the demo's state."
   def build(workbench) do
@@ -35,6 +42,10 @@ defmodule ChainagentWeb.Components.HomePicture do
       |> HomeWorkbench.selected_nodes()
       |> Enum.sort_by(&began/1, Date)
       |> Enum.map(&node_lane(&1, start, days, workbench))
+
+    # The newest switched-on node stands lit.
+    newest = nodes |> Enum.filter(& &1.on) |> List.last(%{}) |> Map.get(:id)
+    nodes = Enum.map(nodes, &Map.put(&1, :lit, &1.id == newest))
 
     chains =
       if workbench.selected_chain == "core",
@@ -83,9 +94,22 @@ defmodule ChainagentWeb.Components.HomePicture do
       class="chain-pic"
       data-view={@view}
       data-tone={@summary.tone}
-      style={"--level: #{@summary.conviction}"}
+      style={"--level: #{@summary.conviction}; --flow: url(##{@id}-flow); --spark: url(##{@id}-spark)"}
       {@rest}
     >
+      <%!-- In the user space of what they paint: the wires' and the ring's 100 by 100 boxes, a sparkline's 60 by 20. --%>
+      <svg class="chain-pic__defs" aria-hidden="true" focusable="false">
+        <linearGradient
+          :for={{name, x2, y2} <- [{"flow", 100, 0}, {"spark", 60, 0}, {"arc", 0, 100}]}
+          id={"#{@id}-#{name}"}
+          gradientUnits="userSpaceOnUse"
+          x2={x2}
+          y2={y2}
+        >
+          <stop :for={{hue, at} <- spectrum()} offset={at} class={"chain-pic__hue--#{hue}"} />
+        </linearGradient>
+      </svg>
+
       <div class="chain-pic__layer chain-pic__simple" data-layer="simple">
         <p class="chain-pic__label chain-pic__label--chain">Chain</p>
         <p class="chain-pic__label chain-pic__label--thesis">Thesis</p>
@@ -101,6 +125,7 @@ defmodule ChainagentWeb.Components.HomePicture do
               data-node={lane.id}
               data-side={lane.side}
               data-latest={lane.latest && "true"}
+              data-lit={lane.lit && "true"}
             >
               <label class="chain-pic__name" for={"#{@id}-node-#{lane.id}"}>
                 <span class="chain-pic__tag" aria-hidden="true"><Icons.icon name={lane.icon} /></span>
@@ -108,6 +133,9 @@ defmodule ChainagentWeb.Components.HomePicture do
                 <span class="chain-pic__note">{lane.note}</span>
               </label>
               <div class="chain-pic__track" style={"--x: #{lane.x}"}>
+                <span :if={lane.on} class="chain-pic__stream" aria-hidden="true">
+                  <span class="chain-pic__flow"></span>
+                </span>
                 <span class="chain-pic__line" aria-hidden="true"></span>
                 <span
                   :for={drop <- lane.drops}
@@ -115,17 +143,7 @@ defmodule ChainagentWeb.Components.HomePicture do
                   style={"--x: #{drop.x}; --age: #{drop.age}"}
                   aria-hidden="true"
                 ></span>
-                <span
-                  :for={_light <- 1..3}
-                  :if={lane.kind != :event}
-                  class="chain-pic__drift"
-                  aria-hidden="true"
-                ></span>
-                <span
-                  :if={lane.kind != :event}
-                  class="chain-pic__drift chain-pic__drift--ride"
-                  aria-hidden="true"
-                ></span>
+                <span :if={lane.kind != :event} class="chain-pic__ride" aria-hidden="true"></span>
                 <button
                   id={"#{@id}-node-#{lane.id}"}
                   type="button"
@@ -165,6 +183,16 @@ defmodule ChainagentWeb.Components.HomePicture do
             <span class="chain-pic__ripple" aria-hidden="true"></span>
             <strong class="chain-pic__level">{@summary.conviction}<small>%</small></strong>
           </div>
+          <svg class="chain-pic__ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <path
+              :for={flash <- [false, true]}
+              class={["chain-pic__arc", flash && "chain-pic__arc--flash"]}
+              d="M50 .6 A49.4 49.4 0 1 1 50 99.4 A49.4 49.4 0 1 1 50 .6"
+              pathLength="100"
+              stroke={!flash && "url(##{@id}-arc)"}
+              stroke-dasharray={"#{@summary.conviction} 100"}
+            />
+          </svg>
         </div>
 
         <div class="chain-pic__takes">
@@ -207,6 +235,7 @@ defmodule ChainagentWeb.Components.HomePicture do
               data-node={lane.id}
               data-side={lane.side}
               data-latest={lane.latest && "true"}
+              data-lit={lane.lit && "true"}
             >
               <span class="chain-pic__lit" aria-hidden="true"></span>
               <p class="chain-pic__bar">
@@ -398,9 +427,28 @@ defmodule ChainagentWeb.Components.HomePicture do
     >
       <%= for {lane, d} <- @wires do %>
         <path data-wire={lane.id} data-side={lane.side} pathLength="100" d={d} />
-        <path class="chain-pic__packet" data-packet={lane.id} pathLength="100" d={d} />
+        <.comet id={lane.id} d={d} />
       <% end %>
     </svg>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :d, :string, required: true
+
+  # The one light that runs along a wire, unseen at rest: the faint trace it leaves on
+  # the wire, then a wake of sparse dots, a denser tail and a bright head, each a dash
+  # on the same path.
+  defp comet(assigns) do
+    ~H"""
+    <path class="chain-pic__trace" data-comet={@id} pathLength="100" d={@d} />
+    <path
+      :for={part <- ~w(wake tail head)}
+      class={"chain-pic__comet chain-pic__comet--#{part}"}
+      data-comet={@id}
+      pathLength="100"
+      d={@d}
+    />
     """
   end
 
@@ -429,7 +477,7 @@ defmodule ChainagentWeb.Components.HomePicture do
     >
       <%= for {take, d} <- @wires do %>
         <path data-wire={take.id} data-running={take.running && "true"} pathLength="100" d={d} />
-        <path class="chain-pic__packet" data-packet={take.id} pathLength="100" d={d} />
+        <.comet id={take.id} d={d} />
       <% end %>
     </svg>
     """
@@ -510,6 +558,7 @@ defmodule ChainagentWeb.Components.HomePicture do
       on: chain.active?,
       custom: false,
       latest: false,
+      lit: false,
       weight: chain.impact,
       name: "#{chain.title}, #{HomeWorkbench.signed_impact(chain.impact)}",
       size: chain_size(chain.impact),
@@ -522,6 +571,8 @@ defmodule ChainagentWeb.Components.HomePicture do
       feed: []
     }
   end
+
+  defp spectrum, do: @spectrum
 
   # A node's cube switches it off or on; a chain's cube opens that chain.
   defp press(%{kind: :chain, id: id}), do: %{"phx-click" => "select_chain", "phx-value-id" => id}

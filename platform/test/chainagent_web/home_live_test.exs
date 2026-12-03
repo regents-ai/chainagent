@@ -263,7 +263,7 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   # The demo picture's conviction, which sets the level its thesis fills to.
   defp level?(view, conviction),
-    do: has_element?(view, "#home-demo-chain[style='--level: #{conviction}']")
+    do: has_element?(view, "#home-demo-chain[style^='--level: #{conviction};']")
 
   defp text(html, selector),
     do:

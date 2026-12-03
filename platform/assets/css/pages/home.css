@@ -616,10 +616,6 @@ a.home-intake__channel {
 /* Without the scroll's own motion, each chapter shows its picture at once. */
 .home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__detail { opacity: 1; visibility: visible; }
 .home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__simple { opacity: 0; visibility: hidden; }
-.home-journey:not([data-scrub])[data-chapter="3"] .chain-pic__policy > .chain-pic__lit,
-.home-journey:not([data-scrub]):is([data-chapter="4"], [data-chapter="5"]) .chain-pic__take-card[data-running] > .chain-pic__lit {
-  opacity: 1;
-}
 .home-journey:not([data-scrub])[data-chapter="3"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__takes),
 .home-journey:not([data-scrub])[data-chapter="4"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__thesis) {
   opacity: .45;
@@ -731,8 +727,12 @@ a.home-intake__channel {
 .home-demo__panel { display: grid; gap: .75rem; min-width: 0; }
 .home-demo__foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
-/* The incoming item keeps one height for every item and for the empty queue. */
+/* The incoming item keeps one height for every item and for the empty queue. It is
+ * the thing asking for the visitor's call, so it stands lit, and arrivals stream
+ * along its top edge. */
 .home-incoming {
+  --rim-r: var(--radius-lg);
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -755,6 +755,19 @@ a.home-intake__channel {
   color: var(--color-accent-text);
   letter-spacing: var(--tracking-microlabel);
   text-transform: uppercase;
+}
+.home-incoming__stream {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline: var(--radius-lg);
+  block-size: 8px;
+  overflow: clip;
+  background: var(--stream-base);
+  mask-image: var(--stream-grid), linear-gradient(to right in oklch, transparent, black 12% 88%, transparent);
+  mask-size: 32px 16px, 100% 100%;
+  mask-repeat: repeat-x, no-repeat;
+  mask-composite: intersect;
+  pointer-events: none;
 }
 .home-incoming__item { display: grid; gap: .2rem; min-width: 0; }
 .home-incoming__source {
@@ -818,24 +831,53 @@ a.home-intake__channel {
   .home-demo__reset { min-block-size: 2.75rem; }
 }
 
-/* The Chain picture. Its inks are defined once per theme, for the picture and the
- * journey's window around it; light reads as a product panel, dark as a console. */
+/* The Chain picture. Its inks are defined once per theme, for the picture, the
+ * journey's window around it and the demo's Incoming card; light reads as a product
+ * panel, dark as a console close to black.
+ *
+ * Light flows in, and what it reaches lights up. The spectrum is the colour of that
+ * light and its flow, never of a verdict: Supports, Disputes and Noise keep their own
+ * inks. Dark's light is brightness ("Halo"); light's is colour on paper ("Prism"),
+ * the deeper hues printed crisp with a pastel cast just below. */
 .chain-pic,
-.home-journey__window {
+.home-journey__window,
+.home-incoming {
+  --spec-amber: light-dark(oklch(.68 .17 62), oklch(.86 .15 75));
+  --spec-pink: light-dark(oklch(.62 .22 355), oklch(.8 .16 355));
+  --spec-violet: light-dark(oklch(.58 .22 300), oklch(.8 .15 300));
+  --spec-blue: light-dark(oklch(.6 .2 258), oklch(.8 .14 252));
+  --spec-cyan: light-dark(oklch(.66 .15 215), oklch(.86 .14 205));
+  /* The head of the light: white-hot with a warm core in dark, a vivid violet bead in light. */
+  --spec-hot: light-dark(oklch(.5 .24 285), oklch(.97 .035 85));
+  --spec-stops: var(--spec-amber), var(--spec-pink), var(--spec-violet), var(--spec-blue), var(--spec-cyan);
+  /* The rim closes through the hot colour, a white-hot stretch where the light comes in. */
+  --spec-rim: conic-gradient(from -15deg in oklch, var(--spec-stops), var(--spec-hot), var(--spec-amber));
+  --spec-track: linear-gradient(in oklch 90deg, var(--spec-stops));
+  --halo: 12px;
+  /* A stream's grid: a sparkle, a plus, a dot and an asterisk on 8px centres, 1px strokes. */
+  --stream-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='16'%3E%3Cg fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M12 2.2v3.6M10.2 4h3.6M28 2.3v3.4M26.5 3.15l3 1.7M26.5 4.85l3-1.7M28 10.2v3.6M26.2 12h3.6M12 10.3v3.4M10.5 11.15l3 1.7M10.5 12.85l3-1.7'/%3E%3C/g%3E%3Cg fill='black'%3E%3Cpath d='M4 1.6L4.5 3.5L6.4 4L4.5 4.5L4 6.4L3.5 4.5L1.6 4L3.5 3.5ZM20 9.6L20.5 11.5L22.4 12L20.5 12.5L20 14.4L19.5 12.5L17.6 12L19.5 11.5Z'/%3E%3Ccircle cx='20' cy='4' r='.9'/%3E%3Ccircle cx='4' cy='12' r='.9'/%3E%3C/g%3E%3C/svg%3E");
+  /* The grid's own glow between pulses: dim, never dark. */
+  --stream-base: light-dark(oklch(.72 .03 280 / .5), oklch(.5 .03 270 / .55));
   --pic-supports: light-dark(oklch(.56 .14 155), oklch(.8 .15 155));
   --pic-disputes: light-dark(oklch(.56 .19 25), oklch(.72 .17 22));
   --pic-noise: light-dark(oklch(.66 .14 70), oklch(.84 .14 82));
   --pic-cap: light-dark(oklch(.52 .03 262), oklch(.78 .03 262));
   --pic-off: light-dark(oklch(.72 .01 262), oklch(.48 .015 262));
   --pic-accent: light-dark(oklch(.55 .2 275), oklch(.74 .14 275));
-  --pic-ground: light-dark(oklch(.975 .004 262), oklch(.16 .014 265));
-  --pic-panel: light-dark(var(--color-bg-surface), oklch(.205 .016 265));
-  --pic-raised: light-dark(oklch(.965 .005 262), oklch(.235 .018 265));
-  --pic-line: light-dark(oklch(.9 .006 262), oklch(.31 .018 265));
-  --pic-wire: light-dark(oklch(.86 .008 262), oklch(.34 .02 265));
+  --pic-ground: light-dark(oklch(.975 .004 262), oklch(.13 .012 268));
+  --pic-panel: light-dark(var(--color-bg-surface), oklch(.165 .014 268));
+  --pic-raised: light-dark(oklch(.965 .005 262), oklch(.195 .016 268));
+  --pic-line: light-dark(oklch(.9 .006 262), oklch(.26 .016 268));
+  --pic-wire: light-dark(oklch(.86 .008 262), oklch(.3 .018 268));
   --pic-text: light-dark(var(--color-text-primary), oklch(.94 .008 265));
   --pic-muted: light-dark(var(--color-text-secondary), oklch(.7 .016 265));
 }
+.chain-pic__defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+.chain-pic__hue--amber { stop-color: var(--spec-amber); }
+.chain-pic__hue--pink { stop-color: var(--spec-pink); }
+.chain-pic__hue--violet { stop-color: var(--spec-violet); }
+.chain-pic__hue--blue { stop-color: var(--spec-blue); }
+.chain-pic__hue--cyan { stop-color: var(--spec-cyan); }
 .chain-pic {
   --tone: var(--pic-noise);
   --lane-h: 3.5rem;
@@ -940,7 +982,7 @@ a.home-intake__channel {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chain-pic__lane[data-side="off"] :is(.chain-pic__title, .chain-pic__note) { color: var(--pic-off); }
+.chain-pic__lane[data-side="off"] .chain-pic__title { color: var(--pic-muted); }
 .chain-pic__track { position: relative; align-self: stretch; min-width: 0; }
 .chain-pic__line {
   position: absolute;
@@ -970,9 +1012,39 @@ a.home-intake__channel {
   opacity: calc(1 - var(--age) * .5);
 }
 .chain-pic__lane[data-side="off"] .chain-pic__drop { opacity: .25; }
-/* A soft light that travels along its line into the cube, unseen at rest. The river
- * moves three on each lane; the journey's cursor carries the other. */
-.chain-pic__drift {
+/* A switched-on lane's stream: a fixed grid of tiny lights from the lane's start into
+ * its cube, widest at the start and thinning into the cube, where its colour turns
+ * hot. The grid is a mask over one long strip of spectrum pulses; only the strip moves,
+ * by transform, so the colour flows through the grid while the grid stands still. At
+ * rest the strip is parked and the grid shows a still spread of the spectrum. */
+.chain-pic__stream {
+  position: absolute;
+  inset-block: 18%;
+  inset-inline-start: 0;
+  inline-size: calc(var(--x) * (100% - var(--cube-box)) + var(--cube-box) / 2);
+  overflow: clip;
+  background: linear-gradient(in oklch 90deg, var(--stream-base) 55%, color-mix(in oklch, var(--spec-hot) 55%, transparent));
+  mask-image: var(--stream-grid), radial-gradient(ellipse 120% 52% at 0 50% in oklch, black 58%, transparent);
+  mask-size: 32px 16px, 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-position: 0 50%, 0 0;
+  mask-composite: intersect;
+  pointer-events: none;
+}
+/* The strip: five of its box's widths, a pulse every half width. Each pulse runs
+ * the spectrum from blue at its tail to a hot head, then a dim gap. */
+.chain-pic__flow,
+.home-incoming__flow {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 500%;
+  background: repeating-linear-gradient(in oklch 90deg, transparent 0 3.5%, color-mix(in oklch, var(--spec-blue) 75%, transparent) 5.5%,
+    var(--spec-violet) 7%, var(--spec-pink) 8.2%, var(--spec-amber) 9.1%, var(--spec-hot) 9.6%, transparent 10%);
+  will-change: transform;
+}
+/* The droplet the journey's cursor carries into each cube, unseen at rest. */
+.chain-pic__ride {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 0;
@@ -980,8 +1052,7 @@ a.home-intake__channel {
   block-size: .625rem;
   margin: -.3125rem 0 0 -.625rem;
   border-radius: 50%;
-  background: radial-gradient(closest-side in oklch, color-mix(in oklch, light-dark(var(--side), white) 60%, var(--side)),
-    color-mix(in oklch, var(--side) 55%, transparent) 40%, transparent);
+  background: radial-gradient(closest-side in oklch, var(--spec-hot), color-mix(in oklch, var(--spec-pink) 55%, transparent) 45%, transparent);
   opacity: 0;
   pointer-events: none;
 }
@@ -1019,19 +1090,32 @@ a.home-intake__channel {
   stroke-width: 1.25;
   vector-effect: non-scaling-stroke;
 }
-.chain-pic__wires--in path { stroke: color-mix(in oklch, var(--side) 55%, transparent); }
-.chain-pic__wires--in path[data-wire][data-side="off"] { stroke: var(--pic-wire); stroke-dasharray: 2 3; }
-.chain-pic__wires path[data-running] { stroke: var(--tone); stroke-width: 1.75; }
-/* A packet: a short bright dash that runs along its wire, unseen at rest. */
-.chain-pic__wires .chain-pic__packet {
-  stroke: color-mix(in oklch, white 45%, var(--side, var(--tone)));
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-dasharray: 7 100;
-  stroke-dashoffset: 7;
-  opacity: 0;
+.chain-pic__wires--in path[data-wire][data-side="off"] { stroke-dasharray: 2 3; }
+/* The wire to the running Autotake carries the light for good. */
+.chain-pic__wires path[data-running] { stroke: var(--flow); stroke-width: 1.5; }
+/* The one light, unseen at rest. A comet is three dashes on its wire's own path, moved
+ * together: a sparse wake, a denser tail and a short hot head with round caps. The
+ * trace fills the wire behind the head and fades once the comet has passed. */
+.chain-pic__wires .chain-pic__trace { stroke: var(--flow); stroke-dasharray: 200 200; opacity: 0; }
+.chain-pic__wires .chain-pic__comet { stroke-linecap: round; opacity: 0; }
+.chain-pic__wires .chain-pic__comet--wake {
+  stroke: light-dark(oklch(.82 .09 255), var(--spec-blue));
+  stroke-width: 1.75;
+  stroke-dasharray: 1 1.6 1.4 1.4 2 1.2 2.6 1 3 200;
+  stroke-dashoffset: 16;
 }
-.chain-pic__wires--in .chain-pic__packet[data-side="off"] { stroke: var(--pic-muted); }
+.chain-pic__wires .chain-pic__comet--tail {
+  stroke: light-dark(oklch(.76 .13 345), var(--spec-pink));
+  stroke-width: 2.5;
+  stroke-dasharray: 3 .6 9 200;
+  stroke-dashoffset: 13;
+}
+.chain-pic__wires .chain-pic__comet--head {
+  stroke: var(--spec-hot);
+  stroke-width: 4;
+  stroke-dasharray: 4 200;
+  stroke-dashoffset: 4;
+}
 .chain-pic__wires--down,
 .chain-pic__trunk { display: none; }
 .chain-pic__chain > .chain-pic__wires--in { grid-area: 1 / 2; }
@@ -1095,13 +1179,14 @@ a.home-intake__channel {
     color-mix(in oklch, var(--side) 30%, transparent) 66%, transparent 76%);
   transform: rotateY(38deg) rotateX(24deg);
 }
-/* The glow brightens when a cube takes in a reading; at rest it is dark. */
+/* The glow: a ring of the spectrum around the box. A lit cube keeps it softly; any
+ * cube's brightens when it takes in a reading. */
 .cube__glow {
   position: absolute;
   inset: -55%;
   border-radius: 50%;
-  background: radial-gradient(closest-side in oklch, color-mix(in oklch, white 30%, var(--side)),
-    color-mix(in oklch, var(--side) 40%, transparent) 35%, transparent);
+  background: var(--spec-rim);
+  mask-image: radial-gradient(closest-side in oklch, transparent 30%, black 50%, 62%, transparent);
   opacity: 0;
   pointer-events: none;
 }
@@ -1115,25 +1200,63 @@ a.home-intake__channel {
 }
 .chain-pic__cube[data-side="off"] .cube__face { border-color: var(--pic-off); background: color-mix(in oklch, var(--pic-off) 8%, transparent); }
 .chain-pic__cube[data-side="off"] :is(.cube__core, .cube__floor) { visibility: hidden; }
+/* The newest switched-on node's cube stands lit: its edges take the spectrum. */
+.chain-pic__lane[data-lit] .cube__face--front { border-color: var(--spec-pink); }
+.chain-pic__lane[data-lit] .cube__face--top { border-color: var(--spec-amber); }
+.chain-pic__lane[data-lit] .cube__face--right { border-color: var(--spec-violet); }
+.chain-pic__lane[data-lit] .cube__face--left { border-color: var(--spec-blue); }
+.chain-pic__lane[data-lit] .cube__face--back { border-color: var(--spec-cyan); }
+.chain-pic__lane[data-lit] .cube__face--bottom { border-color: color-mix(in oklch, var(--spec-violet) 60%, transparent); }
+.chain-pic__lane[data-lit] .cube__glow { opacity: .5; }
 
-/* The thesis: an orb filled to its conviction, coloured by its tone. */
+/* The thesis: an orb filled to its conviction, its ring a timer whose arc of light is
+ * as long as the conviction, from the top. The orb stands lit, with a halo: a disc of
+ * the spectrum behind it, a touch low, fading outward. */
 .chain-pic__thesis { display: grid; place-items: center; min-width: 0; }
+.chain-pic__simple > .chain-pic__thesis { --orb: clamp(4.75rem, 11cqi, 7rem); position: relative; }
+.chain-pic__simple > .chain-pic__thesis::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--orb) + 2px + 2 * var(--halo));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% calc(2px - 50%);
+  background: var(--spec-rim);
+  mask-image: radial-gradient(closest-side in oklch, black calc(100% - var(--halo)), calc(100% - var(--halo) * .65), transparent);
+  opacity: .42;
+  pointer-events: none;
+}
 .chain-pic__orb {
   position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
-  inline-size: clamp(4.75rem, 11cqi, 7rem);
+  inline-size: var(--orb);
   aspect-ratio: 1;
-  border: 1px solid color-mix(in oklch, var(--tone) 65%, transparent);
+  border: 1px solid var(--pic-line);
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30% in oklch, color-mix(in oklch, var(--tone) 16%, var(--pic-panel)), var(--pic-panel) 70%);
 }
+.chain-pic__ring {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--orb) + 2px);
+  block-size: calc(var(--orb) + 2px);
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+}
+.chain-pic__arc { fill: none; stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* The arc's flash when a drop lands or a take moves it, unseen at rest. */
+.chain-pic__arc--flash { stroke: var(--spec-hot); stroke-width: 4.5; opacity: 0; }
 .chain-pic__liquid {
   position: absolute;
   inset: 0;
-  background: linear-gradient(in oklch, color-mix(in oklch, var(--tone) 55%, transparent),
-    color-mix(in oklch, var(--tone) 22%, transparent));
+  background: var(--spec-track);
+  opacity: .24;
   transform: translateY(calc((100 - var(--level)) * 1%));
   transition: transform 500ms var(--ease-out);
 }
@@ -1149,16 +1272,16 @@ a.home-intake__channel {
   opacity: 0;
   pointer-events: none;
 }
+/* The drop is the comet falling: a hot head below a tail of the spectrum. */
 .chain-pic__drip {
-  inline-size: .4rem;
-  block-size: .5rem;
-  background: radial-gradient(closest-side in oklch, color-mix(in oklch, light-dark(var(--tone), white) 65%, var(--tone)),
-    color-mix(in oklch, var(--tone) 70%, transparent) 60%, transparent);
+  inline-size: .3rem;
+  block-size: .8rem;
+  background: linear-gradient(to bottom in oklch, transparent, var(--spec-blue) 35%, var(--spec-pink) 70%, var(--spec-hot));
 }
 .chain-pic__ripple {
   inline-size: 44%;
   block-size: 9%;
-  border: 1px solid color-mix(in oklch, light-dark(var(--tone), white) 35%, var(--tone));
+  border: 1px solid var(--spec-hot);
 }
 .chain-pic__level {
   position: relative;
@@ -1179,6 +1302,8 @@ a.home-intake__channel {
 .chain-pic__takes > .chain-pic__wires--out { grid-area: 1 / 1; }
 .chain-pic__ends { grid-area: 1 / 2; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .5rem; }
 .chain-pic__end {
+  --rim-r: var(--radius-md);
+  position: relative;
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -1192,11 +1317,7 @@ a.home-intake__channel {
 }
 .chain-pic__end svg { flex: none; width: .875rem; height: .875rem; }
 .chain-pic__end span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chain-pic__end[data-running] {
-  border-color: color-mix(in oklch, var(--tone) 70%, transparent);
-  background: color-mix(in oklch, var(--tone) 12%, var(--pic-panel));
-  color: var(--pic-text);
-}
+.chain-pic__end[data-running] { color: var(--pic-text); }
 .chain-pic__end[data-running] svg { color: var(--tone); }
 
 /* Detailed view: the figures across the top, node cards, the thesis as one list, and
@@ -1245,9 +1366,10 @@ a.home-intake__channel {
   gap: 0 .5rem;
   min-height: 0;
   overflow: clip;
-  overflow-clip-margin: 2px;
+  overflow-clip-margin: calc(var(--halo) + 4px);
 }
 .chain-pic__card {
+  --rim-r: var(--radius-md);
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -1264,20 +1386,68 @@ a.home-intake__channel {
   inset-block-start: 50%;
   inset-inline-start: 100%;
   inline-size: 100cqi;
-  border-block-start: 1px solid color-mix(in oklch, var(--side) 45%, transparent);
+  border-block-start: 1px solid var(--pic-wire);
   pointer-events: none;
 }
-.chain-pic__card[data-side="off"]::before { border-block-start-style: dashed; border-color: var(--pic-wire); }
-/* A light over a card, the thesis or an Autotake: the accent edge, unseen at rest. */
+.chain-pic__card[data-side="off"]::before { border-block-start-style: dashed; }
+/* Light on a card, the thesis or an Autotake. Lit, a thing carries a thin spectrum rim
+ * on its border and a soft halo of the same colours just outside, fading by --halo
+ * and heavier below than above: glow on the dark ground, a prism's cast on the pale
+ * one. The rim is the spectrum masked to the border ring; the halo is the spectrum
+ * masked by four side fades and four corner rings, so it follows the rounded box and
+ * starts right at the rim. */
 .chain-pic__lit {
   position: absolute;
-  inset: -1px;
-  border: 1px solid var(--pic-accent);
+  inset: 0;
   border-radius: inherit;
   opacity: 0;
   pointer-events: none;
 }
-.chain-pic__card[data-latest] > .chain-pic__lit { opacity: 1; }
+:is(.chain-pic__card, .chain-pic__policy, .chain-pic__take-card) > .chain-pic__lit::before,
+.chain-pic__end[data-running]::before,
+.home-incoming::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--spec-rim);
+  mask-image: linear-gradient(in oklch, black 0 0), linear-gradient(in oklch, black 0 0);
+  mask-clip: content-box, border-box;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+:is(.chain-pic__card, .chain-pic__policy, .chain-pic__take-card) > .chain-pic__lit::after,
+.chain-pic__end[data-running]::after,
+.home-incoming::after {
+  --halo-span: calc(100% - 2 * (var(--rim-r) + var(--halo)));
+  --halo-corner: calc(var(--rim-r) + var(--halo));
+  --halo-up: black var(--rim-r), calc(var(--rim-r) + var(--halo) * .3), transparent calc(var(--rim-r) + var(--halo));
+  --halo-down: black var(--rim-r), calc(var(--rim-r) + var(--halo) * .4), transparent calc(var(--rim-r) + var(--halo));
+  content: "";
+  position: absolute;
+  inset: calc(-1px - var(--halo));
+  background: var(--spec-rim);
+  mask-image:
+    linear-gradient(to top in oklch, black, 25%, transparent), linear-gradient(to bottom in oklch, black, 45%, transparent),
+    linear-gradient(to left in oklch, black, 35%, transparent), linear-gradient(to right in oklch, black, 35%, transparent),
+    radial-gradient(circle at 100% 100% in oklch, transparent var(--rim-r), var(--halo-up)),
+    radial-gradient(circle at 0 100% in oklch, transparent var(--rim-r), var(--halo-up)),
+    radial-gradient(circle at 100% 0 in oklch, transparent var(--rim-r), var(--halo-down)),
+    radial-gradient(circle at 0 0 in oklch, transparent var(--rim-r), var(--halo-down));
+  mask-size:
+    var(--halo-span) var(--halo), var(--halo-span) var(--halo), var(--halo) var(--halo-span), var(--halo) var(--halo-span),
+    var(--halo-corner) var(--halo-corner), var(--halo-corner) var(--halo-corner), var(--halo-corner) var(--halo-corner),
+    var(--halo-corner) var(--halo-corner);
+  mask-position: 50% 0, 50% 100%, 0 50%, 100% 50%, 0 0, 100% 0, 0 100%, 100% 100%;
+  mask-repeat: no-repeat;
+  opacity: .42;
+  pointer-events: none;
+}
+/* At rest the newest node, the thesis and the running Autotake stand lit. */
+.chain-pic__card[data-lit] > .chain-pic__lit,
+.chain-pic__policy > .chain-pic__lit,
+.chain-pic__take-card[data-running] > .chain-pic__lit { opacity: .85; }
 /* The title bar names the kind of node and, in its side's colour, its latest reading.
  * The kind word stays whole; the reading gives way. */
 .chain-pic__bar {
@@ -1345,8 +1515,9 @@ a.home-intake__channel {
 }
 .chain-pic__spark-row { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; }
 .chain-pic__spark { inline-size: 4rem; block-size: 1.3rem; overflow: visible; }
-.chain-pic__spark path { fill: none; stroke: var(--side); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.chain-pic__spark path { fill: none; stroke: var(--pic-muted); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .chain-pic__spark circle { fill: var(--side); }
+.chain-pic__card[data-lit] .chain-pic__spark path { stroke: var(--spark); }
 /* A card shows as many of its latest readings as fit whole; one that does not fit wraps
  * into a second column, out of sight. */
 .chain-pic__feed {
@@ -1374,6 +1545,17 @@ a.home-intake__channel {
 .chain-pic__weight { grid-column: 1 / -1; grid-row: 2; align-self: start; display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .chain-pic__weight .importance__value { font-size: .75rem; }
 .chain-pic__range { --importance-size: 1.75rem; flex: 1 1 auto; min-width: 0; }
+/* A lit card's weight fills its track with the spectrum, up to the weight. */
+.chain-pic__card[data-lit] .chain-pic__range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right in oklch, var(--spec-amber), var(--spec-pink) calc(var(--fill) * .25),
+    var(--spec-violet) calc(var(--fill) * .5), var(--spec-blue) calc(var(--fill) * .75), var(--spec-cyan) var(--fill),
+    var(--hairline-strong) var(--fill));
+}
+.chain-pic__card[data-lit] .chain-pic__range::-moz-range-track {
+  background: linear-gradient(to right in oklch, var(--spec-amber), var(--spec-pink) calc(var(--fill) * .25),
+    var(--spec-violet) calc(var(--fill) * .5), var(--spec-blue) calc(var(--fill) * .75), var(--spec-cyan) var(--fill),
+    var(--hairline-strong) var(--fill));
+}
 .chain-pic__controls { display: flex; justify-content: flex-end; gap: .25rem; padding: 0 .5rem .5rem; }
 .chain-pic__switch,
 .chain-pic__remove {
@@ -1413,6 +1595,7 @@ a.home-intake__channel {
 .chain-pic__wires--in[data-per-row="2"] { display: none; }
 
 .chain-pic__policy {
+  --rim-r: var(--radius-lg);
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -1451,8 +1634,6 @@ a.home-intake__channel {
   line-height: 1.35;
   & > .chain-pic__lit {
     z-index: -1;
-    inset: 0;
-    border: 0;
     background: color-mix(in oklch, var(--pic-accent) 14%, transparent);
   }
 }
@@ -1490,6 +1671,7 @@ a.home-intake__channel {
 .chain-pic__detail > .chain-pic__takes > .chain-pic__wires--out { grid-area: 1 / 1 / 4 / 2; }
 .chain-pic__take-cards { display: contents; }
 .chain-pic__take-card {
+  --rim-r: var(--radius-md);
   position: relative;
   grid-column: 2;
   display: grid;
@@ -1503,7 +1685,7 @@ a.home-intake__channel {
   background: var(--pic-panel);
   color: var(--pic-muted);
 }
-.chain-pic__take-card[data-running] { border-color: color-mix(in oklch, var(--tone) 70%, transparent); color: var(--pic-text); }
+.chain-pic__take-card[data-running] { color: var(--pic-text); }
 .chain-pic__take-name { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8125rem; line-height: 1.25; }
 .chain-pic__take-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chain-pic__take-name svg { flex: none; width: .875rem; height: .875rem; color: var(--tone); }
@@ -1544,10 +1726,9 @@ a.home-intake__channel {
   block-size: calc(max(var(--value), 2) * 1%);
   transform-origin: 50% 100%;
   border-radius: var(--radius-xs);
-  background: linear-gradient(in oklch, color-mix(in oklch, var(--pic-accent) 80%, transparent),
-    color-mix(in oklch, var(--pic-accent) 35%, transparent));
+  background: color-mix(in oklch, var(--pic-muted) 38%, transparent);
 }
-.chain-pic__bars li:last-child { background: var(--tone); }
+.chain-pic__bars li:last-child { background: linear-gradient(to top in oklch, var(--spec-stops)); }
 /* On the journey, a figure counts up with each digit turning like a counter, and the
  * running strategy types in behind a caret. Both exist only while the scroll moves
  * the picture. */
@@ -1564,6 +1745,44 @@ a.home-intake__channel {
   background: var(--pic-accent);
   opacity: 0;
 }
+
+/* The light's run round the border of what it reached: a short hot dash once round
+ * the outline, laid over the thing by the hooks only while it runs. */
+.chain-pic__run {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline-start: -1px;
+  inline-size: calc(100% + 2px);
+  block-size: calc(100% + 2px);
+  overflow: visible;
+  pointer-events: none;
+}
+.chain-pic__run :is(rect, circle) {
+  fill: none;
+  stroke: var(--spec-hot);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 12 100;
+  stroke-dashoffset: 12;
+  opacity: 0;
+}
+.chain-pic__run rect {
+  x: .5px;
+  y: .5px;
+  width: calc(100% - 1px);
+  height: calc(100% - 1px);
+  rx: calc(var(--rim-r) - .5px);
+}
+/* Round the orb it starts where the wires come in, on its left. */
+.chain-pic__run--round {
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--orb) + 2px);
+  block-size: calc(var(--orb) + 2px);
+  translate: -50% -50%;
+  rotate: 180deg;
+}
+.chain-pic__run circle { cx: 50%; cy: 50%; r: calc(50% - 1px); }
 
 /* The demo's picture keeps one height for every choice: room for the core chain with
  * both feeding chains and four taken items, in either view. It clips what moves inside
@@ -1695,5 +1914,13 @@ a.home-intake__channel {
 @media (prefers-reduced-motion: reduce) {
   .chain-pic__liquid,
   .home-journey .chain-pic__layer { transition: none; }
+}
+/* With forced colours the light is not drawn; the words, figures and controls are. */
+@media (forced-colors: active) {
+  :is(.chain-pic__lit, .chain-pic__stream, .chain-pic__run, .chain-pic__ring, .chain-pic__trace, .chain-pic__comet,
+    .chain-pic__ride, .cube__glow, .home-incoming__stream) { display: none; }
+  :is(.chain-pic__end[data-running], .home-incoming, .chain-pic__simple > .chain-pic__thesis)::before,
+  :is(.chain-pic__end[data-running], .home-incoming)::after { content: none; }
+  :is(.chain-pic__wires path[data-running], .chain-pic__card[data-lit] .chain-pic__spark path) { stroke: CanvasText; }
 }
 [data-motion="reduced"] :is(.chain-pic__liquid, .home-journey .chain-pic__layer) { transition: none; }
