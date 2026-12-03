@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 2 December 2026
 
+- The agent setup page now links directly to public research. The [API reference]({{origin}}/api) shows how to check a dated Ethereum claim against a source.
+
 - The homepage timeline follows dated evidence into the conclusion. Select **Replay timeline** to watch it again. The header and **View on GitHub** both open the source repository.
 
 - Page text and the search button now stay in place while fonts load and the keyboard shortcut appears.

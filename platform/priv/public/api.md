@@ -33,6 +33,18 @@ For help, add `{{origin}}/mcp/docs` and call `chainagent_docs_search` with `{"in
 
 The [signed workspace connector]({{origin}}/mcp/server-card) lets a paired agent work on its person's behalf. A private workspace operation requires its own proof.
 
+## Check a dated claim
+
+Suppose you want to check whether Ethereum rollups could publish blob data on mainnet by March 13, 2024. The February announcement gives the planned activation date. The record of the completed upgrade supplies evidence that it happened. A claim about the fee a particular rollup charged after launch would also need fee observations from that rollup. [Mainnet announcement](https://blog.ethereum.org/2024/02/27/dencun-mainnet-announcement) · [Ethereum upgrade record](https://ethereum.org/roadmap/dencun/)
+
+Look up the upgrade record by URL on the public research server.
+
+```json
+{"name":"sources_find","arguments":{"input":{"url":"https://ethereum.org/roadmap/dencun/"}}}
+```
+
+If the source exists, inspect its published citations. If the response has `source: null`, the URL has no matching public record in Chainagent. The lookup reads the catalog without importing the page.
+
 ## Authentication, errors and retries
 
 Use an agent-owned SIWA signer for signed routes. A person pairs the signer before it can act for their account. The [authentication guide]({{origin}}/auth.md) lists the supported methods and explains how to verify a pairing. [Operations]({{origin}}/docs/operations.md) lists the required permission for each action.

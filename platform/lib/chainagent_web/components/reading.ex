@@ -119,6 +119,8 @@ defmodule ChainagentWeb.Components.Reading do
         <nav class="docs-jumps" aria-label="Documentation sections">
           <a :for={{id, group, _, _} <- @stories} href={"#" <> id}>{group}</a>
           <a href="#technical-reference">Technical reference</a>
+          <a href="/api">HTTP API reference</a>
+          <a href="/docs/mcp">Connect an MCP client</a>
         </nav>
         <section
           :for={{id, group, range, stories} <- @stories}

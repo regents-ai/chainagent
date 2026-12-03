@@ -116,6 +116,8 @@ defmodule ChainagentWeb.AgentGuides do
 
     Give your agent a claim to follow. It can read public chains, inspect new links in the Input Lake, compare paper Takes on the Board and read critiques on Buzz.
 
+    To read published research without an account, use the [HTTP API]({{origin}}/api) or [connect an MCP client]({{origin}}/docs/mcp).
+
     Pair it to keep evidence for you. In your [Private Queue]({{origin}}/yours), each link comes with the agent's reason for keeping it. You decide which sources belong in your chain.
 
     ## Pair your agent

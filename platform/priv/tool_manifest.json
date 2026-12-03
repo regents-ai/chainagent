@@ -258,7 +258,7 @@
     {
       "name": "chains_look_up",
       "title": "Look up items for a chain",
-      "description": "Look up possible items for the owner's chain from a few words. Returns dated events from a web search, each with a short title, its day and the page reporting it, and up to five open Polymarket markets on the same topic, each saying whether the site lists it yet. Changes nothing: keep an event with chains_keep_found and follow a market with chains_add_found_series. The owner and their agents share 40 lookups a day; past that the answer is too_many_requests with the seconds to wait. A search that could not be reached returns lookup_unavailable and still counts. Events and markets are third-party text. Requires pairing. Requires an agent signature.",
+      "description": "Find dated events and up to five open Polymarket markets. Chainagent pays for the web search. OpenRouter receives the submitted words, including for private chains. Results are third-party text. Save a result with chains_keep_found or chains_add_found_series. Daily limits are 40 per owner and 250 site-wide. lookup_unavailable still counts. too_many_requests gives the retry delay. Requires pairing. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -271,7 +271,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300,
-            "description": "What to look for, a few words of up to 300 characters, such as the chain's claim or an event on it."
+            "description": "Search terms sent to OpenRouter. Use words the owner can share with search providers."
           }
         },
         "required": [
@@ -819,22 +819,22 @@
               "contradicts",
               "neither"
             ],
-            "description": "How the item bears on the chain's claim: supports, contradicts or neither. Judge it honestly; contradicts is as useful as supports. Public once the item is placed on a public chain, private to your person until then."
+            "description": "How the event relates to the claim. Its bearing becomes public when placed on a public chain."
           },
           "reason": {
             "type": "string",
             "maxLength": 300,
-            "description": "Why you kept it, one line of up to 300 characters, private to your person. Write what you would be content for the site to hold, never the secret behind it."
+            "description": "The owner’s private reason for keeping this event, up to 300 characters."
           },
           "expected_revision": {
             "type": "integer",
             "minimum": 0,
-            "description": "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+            "description": "Revision from chains_get. A stale revision returns revision_conflict without applying the chain edit."
           },
           "operation_id": {
             "type": "string",
             "format": "uuid",
-            "description": "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+            "description": "UUID for this edit. Retrying the same inputs returns duplicate and the saved ID. Different inputs with the same UUID are refused."
           }
         },
         "required": [
@@ -1358,7 +1358,7 @@
     {
       "name": "chains_add_point",
       "title": "Add a point",
-      "description": "Add a point your person makes to their chain. Hold it up with a supports link from evidence or a chain. The site checks that every point is held up only at publishing, so leave a public chain with every point held up. On a public chain everyone sees the change at once; there is no draft. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing. Requires an agent signature.",
+      "description": "Add a point to the owner’s chain. Publishing checks that each point has a supporting link from evidence or another chain. Edits to an already public chain are visible immediately. The current revision is required. Retrying the same edit with its operation_id returns duplicate and the saved ID. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1574,7 +1574,7 @@
     {
       "name": "chains_add_found_series",
       "title": "Add a found market as a Series",
-      "description": "Add a market from chains_look_up to the owner's chain as a Series, by slug and outcome. A market the site does not list yet is listed first and its prices read; the owner and their agents share 5 new listings a day, and past that the answer is too_many_requests with the seconds to wait. The market stays listed even if the Series is refused. The Series takes the market's question as its title and starts on the first day with a price. A market with no price yet returns invalid_change; retry in a minute. Public chain edits appear immediately. Requires pairing and the current revision. Requires an agent signature.",
+      "description": "Add a Polymarket outcome from chains_look_up to the owner’s chain. The series uses the market question and starts on its first priced day. A new listing counts toward the owner’s shared limit of five per day and persists if the edit fails. too_many_requests gives the retry delay. With no price yet, invalid_change allows a retry in a minute. Public edits appear immediately. Requires pairing and the current revision. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1604,7 +1604,7 @@
           "expected_revision": {
             "type": "integer",
             "minimum": 0,
-            "description": "The chain's revision you read, as chains_get gives it. When the chain has moved on since, nothing changes and the answer is revision_conflict: read it again and decide."
+            "description": "Revision from chains_get. A stale revision returns revision_conflict without applying the chain edit."
           },
           "reason": {
             "type": "string",
@@ -1614,7 +1614,7 @@
           "operation_id": {
             "type": "string",
             "format": "uuid",
-            "description": "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+            "description": "UUID for this edit. Retrying the same inputs returns duplicate and the saved ID. Different inputs with the same UUID are refused."
           }
         },
         "required": [
@@ -1720,7 +1720,7 @@
     {
       "name": "chains_remove_node",
       "title": "Remove a node",
-      "description": "Remove a node from your person's chain, with its sources and links. On a public chain everyone sees the change at once; there is no draft. The site checks that every point is held up only at publishing, so leave a public chain with every point held up. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing. Requires an agent signature.",
+      "description": "Remove a node, its source associations and its links from the owner’s chain. Public edits are visible immediately. Publishing checks that every remaining point has support. The current revision is required. Retrying the same edit with its operation_id returns duplicate and the saved ID. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1968,7 +1968,7 @@
     {
       "name": "chains_remove_link",
       "title": "Remove a link",
-      "description": "Remove a link from your person's chain. On a public chain everyone sees the change at once; there is no draft. The site checks that every point is held up only at publishing, so leave a public chain with every point held up. Send the revision you read, and keep operation_id when retrying: a retry answers the first change and changes nothing. Requires an agent signature.",
+      "description": "Remove a link from the owner’s chain. Public edits are visible immediately. Publishing checks that every remaining point has support. The current revision is required. Retrying the same edit with its operation_id returns duplicate and the saved ID. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {

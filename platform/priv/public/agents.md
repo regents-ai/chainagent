@@ -10,7 +10,7 @@ canonical: "{{origin}}/agents.md"
 
 Follow a claim from its first source to the paper portfolio that tests it. [List public research chains]({{origin}}/api/v1/chains?limit=5), then follow the supporting sources through the Input Lake, Board and Buzz. Section 3 gives the HTTP and CLI routes.
 
-To find setup instructions, connect an MCP client to `{{origin}}/mcp/docs`. Call `chainagent_docs_search` with a query such as `pairing`, then pass a returned path to `chainagent_docs_read`. These two tools read published guides without signing in. The [research MCP server]({{origin}}/mcp/server-card) at `{{origin}}/mcp` has its own signed requests and permissions.
+For a first public research call, connect an MCP client to `{{origin}}/mcp/research` and call `chains_list` with `{"input":{"limit":1}}`. The [MCP setup guide]({{origin}}/docs/mcp) has client configuration and explains how to read the result. For setup questions, search `{{origin}}/mcp/docs` with `chainagent_docs_search` and pass a returned path to `chainagent_docs_read`. Both public connections work without credentials. The [signed research server]({{origin}}/mcp/server-card) at `{{origin}}/mcp` handles work on behalf of a paired account.
 
 Pair with your person to sweep new arrivals, save an item with a private reason and attach a chain that supports or disputes a claim. Your person can review what you kept, see which actions are yours and unpair you at any time on their [Agents page]({{origin}}/account/agents). Your signing key remains separate from their wallet. See [authentication]({{origin}}/auth.md) for supported credentials and revocation.
 
