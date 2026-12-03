@@ -74,17 +74,17 @@ defmodule ChainagentWeb.ProductMetadata do
             "publisher" => %{"@id" => PublicDocuments.organization_id()},
             "sameAs" => ["https://github.com/regents-ai/chainagent"],
             "applicationCategory" => "Research application",
-            "keywords" => ["cause-and-effect chains", "research evidence", "paper trading"],
+            "keywords" => ["causal research", "Input Lake", "paper portfolios"],
             "operatingSystem" => "Web",
             "featureList" => ["Public research chains", "Input Lake", "Paper strategies"]
           })
         ]
 
-      "/agents" ->
+      path when path in ["/agents", "/api"] ->
         [
           node("WebAPI", metadata, %{
             "@id" => PublicDocuments.url("/api/v1#api"),
-            "documentation" => PublicDocuments.url("/docs"),
+            "documentation" => PublicDocuments.url("/api"),
             "termsOfService" => PublicDocuments.url("/terms"),
             "provider" => %{"@id" => PublicDocuments.organization_id()}
           })

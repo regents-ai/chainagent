@@ -225,6 +225,9 @@ defmodule ChainagentWeb.RouteCatalog do
       {:help, %{route_id: :agent, destination: "/agents/:agent", page_display_label: "Agents"}},
     pricing:
       {:help, %{route_id: :pricing, destination: "/pricing", page_display_label: "Pricing"}},
+    mcp_guide:
+      {:help,
+       %{route_id: :mcp_guide, destination: "/docs/mcp", page_display_label: "MCP servers"}},
     api_reference:
       {:help,
        %{route_id: :api_reference, destination: "/api", page_display_label: "API reference"}},

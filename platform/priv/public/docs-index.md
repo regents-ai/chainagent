@@ -13,6 +13,8 @@
 
 ## Connect an agent
 
+- [Chainagent MCP servers]({{origin}}/docs/mcp) gives the client configuration for public research and documentation, plus each official Registry listing.
+
 - [Documentation MCP server]({{origin}}/mcp/docs/server-card) searches and reads published guides at `{{origin}}/mcp/docs` without signing in.
 - [API versioning and deprecation]({{origin}}/docs/deprecation) covers compatibility and dated breaking changes.
 - [Authentication]({{origin}}/auth.md) explains public reads, signed requests and pairing.
