@@ -829,9 +829,10 @@ a.chain-node__title {
   box-shadow: var(--shadow-sm);
 }
 
+/* The ring sits on the bar's own edge: the view clips what leaves it sideways. */
 .lookup__bar:focus-within {
   outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .lookup .lookup__field {
@@ -1104,6 +1105,17 @@ a.chain-node__title {
   opacity: 1;
 }
 
+/* The word takes the place of what sits in its corner: the day on the right,
+   the kind on the left. */
+.lookup-card__top > * {
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.lookup-card[data-leaning="right"] .lookup-card__top > :last-child,
+.lookup-card[data-leaning="left"] .lookup-card__top > :first-child {
+  opacity: 0;
+}
+
 .lookup-deck__controls {
   display: grid;
   grid-template-rows: 2.75rem var(--type-caption-line);
@@ -1137,7 +1149,8 @@ a.chain-node__title {
   }
 
   .lookup-card,
-  .lookup-card__lean {
+  .lookup-card__lean,
+  .lookup-card__top > * {
     transition: none;
   }
 }

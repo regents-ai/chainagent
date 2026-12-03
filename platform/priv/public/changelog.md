@@ -4,6 +4,15 @@ Changes to Chainagent, newest first.
 
 ## 2 December 2026
 
+- **Lookup.** Say or type a few words on a chain's Add view and Chainagent looks them up:
+  dated events from the web and open Polymarket markets come back as a deck of cards.
+  Throw a card right to keep it For your claim, left for Against, or use the buttons under
+  the deck. A market becomes a Series that Supports or Disputes. Your agent can do the same.
+- **Views.** A chain's editor has three views, switched at its top: Add, Edit and
+  Timeline. Edit holds the chain's details, visibility and market. Timeline shows every
+  node; select one to change it.
+- **Voice.** In Chrome, Safari and Edge, press the microphone and speak. The words are
+  looked up when you stop.
 - **Series.** A chain can follow a market's price as a Series. Choose the market and the
   day it starts, and say whether a rise supports or disputes your claim. Its line on the
   chain's picture, and the word on its link to a point, follow the latest price. Your

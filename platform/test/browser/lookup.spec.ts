@@ -5,7 +5,8 @@ import {signedIn, watch} from "./support/person"
 // The walk's person starts a chain and looks up words by voice: the microphone
 // writes what it hears into the field and looks the words up once the person
 // stops speaking. The lookup's two events and one market (Chainagent.WalkOffline)
-// come as one deck. The first event is thrown right and kept For, the second kept
+// come as one deck. The first event is pulled right and flung back, which keeps
+// nothing, then thrown right and kept For, the second kept
 // Against with its button, and the market kept Supports. The Timeline shows all
 // three; one opens in the inspector, where its title is changed, and the address
 // keeps the view through back and reload.
@@ -43,28 +44,29 @@ const hears = (page: Page, words: string) =>
 
 const silence = (page: Page) => page.evaluate(() => (window as unknown as {ear: Ear}).ear.onend())
 
-// A card pulled sideways by a finger on a phone, or the mouse on a desktop.
-async function throwCard(page: Page, card: Locator, hasTouch: boolean) {
+// A card pulled sideways by a finger on a phone, or the mouse on a desktop: out to
+// each of `reach` in turn, as parts of its width from its middle, then let go.
+async function pullCard(page: Page, card: Locator, hasTouch: boolean, reach: number[]) {
   const box = (await card.boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
-  const to = x + box.width * 0.6
   const steps = 12
+  const path = reach.flatMap((part, leg) => {
+    const from = x + box.width * (reach[leg - 1] ?? 0)
+    const to = x + box.width * part
+    return Array.from({length: steps}, (_, step) => from + ((to - from) * (step + 1)) / steps)
+  })
 
   if (hasTouch) {
     const touch = await page.context().newCDPSession(page)
     await touch.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]})
-    for (let step = 1; step <= steps; step++)
-      await touch.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{x: x + ((to - x) * step) / steps, y}],
-      })
+    for (const at of path) await touch.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{x: at, y}]})
     await touch.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []})
     await touch.detach()
   } else {
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(to, y, {steps})
+    for (const at of path) await page.mouse.move(at, y)
     await page.mouse.up()
   }
 }
@@ -105,8 +107,16 @@ test("An owner looks up by voice, keeps cards by throwing and pressing, and edit
   await expect(top.locator("a")).toHaveAttribute("rel", "noopener noreferrer")
   await expect(page.locator("#lookup-count")).toHaveText(/1\s+of\s+3/)
 
+  // Pulled right and flung back to the middle: a change of mind, so nothing is
+  // kept and the card stays on top.
+  await pullCard(page, top, hasTouch, [0.3, 0])
+  await expect(top).not.toHaveAttribute("style", /transform/)
+  await expect(top).toContainText(events[0])
+  await expect(said).toHaveText("")
+  await expect(page.locator("#lookup-count")).toHaveText(/1\s+of\s+3/)
+
   // Thrown right: kept For.
-  await throwCard(page, top, hasTouch)
+  await pullCard(page, top, hasTouch, [0.6])
   await expect(said).toHaveText("Added as For")
   await expect(top).toContainText(events[1])
   await expect(page.locator("#lookup-count")).toHaveText(/2\s+of\s+3/)

@@ -2,11 +2,11 @@
  * The lookup's deck of cards (`ChainagentWeb.Components.Lookup.deck`). The top
  * card follows a finger or a mouse sideways, 1:1 with a slight tilt, and shows
  * the word it would be kept as once it leans far enough. Thrown, or pulled far
- * enough, right or left, it presses that way's button under the deck (For or
+ * enough, the way it leans, it presses that way's button under the deck (For or
  * Supports, Against or Disputes) at once and flies off at the speed it was thrown;
- * otherwise it springs back. A button pressed with a pointer sends the top card
- * off its way too, and the arrow keys on the focused deck press the buttons with
- * nothing moving.
+ * otherwise, flung back toward the middle included, it springs back. A button
+ * pressed with a pointer sends the top card off its way too, and the arrow keys on
+ * the focused deck press the buttons with nothing moving.
  *
  * The buttons do everything themselves: a person on a keyboard, or an agent, uses
  * them alone. A press is never held, deferred or swallowed; only the click that
@@ -111,7 +111,9 @@ export const LookupDeck: Hook = {
         threshold: card.offsetWidth * GESTURE.sheetDismissFraction,
         leaves: 0,
       })
-      const press = way === 0 ? null : choice(WAYS[way])
+      // Kept only as the word it shows: a card pulled one way and flung back is a
+      // change of mind, never the other choice.
+      const press = way !== 0 && card.dataset.leaning === WAYS[way] ? choice(WAYS[way]) : null
       if (way === 0 || press === null || press.matches(":disabled")) {
         if (still(card)) rest(card)
         else scope.methods.settle(card, from)

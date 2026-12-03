@@ -12652,13 +12652,49 @@ Tests only; no code changed.
   the browser specs' typecheck, and ExUnit on the chains API, hosted MCP, signed tools,
   product surfaces and Claude connector files and the whole `test/chainagent/research`
   folder: 222 clean (212 tests, 8 properties, 2 doctests).
-- Red before this change, from `3708324c`, and left as found: `mix xref graph --label
-  compile-connected` finds 92 against 87 allowed (the lookup's five new compile links:
-  `Chain.Owned` on Chain, Node and Market, `Lookup` on Chain, `FoundSeries` on Node), and
-  `mix credo --strict` flags the alias order in `platform/lib/chainagent/research/lookup.ex`.
-- Not run: the browser walk, including `platform/test/browser/agent_tools.spec.ts` and
-  `page_tools.spec.ts`, whose counts move from 55 to 58 tools; the script typecheck and
-  `platform/test/chainagent_web/script_build_test.exs`, which need the shared libraries'
-  scripts and the esbuild binary this fresh copy does not have. This change touches no
-  script.
-- Not released.
+- Two gates that `3708324c` left red are clean again in this change. `mix credo
+  --strict`: the alias order in `platform/lib/chainagent/research/lookup.ex`. `mix xref
+  graph --label compile-connected`: the limit in `platform/mix.exs` moves from 87 to 92
+  for the lookup's five compile links, by the rule written beside it (`Chain.Owned` on
+  Chain, Node and Market, `Lookup` on Chain, `FoundSeries` on Node).
+- The browser walk, the script typecheck and the release are recorded with the page, under
+  "Lookup: the chain editor in three views" below.
+
+## 2026-12-02 — Lookup: the chain editor in three views
+
+- The chain editor (`/app/chains/<id>/edit`, `ChainagentWeb.ChainEditLive`) is three
+  views that each take most of the screen, switched by one control at its top centre: Add,
+  Edit and Timeline. The address keeps the view (`?show=edit`, `?show=timeline`, and
+  `&node=<id>` for the node open on the Timeline), so back, forward and reload land where
+  the person was. Founder's direction, 2 December: Add comes first, beside Edit and a
+  Timeline whose selected node opens for editing; Add takes voice, looks items up on the
+  web, and each found item is clicked or dragged toward negative or positive.
+- Add opens first. A person types or speaks a few words and presses Look up; events and
+  markets come back as one deck of cards (`ChainagentWeb.Components.Lookup`, the
+  `LookupDeck` and `LookupVoice` hooks). The top card follows a finger or the mouse and
+  shows the word it would be kept as. Thrown right it is kept For (a market: Supports),
+  left Against (Disputes); the buttons under the deck do the same and add Neither and
+  Skip, and the arrow keys press them. A card is kept only as the word it shows, so one
+  pulled one way and flung back to the middle keeps nothing. Choices are sent one at a
+  time in the order pressed, each at the revision the last one left; no press is held
+  back or dropped. The five adding forms the page had before sit under Manual, closed.
+- The microphone uses the browser's own speech recognition (Chrome, Safari, Edge) and is
+  hidden where the browser has none. It writes the words as they are heard and looks them
+  up when the person stops; a second press stops listening without looking up.
+- Edit holds the chain's details, visibility and market. Timeline shows every node by
+  day; a node's title opens it beside the Timeline on a wide screen and as a sheet from
+  the bottom edge on a phone, with its form, sources, links and removal.
+- Behind it (`3708324c`): `Chainagent.Research.Lookup` asks one model call through
+  OpenRouter (`OPENROUTER_API_KEY`, already set for the site), its web search run by Exa,
+  for dated events, each tied to a page the search returned, and asks Polymarket's public
+  search for open markets on the same topic. Forty lookups a day for each account. A
+  found event is kept and placed as evidence in one transaction (`Keep` `:keep_found`); a
+  found market becomes a Series in one step and is listed first when the site does not
+  list it yet (`Node` `:add_found_series`, `Market` `:bring`, five new listings a day for
+  each account). Firecrawl was not needed: Exa through the account the site already has
+  covers the search.
+- Joined with main's nine newer commits, up to `3400f300`, live as v27 (`0645c6a3`): the
+  three Lookup tools'
+  descriptions follow main's new closing sentence for signed tools, and the tool count is
+  58 on the homepage and in the root README.
+- No migration.
