@@ -34,7 +34,7 @@ defmodule ChainagentWeb.HomeLive do
 
     #{@subtitle}
 
-    [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
+    [View on GitHub](#{SiteChrome.repository_url()}) · [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
     ## Observatory
 
@@ -205,6 +205,15 @@ defmodule ChainagentWeb.HomeLive do
       <a class="shell-skip" href="#home-content">Skip to content</a>
 
       <SiteChrome.top_bar brand_id="home-brand">
+        <a
+          id="home-header-github"
+          class="home-cta"
+          href={SiteChrome.repository_url()}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span>GitHub</span><Icons.icon name="arrow-up-right" class="home-cta__icon" />
+        </a>
         <AgentTools.button id="home-agent-tools-button" dialog="home-agent-tools" />
         <Shell.account_control account_control={@account_control} menu={false} href={~p"/account"} />
       </SiteChrome.top_bar>
@@ -216,11 +225,20 @@ defmodule ChainagentWeb.HomeLive do
             <h1 id="home-title" class="home-hero__title" phx-no-format>Cause and effect,<span class="home-hero__accent">{" built from sources"}</span></h1>
             <p class="home-hero__subtitle">{@subtitle}</p>
             <div class="home-hero__actions">
+              <a
+                id="home-github"
+                class="home-cta home-cta--main"
+                href={SiteChrome.repository_url()}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>View on GitHub</span><Icons.icon name="arrow-up-right" class="home-cta__icon" />
+              </a>
               <.link id="home-feed" navigate={~p"/feed"} class="home-cta">
                 <Icons.icon name="activity" class="home-cta__icon" />
                 <span>Feed</span>
               </.link>
-              <.link id="home-new" navigate={~p"/app/chains"} class="home-cta home-cta--main">
+              <.link id="home-new" navigate={~p"/app/chains"} class="home-cta">
                 <Icons.icon name="plus" class="home-cta__icon" />
                 <span>New</span>
               </.link>
@@ -277,7 +295,13 @@ defmodule ChainagentWeb.HomeLive do
               >
                 {tick.label}
               </span>
-              <p class="chain-field__hint">Tap evidence to toggle · Drag to orbit</p>
+            </div>
+            <div class="home-instrument__controls">
+              <span class="home-instrument__hint">Tap evidence to toggle · Drag to orbit</span>
+              <span class="home-instrument__still-hint">Explore the evidence in the workbench below.</span>
+              <button type="button" class="home-instrument__replay" data-chain-replay>
+                Replay timeline
+              </button>
             </div>
             <div class="home-instrument__foot">
               <ul class="home-instrument__legend" aria-label="Legend">
@@ -947,9 +971,21 @@ defmodule ChainagentWeb.HomeLive do
         data-powered={to_string(node.powered)}
         data-terminal={node.terminal && "true"}
       >
-        <circle :if={node.lit} cx={node.cx} cy={node.cy} r={node.halo} class="chain-field__halo" />
+        <circle
+          :if={node.lit && node.terminal}
+          cx={node.cx}
+          cy={node.cy}
+          r={node.halo}
+          class="chain-field__halo"
+        />
         <circle cx={node.cx} cy={node.cy} r={node.radius} />
-        <circle :if={node.lit} cx={node.cx} cy={node.cy} r={node.centre} class="chain-field__centre" />
+        <circle
+          :if={node.lit && node.kind == "output"}
+          cx={node.cx}
+          cy={node.cy}
+          r={node.centre}
+          class="chain-field__centre"
+        />
       </g>
     </svg>
     """

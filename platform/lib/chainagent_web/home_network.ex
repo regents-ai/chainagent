@@ -29,7 +29,7 @@ defmodule ChainagentWeb.HomeNetwork do
   @swing 0.42
   @output %{x: 6.1, r: 0.26}
   @conclusion %{x: 7.1, r: 0.4}
-  @rest %{yaw: 0.42, pitch: 0.24, sway: 0.1, curve: 0.5}
+  @rest %{yaw: 0.14, pitch: 0.12, curve: 0.5}
   @axis_end 5.6
   @tick 0.16
   @ticks 4

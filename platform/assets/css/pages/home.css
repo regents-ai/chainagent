@@ -190,7 +190,7 @@ a.home-hero__agents {
 .home-instrument {
   min-width: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   margin: 0;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
@@ -208,6 +208,28 @@ a.home-hero__agents {
 }
 .home-instrument__head { border-block-end: 1px solid var(--color-border-subtle); font-size: 1rem; }
 .home-instrument__mode { color: var(--color-text-secondary); font-size: .78rem; }
+.home-instrument__controls {
+  display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between;
+  padding-inline: clamp(.75rem, 1.25vw, 1.3rem); gap: .5rem;
+  background: var(--color-bg-page); color: var(--color-text-secondary); font-size: .72rem;
+}
+.home-instrument__hint,
+.home-instrument:has([data-chain-ready="true"]) .home-instrument__still-hint { display: none; }
+.home-instrument:has([data-chain-ready="true"]) .home-instrument__hint { display: inline; }
+.home-instrument__replay {
+  display: none;
+  min-height: 2.75rem; padding-inline: .55rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: .78rem;
+  text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-instrument:has([data-chain-ready="true"]) .home-instrument__replay { display: inline-block; }
+}
 .home-instrument__foot { border-block-start: 1px solid var(--color-border-subtle); }
 .home-instrument__legend {
   display: flex;
@@ -273,6 +295,7 @@ a.home-hero__agents {
 .chain-field__node circle { fill: var(--field-ground); stroke: currentColor; stroke-width: 1.2; }
 .chain-field__node .chain-field__halo { fill: none; stroke-width: .7; opacity: .45; }
 .chain-field__node .chain-field__centre { fill: none; stroke-width: 1; }
+.chain-field__node--series[data-powered="true"] circle { fill: currentColor; }
 .chain-field__node[data-terminal] circle { stroke-width: 1.8; }
 .chain-field__node[data-terminal] .chain-field__halo { stroke-width: 1.4; opacity: .6; }
 /* A disagreed node keeps its own ink on a dashed rim. */
@@ -280,12 +303,6 @@ a.home-hero__agents {
 .chain-field canvas { opacity: 0; touch-action: pan-y; transition: opacity 220ms ease; }
 .chain-field[data-chain-ready="true"] canvas { opacity: 1; cursor: grab; }
 .chain-field[data-chain-ready="true"] canvas:active { cursor: grabbing; }
-.chain-field__hint {
-  display: none; position: absolute; bottom: .65rem; left: .8rem;
-  margin: 0; padding: .2rem .35rem; border-radius: var(--radius-xs); background: var(--color-bg-page);
-  color: var(--color-text-secondary); font-size: .72rem; pointer-events: none;
-}
-.chain-field[data-chain-ready="true"] .chain-field__hint { display: block; }
 .chain-field__tick {
   /* A place on the still's axis, carried from its 760 × 320 view box into the box it fits. */
   position: absolute;
@@ -322,6 +339,7 @@ a.home-hero__agents {
 }
 @media (min-width: 56rem) and (max-height: 56.25rem) {
   .home-hero { row-gap: .75rem; padding-block: .75rem; }
+  .chain-field { height: calc(clamp(16rem, 20vw, 22rem) - 2.75rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .chain-field canvas, .home-wb__meter-fill { transition: none; }

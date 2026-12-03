@@ -75,6 +75,8 @@ defmodule ChainagentWeb.Components.SiteChrome do
     """
   end
 
+  def repository_url, do: "https://github.com/regents-ai/chainagent"
+
   def site_footer_credit, do: "© 2026 Regents Labs"
 
   slot :theme
@@ -88,7 +90,7 @@ defmodule ChainagentWeb.Components.SiteChrome do
           <a href="/app">Workspace</a>
           <a href="/about">About</a>
           <a href="/docs">Docs</a>
-          <a href="https://github.com/regents-ai/chainagent" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href={repository_url()} target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="/changelog">Changelog</a>
           <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
         </nav>

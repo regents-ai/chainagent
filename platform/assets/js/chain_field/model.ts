@@ -6,8 +6,8 @@ export type Vec3 = [number, number, number]
 export type Ink = "ground" | "lift" | "axis" | "lit" | "supports" | "disputes"
 export type Inks = Record<Ink, Vec3>
 
-/** The resting camera: it orbits `target` from `distance`, and sways by `sway` in yaw. */
-export type Rest = {yaw: number; pitch: number; distance: number; sway: number; curve: number; target: Vec3}
+/** The resting camera orbits its target at the fitted distance. */
+export type Rest = {yaw: number; pitch: number; distance: number; curve: number; target: Vec3}
 /** The axis triad: where it starts, where each line ends, and the dated steps along x. */
 export type Axis = {origin: Vec3; x: Vec3; y: Vec3; z: Vec3; tick: number; ticks: {p: Vec3; label: string}[]}
 export type SceneChain = {id: string; title: string; lane: number; impact: number | null}
@@ -51,8 +51,8 @@ export type LiveNode = {
   trail: number
 }
 export type LiveLink = {spec: SceneLink; from: LiveNode; to: LiveNode; head: number; heat: number}
-/** The camera as it moves: where a drag turned it, its sway, and the target and distance it eases to. */
-export type LiveCamera = {yaw: number; pitch: number; sway: number; tx: number; ty: number; tz: number; distance: number}
+/** The camera as it moves: where a drag turned it, and the target and distance it eases to. */
+export type LiveCamera = {yaw: number; pitch: number; tx: number; ty: number; tz: number; distance: number}
 /** How far the sweep has crossed the time window, 0 to 1. */
 export type Sweep = {at: number}
 
@@ -66,9 +66,8 @@ export type Live = {
   seek(seconds: number): void
 }
 
-// Reduced motion shows the loop at one composed instant: the sweep has crossed to today
-// and the conclusion holds its pulse.
-export const STILL_TIME = 6.75
+// The sweep and the final pulse have both settled on this frame.
+export const STILL_TIME = 4.8
 export const nextTime = (time: number, elapsed: number, calm: boolean) =>
   calm ? STILL_TIME : time + Math.min(Math.max(0, elapsed), 0.08)
 

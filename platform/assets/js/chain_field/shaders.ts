@@ -123,13 +123,14 @@ fn project(p: vec3f) -> vec4f { return field.viewProjection * vec4f(p, 1); }
   let rgb = in.tint.rgb * (1.0 + night * (0.45 * heat + 1.8 * comet + 0.5 * swept));
   let impact = in.motion.w * (1.0 - field.calm);
   let width = in.radii.z * 2.0 + (comet * 1.4 + swept * 0.8 + impact * 1.6) * field.pixel;
-  let alpha = mix(in.tint.a, 1.0, lit) * stroke(in.across, width) * dash;
+  let unread = in.motion.z - swept;
+  let alpha = mix(in.tint.a, 1.0, lit) * (1.0 - 0.65 * unread) * stroke(in.across, width) * dash;
   if (alpha < 0.004) { discard; }
   return vec4f(fade(mix(rgb, vec3f(1.0 - field.light), 0.26 * impact), in.world), alpha);
 }`
 
 // Each node is a disc of ground that hides what passes behind it, then a ring drawn on top.
-// Styles: 0 lit, 1 disagreed (dashed, in its own ink, without its centre or glow), 2 the conclusion.
+// Styles: event, excluded evidence, conclusion, series endpoint, feeder output.
 const node = /* wgsl */ `${view}
 struct Mark {
   @builtin(position) clip: vec4f,
@@ -184,7 +185,9 @@ export const rings = /* wgsl */ `${node}
   let ring = stroke(d - radius, width) * dash;
   // The second ring shows while a pulse holds the node.
   let outer = stroke(d - radius * 1.45, width * 0.7) * 0.6 * smoothstep(0.4, 1.0, charge) * lit;
-  let centre = stroke(d - radius * 0.36, width * 0.85) * lit;
+  let filled = 1.0 - smoothstep(radius - width, radius, d);
+  let centre = select(0.0, filled, style == 3.0)
+    + select(0.0, stroke(d - radius * 0.45, width), style == 2.0 || style == 4.0);
   let outside = max(0.0, d - radius) / max(radius * 0.6, 4.0 * field.pixel);
   let halo = exp(-outside * outside * 2.2) * (0.38 * charge * lit + 0.42 * focus + 0.5 * flash) * step(radius, d);
   let burst = stroke(d - radius * (1.0 + 2.4 * (1.0 - flash)), width * 1.4) * flash * (1.0 - field.calm);

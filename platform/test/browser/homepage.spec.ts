@@ -2,8 +2,8 @@ import type {Page} from "@playwright/test"
 import {expect, test} from "./support/test"
 import {signedIn, watch} from "./support/person"
 
-// The home page (HomeLive): the site's line and its ways on (Feed, New, Explore, the agent
-// guide), then the newest public chain whole, its claim, its Spine and a still picture
+// The home page (HomeLive): the site's line and its ways on (GitHub, Feed, New, Explore,
+// the agent guide), then the newest public chain whole, its claim, its Spine and a still picture
 // of its canvas, then the next newest as tiles, and the shared footer. The walk's
 // database holds the friend's public chains (sign_in.exs), so a chain always shows;
 // the page without one is checked in home_live_test.exs. These checks see it at
@@ -54,7 +54,11 @@ test("without scripts the page is whole: the line, its ways on, a chain and the 
 
   await expect(page.getByRole("heading", {level: 1})).toHaveText("Cause and effect, built from sources")
   const hero = page.locator(".home-hero")
-  await expect(hero.getByRole("link").first()).toHaveText("Feed")
+  const github = "https://github.com/regents-ai/chainagent"
+  const primaryAction = hero.getByRole("link").first()
+  await expect(primaryAction).toHaveText("View on GitHub")
+  await expect(primaryAction).toHaveAttribute("href", github)
+  await expect(page.getByRole("banner").getByRole("link", {name: "GitHub", exact: true})).toHaveAttribute("href", github)
   await expect(hero.getByRole("link", {name: "Feed"})).toHaveAttribute("href", "/feed")
   await expect(hero.getByRole("link", {name: "New"})).toHaveAttribute("href", "/app/chains")
   await expect(hero.getByRole("link", {name: "Explore"})).toHaveAttribute("href", "/explore")
@@ -130,16 +134,20 @@ test("the page scrolls past the picture", async ({page, hasTouch}) => {
   await expect(picture(page).locator(".canvas__stage")).toHaveCSS("touch-action", "auto")
 })
 
-// The count of tools agents see and Sign in, in the bar, stay level and tappable.
-test("the bar holds the name, tools agents see, and Sign in", async ({page, hasTouch}) => {
+// The repository, agent tools and Sign in stay visible and tappable in the bar.
+test("the bar holds the name, GitHub, tools agents see, and Sign in", async ({page, hasTouch}) => {
   await open(page)
-  const [brand, button, signIn] = await Promise.all([
+  const [brand, github, button, signIn] = await Promise.all([
     boxOf(page, "#home-brand"),
+    boxOf(page, "#home-header-github"),
     boxOf(page, "#home-agent-tools-button"),
     boxOf(page, "#account-control [data-account-target='sign-in']"),
   ])
   expect(Math.abs(brand.top + brand.height / 2 - (button.top + button.height / 2)), "tools level").toBeLessThan(2)
   expect(Math.abs(brand.top + brand.height / 2 - (signIn.top + signIn.height / 2)), "sign-in level").toBeLessThan(2)
+  expect(github.left, "GitHub clear of the brand").toBeGreaterThanOrEqual(brand.right)
+  expect(github.right, "GitHub clear of the tools").toBeLessThanOrEqual(button.left)
+  expect(github.height, "GitHub tap target").toBeGreaterThanOrEqual(44)
   expect(button.right).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(signIn.right).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(button.height, "a full tap target").toBeGreaterThanOrEqual(44)

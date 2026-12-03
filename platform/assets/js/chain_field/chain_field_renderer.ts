@@ -11,6 +11,7 @@ import * as shaders from "./shaders"
 
 export type Anchor = {u: number; v: number}
 export type ChainFieldRenderer = IslandRenderer & {
+  replay(): void
   nodeAt(u: number, v: number): LiveNode | undefined
   /** Where a node's ring tops out, in 0..1 of the canvas. */
   nodeAnchor(id: string): Anchor | undefined
@@ -30,7 +31,7 @@ const WIDTH: Record<SceneLink["kind"] | "series", number> = {rail: 2.2, read: 1.
 const ALPHA: Record<SceneLink["kind"] | "series", number> = {rail: 0.85, read: 0.7, merge: 0.9, series: 0.75}
 // A disagreed line stays in its ink, dashed and fainter.
 const OFF = 0.72
-const STYLE = {lit: 0, disagreed: 1, conclusion: 2}
+const STYLE = {event: 0, disagreed: 1, conclusion: 2, series: 3, output: 4}
 
 const STRIP = ["a", "c", "d", "b", "form", "tint", "motion"]
 
@@ -61,7 +62,7 @@ function instances(gpu: Gpu, label: string, capacity: number, attributes: string
 }
 
 const styleOf = ({spec}: LiveNode) =>
-  !spec.powered ? STYLE.disagreed : spec.terminal ? STYLE.conclusion : STYLE.lit
+  !spec.powered ? STYLE.disagreed : spec.terminal ? STYLE.conclusion : STYLE[spec.kind]
 
 // The point on a series' line at world x, along the piece that spans it.
 function pointAtX(pieces: readonly [Vec3, Vec3, Vec3, Vec3][], x: number): Vec3 | undefined {
@@ -115,9 +116,8 @@ async function build(
     // back just far enough to keep all of it in frame.
     const viewOf = (aspect: number) => {
       const rest = live.scene.camera
-      const {yaw: turned, pitch, sway, tx, ty, tz, distance} = live.camera
+      const {yaw, pitch, tx, ty, tz, distance} = live.camera
       const centre: Vec3 = [tx, ty, tz]
-      const yaw = turned + rest.sway * sway
       const points = framePoints(live.scene)
       const room = fitDistance(points, centre, yaw, pitch, aspect) / fitDistance(points, centre, rest.yaw, rest.pitch, aspect)
       return {yaw, pitch, distance: distance * Math.max(1, room), target: centre}
@@ -160,7 +160,7 @@ async function build(
       bright.compile(glow), horizontal.compile(across), vertical.compile(glow), finish.compile(stage),
     ])
 
-    let time = STILL_TIME
+    let time = calm ? STILL_TIME : 0
     let previousTime: number | undefined
     let previousView = ""
 
@@ -193,7 +193,7 @@ async function build(
         ...inks[spec.ink], spec.powered ? ALPHA[spec.kind] : OFF,
         travelling ? link.head : -1, heat, 0, 0,
       )
-      if (spec.kind === "read" && travelling) {
+      if (spec.kind !== "rail" && spec.powered && travelling) {
         const ends = Math.min(1, link.head * 8, (1 - link.head) * 8) * Math.min(from.presence, to.presence)
         beads.append(...cubic([a, c, d, b], link.head), 2.6, ...inks[spec.ink], ends)
       }
@@ -229,15 +229,20 @@ async function build(
       beads.upload()
     }
 
-    const writeAxes = () => {
+    const writeAxes = (cursor: number) => {
       const {origin, x, y, z, tick, ticks} = live.scene.axis
-      const line = (a: Vec3, b: Vec3) => axes.append(
+      const line = (a: Vec3, b: Vec3, color = inks.axis, opacity = 0.75) => axes.append(
         ...a, 0, ...lerp3(a, b, 1 / 3), 0, ...lerp3(a, b, 2 / 3), 0, ...b, 0,
-        1, 0, 1, 1, ...inks.axis, 0.75, -1, 0, 0, 0,
+        1, 0, 1, 1, ...color, opacity, -1, 0, 0, 0,
       )
       axes.reset()
       for (const end of [x, y, z]) line(origin, end)
       for (const {p} of ticks) line(p, [p[0], p[1] - tick, p[2]])
+      const show = sweepShows()
+      if (show > 0) {
+        const top = Math.max(...live.nodes.map(node => node.y + node.r))
+        line([cursor, origin[1], origin[2]], [cursor, top, origin[2]], inks.lit, 0.38 * show)
+      }
       axes.upload()
     }
 
@@ -247,6 +252,11 @@ async function build(
     }
 
     return {
+      replay() {
+        if (calm) return
+        time = 0
+        previousTime = undefined
+      },
       nodeAt(u, v) {
         return nodeAt(camera.matrix, camera.focal, live.nodes, u, v, canvas.clientWidth, canvas.clientHeight)
       },
@@ -282,10 +292,11 @@ async function build(
       },
       step() {
         const now = performance.now() / 1000
-        time = nextTime(time, previousTime === undefined ? 0 : now - previousTime, calm)
+        const playing = !calm && time < STILL_TIME
+        time = Math.min(STILL_TIME, nextTime(time, previousTime === undefined ? 0 : now - previousTime, calm))
         previousTime = now
         live.seek(time)
-        return !calm
+        return playing
       },
       present() {
         const [width, height] = stage.size
@@ -305,7 +316,7 @@ async function build(
         field.set(fieldValues)
         writeNodes()
         writeLines(cursor)
-        writeAxes()
+        writeAxes(cursor)
         frame(gpu, current => {
           current.pass({target: scene, clear: true}, pass => {
             pass.draw(ground)

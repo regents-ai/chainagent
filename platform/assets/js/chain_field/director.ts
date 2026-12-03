@@ -1,17 +1,16 @@
 import {animate, createTimeline, spring, utils, type JSAnimation, type Timeline} from "animejs"
 import {
-  lerp3, type Live, type LiveCamera, type LiveLink, type LiveNode, type Scene, type SceneLink, type SceneNode, type Sweep, type Vec3,
+  STILL_TIME, lerp3, type Live, type LiveCamera, type LiveLink, type LiveNode, type Scene, type SceneLink, type SceneNode, type Sweep, type Vec3,
 } from "./model"
 
-// Anime directs the picture: one paused loop the island's clock seeks, and short
+// Anime directs the picture: one paused timeline the island's clock seeks, and short
 // animations outside it for what a visitor does. The renderer only reads the result.
 //
-// The loop is a sweep of time. A cursor crosses the window from its first date to today;
+// The timeline is a sweep of time. A cursor crosses the window from its first date to today;
 // each event pulses as the cursor reaches its date and its rail lights on toward the
 // next node, while each series draws brighter behind the cursor. At today the series
 // pulse and their readings travel to their outputs, the feeding chains' outputs pulse
-// and merge into the conclusion, which pulses last. Then the picture rests until the
-// loop starts again.
+// and merge into the conclusion, which pulses last. The picture rests until the visitor replays it.
 
 export type Director = Live & {
   /** Lights one node, or every node of a chain when only a lane is given. */
@@ -25,14 +24,12 @@ export type Director = Live & {
 }
 
 // Seconds.
-const LOOP = 9
-const SWEEP = 5.2
-const READ = 0.6
-const MERGE = 0.8
+const SWEEP = 2.65
+const READ = 0.48
+const MERGE = 0.62
 const RISE = 0.14
 const FALL = 0.9
-const COOL = 1.2
-const FADE = 0.8
+const COOL = 0.9
 const SHORTEST = 0.15
 const EASE_TO = 520
 
@@ -45,7 +42,7 @@ const restCharge = ({powered}: SceneNode) => powered ? 0.35 : 0
 const restHeat = ({powered, lane}: SceneLink, selected: number) => !powered ? 0 : lane === selected ? 0.5 : 0.28
 
 function choreograph(
-  scene: Scene, nodes: readonly LiveNode[], links: readonly LiveLink[], camera: LiveCamera, sweep: Sweep, selected: number,
+  scene: Scene, nodes: readonly LiveNode[], links: readonly LiveLink[], sweep: Sweep, selected: number,
 ): Timeline {
   const ms = 1000
   const timeline = createTimeline({autoplay: false})
@@ -74,9 +71,7 @@ function choreograph(
   for (const node of nodes) {
     pulse(node, reached(node), node.spec.terminal ? 1 : node.spec.kind === "output" ? 0.75 : 0.8)
     if (node.spec.kind === "series" && node.spec.powered) {
-      timeline
-        .add(node, {trail: {from: 0, to: 1}, duration: 0.25 * ms, ease: "outQuad"}, 0)
-        .add(node, {trail: {from: 1, to: 0}, duration: FADE * ms, ease: "inOutSine"}, (LOOP - FADE - 0.1) * ms)
+      timeline.add(node, {trail: {from: 0, to: 1}, duration: 0.16 * ms, ease: "outQuad"}, 0)
     }
   }
   for (const link of links) travel(link, link.spec.kind === "read" ? SWEEP : reached(link.from), reached(link.to))
@@ -86,18 +81,14 @@ function choreograph(
     const ordered = list.sort((a, b) => a.at - b.at)
       .filter((each, i, all) => i === 0 || each.at - all[i - 1]!.at >= RISE + 0.12)
     ordered.forEach(({at, peak}, i) => {
-      const until = Math.min(ordered[i + 1]?.at ?? LOOP, LOOP)
+      const until = Math.min(ordered[i + 1]?.at ?? STILL_TIME, STILL_TIME)
       timeline
         .add(node, {charge: {from: rest, to: peak}, duration: RISE * ms, ease: "outQuad"}, at * ms)
         .add(node, {charge: {from: peak, to: rest}, duration: Math.min(FALL, until - at - RISE) * ms, ease: "outExpo"}, (at + RISE) * ms)
     })
   }
 
-  // The camera sways a little, and is back at rest when the conclusion pulses.
   return timeline
-    .add(camera, {sway: {from: -0.5, to: 1}, duration: 3.4 * ms, ease: "inOutSine"}, 0)
-    .add(camera, {sway: {from: 1, to: 0}, duration: (CONCLUSION + RISE - 3.4) * ms, ease: "inOutSine"}, 3.4 * ms)
-    .add(camera, {sway: {from: 0, to: -0.5}, duration: (LOOP - CONCLUSION - RISE) * ms, ease: "inOutSine"}, (CONCLUSION + RISE) * ms)
 }
 
 const liveNode = (spec: SceneNode, presence: number): LiveNode => ({
@@ -119,9 +110,9 @@ export function createDirector(first: Scene, chosen: number, calm: () => boolean
   let selected = chosen
   let nodes = scene.nodes.map(spec => liveNode(spec, 1))
   let links = wire(scene, nodes, selected)
-  const camera: LiveCamera = {yaw: scene.camera.yaw, pitch: scene.camera.pitch, sway: 0, ...restingCamera(scene)}
+  const camera: LiveCamera = {yaw: scene.camera.yaw, pitch: scene.camera.pitch, ...restingCamera(scene)}
   const sweep: Sweep = {at: 0}
-  let timeline = choreograph(scene, nodes, links, camera, sweep, selected)
+  let timeline = choreograph(scene, nodes, links, sweep, selected)
   let settling: JSAnimation | undefined
   let reshaping: JSAnimation | undefined
   let impactUntil = 0
@@ -138,7 +129,7 @@ export function createDirector(first: Scene, chosen: number, calm: () => boolean
     camera,
     sweep,
     seek(seconds) {
-      if (performance.now() >= impactUntil) timeline.seek(seconds * 1000 % timeline.duration)
+      if (performance.now() >= impactUntil) timeline.seek(Math.min(seconds * 1000, timeline.duration))
     },
     focus(id, lane) {
       Object.assign(goal, {id, lane})
@@ -188,8 +179,8 @@ export function createDirector(first: Scene, chosen: number, calm: () => boolean
       scene = next
       selected = nextSelected
       links = wire(scene, nodes, selected)
-      timeline = choreograph(scene, nodes, links, camera, sweep, selected)
-      timeline.seek(time % timeline.duration)
+      timeline = choreograph(scene, nodes, links, sweep, selected)
+      timeline.seek(Math.min(time, timeline.duration))
       for (const node of nodes) node.focus = focusOf(node)
       nudge()
     },

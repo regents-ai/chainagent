@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 2 December 2026
 
+- The homepage timeline follows dated evidence into the conclusion. Select **Replay timeline** to watch it again. The header and **View on GitHub** both open the source repository.
+
 - Page text and the search button now stay in place while fonts load and the keyboard shortcut appears.
 
 - **Lookup.** Say or type a few words on a chain's Add view and Chainagent looks them up:

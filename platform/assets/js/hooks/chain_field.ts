@@ -105,6 +105,10 @@ export const ChainField = {
         const ticks = Array.from(root.querySelectorAll<HTMLElement>("[data-chain-tick]"))
         const listeners = new AbortController()
         const {signal} = listeners
+        root.closest("figure")?.querySelector("[data-chain-replay]")?.addEventListener("click", () => {
+          island.renderer()?.replay()
+          island.nudge()
+        }, {signal})
         const rowFor = (id: string) => workbench.querySelector<HTMLElement>(`#home-wb-node-${CSS.escape(id)}`)
         const tabFor = (chain: string) => workbench.querySelector<HTMLButtonElement>(`[role="tab"][data-chain-id="${CSS.escape(chain)}"]`)
         const eventRow = (target: EventTarget | null) =>
