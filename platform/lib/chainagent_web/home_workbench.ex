@@ -5,9 +5,12 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   Every node has a time. An event is fixed at its date and carries an importance the
   visitor can change. A time series is a run of readings from its first date to today,
-  and its latest reading sets its signal. The home page starts with a prior included
-  and hype excluded. Visitors can toggle nodes, weigh events or add their own to see
-  the conclusion and conviction score change.
+  and its latest reading sets its signal. Its feed holds the figures and headlines the
+  picture carries along its strand, oldest first: each stands for one reading and takes
+  that reading's side, so the last one, standing for the latest reading, takes the
+  series' own. The home page starts with a prior included and hype excluded. Visitors
+  can toggle nodes, weigh events or add their own to see the conclusion and conviction
+  score change.
   """
 
   @perspectives [
@@ -31,8 +34,9 @@ defmodule ChainagentWeb.HomeWorkbench do
     }
   ]
 
-  # Seeds are written in days before today. Readings run oldest first, evenly spaced
-  # from the series' first date to today.
+  # Seeds are written in days before today. Events fall inside the window that ends
+  # today; a series may start before it. Readings run oldest first, evenly spaced from
+  # the series' first date to today.
   @public_nodes [
     %{
       id: "eth-n1",
@@ -57,6 +61,7 @@ defmodule ChainagentWeb.HomeWorkbench do
         0.55,
         0.7
       ],
+      feed: ["ETF flows −$41M", "ETF flows −$33M", "ETF flows −$18M", "ETF flows +$212M"],
       origin: :public,
       title: "Spot ETH ETF inflows positive (5 sessions)"
     },
@@ -83,6 +88,7 @@ defmodule ChainagentWeb.HomeWorkbench do
         0.45,
         0.6
       ],
+      feed: ["Blob fees −21%", "Blob fees −9%", "Blob fees flat", "Blob fees +38%"],
       origin: :public,
       title: "L2 blob demand +38% MoM"
     },
@@ -109,6 +115,7 @@ defmodule ChainagentWeb.HomeWorkbench do
         0.7,
         0.95
       ],
+      feed: ["Buzz −48%", "Buzz −31%", "Buzz −12%", "Buzz at 90d high"],
       origin: :public,
       title: ~s("$10k ETH" social buzz at 90d high)
     },
@@ -116,7 +123,7 @@ defmodule ChainagentWeb.HomeWorkbench do
       id: "eth-n4",
       tag: :event,
       kind: :event,
-      ago: 18,
+      ago: 8,
       importance: 3,
       polarity: :bullish,
       origin: :public,
@@ -128,7 +135,7 @@ defmodule ChainagentWeb.HomeWorkbench do
     id: "alpha-n5",
     tag: :prior,
     kind: :event,
-    ago: 6,
+    ago: 5,
     importance: 3,
     polarity: :bullish,
     origin: :persona,
@@ -139,7 +146,7 @@ defmodule ChainagentWeb.HomeWorkbench do
     id: "beta-n6",
     tag: :risk,
     kind: :event,
-    ago: 3,
+    ago: 5,
     importance: 3,
     polarity: :risk_cap,
     origin: :persona,
@@ -175,6 +182,7 @@ defmodule ChainagentWeb.HomeWorkbench do
             0.8,
             0.95
           ],
+          feed: ["Creations −$58M", "Creations flat", "Creations +$140M", "Creations +$275M"],
           title: "ETF creations outpace redemptions"
         },
         %{
@@ -183,12 +191,13 @@ defmodule ChainagentWeb.HomeWorkbench do
           ago: 35,
           rise: :supports,
           readings: [-0.3, -0.1, -0.25, 0.0, -0.1, 0.15, 0.1, 0.3, 0.2, 0.4, 0.35, 0.6],
+          feed: ["Premium −0.06%", "Premium −0.02%", "Premium +0.15%", "Premium +0.22%"],
           title: "Spot premiums widen"
         },
         %{
           tag: :event,
           kind: :event,
-          ago: 12,
+          ago: 7,
           importance: 2,
           polarity: :bullish,
           title: "Funds settle new subscriptions"
@@ -199,12 +208,13 @@ defmodule ChainagentWeb.HomeWorkbench do
           ago: 28,
           rise: :supports,
           readings: [-0.2, -0.05, 0.0, 0.2, 0.1, 0.3, 0.4, 0.35, 0.55, 0.7],
+          feed: ["Custody −12K ETH", "Custody +18K ETH", "Custody +41K ETH", "Custody +64K ETH"],
           title: "Custody balances rise"
         },
         %{
           tag: :fact,
           kind: :event,
-          ago: 4,
+          ago: 3,
           importance: 3,
           polarity: :bullish,
           title: "Net fund flows stay positive"
@@ -238,6 +248,7 @@ defmodule ChainagentWeb.HomeWorkbench do
             0.4,
             0.6
           ],
+          feed: ["10y real −9bp", "10y real −4bp", "10y real +3bp", "10y real +14bp"],
           title: "Real yields rise"
         },
         %{
@@ -246,12 +257,13 @@ defmodule ChainagentWeb.HomeWorkbench do
           ago: 30,
           rise: :contradicts,
           readings: [-0.3, -0.2, -0.3, -0.1, 0.0, -0.05, 0.2, 0.3, 0.25, 0.5, 0.65],
+          feed: ["Funding cools", "Spreads narrow", "Spreads widen", "Widest in 3 months"],
           title: "Funding spreads widen"
         },
         %{
           tag: :hype,
           kind: :event,
-          ago: 9,
+          ago: 6,
           importance: 1,
           polarity: :noise,
           title: "Unverified unlock chatter"
@@ -259,7 +271,7 @@ defmodule ChainagentWeb.HomeWorkbench do
         %{
           tag: :risk,
           kind: :event,
-          ago: 5,
+          ago: 3,
           importance: 2,
           polarity: :risk_cap,
           title: "Vesting cliff approaches"
@@ -267,7 +279,7 @@ defmodule ChainagentWeb.HomeWorkbench do
         %{
           tag: :risk,
           kind: :event,
-          ago: 2,
+          ago: 1,
           importance: 3,
           polarity: :risk_cap,
           title: "Unlock supply meets thin bids"
@@ -288,7 +300,7 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   @composer_tags [:fact, :signal, :hype, :prior, :risk]
   @max_custom_nodes 6
-  @window_days 56
+  @window_days 9
   @neutral_importance 3
 
   @doc "Available workbench seeds."
@@ -332,6 +344,9 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   @doc "Resets all three chains to the current perspective's seed."
   def reset(state), do: new(state.perspective, state.today)
+
+  @doc "How many days before today the Workbench's window opens."
+  def window_days, do: @window_days
 
   @doc "The first day a visitor's node may be dated."
   def window_start(state), do: Date.add(state.today, -@window_days)
@@ -534,8 +549,27 @@ defmodule ChainagentWeb.HomeWorkbench do
     strength = max(1, round(abs(latest) * 3))
 
     node
-    |> Map.merge(%{polarity: series_polarity(node, latest), strength: strength, at: state.today})
+    |> Map.merge(%{
+      polarity: series_polarity(node, latest),
+      strength: strength,
+      feed: feed(node),
+      at: state.today
+    })
     |> weigh(strength, state)
+  end
+
+  # The feed's items stand for readings evenly spaced from the first to the latest, the
+  # last item for the latest, and each takes the side its reading gives.
+  defp feed(%{feed: texts, readings: readings} = node) do
+    last = length(readings) - 1
+    steps = max(length(texts) - 1, 1)
+
+    texts
+    |> Enum.with_index()
+    |> Enum.map(fn {text, i} ->
+      reading = Enum.at(readings, last - round((length(texts) - 1 - i) * last / steps))
+      %{text: text, polarity: series_polarity(node, reading)}
+    end)
   end
 
   defp weigh(node, magnitude, state) do

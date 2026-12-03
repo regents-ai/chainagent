@@ -1,7 +1,7 @@
 import {orbitRig, perspective, rigPose, viewMatrices} from "vgpu/scene"
 import type {Vec3} from "./model"
 
-export const FOV = 30
+export const FOV = 25
 // The server's still is drawn in a 760 × 320 view box. A narrower box keeps the same
 // horizontal view, as the still does when it fits the width, so the whole time axis stays in.
 export const STILL_ASPECT = 760 / 320

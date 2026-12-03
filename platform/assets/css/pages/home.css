@@ -213,11 +213,13 @@ a.home-hero__agents {
   padding-inline: clamp(.75rem, 1.25vw, 1.3rem); gap: .5rem;
   background: var(--color-bg-page); color: var(--color-text-secondary); font-size: .72rem;
 }
-.home-instrument__hint,
-.home-instrument:has([data-chain-ready="true"]) .home-instrument__still-hint { display: none; }
-.home-instrument:has([data-chain-ready="true"]) .home-instrument__hint { display: inline; }
-.home-instrument__replay {
-  display: none;
+.home-instrument__stream { display: grid; min-width: 0; gap: .1rem; padding-block: .25rem; }
+.home-instrument__stream [data-stream-title] { font-size: .77rem; line-height: 1.25; color: var(--color-text-primary); }
+.home-instrument__stream [data-stream-last] { font: .66rem/1.2 var(--home-mono); font-variant-numeric: tabular-nums; }
+.home-instrument [data-stream-ink="supports"] { color: var(--field-supports); }
+.home-instrument [data-stream-ink="disputes"] { color: var(--field-disputes); }
+.home-instrument__motion { flex: none; display: none; visibility: hidden; gap: .25rem; }
+.home-instrument__motion button {
   min-height: 2.75rem; padding-inline: .55rem;
   border: 0;
   border-radius: var(--radius-sm);
@@ -228,7 +230,8 @@ a.home-hero__agents {
   text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; cursor: pointer;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home-instrument:has([data-chain-ready="true"]) .home-instrument__replay { display: inline-block; }
+  .home-instrument__motion { display: flex; }
+  .home-instrument:has([data-chain-ready="true"]) .home-instrument__motion { visibility: visible; }
 }
 .home-instrument__foot { border-block-start: 1px solid var(--color-border-subtle); }
 .home-instrument__legend {
@@ -258,7 +261,7 @@ a.home-hero__agents {
   /* The picture's inks, from the page's tokens. The canvas reads the same values. */
   --field-lit: light-dark(oklch(0.5 0.15 268), oklch(0.7 0.13 268));
   --field-supports: var(--color-positive-text);
-  --field-disputes: var(--color-negative-text);
+  --field-disputes: light-dark(var(--color-negative-text), oklch(.72 .18 24));
 }
 .chain-field {
   --field-ground: light-dark(var(--color-bg-page), oklch(0.17 0.03 262));
@@ -266,7 +269,7 @@ a.home-hero__agents {
     color-mix(in oklch, var(--color-bg-page) 93%, var(--color-accent-text)),
     color-mix(in oklch, var(--field-ground) 90%, var(--field-lit))
   );
-  --field-axis: color-mix(in oklch, var(--color-text-secondary) 55%, var(--field-ground));
+  --field-rim: color-mix(in oklch, var(--color-text-secondary) 55%, var(--field-ground));
   isolation: isolate;
   position: relative;
   overflow: hidden;
@@ -280,41 +283,110 @@ a.home-hero__agents {
 .chain-field__plate { overflow: visible; pointer-events: none; fill: none; }
 .chain-field__ink--ground { color: var(--field-ground); }
 .chain-field__ink--lift { color: var(--field-lift); }
-.chain-field__ink--axis { color: var(--field-axis); }
 .chain-field__ink--lit { color: var(--field-lit); }
 .chain-field__ink--supports { color: var(--field-supports); }
 .chain-field__ink--disputes { color: var(--field-disputes); }
-.chain-field__axes { stroke: var(--field-axis); stroke-width: .8; stroke-linecap: round; }
+/* The still draws the room as the canvas does: the floor, each plane with what stands in
+   front of it, then the ribbon. Dark planes are slate with lit rims; light ones are pale
+   cool-grey slabs with crisp rims. Each face darkens a little toward its foot. */
+.chain-field__floor polygon { fill: var(--field-lift); }
+.chain-field__floor path { stroke: color-mix(in oklch, var(--field-lit) 30%, var(--field-lift)); stroke-width: .7; }
+.chain-field {
+  --field-slab: light-dark(color-mix(in oklch, var(--field-lift) 95%, var(--field-lit)), color-mix(in oklch, var(--field-lift) 87%, var(--field-lit)));
+}
+.chain-field__face-top { stop-color: light-dark(color-mix(in oklch, var(--field-slab) 96%, black), var(--field-slab)); }
+.chain-field__face-foot {
+  stop-color: light-dark(color-mix(in oklch, var(--field-slab) 88%, black), color-mix(in oklch, var(--field-lift) 93%, var(--field-lit)));
+}
+.chain-field__face {
+  fill: url(#chain-field-face);
+  stroke: light-dark(color-mix(in oklch, var(--field-rim) 65%, var(--field-lit)), color-mix(in oklch, var(--field-lit) 55%, var(--field-ground)));
+  stroke-width: .8;
+  stroke-linejoin: round;
+}
+.chain-field__rim { fill: light-dark(color-mix(in oklch, var(--field-rim) 55%, var(--field-lit)), color-mix(in oklch, var(--field-lit) 70%, var(--field-ground))); }
+.chain-field__plane[data-today] .chain-field__face { stroke: var(--field-lit); stroke-width: 1.4; }
+.chain-field__plane[data-today] .chain-field__rim { fill: var(--field-lit); }
 .chain-field__link,
-.chain-field__series { stroke: currentColor; stroke-linecap: round; }
-.chain-field__link--rail { stroke-width: 1.8; opacity: .85; }
-.chain-field__link--read { stroke-width: 1.1; opacity: .7; }
-.chain-field__series { stroke-width: 1.6; stroke-linejoin: round; opacity: .8; }
+.chain-field__series,
+.chain-field__fiber-sheath { fill: none; stroke: currentColor; stroke-linecap: round; }
+.chain-field__link--rail { stroke-width: 1.6; }
+.chain-field__link--read { stroke-width: 1.1; opacity: .8; }
+.chain-field__fiber-sheath { stroke-width: 5; opacity: .22; }
+.chain-field__series { stroke-width: 1.4; }
 .chain-field__link[data-powered="false"],
 .chain-field__series[data-powered="false"] { stroke-dasharray: 3 4; opacity: .72; }
-.chain-field__node circle { fill: var(--field-ground); stroke: currentColor; stroke-width: 1.2; }
-.chain-field__node .chain-field__halo { fill: none; stroke-width: .7; opacity: .45; }
-.chain-field__node .chain-field__centre { fill: none; stroke-width: 1; }
-.chain-field__node--series[data-powered="true"] circle { fill: currentColor; }
-.chain-field__node[data-terminal] circle { stroke-width: 1.8; }
-.chain-field__node[data-terminal] .chain-field__halo { stroke-width: 1.4; opacity: .6; }
-/* A disagreed node keeps its own ink on a dashed rim. */
-.chain-field__node[data-powered="false"] circle { stroke-dasharray: 2.5 2.5; }
-.chain-field canvas { opacity: 0; touch-action: pan-y; transition: opacity 220ms ease; }
-.chain-field[data-chain-ready="true"] canvas { opacity: 1; cursor: grab; }
-.chain-field[data-chain-ready="true"] canvas:active { cursor: grabbing; }
-.chain-field__tick {
-  /* A place on the still's axis, carried from its 760 × 320 view box into the box it fits. */
-  position: absolute;
-  left: calc(50cqw + (var(--axis-x) - .5) * min(100cqw, 100cqh * 760 / 320));
-  top: calc(50cqh + (var(--axis-y) - .5) * min(100cqh, 100cqw * 320 / 760));
-  translate: -50% .3rem;
-  color: var(--color-text-secondary); font-size: .68rem; font-variant-numeric: tabular-nums; line-height: 1;
-  white-space: nowrap; pointer-events: none;
+.chain-field__fiber-sheath[data-powered="false"] { opacity: .1; }
+.chain-field__node circle { fill: currentColor; }
+.chain-field__node .chain-field__halo { opacity: .16; }
+.chain-field__node[data-terminal] .chain-field__halo { opacity: .26; }
+.chain-field__node .chain-field__centre { fill: none; stroke: var(--field-ground); stroke-width: 1; }
+/* Switched off: hollow, its ink kept on a dashed rim, still there to press. A stream's
+   tip, as the canvas draws it: a faint disc of its ink inside six dashes. */
+.chain-field__node[data-powered="false"] circle { fill: var(--field-ground); stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 2.5 2.5; }
+.chain-field__node--series[data-powered="false"] circle {
+  fill: color-mix(in oklch, currentColor 14%, var(--field-ground));
+  stroke-dasharray: .62 .38;
 }
-/* On a narrow picture every other date steps aside so the labels never touch. */
+.chain-field canvas { opacity: 0; pointer-events: none; touch-action: pan-y; transition: opacity 220ms ease; }
+.chain-field[data-chain-ready="true"] canvas { opacity: 1; pointer-events: auto; cursor: grab; }
+.chain-field[data-chain-ready="true"] canvas:active { cursor: grabbing; }
+/* Dates and chips start at their place on the still, carried from its 760 × 320 view box
+   into the box it fits; the canvas moves them as the camera turns. */
+.chain-field__date,
+.chain-field__chip {
+  position: absolute;
+  left: calc(50cqw + (var(--at-x) - .5) * min(100cqw, 100cqh * 760 / 320));
+  top: calc(50cqh + (var(--at-y) - .5) * min(100cqh, 100cqw * 320 / 760));
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chain-field__date {
+  translate: -50% calc(-100% - .35rem);
+  color: var(--color-text-secondary);
+  font-size: .66rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.chain-field__date[data-today] { color: var(--field-lit); font-weight: var(--font-weight-semibold); }
+.chain-field__chip {
+  --chip-ink: var(--field-lit);
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  translate: -50% .4rem;
+  padding: .2rem .45rem;
+  border: 1px solid color-mix(in oklch, var(--chip-ink) 45%, var(--field-ground));
+  border-radius: var(--radius-full);
+  background: color-mix(in oklch, var(--field-ground) 90%, var(--chip-ink));
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text-primary);
+  font: .66rem/1.1 var(--home-mono);
+  font-variant-numeric: tabular-nums;
+}
+.chain-field__chip::before {
+  content: "";
+  flex: none;
+  width: .4rem;
+  height: .4rem;
+  border-radius: var(--radius-full);
+  background: var(--chip-ink);
+}
+.chain-field__chip[data-stream-ink="supports"] { --chip-ink: var(--field-supports); }
+.chain-field__chip[data-stream-ink="disputes"] { --chip-ink: var(--field-disputes); }
+.chain-field:has([data-chain-tag]:not([hidden])) .chain-field__chip { visibility: hidden; }
+/* The still shows every second date counting back from today, every third on a narrow
+   picture, so the dates never touch. Hidden, not removed: the canvas measures them all to
+   choose its own spacing. On a narrow picture one chip rides, the chosen chain's. */
+@container (width >= 24.5rem) {
+  .chain-field:not([data-chain-ready="true"]) .chain-field__date:nth-last-child(even of .chain-field__date) { visibility: hidden; }
+}
+@container (width < 24.5rem) {
+  .chain-field:not([data-chain-ready="true"]) .chain-field__date:not(:nth-last-child(3n + 1 of .chain-field__date)) { visibility: hidden; }
+}
 @container (max-width: 32rem) {
-  .chain-field__tick:is([data-chain-tick="1"], [data-chain-tick="3"]) { display: none; }
+  .chain-field__chip:not([data-chosen]) { display: none; }
 }
 .chain-field [data-chain-tag] {
   position: absolute; inset: 0 auto auto 0; max-width: calc(100% - 12px);
@@ -565,6 +637,8 @@ a.home-hero__agents {
   }
 }
 
+.home-wb__stream-reading { display: inline-flex; align-items: center; gap: .5rem; }
+.home-wb__stream-reading [data-stream-latest] { font: .72rem/1 var(--home-mono); font-variant-numeric: tabular-nums; }
 /* Beside each node: an event's date and its Importance, or a series' latest readings.
    Both take the same slot so the rows line up. */
 .home-wb__reading {

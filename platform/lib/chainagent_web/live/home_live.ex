@@ -176,6 +176,10 @@ defmodule ChainagentWeb.HomeLive do
 
     selected_tab = Enum.find(tabs, &(&1.id == wb.selected_chain))
     frontier = HomeWorkbench.frontier(wb)
+    streams = Enum.filter(scene.nodes, &(&1.kind == "series"))
+    lane_streams = Enum.filter(streams, &(&1.lane == selected_tab.lane))
+    selected_stream = Enum.find(lane_streams, & &1.powered) || List.first(lane_streams)
+    still = HomeNetwork.still(scene)
 
     assigns =
       assign(assigns,
@@ -191,7 +195,9 @@ defmodule ChainagentWeb.HomeLive do
         selected_tab: selected_tab,
         at_limit?: HomeWorkbench.custom_limit?(wb),
         scene: scene,
-        still: HomeNetwork.still(scene),
+        still: still,
+        streams: Map.new(streams, &{&1.id, &1}),
+        stream: selected_stream,
         frontier: frontier,
         window_start: HomeWorkbench.window_start(wb),
         wb_summary: wb_summary,
@@ -273,6 +279,7 @@ defmodule ChainagentWeb.HomeLive do
               data-chain-count={@chain_total}
               role="group"
               aria-label="Three connected evidence chains"
+              aria-description="Each plane marks a day. The data streams run beneath the events."
             >
               <.field_drawing still={@still} />
               <span data-chain-inks hidden>
@@ -282,32 +289,70 @@ defmodule ChainagentWeb.HomeLive do
                   data-ink={ink}
                 ></span>
               </span>
-              <canvas id="home-field-canvas" data-chain-canvas phx-update="ignore" aria-hidden="true"></canvas>
-              <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
-              <span
-                :for={{tick, i} <- Enum.with_index(@still.ticks)}
-                id={"home-field-tick-#{i}"}
-                class="chain-field__tick"
-                data-chain-tick={i}
+              <canvas
+                id="home-field-canvas"
+                data-chain-canvas
                 phx-update="ignore"
                 aria-hidden="true"
-                style={"--axis-x: #{tick.at.x}; --axis-y: #{tick.at.y}"}
+                title="Drag to orbit · Tap evidence to toggle"
+              ></canvas>
+              <span
+                :for={{day, i} <- Enum.with_index(@still.labels)}
+                id={"home-field-date-#{i}"}
+                class="chain-field__date"
+                data-plane-label={i}
+                data-today={day.today && "true"}
+                phx-update="ignore"
+                aria-hidden="true"
+                style={"--at-x: #{day.x}; --at-y: #{day.y}"}
               >
-                {tick.label}
+                {day.label}
               </span>
+              <span
+                :for={chip <- @still.chips}
+                id={"home-field-chip-#{chip.id}"}
+                class="chain-field__chip"
+                data-chain-chip={chip.id}
+                data-stream-ink={chip.ink}
+                data-chosen={chip.lane == @selected_tab.lane && "true"}
+                phx-update="ignore"
+                aria-hidden="true"
+                style={"--at-x: #{chip.x}; --at-y: #{chip.y}"}
+              >
+                {chip.text}
+              </span>
+              <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
             </div>
             <div class="home-instrument__controls">
-              <span class="home-instrument__hint">Tap evidence to toggle · Drag to orbit</span>
-              <span class="home-instrument__still-hint">Explore the evidence in the workbench below.</span>
-              <button type="button" class="home-instrument__replay" data-chain-replay>
-                Replay timeline
-              </button>
+              <div
+                :if={@stream}
+                class="home-instrument__stream"
+                data-chain-stream
+                data-default-stream={@stream.id}
+                data-stream-ink={if @stream.powered, do: @stream.ink, else: "excluded"}
+              >
+                <span data-stream-title>{@stream.title}</span>
+                <span data-stream-last>Latest {List.last(@stream.feed).text} · {@stream.stance}</span>
+              </div>
+              <div id="home-field-motion" class="home-instrument__motion" phx-update="ignore">
+                <button id="home-field-pause" type="button" data-chain-pause aria-label="Pause motion">
+                  Pause
+                </button>
+                <button type="button" data-chain-replay aria-label="Replay timeline">Replay</button>
+              </div>
             </div>
             <div class="home-instrument__foot">
               <ul class="home-instrument__legend" aria-label="Legend">
-                <li :for={label <- ~w(Event Series Supports Disputes)}>
+                <li :for={
+                  {glyph, label} <- [
+                    {"event", "Event"},
+                    {"series", "Series"},
+                    {"supports", "Supports"},
+                    {"disputes", "No support"}
+                  ]
+                }>
                   <span
-                    class={"chain-field__glyph chain-field__glyph--#{String.downcase(label)}"}
+                    class={"chain-field__glyph chain-field__glyph--#{glyph}"}
                     aria-hidden="true"
                   ></span>
                   {label}
@@ -457,7 +502,13 @@ defmodule ChainagentWeb.HomeLive do
                         </div>
                         <div :if={node.kind == :series} class="home-wb__reading">
                           <span class="home-wb__when">Latest</span>
-                          <.spark readings={node.readings} supports?={node.polarity == :bullish} />
+                          <span class="home-wb__stream-reading">
+                            <.spark readings={node.readings} supports?={node.polarity == :bullish} />
+                            <span data-stream-latest>
+                              {List.last(@streams[node.id].feed).text}
+                              <span class="visually-hidden">· {@streams[node.id].stance}</span>
+                            </span>
+                          </span>
                         </div>
                         <button
                           :if={node.origin == :custom}
@@ -923,71 +974,102 @@ defmodule ChainagentWeb.HomeLive do
 
   attr :still, :map, required: true
 
-  # The network as the resting camera sees it, for the moment before the canvas draws
-  # and for every visitor whose browser cannot.
+  # The room as the resting camera sees it, for the moment before the canvas draws and
+  # for every visitor whose browser cannot: the floor, then each plane with what stands
+  # in front of it, then the ribbon and its tips.
   defp field_drawing(assigns) do
     ~H"""
     <svg aria-hidden="true" focusable="false" viewBox="0 0 760 320" class="chain-field__plate">
-      <g class="chain-field__axes">
-        <line :for={line <- @still.axes} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />
-        <line
-          :for={tick <- @still.ticks}
-          x1={tick.x1}
-          y1={tick.y1}
-          x2={tick.x2}
-          y2={tick.y2}
+      <defs>
+        <linearGradient id="chain-field-face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="chain-field__face-top" />
+          <stop offset="1" class="chain-field__face-foot" />
+        </linearGradient>
+      </defs>
+      <g class="chain-field__floor">
+        <polygon points={@still.floor.points} />
+        <path :for={line <- @still.floor.lines} d={line.d} />
+      </g>
+      <g :for={layer <- @still.layers}>
+        <g
+          class="chain-field__plane"
+          data-time-plane={layer.plane.label}
+          data-today={layer.plane.today && "true"}
+        >
+          <polygon class="chain-field__face" points={layer.plane.face} />
+          <polygon class="chain-field__rim" points={layer.plane.top} />
+          <polygon class="chain-field__rim" points={layer.plane.edge} />
+        </g>
+        <path
+          :for={link <- layer.links}
+          d={link.d}
+          class={[
+            "chain-field__link",
+            "chain-field__link--#{link.kind}",
+            "chain-field__ink--#{link.ink}"
+          ]}
+          data-lane={link.lane}
+          data-powered={to_string(link.powered)}
+          data-feeder-lane={link.kind == "merge" && link.lane != 0 && link.lane}
+          stroke-width={link.width}
         />
+        <.field_node :for={node <- layer.nodes} node={node} />
       </g>
       <path
-        :for={link <- @still.links}
-        d={link.d}
-        class={[
-          "chain-field__link",
-          "chain-field__link--#{link.kind}",
-          "chain-field__ink--#{link.ink}"
-        ]}
-        data-lane={link.lane}
-        data-powered={to_string(link.powered)}
-        data-feeder-lane={link.kind == "merge" && link.lane}
-        stroke-width={link.width}
+        :for={strand <- @still.strands}
+        d={strand.d}
+        class={["chain-field__fiber-sheath", "chain-field__ink--#{strand.ink}"]}
+        data-powered={to_string(strand.powered)}
       />
       <path
-        :for={series <- @still.series}
-        d={series.d}
-        class={["chain-field__series", "chain-field__ink--#{series.ink}"]}
-        data-lane={series.lane}
-        data-powered={to_string(series.powered)}
+        :for={strand <- @still.strands}
+        d={strand.d}
+        class={["chain-field__series", "chain-field__ink--#{strand.ink}"]}
+        data-lane={strand.lane}
+        data-powered={to_string(strand.powered)}
       />
-      <g
-        :for={node <- @still.nodes}
-        class={[
-          "chain-field__node",
-          "chain-field__node--#{node.kind}",
-          "chain-field__ink--#{node.ink}"
-        ]}
-        data-field-node={node.id}
-        data-lane={node.lane}
-        data-subtracted={node.kind != "output" && to_string(node.subtracted)}
-        data-powered={to_string(node.powered)}
-        data-terminal={node.terminal && "true"}
-      >
-        <circle
-          :if={node.lit && node.terminal}
-          cx={node.cx}
-          cy={node.cy}
-          r={node.halo}
-          class="chain-field__halo"
-        />
-        <circle cx={node.cx} cy={node.cy} r={node.radius} />
-        <circle
-          :if={node.lit && node.kind == "output"}
-          cx={node.cx}
-          cy={node.cy}
-          r={node.centre}
-          class="chain-field__centre"
-        />
-      </g>
+      <.field_node :for={node <- @still.tips} node={node} />
     </svg>
+    """
+  end
+
+  attr :node, :map, required: true
+
+  defp field_node(assigns) do
+    ~H"""
+    <g
+      class={[
+        "chain-field__node",
+        "chain-field__node--#{@node.kind}",
+        "chain-field__ink--#{@node.ink}"
+      ]}
+      data-field-node={@node.id}
+      data-lane={@node.lane}
+      data-subtracted={@node.kind != "output" && to_string(@node.subtracted)}
+      data-powered={to_string(@node.powered)}
+      data-terminal={@node.terminal && "true"}
+    >
+      <circle
+        :if={@node.lit && @node.kind != "series"}
+        cx={@node.cx}
+        cy={@node.cy}
+        r={@node.halo}
+        class="chain-field__halo"
+      />
+      <circle
+        cx={@node.cx}
+        cy={@node.cy}
+        r={@node.radius}
+        pathLength={@node.kind == "series" && "6"}
+      />
+      <circle
+        :if={@node.lit && @node.kind == "output"}
+        cx={@node.cx}
+        cy={@node.cy}
+        r={@node.centre}
+        class="chain-field__centre"
+      />
+    </g>
     """
   end
 

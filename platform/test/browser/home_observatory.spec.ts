@@ -2,7 +2,7 @@ import type {Locator, Page} from "@playwright/test"
 import {expect, test} from "./support/test"
 import {watch} from "./support/person"
 
-test.use({launchOptions: {args: ["--enable-unsafe-webgpu", "--enable-gpu"]}, reducedMotion: "reduce"})
+test.use({launchOptions: {args: ["--enable-unsafe-webgpu", "--enable-gpu"]}, reducedMotion: "no-preference"})
 
 const stage = (page: Page) => page.locator("#home-observatory")
 
@@ -106,19 +106,22 @@ for (const width of [390, 320]) {
       const box = (await item.boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
     }
-    // The date steps under the picture never run into each other or out of it.
+    // The planes' dates never run into each other or out of the picture, and today shows.
+    await expect(stage(page)).toHaveAttribute("data-chain-ready", "true", {timeout: 20_000})
     const field = (await stage(page).boundingBox())!
-    const ticks = await stage(page).locator(".chain-field__tick:visible").evaluateAll(spans => spans.map(span => {
+    const dates = await stage(page).locator("[data-plane-label]:visible").evaluateAll(spans => spans.map(span => {
       const {left, right, top, bottom} = span.getBoundingClientRect()
-      return {left, right, top, bottom}
+      return {left, right, top, bottom, text: span.textContent!.trim()}
     }))
-    expect(ticks.length).toBeGreaterThanOrEqual(3)
-    ticks.forEach((tick, i) => {
-      expect(tick.left).toBeGreaterThanOrEqual(field.x)
-      expect(tick.right).toBeLessThanOrEqual(field.x + field.width)
-      expect(tick.bottom).toBeLessThanOrEqual(field.y + field.height)
-      const next = ticks[i + 1]
-      if (next) expect(tick.right).toBeLessThan(next.left)
+    expect(dates.length).toBeGreaterThanOrEqual(3)
+    expect(dates.at(-1)!.text).toBe("Now")
+    dates.forEach((date, i) => {
+      expect(date.left).toBeGreaterThanOrEqual(field.x)
+      expect(date.right).toBeLessThanOrEqual(field.x + field.width)
+      expect(date.top).toBeGreaterThanOrEqual(field.y)
+      expect(date.bottom).toBeLessThanOrEqual(field.y + field.height)
+      const next = dates[i + 1]
+      if (next) expect(date.right).toBeLessThan(next.left)
     })
   })
 }
@@ -157,7 +160,7 @@ test("the chain tabs follow arrow keys and each composer adds evidence to its ow
   const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
   for (const [label, lane, title, score, on] of [
     ["Macro Flows", 1, "ETF outflows accelerate sharply", 71, daysAgo(0)],
-    ["Unlock Drag", 2, "Treasury buybacks ease yield pressure", 77, daysAgo(20)],
+    ["Unlock Drag", 2, "Treasury buybacks ease yield pressure", 77, daysAgo(6)],
   ] as const) {
     await page.keyboard.press("ArrowRight")
     const composer = page.locator("#home-wb-composer")
@@ -227,7 +230,43 @@ test("a node pressed after an orbit changes the workbench and survives reset and
 })
 
 test.describe("with motion enabled", () => {
-  test.use({reducedMotion: "no-preference"})
+  test("dated evidence rests on its plane and pausing holds a stream's chip through a theme change", async ({page}) => {
+    await page.goto("/")
+    const root = stage(page)
+    await root.scrollIntoViewIfNeeded()
+    await expect(root).toHaveAttribute("data-chain-ready", "true")
+    const scene = JSON.parse((await root.getAttribute("data-scene"))!) as {
+      planes: {x: number}[]
+      nodes: {kind: string; p: number[]; path?: number[][]}[]
+    }
+    const events = scene.nodes.filter(node => node.kind === "event")
+    const streams = scene.nodes.filter(node => node.kind === "series")
+    expect(events.length).toBeGreaterThan(0)
+    expect(streams.length).toBeGreaterThan(0)
+    // Each event rests on the face of its day's plane, on the side the camera sees.
+    for (const event of events) expect(scene.planes.some(plane => event.p[0] > plane.x && event.p[0] - plane.x < 0.5)).toBe(true)
+    for (const stream of streams) {
+      const path = stream.path!
+      expect(path.length).toBeGreaterThanOrEqual(2)
+      expect(path.every(point => point[1] === path[0]![1] && point[2] === path[0]![2])).toBe(true)
+    }
+    await expect(root.locator("[data-time-plane]")).toHaveCount(scene.planes.length)
+    const controls = page.locator(".home-instrument__controls")
+    await controls.getByRole("button", {name: "Pause motion"}).click()
+    const resume = controls.getByRole("button", {name: "Resume motion"})
+    await expect(resume).toBeVisible()
+    const chip = root.locator("[data-chain-chip]:visible").first()
+    await expect(chip).toBeVisible()
+    const reading = await chip.innerText()
+    await page.emulateMedia({colorScheme: "dark"})
+    await expect(chip).toHaveText(reading, {useInnerText: true})
+    // A LiveView patch must keep the visitor's playback choice.
+    await page.locator("#home-wb-node-alpha-n5 .home-wb__row-btn").click()
+    await expect(resume).toBeVisible()
+    await resume.focus()
+    await page.keyboard.press("Enter")
+    await expect(controls.getByRole("button", {name: "Pause motion"})).toBeVisible()
+  })
 
   test("the seeded chain responds to workbench edits without page errors", async ({page}) => {
     const problems = watch(page)
@@ -288,6 +327,20 @@ test.describe("with motion enabled", () => {
   })
 })
 
+test.describe("with reduced motion", () => {
+  test.use({reducedMotion: "reduce"})
+
+  test("the picture stays the still drawing", async ({page}) => {
+    await page.goto("/")
+    await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+    const root = stage(page)
+    await expect(root.locator('svg[aria-hidden="true"]').first()).toBeVisible()
+    await expect(root.locator("[data-plane-label]:visible").last()).toHaveText("Now")
+    await expect(root.locator("canvas")).toHaveCSS("opacity", "0")
+    await expect(root).not.toHaveAttribute("data-chain-ready", "true")
+  })
+})
+
 test.describe("without JavaScript", () => {
   test.use({javaScriptEnabled: false})
 
@@ -296,13 +349,15 @@ test.describe("without JavaScript", () => {
     const drawing = stage(page).locator('svg[aria-hidden="true"]').first()
     await expect(drawing).toBeVisible()
     await expect(stage(page).locator("canvas")).toHaveCSS("opacity", "0")
-    // Fifteen Workbench nodes and three outputs; eight of the nodes are series' lines.
-    await expect(drawing.locator("[data-field-node]")).toHaveCount(18)
-    await expect(drawing.locator(".chain-field__node--output")).toHaveCount(3)
+    // Fifteen Workbench nodes, three outputs and the conclusion; eight of the nodes are
+    // series' strands. One plane, with its date, for each day of the window.
+    await expect(drawing.locator("[data-field-node]")).toHaveCount(19)
+    await expect(drawing.locator(".chain-field__node--output")).toHaveCount(4)
     await expect(drawing.locator("path.chain-field__series")).toHaveCount(8)
     await expect(drawing.locator("path[data-feeder-lane]")).toHaveCount(2)
-    await expect(stage(page).locator(".chain-field__tick")).toHaveCount(5)
-    await expect(stage(page).locator(".chain-field__tick").last()).toHaveText("Now")
+    await expect(drawing.locator("[data-time-plane]")).toHaveCount(10)
+    await expect(stage(page).locator("[data-plane-label]")).toHaveCount(10)
+    await expect(stage(page).locator("[data-plane-label]:visible").last()).toHaveText("Now")
     await expect(page.locator("#home-wb-conclusion")).toContainText("Constructive thesis tempered by unlock drag")
 
     await page.locator('#home-intake a[href="/lake?label=signal"]').click()

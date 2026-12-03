@@ -214,7 +214,7 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#home-wb-importance-eth-n4[value='3']")
     assert has_element?(view, "#home-wb-importance-alpha-n5[value='3']")
 
-    on = Date.add(today, -10)
+    on = Date.add(today, -6)
     view |> element("[data-chain-id=drag][phx-click=select_chain]") |> render_click()
 
     view

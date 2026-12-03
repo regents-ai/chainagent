@@ -1,38 +1,58 @@
 defmodule ChainagentWeb.HomeNetwork do
   @moduledoc """
-  The homepage picture: the Workbench's three chains laid out by their own nodes and
-  times, in three dimensions.
+  The homepage picture: the Workbench's three chains in a room of days.
 
-  Time runs along x, from the earliest node's date on the left to today. Each chain
-  has its own plane. An event is a ring fixed at its date, sized by its importance. A
-  time series is a line through its readings, from its first date to today, ending on
-  a ring sized by its latest reading's strength. Past today each chain ends on its
-  output, and the two feeding chains' outputs merge into the conclusion. The server
-  places everything once, deterministically, so the canvas and the still draw the same
-  picture: the canvas animates it, the still projects it with the resting camera.
+  Time runs along x. Every day of the Workbench's window is a solid plane standing on
+  the floor, evenly spaced, the last one today. One-time events rest on the face of
+  their day's plane at the height of their chain, sized by importance, and each links
+  to its chain's next event and on to the chain's output, which stands free one place
+  past today. Every series is one strand of a fibre ribbon on the floor in front of the
+  planes, from its first day (or the window's edge) to today, where a riser climbs from
+  its tip to its chain's output. The three outputs meet in the conclusion, one place
+  further on. The same geometry drives the live canvas and the server-rendered still.
   """
 
   alias ChainagentWeb.HomeWorkbench
 
-  @inks ~w(ground lift axis lit supports disputes)
+  @inks ~w(ground lift lit supports disputes)
 
   @width 760
   @height 320
-  @fov 30
+  @fov 25
   # Points fit inside 96% of the frame.
   @spare 0.96
 
-  @half 5.2
-  @planes %{0 => {0.0, 0.0}, 1 => {1.55, -1.5}, 2 => {-1.55, 1.5}}
-  @crowd 0.5
-  @stagger 0.28
-  @swing 0.42
-  @output %{x: 6.1, r: 0.26}
-  @conclusion %{x: 7.1, r: 0.4}
-  @rest %{yaw: 0.14, pitch: 0.12, curve: 0.5}
-  @axis_end 5.6
-  @tick 0.16
-  @ticks 4
+  # The room: planes every @step along x, standing on the floor at y = 0.
+  @first_x -5.0
+  @step 1.4
+  @top 2.7
+  @plate_back -1.1
+  @plate_front 0.8
+  @plate_half 0.04
+  @lane_y %{0 => 1.38, 1 => 2.1, 2 => 0.66}
+  # A node rests on a face as near its front edge as it fits. A day's row of one chain's
+  # events runs from there back to @row_back, each node's far side no further: past it
+  # the next plane would hide most of a node on the oldest days, where the eye looks
+  # along the planes most steeply.
+  @face_gap 0.04
+  @row_back -0.2
+  # The ribbon: strands from the planes' feet toward the eye, drag nearest, macro last,
+  # so no riser crosses another.
+  @ribbon_order %{2 => 0, 0 => 1, 1 => 2}
+  @ribbon_z 1.12
+  @strand_gap 0.16
+  @chain_gap 0.12
+  @strand_y 0.025
+  @lead 0.7
+  @tip_r 0.08
+  # The outputs stand one place past today, the conclusion one place past them.
+  @place 1.2
+  @output_r 0.24
+  @conclusion_r 0.36
+  # Each chain's first lit stream carries a chip; on the still it waits this far along,
+  # far enough from the others that no two touch.
+  @chip_at [0.5, 0.06, 0.84]
+  @rest %{yaw: 0.62, pitch: 0.36}
 
   @doc "The named inks the picture paints with, as the page's probe lists them."
   def inks, do: @inks
@@ -54,36 +74,52 @@ defmodule ChainagentWeb.HomeNetwork do
       | Enum.map(feeders, &Map.take(&1, [:id, :title, :lane, :impact, :nodes]))
     ]
 
-    window = window(chains, today)
-    nodes = Enum.flat_map(chains, &chain_nodes(&1, window))
-    outputs = Enum.map(chains, &output(&1, summary))
-    links = Enum.flat_map(chains, &links(&1, nodes, outputs))
-    axis = axis(window, nodes ++ outputs)
+    now = x(today, today)
+    planes = planes(today)
+    events = Enum.flat_map(chains, &chain_events(&1, today))
+    streams = streams(chains, today, now)
+    outputs = Enum.map(chains, &output(&1, summary, now)) ++ [conclusion(chains, summary, now)]
+    nodes = events ++ streams ++ outputs
+    floor = floor(streams, now)
 
     %{
-      camera: camera(nodes ++ outputs, axis),
-      axis: axis,
+      camera: camera(nodes, planes, floor),
+      planes: planes,
+      floor: floor,
       chains: Enum.map(chains, &Map.take(&1, [:id, :title, :lane, :impact])),
-      nodes: Enum.map(nodes ++ outputs, &encode/1),
-      links: links
+      nodes: Enum.map(nodes, &encode/1),
+      links: Enum.flat_map(chains, &links(&1, nodes, outputs)),
+      chips: chips(chains, streams)
     }
   end
 
   @doc """
   The scene projected for the server's still with the resting camera: what
-  `ChainagentWeb.HomeLive` draws in a `0 0 760 320` view box, nodes far to near, and
-  where each date label sits in 0..1 of that box.
+  `ChainagentWeb.HomeLive` draws in a `0 0 760 320` view box. The planes come back to
+  front, each with what stands between it and the next plane: the pieces of links that
+  cross that gap and the nodes resting there, so a nearer plane hides what is behind it
+  as it does on the canvas. The ribbon lies in front of every plane. Each plane's date
+  and each chip sit in 0..1 of the box.
   """
-  def still(%{camera: camera, axis: axis, nodes: nodes, links: links}) do
+  def still(%{camera: camera, planes: planes, floor: floor, nodes: nodes, links: links} = scene) do
     view = view(camera)
     by_id = Map.new(nodes, &{&1.id, &1})
+    {streams, solids} = Enum.split_with(nodes, &(&1.kind == "series"))
+    ends = Enum.map(Enum.drop(planes, 1), & &1.x) ++ [floor.x1]
 
     %{
-      axes: Enum.map([axis.x, axis.y, axis.z], &still_line(axis.origin, &1, view)),
-      ticks: Enum.map(axis.ticks, &still_tick(&1, view)),
-      links: Enum.map(links, &still_link(&1, by_id, camera.curve, view)),
-      series: for(%{kind: "series"} = node <- nodes, do: still_series(node, view)),
-      nodes: nodes |> Enum.map(&still_node(&1, view)) |> Enum.sort_by(& &1.depth, :desc)
+      floor: still_floor(floor, planes, view),
+      layers:
+        planes
+        |> Enum.zip(ends)
+        |> Enum.map(fn {plane, upto} -> still_layer(plane, upto, solids, links, by_id, view) end),
+      strands: Enum.map(streams, &still_strand(&1, view)),
+      tips: Enum.map(streams, &still_node(&1, view)),
+      labels: Enum.map(planes, &still_label(&1, view)),
+      chips:
+        scene.chips
+        |> Enum.zip(@chip_at)
+        |> Enum.map(fn {id, at} -> still_chip(by_id[id], at, view) end)
     }
   end
 
@@ -109,109 +145,97 @@ defmodule ChainagentWeb.HomeNetwork do
     }
   end
 
-  # Time
+  # Time: today's plane is the last of the window's evenly spaced days.
 
-  defp window(chains, today) do
-    earliest =
-      chains
-      |> Enum.flat_map(& &1.nodes)
-      |> Enum.map(&first_day/1)
-      |> Enum.min(Date, fn -> today end)
+  defp x(date, today),
+    do: @first_x + @step * (HomeWorkbench.window_days() - Date.diff(today, date))
 
-    from = if Date.compare(earliest, today) == :lt, do: earliest, else: Date.add(today, -1)
-    %{from: from, today: today, days: Date.diff(today, from)}
+  defp planes(today) do
+    days = HomeWorkbench.window_days()
+
+    for ago <- days..0//-1 do
+      day = Date.add(today, -ago)
+
+      %{
+        x: round3(x(day, today)),
+        y0: 0.0,
+        y1: @top,
+        z0: @plate_back,
+        z1: @plate_front,
+        half: @plate_half,
+        label: if(ago == 0, do: "Now", else: HomeWorkbench.short_date(day)),
+        today: ago == 0
+      }
+    end
   end
 
-  defp first_day(%{kind: :event, on: on}), do: on
-  defp first_day(%{kind: :series, since: since}), do: since
+  # Events rest on the face of their day's plane, today's as every other. Those of one
+  # chain on one day stand in a row from the front edge back, evenly spaced.
 
-  defp x(window, date), do: -@half + 2 * @half * Date.diff(date, window.from) / window.days
+  defp chain_events(chain, today) do
+    chain.nodes
+    |> Enum.filter(&(&1.kind == :event))
+    |> Enum.group_by(& &1.on)
+    |> Enum.flat_map(fn {_on, same_day} ->
+      last = max(length(same_day) - 1, 1)
 
-  # Chains
-
-  defp chain_nodes(%{nodes: nodes} = chain, window) do
-    staggered = nodes |> Enum.filter(&(&1.kind == :event)) |> stagger(window)
-
-    tracks =
-      nodes
-      |> Enum.filter(&(&1.kind == :series))
+      same_day
       |> Enum.with_index()
-      |> Map.new(fn {node, k} -> {node.id, k} end)
-
-    Enum.map(nodes, fn
-      %{kind: :event} = node -> event(node, chain, Map.fetch!(staggered, node.id), window)
-      %{kind: :series} = node -> series(node, chain, Map.fetch!(tracks, node.id), window)
+      |> Enum.map(fn {node, place} -> event(node, chain, place / last, today) end)
     end)
   end
 
-  # Events of one chain closer than @crowd on x step apart on y, alternating sides.
-  defp stagger(events, window) do
-    events
-    |> Enum.sort_by(& &1.on, Date)
-    |> Enum.chunk_while(
-      [],
-      fn
-        node, [last | _] = cluster ->
-          if x(window, node.on) - x(window, last.on) < @crowd,
-            do: {:cont, [node | cluster]},
-            else: {:cont, Enum.reverse(cluster), [node]}
-
-        node, [] ->
-          {:cont, [node]}
-      end,
-      fn cluster -> {:cont, Enum.reverse(cluster), []} end
-    )
-    |> Enum.flat_map(fn
-      [single] ->
-        [{single.id, 0.0}]
-
-      cluster ->
-        cluster
-        |> Enum.with_index()
-        |> Enum.map(fn {node, i} -> {node.id, side(i) * @stagger * (div(i, 2) + 1)} end)
-    end)
-    |> Map.new()
-  end
-
-  defp event(node, chain, offset, window) do
-    {py, pz} = @planes[chain.lane]
+  # `back` is how far along its day's row the event stands: 0 at the front, 1 at the back.
+  defp event(node, chain, back, today) do
+    r = 0.15 + 0.035 * node.importance
+    front = face_z(r)
 
     base(node, chain)
     |> Map.merge(%{
       kind: "event",
-      p: [x(window, node.on), py + offset, pz],
-      r: 0.15 + 0.035 * node.importance,
+      p: [
+        on_face(x(node.on, today), r),
+        @lane_y[chain.lane],
+        front - back * (front - (@row_back + r))
+      ],
+      r: r,
       when: HomeWorkbench.short_date(node.on),
       importance: node.importance
     })
   end
 
-  # The k-th series of a chain runs on its own track in the chain's plane: +, −, then
-  # further out on each side.
-  defp series(node, chain, k, window) do
-    {py, pz} = @planes[chain.lane]
-    level = div(k, 2)
-    track_y = py + side(k) * (0.55 + 0.4 * level)
-    track_z = pz + side(k) * (0.35 + 0.35 * level)
-    start = x(window, node.since)
-    stop = x(window, window.today)
-    last = length(node.readings) - 1
+  defp on_face(plane_x, r), do: plane_x + @plate_half + r + 0.01
 
-    path =
-      node.readings
-      |> Enum.with_index()
-      |> Enum.map(fn {reading, i} ->
-        [stop - (stop - start) * (last - i) / max(last, 1), track_y + @swing * reading, track_z]
+  defp face_z(r), do: @plate_front - @face_gap - r
+
+  defp streams(chains, today, now) do
+    pairs =
+      for chain <- Enum.sort_by(chains, &@ribbon_order[&1.lane]),
+          node <- chain.nodes,
+          node.kind == :series,
+          do: {chain, node}
+
+    {strands, _last} =
+      Enum.map_reduce(pairs, {@ribbon_z - @strand_gap, nil}, fn {chain, node}, {z, last} ->
+        z = z + @strand_gap + if(last && last != chain.id, do: @chain_gap, else: 0)
+        {series(node, chain, z, today, now), {z, chain.id}}
       end)
+
+    strands
+  end
+
+  defp series(node, chain, z, today, now) do
+    from = [max(x(node.since, today), @first_x - @lead), @strand_y, z]
+    tip = [now, @strand_y, z]
 
     base(node, chain)
     |> Map.merge(%{
       kind: "series",
-      p: List.last(path),
-      r: 0.12 + 0.03 * node.strength,
-      when: "Latest #{HomeWorkbench.short_date(window.today)}",
+      p: tip,
+      r: @tip_r,
       strength: node.strength,
-      path: path
+      feed: Enum.map(node.feed, &%{text: &1.text, ink: ink(&1.polarity)}),
+      path: [from, tip]
     })
   end
 
@@ -223,56 +247,74 @@ defmodule ChainagentWeb.HomeNetwork do
       tag: node.tag,
       title: node.title,
       effect: node.effect,
+      stance: stance(node),
       subtracted: node.subtracted?,
       powered: !node.subtracted?,
-      ink: if(node.polarity == :bullish, do: "supports", else: "disputes"),
+      ink: ink(node.polarity),
       terminal: false
     }
   end
 
-  defp side(i), do: if(rem(i, 2) == 0, do: 1, else: -1)
+  defp ink(:bullish), do: "supports"
+  defp ink(_polarity), do: "disputes"
 
-  # Outputs: each feeder ends past today on its own plane; the core ends on the conclusion.
+  defp stance(%{subtracted?: true}), do: "Excluded"
+  defp stance(%{polarity: :noise}), do: "Noise"
+  defp stance(%{polarity: :risk_cap}), do: "Risk cap"
+  defp stance(%{polarity: :bullish}), do: "Supports"
+  defp stance(%{polarity: :bearish}), do: "Disputes"
 
-  defp output(%{id: "core", lane: lane, nodes: nodes}, summary) do
+  # Outputs stand free one place past today at their chain's height, level with the
+  # events' front place; the conclusion one place past them.
+
+  defp output(%{id: id, lane: lane, nodes: nodes} = chain, summary, now) do
     %{
-      id: "output-core",
+      id: "output-#{id}",
       kind: "output",
-      p: [@conclusion.x, 0.0, 0.0],
-      r: @conclusion.r,
+      p: [now + @place, @lane_y[lane], face_z(@output_r)],
+      r: @output_r,
       lane: lane,
-      chain: "core",
+      chain: id,
+      tag: nil,
+      title: output_title(chain),
+      when: nil,
+      effect: nil,
+      subtracted: false,
+      powered: Enum.any?(nodes, &(!&1.subtracted?)),
+      ink: output_ink(chain, summary),
+      terminal: false
+    }
+  end
+
+  defp conclusion([core | _feeders], summary, now) do
+    %{
+      id: "conclusion",
+      kind: "output",
+      p: [now + 2 * @place, @lane_y[core.lane], face_z(@output_r)],
+      r: @conclusion_r,
+      lane: core.lane,
+      chain: core.id,
       tag: nil,
       title: "Conviction #{summary.conviction}% · #{summary.headline}",
       when: nil,
       effect: nil,
       subtracted: false,
-      powered: Enum.any?(nodes, &(!&1.subtracted?)),
+      powered: Enum.any?(core.nodes, &(!&1.subtracted?)),
       ink: tone_ink(summary.tone),
       terminal: true
     }
   end
 
-  defp output(%{id: id, lane: lane, title: title, impact: impact, nodes: nodes}, _summary) do
-    {py, pz} = @planes[lane]
-
-    %{
-      id: "output-#{id}",
-      kind: "output",
-      p: [@output.x, py, pz],
-      r: @output.r,
-      lane: lane,
-      chain: id,
-      tag: nil,
-      title: "#{title} · #{HomeWorkbench.signed_impact(impact)}",
-      when: nil,
-      effect: nil,
-      subtracted: false,
-      powered: Enum.any?(nodes, &(!&1.subtracted?)),
-      ink: impact_ink(impact),
-      terminal: false
-    }
+  defp output_title(%{id: "core", nodes: nodes}) do
+    agreed = Enum.count(nodes, &(!&1.subtracted?))
+    "#{HomeWorkbench.chain_label("core")} · #{agreed}/#{length(nodes)} agreed"
   end
+
+  defp output_title(%{title: title, impact: impact}),
+    do: "#{title} · #{HomeWorkbench.signed_impact(impact)}"
+
+  defp output_ink(%{id: "core"}, summary), do: tone_ink(summary.tone)
+  defp output_ink(%{impact: impact}, _summary), do: impact_ink(impact)
 
   defp tone_ink(:bull), do: "supports"
   defp tone_ink(:bear), do: "disputes"
@@ -282,17 +324,17 @@ defmodule ChainagentWeb.HomeNetwork do
   defp impact_ink(impact) when impact < 0, do: "disputes"
   defp impact_ink(0), do: "lit"
 
-  # Links: a chain's events in date order and on to its output, each series read into
-  # its output, and each feeder's output merged into the conclusion.
+  # Links: a chain's events in date order and on to its output, each series' riser into
+  # that output, and every output into the conclusion.
 
   defp links(%{id: id, lane: lane} = chain, nodes, outputs) do
     own = Enum.filter(nodes, &(&1.chain == id))
-    out = Enum.find(outputs, &(&1.chain == id))
+    out = Enum.find(outputs, &(&1.id == "output-#{id}"))
 
     rails =
       own
       |> Enum.filter(&(&1.kind == "event"))
-      |> Enum.sort_by(&hd(&1.p))
+      |> Enum.sort_by(fn %{p: [x, _y, z]} -> {x, -z} end)
       |> Kernel.++([out])
       |> Enum.chunk_every(2, 1, :discard)
       |> Enum.map(fn [a, b] -> link(a, b, "rail", lane, "lit", 1.0) end)
@@ -301,18 +343,17 @@ defmodule ChainagentWeb.HomeNetwork do
       for %{kind: "series"} = node <- own,
           do: link(node, out, "read", lane, node.ink, min(1, node.strength / 3))
 
-    rails ++ reads ++ merge(chain, out, Enum.find(outputs, & &1.terminal))
+    rails ++ reads ++ [merge(chain, out, Enum.find(outputs, & &1.terminal))]
   end
 
-  defp merge(%{id: "core"}, _out, _conclusion), do: []
+  defp merge(%{id: "core", lane: lane}, out, conclusion),
+    do: link(out, conclusion, "merge", lane, out.ink, 1.0)
 
   defp merge(%{lane: lane, impact: impact}, out, conclusion) do
-    [
-      %{
-        link(out, conclusion, "merge", lane, impact_ink(impact), min(1, abs(impact) / 12))
-        | powered: impact != 0
-      }
-    ]
+    %{
+      link(out, conclusion, "merge", lane, impact_ink(impact), min(1, abs(impact) / 12))
+      | powered: impact != 0
+    }
   end
 
   defp link(a, b, kind, lane, ink, strength) do
@@ -327,46 +368,53 @@ defmodule ChainagentWeb.HomeNetwork do
     }
   end
 
-  # Axis: below and in front of everything, so its dates sit clear under the picture,
-  # with time along x and five dated ticks.
+  # The chips: each chain's first lit stream, in chain order.
+  defp chips(chains, streams) do
+    Enum.flat_map(chains, fn chain ->
+      streams
+      |> Enum.filter(&(&1.chain == chain.id and &1.powered))
+      |> Enum.take(1)
+      |> Enum.map(& &1.id)
+    end)
+  end
 
-  defp axis(window, nodes) do
-    points = Enum.flat_map(nodes, &extent/1)
-    oy = (points |> Enum.map(&Enum.at(&1, 1)) |> Enum.min()) - 0.35
-    oz = (points |> Enum.map(&Enum.at(&1, 2)) |> Enum.max()) + 0.35
-    ox = -@half - 0.4
-
-    ticks =
-      for i <- 0..@ticks do
-        date = Date.add(window.from, round(window.days * i / @ticks))
-        label = if i == @ticks, do: "Now", else: HomeWorkbench.short_date(date)
-        %{p: round_all([x(window, date), oy, oz]), label: label}
-      end
+  # The floor runs from just before the first plane to past the conclusion, and from
+  # behind the planes to in front of the ribbon.
+  defp floor(streams, now) do
+    front = streams |> Enum.map(fn %{p: [_x, _y, z]} -> z end) |> Enum.max(fn -> @plate_front end)
 
     %{
-      origin: round_all([ox, oy, oz]),
-      x: round_all([@axis_end, oy, oz]),
-      y: round_all([ox, oy + 0.9, oz]),
-      z: round_all([ox, oy, oz - 1.2]),
-      tick: @tick,
-      ticks: ticks
+      x0: round3(@first_x - @lead - 0.3),
+      x1: round3(now + 2 * @place + 0.9),
+      z0: round3(@plate_back - 0.6),
+      z1: round3(front + 0.9),
+      y: 0.0
     }
   end
 
-  # Every point the picture must keep in frame for a node: its ring's reach on each axis
-  # and, for a series, its whole line.
+  # Every point the picture must keep in frame for a node: its reach on each axis and,
+  # for a series, its whole strand.
   defp extent(%{p: [x, y, z], r: r} = node) do
     [[x - r, y, z], [x + r, y, z], [x, y - r, z], [x, y + r, z], [x, y, z - r], [x, y, z + r]] ++
       Map.get(node, :path, [])
   end
 
+  defp corners(%{x: x, y0: y0, y1: y1, z0: z0, z1: z1}),
+    do: for(dx <- [-@plate_half, @plate_half], y <- [y0, y1], z <- [z0, z1], do: [x + dx, y, z])
+
+  # Room above each plane for its date, and in front of the ribbon for the chips.
+  defp label_point(plane), do: [plane.x, plane.y1 + 0.42, plane.z1 - 0.2]
+
+  defp chip_room(floor),
+    do: [[@first_x, 0.0, floor.z1 - 0.3], [floor.x1 - 0.9, 0.0, floor.z1 - 0.3]]
+
   # Camera: one resting view, far enough back that everything fits.
 
-  defp camera(nodes, axis) do
-    tick_points = Enum.flat_map(axis.ticks, &[&1.p, tick_foot(&1.p, 0.45)])
-
+  defp camera(nodes, planes, floor) do
     points =
-      Enum.flat_map(nodes, &extent/1) ++ [axis.origin, axis.x, axis.y, axis.z | tick_points]
+      Enum.flat_map(nodes, &extent/1) ++
+        Enum.flat_map(planes, &corners/1) ++
+        Enum.map(planes, &label_point/1) ++ chip_room(floor)
 
     {lows, highs} = points |> Enum.zip_with(&Enum.min_max/1) |> Enum.unzip()
     centre = Enum.zip_with(lows, highs, &((&1 + &2) / 2))
@@ -414,8 +462,6 @@ defmodule ChainagentWeb.HomeNetwork do
     |> Enum.max()
   end
 
-  defp tick_foot([x, y, z], drop), do: [x, y - drop, z]
-
   # Still: the resting camera, orbiting the scene's centre.
 
   defp view(%{yaw: yaw, pitch: pitch, distance: distance, target: target}) do
@@ -439,6 +485,65 @@ defmodule ChainagentWeb.HomeNetwork do
      depth, scale}
   end
 
+  defp still_floor(floor, [first | _] = planes, view) do
+    corners = [
+      [floor.x0, floor.y, floor.z0],
+      [floor.x1, floor.y, floor.z0],
+      [floor.x1, floor.y, floor.z1],
+      [floor.x0, floor.y, floor.z1]
+    ]
+
+    feet =
+      Enum.map(planes, fn plane ->
+        still_line([plane.x, floor.y, floor.z0], [plane.x, floor.y, floor.z1], view)
+      end)
+
+    front = still_line([first.x - 0.2, floor.y, first.z1], [floor.x1, floor.y, first.z1], view)
+    %{points: polygon(corners, view), lines: [front | feet]}
+  end
+
+  defp still_layer(plane, upto, solids, links, by_id, view) do
+    %{
+      plane: still_plane(plane, view),
+      links:
+        Enum.flat_map(links, fn link ->
+          case crossing(by_id[link.a].p, by_id[link.b].p, plane.x, upto) do
+            nil -> []
+            {from, to} -> [still_link(link, from, to, view)]
+          end
+        end),
+      nodes:
+        solids
+        |> Enum.filter(fn %{p: [x | _]} -> x >= plane.x and x < upto end)
+        |> Enum.map(&still_node(&1, view))
+        |> Enum.sort_by(& &1.depth, :desc)
+    }
+  end
+
+  # The piece of the segment from a to b whose x lies in [lo, hi), if any.
+  defp crossing([ax | _] = a, [bx | _] = b, lo, hi) when ax == bx,
+    do: if(ax >= lo and ax < hi, do: {a, b})
+
+  defp crossing([ax | _] = a, [bx | _] = b, lo, hi) do
+    {t0, t1} = Enum.min_max([(lo - ax) / (bx - ax), (hi - ax) / (bx - ax)])
+    {t0, t1} = {max(t0, 0.0), min(t1, 1.0)}
+    if t0 < t1, do: {along(a, b, t0), along(a, b, t1)}
+  end
+
+  # A plane as the eye sees it: the face turned toward the eye, its top and its front edge.
+  defp still_plane(%{x: x, y0: y0, y1: y1, z0: z0, z1: z1} = plane, view) do
+    near = if hd(view.eye) >= x, do: x + @plate_half, else: x - @plate_half
+    {left, right} = {x - @plate_half, x + @plate_half}
+
+    %{
+      face: polygon([[near, y0, z0], [near, y1, z0], [near, y1, z1], [near, y0, z1]], view),
+      top: polygon([[left, y1, z0], [right, y1, z0], [right, y1, z1], [left, y1, z1]], view),
+      edge: polygon([[left, y0, z1], [right, y0, z1], [right, y1, z1], [left, y1, z1]], view),
+      label: plane.label,
+      today: plane.today
+    }
+  end
+
   defp still_node(node, view) do
     {x, y, depth, scale} = project(node.p, view)
     radius = max(node.r * scale, 2.5)
@@ -447,70 +552,49 @@ defmodule ChainagentWeb.HomeNetwork do
       cx: round1(x),
       cy: round1(y),
       radius: round1(radius),
-      halo: round1(radius * 1.5),
-      centre: round1(radius * 0.36),
+      halo: round1(radius * 1.6),
+      centre: round1(radius * 0.45),
       depth: depth,
       lit: node.powered
     })
   end
 
-  defp still_link(link, by_id, curve, view) do
-    p0 = by_id[link.a].p
-    p3 = by_id[link.b].p
-    reach = [(hd(p3) - hd(p0)) * curve, 0.0, 0.0]
+  defp still_link(link, from, to, view) do
+    width = if link.kind == "merge", do: round1(0.9 + 2.2 * link.strength)
 
-    [start | controls] =
-      Enum.map([p0, add(p0, reach), sub(p3, reach), p3], &point(&1, view))
-
-    width = if link.kind == "merge", do: round1(0.8 + 2.4 * link.strength)
-    Map.merge(link, %{d: "M#{start} C#{Enum.join(controls, " ")}", width: width})
+    link
+    |> Map.merge(still_line(from, to, view))
+    |> Map.put(:width, width)
   end
 
-  # A series as one smooth path through its projected readings (Catmull-Rom, with
-  # mirrored ends so the line leaves and arrives straight).
-  defp still_series(node, view) do
-    points =
-      Enum.map(node.path, fn p ->
-        {x, y, _depth, _scale} = project(p, view)
-        {x, y}
-      end)
-
-    [first, second | _] = points ++ [List.last(points)]
-    [last, before | _] = Enum.reverse(points) ++ [hd(points)]
-    padded = [mirror(first, second)] ++ points ++ [mirror(last, before)]
-
-    curves =
-      padded
-      |> Enum.chunk_every(4, 1, :discard)
-      |> Enum.map_join(" ", fn [{x0, y0}, {x1, y1}, {x2, y2}, {x3, y3}] ->
-        "C#{round1(x1 + (x2 - x0) / 6)} #{round1(y1 + (y2 - y0) / 6)} " <>
-          "#{round1(x2 - (x3 - x1) / 6)} #{round1(y2 - (y3 - y1) / 6)} #{round1(x2)} #{round1(y2)}"
-      end)
-
-    {x, y} = first
-
-    %{
-      id: node.id,
-      lane: node.lane,
-      ink: node.ink,
-      powered: node.powered,
-      d: "M#{round1(x)} #{round1(y)} #{curves}"
-    }
+  defp still_strand(%{path: [from, to]} = node, view) do
+    node
+    |> Map.take([:id, :lane, :ink, :powered])
+    |> Map.merge(still_line(from, to, view))
   end
 
-  defp mirror({x, y}, {nx, ny}), do: {2 * x - nx, 2 * y - ny}
-
-  defp still_tick(%{p: p, label: label}, view) do
-    p
-    |> still_line(tick_foot(p, @tick), view)
-    |> Map.merge(%{label: label, at: spot(tick_foot(p, @tick), view)})
+  defp still_label(plane, view) do
+    plane
+    |> label_anchor()
+    |> spot(view)
+    |> Map.merge(%{label: plane.label, today: plane.today})
   end
 
-  defp still_line(from, to, view) do
-    {x1, y1, _, _} = project(from, view)
-    {x2, y2, _, _} = project(to, view)
-    %{x1: round1(x1), y1: round1(y1), x2: round1(x2), y2: round1(y2)}
+  # A plane's date rides just above the front of its top edge.
+  defp label_anchor(plane), do: [plane.x, plane.y1, plane.z1 - 0.2]
+
+  # The still's chip shows the latest item, in that item's ink.
+  defp still_chip(%{path: [from, to], feed: feed} = stream, at, view) do
+    from
+    |> along(to, at)
+    |> spot(view)
+    |> Map.merge(List.last(feed))
+    |> Map.merge(%{id: stream.id, lane: stream.lane})
   end
+
+  defp still_line(from, to, view), do: %{d: "M#{point(from, view)} L#{point(to, view)}"}
+
+  defp polygon(corners, view), do: Enum.map_join(corners, " ", &point(&1, view))
 
   defp point(p, view) do
     {x, y, _depth, _scale} = project(p, view)
@@ -544,4 +628,5 @@ defmodule ChainagentWeb.HomeNetwork do
   defp add([a, b, c], [x, y, z]), do: [a + x, b + y, c + z]
   defp sub([a, b, c], [x, y, z]), do: [a - x, b - y, c - z]
   defp dot([a, b, c], [x, y, z]), do: a * x + b * y + c * z
+  defp along(a, b, t), do: add(a, Enum.map(sub(b, a), &(&1 * t)))
 end

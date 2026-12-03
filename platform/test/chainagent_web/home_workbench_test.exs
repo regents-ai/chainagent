@@ -151,7 +151,7 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
 
     raised = Workbench.set_importance(state, "eth-n4", 5)
 
-    assert %{importance: 5, at: ~D[2026-11-14]} =
+    assert %{importance: 5, at: ~D[2026-11-24]} =
              Enum.find(Workbench.nodes(raised), &(&1.id == "eth-n4"))
 
     assert raised.delta =~ "74% → 78%"
@@ -239,43 +239,63 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
     assert macro.impact == 12 - 3
   end
 
-  test "every node sits at its date in the scene, and nothing else is drawn" do
-    state = new() |> Workbench.select_chain("macro") |> add("Custody update", ~D[2026-11-02])
+  test "every node rests at its date in a room of evenly spaced day planes" do
+    state = two_on_one_day() |> add("Fund flows today")
     scene = scene(state)
     nodes = Map.new(scene.nodes, &{&1.id, &1})
-    [first | _] = scene.axis.ticks
-    now = List.last(scene.axis.ticks)
-    from = ~D[2026-10-07]
-    at = fn date -> hd(first.p) + (hd(now.p) - hd(first.p)) * Date.diff(date, from) / 56 end
+    planes = scene.planes
+    now = List.last(planes)
+    plane_on = fn date -> Enum.at(planes, Workbench.window_days() - Date.diff(@today, date)) end
 
-    assert {first.label, now.label} == {"7 Oct", "Now"}
+    assert length(planes) == Workbench.window_days() + 1
+    assert {hd(planes).label, now.label, now.today} == {"23 Nov", "Now", true}
+    gaps = planes |> Enum.chunk_every(2, 1, :discard) |> Enum.map(fn [a, b] -> b.x - a.x end)
+    assert Enum.max(gaps) - Enum.min(gaps) < 0.002
 
     assert Map.keys(nodes) |> Enum.sort() ==
              Enum.sort(
-               Enum.map(all_nodes(state), & &1.id) ++ ~w(output-core output-macro output-drag)
+               Enum.map(all_nodes(state), & &1.id) ++
+                 ~w(output-core output-macro output-drag conclusion)
              )
 
     for node <- all_nodes(state) do
       drawn = Map.fetch!(nodes, node.id)
 
       case node.kind do
+        # On the face of its day's plane that the camera sees.
         :event ->
+          plane = plane_on.(node.on)
           assert drawn.kind == "event"
-          assert_in_delta hd(drawn.p), at.(node.on), 0.002
+          assert hd(drawn.p) > plane.x and hd(drawn.p) < plane.x + drawn.r + 0.1
 
+        # A strand on the floor from its first day, or the window's edge, to today.
         :series ->
+          [from, tip] = drawn.path
           assert drawn.kind == "series"
-          assert_in_delta hd(hd(drawn.path)), at.(node.since), 0.002
-          assert_in_delta hd(drawn.p), hd(now.p), 0.002
-          assert drawn.p == List.last(drawn.path)
+          assert drawn.p == tip
+          assert tl(from) == tl(tip)
+          assert_in_delta hd(tip), now.x, 0.002
+
+          if Date.compare(node.since, Workbench.window_start(state)) == :lt,
+            do: assert(hd(from) < hd(planes).x),
+            else: assert_in_delta(hd(from), plane_on.(node.since).x, 0.002)
       end
     end
 
-    assert %{kind: "event", chain: "macro", when: "2 Nov", importance: 3} = nodes["custom-1"]
-    assert Enum.all?(~w(output-core output-macro output-drag), &(hd(nodes[&1].p) > hd(now.p)))
+    assert %{kind: "event", chain: "macro", when: "27 Nov", importance: 3} = nodes["custom-1"]
+
+    # Today's plane is a day like any other: its event takes the front place.
+    assert %{when: "2 Dec"} = nodes["custom-3"]
+    assert List.last(nodes["custom-3"].p) == List.last(nodes["custom-1"].p)
+
+    # The outputs stand free past today, and the conclusion past them.
+    outputs = Enum.map(~w(output-core output-macro output-drag), &nodes[&1])
+    for output <- outputs, do: assert(hd(output.p) - output.r > now.x + 0.5)
+    conclusion = nodes["conclusion"]
+    assert hd(conclusion.p) - conclusion.r > Enum.max(Enum.map(outputs, &(hd(&1.p) + &1.r)))
 
     for %{kind: "rail", a: a, b: b} <- scene.links,
-        do: assert(hd(nodes[a].p) < hd(nodes[b].p))
+        do: assert(hd(nodes[a].p) <= hd(nodes[b].p))
 
     heavier = state |> Workbench.set_importance("eth-n4", 5) |> scene()
     assert Enum.find(heavier.nodes, &(&1.id == "eth-n4")).r > nodes["eth-n4"].r
@@ -285,6 +305,65 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
 
     assert %{ink: "supports", subtracted: true, powered: false} =
              Enum.find(disagreed.nodes, &(&1.id == "eth-n1"))
+  end
+
+  test "at rest nothing hides a node that stands behind it" do
+    # The seeded picture, and a lone visitor event of the largest importance on every day
+    # of the window, today's included, in each chain.
+    lone =
+      for ago <- 0..Workbench.window_days(), chain <- ~w(core macro drag), do: row(1, ago, chain)
+
+    for state <- [new() | Enum.reject(lone, &shares_its_day?/1)] do
+      layers = state |> scene() |> HomeNetwork.still() |> Map.fetch!(:layers)
+
+      for {layer, i} <- Enum.with_index(layers),
+          node <- layer.nodes,
+          nearer <- Enum.drop(layers, i + 1) do
+        refute covers?(nearer.plane.face, node),
+               "#{node.id} is hidden by the #{nearer.plane.label} plane"
+      end
+
+      # The outputs, standing past today, keep clear of every event.
+      nodes = Enum.flat_map(layers, & &1.nodes)
+
+      for %{kind: "output"} = output <- nodes, %{kind: "event"} = event <- nodes do
+        refute :math.sqrt(:math.pow(output.cx - event.cx, 2) + :math.pow(output.cy - event.cy, 2)) <
+                 output.radius + event.radius,
+               "#{output.id} covers #{event.id}"
+      end
+    end
+  end
+
+  test "a day's row of one chain's events keeps every node apart and mostly in view" do
+    for ago <- 0..Workbench.window_days(), chain <- ~w(core macro drag), count <- [2, 4] do
+      layers = row(count, ago, chain) |> scene() |> HomeNetwork.still() |> Map.fetch!(:layers)
+
+      for {layer, i} <- Enum.with_index(layers) do
+        events = Enum.filter(layer.nodes, &(&1.kind == "event" and &1.chain == chain))
+
+        # No two of a row share a place.
+        places = Enum.map(events, &List.last(&1.p))
+        assert places == Enum.uniq(places)
+
+        # The middle two thirds of each stays clear of every nearer plane.
+        for node <- events, nearer <- Enum.drop(layers, i + 1) do
+          refute covers?(nearer.plane.face, %{node | radius: node.radius / 3}),
+                 "#{node.id} is mostly hidden by the #{nearer.plane.label} plane"
+        end
+      end
+    end
+  end
+
+  test "each feed item takes the side of the reading it stands for" do
+    streams = for %{kind: "series"} = node <- scene(new()).nodes, into: %{}, do: {node.id, node}
+
+    # The latest item stands for the latest reading, so it takes the series' own side.
+    assert map_size(streams) == 8
+    for {_id, stream} <- streams, do: assert(List.last(stream.feed).ink == stream.ink)
+
+    # An earlier reading on the other side of zero gives its item the other side.
+    assert {streams["eth-n1"].ink, hd(streams["eth-n1"].feed).ink} == {"supports", "disputes"}
+    assert {streams["drag-1"].ink, hd(streams["drag-1"].feed).ink} == {"disputes", "supports"}
   end
 
   test "hype, bearish facts and risk caps have distinct effects" do
@@ -321,6 +400,53 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
   end
 
   defp new(perspective \\ "alpha"), do: Workbench.new(perspective, @today)
+
+  # Visitor events of the largest importance sharing one day of one chain.
+  defp row(count, ago, chain) do
+    Enum.reduce(1..count, Workbench.select_chain(new(), chain), fn n, state ->
+      state
+      |> add("Custody update #{n}", Date.add(@today, -ago))
+      |> Workbench.set_importance("custom-#{n}", 5)
+    end)
+  end
+
+  # Whether the visitor's event shares its day with another event of its chain.
+  defp shares_its_day?(state) do
+    events = Enum.filter(scene(state).nodes, &(&1.kind == "event"))
+    custom = Enum.find(events, &(&1.id == "custom-1"))
+    Enum.count(events, &(&1.chain == custom.chain and &1.when == custom.when)) > 1
+  end
+
+  # Two visitor events in the Macro chain on one day, in a row on the plane.
+  defp two_on_one_day do
+    on = Date.add(@today, -5)
+    new() |> Workbench.select_chain("macro") |> add("Custody update", on) |> add("Fund flows", on)
+  end
+
+  # Whether a still polygon ("x y x y ...") reaches any part of a node's disc.
+  defp covers?(polygon, %{cx: cx, cy: cy, radius: radius}) do
+    corners =
+      polygon
+      |> String.split()
+      |> Enum.map(&String.to_float/1)
+      |> Enum.chunk_every(2)
+      |> Enum.map(&List.to_tuple/1)
+
+    edges = Enum.zip(corners, tl(corners) ++ [hd(corners)])
+
+    crossings =
+      Enum.count(edges, fn {{x1, y1}, {x2, y2}} ->
+        y1 > cy != y2 > cy and cx < x1 + (cy - y1) * (x2 - x1) / (y2 - y1)
+      end)
+
+    rem(crossings, 2) == 1 or Enum.any?(edges, &(distance(&1, {cx, cy}) < radius))
+  end
+
+  defp distance({{x1, y1}, {x2, y2}}, {px, py}) do
+    {dx, dy} = {x2 - x1, y2 - y1}
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / max(dx * dx + dy * dy, 1.0e-9)))
+    :math.sqrt(:math.pow(x1 + t * dx - px, 2) + :math.pow(y1 + t * dy - py, 2))
+  end
 
   defp add(state, title, on \\ @today), do: Workbench.add_node(state, title, Date.to_iso8601(on))
 

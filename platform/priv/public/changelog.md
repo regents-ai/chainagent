@@ -2,6 +2,10 @@
 
 Changes to Chainagent, newest first.
 
+## 3 December 2026
+
+- The homepage picture is a room of days. Each of the last nine days, and today, is a solid plane, and each event rests on its day's plane, sized by its importance. Lines of light run from cause to effect and into today's conclusion. Example data streams run along the floor like fiber-optic cables, carrying prices and news as they arrive. A stream glows green when its latest item supports the thesis and red when it does not, and each item it carries shows in the colour of its own reading. Press any event to switch it off or on, pause the flow, or replay the timeline, in light or dark.
+
 ## 2 December 2026
 
 - The agent setup page now links directly to public research. The [API reference]({{origin}}/api) shows how to check a dated Ethereum claim against a source.

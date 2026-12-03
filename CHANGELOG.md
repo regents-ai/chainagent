@@ -12934,3 +12934,25 @@ Tests only; no code changed.
 - Rollback is v33, image `registry.fly.io/chainagent-ai:65f7c0f` at
   `sha256:34d7e72385e1c32f58dd9f642ff92228767bbecac1553b74dd5c334b4a0c2749`.
   The release added no database migration.
+
+## 2026-12-03 — Homepage picture: day planes over data streams
+
+- The founder's brief of 3 Dec: lines of pulsing light and no wavy tails; a clear 3D
+  space with days marked by opaque planes; one-time events as nodes on their plane,
+  joined by cause and effect; data streams along the bottom like fibre-optic cable
+  that glow green when the last item supports the thesis and red when it does not;
+  light and dark.
+- `ChainagentWeb.HomeNetwork` builds one scene: ten evenly spaced planes (the last nine
+  days and today), events on the eye's side of their day's plane sized by importance,
+  several of one chain on one day in a row that stays in view, outputs and the
+  conclusion standing free past today, and each series as a strand on the floor with a
+  feed of four items. The server's still projects the same scene in layers, back to
+  front, so a nearer plane hides what the canvas hides.
+- The Workbench demo covers nine days (`HomeWorkbench.window_days/0`); the seeded events
+  were re-dated into it. Each feed item's colour is derived on the server from the
+  reading it stands for, and the strand takes the latest item's.
+- The canvas draws plates, spheres, lines and halos with vgpu inside the shared island;
+  Anime.js 5 plays the opening sweep once and then the quiet cycle. The glow scales with
+  the picture's size. Reduced motion, and a browser without WebGPU, keep the still.
+- An earlier version of this picture (`5f64327c`, kept on the local branch
+  `wt/temporal-fibers-1202`) was rejected by the founder and is not in main's history.
