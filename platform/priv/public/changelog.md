@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 2 December 2026
 
+- Page text and the search button now stay in place while fonts load and the keyboard shortcut appears.
+
 - **Lookup.** Say or type a few words on a chain's Add view and Chainagent looks them up:
   dated events from the web and open Polymarket markets come back as a deck of cards.
   Throw a card right to keep it For your claim, left for Against, or use the buttons under
