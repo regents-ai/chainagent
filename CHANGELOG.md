@@ -13080,3 +13080,34 @@ Tests only; no code changed.
     choice, and no longer the whole page's: the public chains listed further down
     change when another visitor publishes one, which failed four cases of the first
     full check while other cases were publishing.
+
+## 2026-12-03 — Chainagent v36: the Chain journey and "Your call"
+
+- Released `701fbd91` at 23:00 UTC: the full check in the working worktree, then
+  `scripts/release.sh` (the image built and started on a disposable PostgreSQL 17.12
+  database) and `scripts/deploy.sh chainagent-ai` from a clean worktree of the same
+  commit. The only change since v35 is the homepage described above.
+- All seven release checks were clean on `701fbd91`: 595 application checks, 175 script
+  checks and 894 browser cases, with nine existing skips. The application checks took
+  196 seconds against a budget of 170 while the Mac's load was over 55.
+- An earlier run, on `41862e0d`, had five failures. `Chainagent.HealthTest` lost its
+  place in the database queue under that load and was clean alone. Four cases of
+  `platform/test/browser/home_demo.spec.ts` held the whole page's height, which the
+  public chains list changes; `701fbd91` holds the demo's height instead.
+- No migrations between v35 and v36. No change to sign-in, Points, wallets, the
+  database, a dependency or any setting.
+- Read on the live site in Chromium, in dark and light at 1440 and across 390 and 320:
+  the new title and line, five chapters without numbers, the journey following the
+  scroll, Supports moving the conviction from 74 to 75 and dealing the next item, and
+  every choice in "Your call" leaving the demo and its picture the same height (1099
+  and 738 at 1440; 1373 and 858 at 390). No sideways scroll and no console errors.
+  `/healthz` answers ok, `/capabilities.json` names `701fbd91`, Fly's check passes.
+- Found on that read: a change of window size on the homepage logs one `page.error`
+  line. The browser's notice is "ResizeObserver loop completed with undelivered
+  notifications": the journey rebuilt itself inside its own size observer's pass, and
+  the rebuilt story's scroll watcher began observing mid-pass. Nothing on the page
+  breaks. The seven such lines after the switch are all this read's own visit, and the
+  93 other lines hold no error. The next release rebuilds in the following frame, which
+  ends the notice.
+- Rollback is v35, image `registry.fly.io/chainagent-ai:7ac7d74`. No database change is
+  needed.
