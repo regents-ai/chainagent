@@ -545,10 +545,13 @@ test("A tall message sent straight after a short one lands in view, and its menu
   await expect(said.getByText(lines[39])).toBeVisible()
   const button = said.getByRole("button", {name: "Options for this message"})
 
-  // Bring its top, with the button, into the room, open the menu, then scroll toward
-  // the newest message until the button has just left the top.
+  // Bring the room below the sticky header before placing the button at the room's top.
+  // Then scroll toward the newest message until the button has just left the room.
   await said.evaluate(message => {
     const scroller = message.closest<HTMLElement>("[data-conversation-scroller]")!
+    const headerBottom = document.querySelector("#shell-header")!.getBoundingClientRect().bottom
+    const top = scroller.getBoundingClientRect().top
+    if (top < headerBottom) window.scrollBy({top: top - headerBottom, behavior: "instant"})
     scroller.scrollTop += message.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
   })
   await press(button)

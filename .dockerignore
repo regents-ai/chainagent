@@ -1,9 +1,9 @@
 # The image is built from the repository root (platform/Dockerfile). Only the
-# app in platform/, the build skills in skills/ and the command list the
-# capability list reads enter the context.
+# app, shared build skills, first-party plugin and command list enter the context.
 *
 !platform/
 !skills/
+!plugins/chainagent/
 !cli/commands.json
 
 # Build output, fetched dependencies and local state stay out of the image

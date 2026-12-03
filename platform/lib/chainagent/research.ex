@@ -287,6 +287,30 @@ defmodule Chainagent.Research do
     end
   end
 
+  mcp_resources do
+    mcp_resource :published_chains, "chainagent://research/chains", Chain, :public_chains do
+      title("Published research chains")
+
+      description "The first page of public research chains, most recently published first. Use chains_list to follow its pagination cursor."
+
+      mime_type("application/json")
+      contents(&__MODULE__.research_content/2)
+    end
+
+    mcp_resource :current_lake, "chainagent://research/lake", Source, :read_lake do
+      title("Current public evidence")
+
+      description "The current UTC hour in the Input Lake, with source items, label counts and a pagination cursor. Use lake_list for other hours or filters."
+
+      mime_type("application/json")
+      contents(&__MODULE__.research_content/2)
+    end
+  end
+
+  @doc false
+  def research_content(result, _context),
+    do: AshAi.McpResource.Contents.text(Jason.encode!(result))
+
   # The hosted agent tools: each runs the same action as its HTTP route, its
   # browser tool and its regents-cli command, and is named after them
   # (`ChainagentWeb.Capabilities` checks both), with its browser tool's words
@@ -343,6 +367,17 @@ defmodule Chainagent.Research do
         ] do
       tool name, resource, action do
         description ToolDescriptions.hosted(name)
+
+        if name in [:chains_list, :lake_list, :sources_find, :sources_get] do
+          annotations(
+            read_only_hint: true,
+            destructive_hint: false,
+            idempotent_hint: true,
+            open_world_hint: false
+          )
+
+          output_schema?(true)
+        end
       end
     end
   end

@@ -17,7 +17,7 @@ defmodule ChainagentWeb.HomeLive do
   @shown 4
   @install_modes ~w(MCP HTTP Skill)
 
-  defp quickstart("MCP"), do: PublicDocuments.url("/mcp/docs")
+  defp quickstart("MCP"), do: PublicDocuments.url("/mcp/research")
   defp quickstart("HTTP"), do: "curl -fsS '#{PublicDocuments.url("/api/v1/chains")}'"
 
   defp quickstart("Skill"),
@@ -795,10 +795,11 @@ defmodule ChainagentWeb.HomeLive do
           </div>
           <p class="home-install__note">
             {case @install_mode do
-              "MCP" -> "Add this server URL to your MCP client to search and read public guides."
+              "MCP" -> "Connect your MCP client to browse published chains and public sources."
               "HTTP" -> "Run this command to list public chains without an account."
               "Skill" -> "Give your agent this guide to using Chainagent."
             end}
+            <a href="/api">API reference</a>
           </p>
           <div class="home-surfaces__operation">
             <div>
@@ -868,7 +869,7 @@ defmodule ChainagentWeb.HomeLive do
         icon: "workflow",
         title: "Research together across every surface",
         body:
-          "Give your agent the same evidence through 55 WebMCP research tools, hosted MCP or a Chainagent-enabled CLI. Paired agents can watch feeds around the clock, attach supporting or disputing chains, and test a thesis with paper portfolios and Buzz critiques.",
+          "Give your agent the same evidence through 58 WebMCP research tools, hosted MCP or a Chainagent-enabled CLI. Paired agents can watch feeds around the clock, attach supporting or disputing chains, and test a thesis with paper portfolios and Buzz critiques.",
         link: "Compare Takes on the Board",
         path: ~p"/board"
       }

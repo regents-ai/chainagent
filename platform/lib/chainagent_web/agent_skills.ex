@@ -12,7 +12,8 @@ defmodule ChainagentWeb.AgentSkills do
   """
 
   @root Path.expand("../../../skills", __DIR__)
-  @product_root Application.app_dir(:chainagent, "priv/product_skills")
+  @plugin_root Path.expand("../../../plugins/chainagent", __DIR__)
+  @product_root Path.join(@plugin_root, "skills")
   @products ~w(chainagent-use chainagent-daily-sweep chainagent-autotake-loop)
   @build ~w(ash-stack ash-backend ash-data ash-frontend ash-security ash-testing ash-webmcp ash-signals elixir-stack animejs onchain-buttons chain-events payments discussions)
   @base "/.well-known/agent-skills"
@@ -48,6 +49,17 @@ defmodule ChainagentWeb.AgentSkills do
     :erlang.phash2(paths) != @paths_hash
   end
 
+  archive = fn name, entries ->
+    files =
+      for {path, body} <- entries do
+        stat = File.Stat.to_record(%{@stat | size: byte_size(body)})
+        {String.to_charlist(path), body, stat}
+      end
+
+    {:ok, {_, zip}} = :zip.create(String.to_charlist(name), files, [:memory])
+    zip
+  end
+
   skills =
     for folder <- @folders do
       name = Path.basename(folder)
@@ -62,15 +74,30 @@ defmodule ChainagentWeb.AgentSkills do
           {relative, Map.fetch!(@types, Path.extname(relative)), File.read!(path)}
         end
 
-      zip_entries =
-        for {relative, _type, body} <- entries do
-          stat = File.Stat.to_record(%{@stat | size: byte_size(body)})
-          {String.to_charlist(relative), body, stat}
-        end
+      zip =
+        archive.(name <> ".zip", Enum.map(entries, fn {path, _type, body} -> {path, body} end))
 
-      {:ok, {_, zip}} = :zip.create(~c"#{name}.zip", zip_entries, [:memory])
       %{name: name, description: description, zip: zip, files: entries}
     end
+
+  package_files =
+    for name <- ~w(plugin.json mcp.json README.md) do
+      path = Path.join(@plugin_root, name)
+      @external_resource path
+      {name, File.read!(path)}
+    end
+
+  plugin_files =
+    package_files ++
+      for skill <- skills, skill.name in @products, {path, _type, body} <- skill.files do
+        {"skills/#{skill.name}/#{path}", body}
+      end
+
+  @plugin_name "chainagent-plugin.zip"
+  @plugin archive.(@plugin_name, plugin_files)
+  @plugin_sources Enum.map(plugin_files, fn {path, body} ->
+                    {path, "sha256:" <> Base.encode16(:crypto.hash(:sha256, body), case: :lower)}
+                  end)
 
   indexes =
     for {scope, allowed} <- [product: @products, showcase: @products ++ @build], into: %{} do
@@ -117,12 +144,16 @@ defmodule ChainagentWeb.AgentSkills do
   @doc "The address every served path hangs from."
   def base, do: @base
 
+  def plugin_path, do: @base <> "/" <> @plugin_name
+  def plugin_sources, do: @plugin_sources
+
   @doc "Build guides linked from the showcase."
   def skills, do: @skills
 
   @doc "The public index or file, with build guides included only for an admitted showcase visitor."
   def fetch(path, scope \\ :product)
   def fetch("index.json", scope), do: Map.fetch(@indexes, scope)
+  def fetch(@plugin_name, _scope), do: {:ok, {"application/zip", @plugin}}
 
   def fetch(path, scope) do
     case Map.fetch(@served, path) do

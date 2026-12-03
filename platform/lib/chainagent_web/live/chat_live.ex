@@ -85,12 +85,22 @@ defmodule ChainagentWeb.ChatLive do
   def handle_event("validate", %{"message" => params}, socket),
     do: {:noreply, assign(socket, :form, AshPhoenix.Form.validate(socket.assigns.form, params))}
 
-  # The first message of a new chat starts its conversation, which then opens.
-  def handle_event("send", %{"message" => params}, socket) do
-    case AshPhoenix.Form.submit(socket.assigns.form, params: params) do
-      {:ok, message} when is_nil(socket.assigns.conversation) ->
+  def handle_event("send", %{"message" => params}, %{assigns: %{conversation: nil}} = socket) do
+    case AshPhoenix.Form.submit(socket.assigns.form,
+           params: params,
+           before_submit: &hear_first_reply/1
+         ) do
+      {:ok, message} ->
         {:noreply, push_patch(socket, to: ~p"/chat/#{message.conversation_id}")}
 
+      {:error, form} ->
+        listen_to_conversation(nil)
+        {:noreply, assign(socket, :form, form)}
+    end
+  end
+
+  def handle_event("send", %{"message" => params}, socket) do
+    case AshPhoenix.Form.submit(socket.assigns.form, params: params) do
       {:ok, _message} ->
         {:noreply, new_form(socket)}
 
@@ -403,6 +413,26 @@ defmodule ChainagentWeb.ChatLive do
   defp writing?(nil), do: false
   defp writing?(%{source: :user}), do: true
   defp writing?(%{complete: complete}), do: !complete
+
+  # The first send creates its conversation. Hear the reply before the message and
+  # its Oban job commit together, so even an immediately claimed job reaches this page.
+  defp hear_first_reply(changeset) do
+    Ash.Changeset.after_action(changeset, fn _changeset, message ->
+      listen_to_conversation(message.conversation_id)
+      {:ok, message}
+    end)
+  end
+
+  @doc "Selects the conversation heard by this LiveView process, including its chat component."
+  def listen_to_conversation(id) do
+    wanted = if id, do: ["chat:messages:#{id}"], else: []
+
+    heard =
+      for "chat:messages:" <> _ = topic <- Registry.keys(Chainagent.PubSub, self()), do: topic
+
+    Enum.each(heard -- wanted, &Phoenix.PubSub.unsubscribe(Chainagent.PubSub, &1))
+    Enum.each(wanted -- heard, &Phoenix.PubSub.subscribe(Chainagent.PubSub, &1))
+  end
 
   defp new_form(%{assigns: %{actor: nil}} = socket), do: assign(socket, :form, nil)
 

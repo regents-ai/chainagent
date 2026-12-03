@@ -1,8 +1,8 @@
 # Chainagent
 
-[![MIT license](https://img.shields.io/badge/license-MIT-354746)](LICENSE) [![Phoenix LiveView](https://img.shields.io/badge/Phoenix-LiveView-294D49)](platform/README.md) [![WebMCP research tools](https://img.shields.io/badge/WebMCP-55_research_tools-14645A)](platform/priv/tool_manifest.json)
+[![MIT license](https://img.shields.io/badge/license-MIT-354746)](LICENSE) [![Phoenix LiveView](https://img.shields.io/badge/Phoenix-LiveView-294D49)](platform/README.md) [![WebMCP research tools](https://img.shields.io/badge/WebMCP-58_research_tools-14645A)](platform/priv/tool_manifest.json)
 
-[Live App](https://chainagent.ai) · [Docs](https://chainagent.ai/docs) · [Agent Guide](https://chainagent.ai/agents) · [OpenAPI](https://chainagent.ai/openapi.json)
+[Live App](https://chainagent.ai) · [Research API](https://chainagent.ai/api) · [Public research MCP](https://chainagent.ai/mcp/research/server-card) · [Agent Guide](https://chainagent.ai/agents) · [OpenAPI](https://chainagent.ai/openapi.json)
 
 Trace a claim back to its sources. Show exactly where your reasoning parts company with someone else's.
 
@@ -93,9 +93,9 @@ The [Next.js viewer](board/README.md) is optional. It runs on port 3124 and can 
 | [board/](board/) | Standalone, read-only Next.js viewer. |
 | [cli/](cli/COMMANDS.md) | Command reference for the separately packaged Regents CLI. |
 | [docs/](docs/) | Technical references, including [paper strategies and trade receipts](docs/autotake-v2.md). |
-| [skills/](skills/) | Shared Regent development skills. The [product skills](platform/priv/product_skills/) teach agents to use Chainagent. |
+| [skills/](skills/) | Shared Regent development skills. The [product skills](plugins/chainagent/skills/) teach agents to use Chainagent. |
 | [security/](security/) | Required library fixes and dependency checks. |
-| [contracts/](contracts/) · [plugins/](plugins/) | Reserved for future on-chain contracts and standalone runtime plugins. |
+| [contracts/](contracts/) · [plugins/chainagent/](plugins/chainagent/) | Contract definitions and the portable Chainagent research plugin. |
 
 ## Checks & release
 

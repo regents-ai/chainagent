@@ -83,6 +83,11 @@ REGENTS_CLI_REV := 9d3bd2b93e8def68242b67847392b54ee63ca3ab
 check-cli:
 	uv run --no-project --with "regents-cli[check] @ git+https://github.com/regents-ai/regents-cli@$(REGENTS_CLI_REV)" \
 	  python -m regents_cli.check_commands cli/commands.json platform/priv/public/openapi.json platform/priv/static/api-contract.openapiv3.yaml
+.PHONY: check-plugin
+check-plugin:
+	uvx --from check-jsonschema check-jsonschema --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugins/chainagent/plugin.json
+	uvx --from check-jsonschema check-jsonschema --schemafile https://agent-plugins.org/schemas/1.0.0/mcp.schema.json plugins/chainagent/mcp.json
+
 # Every site is on the newest SIWA: the newest regents-cli release on PyPI (the pin
 # above, the agent guide and the install lines) and the newest change to the SIWA
 # library in elixir-utils. Needs `gh auth login`.

@@ -641,6 +641,15 @@ defmodule Chainagent.Research.Source do
     # The source already here under a link and the public chains citing it, as
     # every agent surface answers it (`Chainagent.Research.AgentRead`).
     action :find_by_link, :map do
+      allow_nil? false
+
+      constraints fields: [
+                    url: [type: :string, allow_nil?: false],
+                    source: [type: :map, allow_nil?: true],
+                    chains: [type: {:array, :map}, allow_nil?: false],
+                    pagination: [type: :map, allow_nil?: false]
+                  ]
+
       argument :url, :string,
         allow_nil?: false,
         constraints: [max_length: 2048],
@@ -660,6 +669,14 @@ defmodule Chainagent.Research.Source do
     # One source by its id and the public chains citing it, as every agent
     # surface answers it (`Chainagent.Research.AgentRead`).
     action :read_source, :map do
+      allow_nil? false
+
+      constraints fields: [
+                    source: [type: :map, allow_nil?: false],
+                    chains: [type: {:array, :map}, allow_nil?: false],
+                    pagination: [type: :map, allow_nil?: false]
+                  ]
+
       argument :source, :uuid, allow_nil?: false, description: "The source's id."
 
       argument :limit, :integer,
@@ -676,6 +693,15 @@ defmodule Chainagent.Research.Source do
     # The Lake's slice, as every agent surface answers it
     # (`Chainagent.Research.AgentRead`).
     action :read_lake, :map do
+      allow_nil? false
+
+      constraints fields: [
+                    slice: [type: :map, allow_nil?: false],
+                    counts: [type: :map, allow_nil?: false],
+                    items: [type: {:array, :map}, allow_nil?: false],
+                    pagination: [type: :map, allow_nil?: false]
+                  ]
+
       argument :slice, :atom,
         constraints: [one_of: [:hour, :day]],
         description: "hour or day, in UTC; hour when left out."

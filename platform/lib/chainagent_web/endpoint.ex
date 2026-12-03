@@ -225,6 +225,10 @@ defmodule ChainagentWeb.Endpoint do
   defp limit_rate(%Plug.Conn{path_info: ["api" | _]} = conn, _opts),
     do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)
 
+  defp limit_rate(%Plug.Conn{path_info: ["mcp", section | _]} = conn, _opts)
+       when section in ["docs", "research"],
+       do: RegentAgentAccess.RateLimit.call(conn, @rate_limit)
+
   defp limit_rate(%Plug.Conn{path_info: ["mcp" | _]} = conn, _opts),
     do: ChainagentWeb.Plugs.McpAgent.limit_address(conn)
 

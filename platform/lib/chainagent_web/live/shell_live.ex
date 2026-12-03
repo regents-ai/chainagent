@@ -1186,13 +1186,7 @@ defmodule ChainagentWeb.ShellLive do
        do: assign(socket, :conversation, conversation)
 
   defp open_conversation(socket, conversation) do
-    if connected?(socket) do
-      with %{id: id} <- socket.assigns.conversation,
-           do: Phoenix.PubSub.unsubscribe(Chainagent.PubSub, "chat:messages:#{id}")
-
-      with %{id: id} <- conversation,
-           do: Phoenix.PubSub.subscribe(Chainagent.PubSub, "chat:messages:#{id}")
-    end
+    if connected?(socket), do: ChatLive.listen_to_conversation(conversation && conversation.id)
 
     assign(socket, :conversation, conversation)
   end

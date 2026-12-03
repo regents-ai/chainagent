@@ -1,47 +1,62 @@
 defmodule Chainagent.ToolDescriptions do
   @moduledoc """
-  Each tool's words, written once in `priv/tool_manifest.json`. The browser tools
-  read the file as it is. A hosted MCP tool (the AshAi `tools` of
-  `Chainagent.Research`, `Chainagent.Rooms` and `Chainagent.Messages`) takes its
-  browser tool's words with the last sentence for the hosted server in place of
-  the browser's: an open tool's "No sign-in; changes nothing." is "Changes
-  nothing.", since every call at `/mcp` already carries its caller's proof, and a
-  signed tool's sentence on how a browser host signs it goes.
-
-  Every tool in the file must end with its browser sentence, and only a signed
-  tool may say how a browser host signs, or this module does not compile.
+  Builds hosted tool descriptions from the same manifest as the browser. Browser
+  descriptions identify the access each tool requires. Hosted descriptions leave
+  the transport's authentication instructions to the server.
   """
 
   manifest = Application.app_dir(:chainagent, "priv/tool_manifest.json")
   @external_resource manifest
 
-  signed = "Signed: your browser host signs it with your own agent key, as regents browser does."
-
-  # A tool's last sentence in a browser, and the hosted server's in its place, by
-  # how the tool is reached.
-  endings = %{
-    "public" => {"No sign-in; changes nothing.", "Changes nothing."},
-    "siwa_per_request" => {" " <> signed, ""}
-  }
-
-  @hosted (for %{"name" => name, "description" => words, "authentication" => reached} <-
-                 manifest |> File.read!() |> Jason.decode!() |> Map.fetch!("tools"),
+  @hosted (for tool <- manifest |> File.read!() |> Jason.decode!() |> Map.fetch!("tools"),
                into: %{} do
-             {browser, hosted} = Map.fetch!(endings, reached)
-             signs = words |> String.split(signed) |> length() |> Kernel.-(1)
+             {signed, public, read} =
+               if tool["scope"] == "site" do
+                 {"Requires an agent signature.", "Public, read-only.", "Read-only."}
+               else
+                 {"Signed: your browser host signs it with your own agent key, as regents browser does.",
+                  "No sign-in; changes nothing.", "Changes nothing."}
+               end
 
-             unless String.ends_with?(words, browser) and
-                      signs == if(reached == "siwa_per_request", do: 1, else: 0),
-                    do:
-                      raise(
-                        "#{name} in priv/tool_manifest.json must end with #{inspect(browser)}, " <>
-                          "and say how a browser host signs only there"
-                      )
+             {ending, hosted, signatures} =
+               case tool["authentication"] do
+                 "public" -> {public, read, 0}
+                 "siwa_per_request" -> {" " <> signed, "", 1}
+               end
 
-             {name, String.replace_suffix(words, browser, hosted)}
+             words = tool["description"]
+
+             unless String.ends_with?(words, ending) and
+                      length(:binary.matches(words, signed)) == signatures do
+               raise "#{tool["name"]} must describe access as #{inspect(ending)}"
+             end
+
+             {tool["name"], String.replace_suffix(words, ending, hosted)}
            end)
 
   @doc "The words the hosted MCP server gives the tool `name`, its browser tool's name."
   @spec hosted(atom()) :: String.t()
   def hosted(name) when is_atom(name), do: Map.fetch!(@hosted, Atom.to_string(name))
+
+  @public_inputs %{
+    chains_list:
+      "Pagination for published research chains. Send an empty object for the first page.",
+    lake_list:
+      "Time, source filters and pagination for public evidence. Send an empty object for the current hour.",
+    sources_find:
+      "A source URL to look up in public evidence, with pagination for its citing chains.",
+    sources_get: "A public source ID, with pagination for the published chains that cite it.",
+    chainagent_docs_read: "The exact published guide path returned by the documentation search.",
+    chainagent_docs_search:
+      "The words to search for in public guides and the maximum number of matches."
+  }
+
+  @doc "Describe the input object that wraps each public MCP action's arguments."
+  def describe_public_input(tool, definition, _context) do
+    put_in(
+      definition,
+      ["inputSchema", "properties", "input", "description"],
+      Map.fetch!(@public_inputs, tool.name)
+    )
+  end
 end

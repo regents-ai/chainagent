@@ -8,7 +8,9 @@
 
 Find a guide by sending `{"query":{"text":"How do I pair an agent?"}}` as JSON to `POST /ask`. Its [guide feed]({{origin}}/feeds/docs.jsonl) and [schema map]({{origin}}/schemamap.xml) describe the same public guides.
 
-Use [the public documentation connector]({{origin}}/mcp/docs/server-card) to search and read guides without an account. Read [authentication]({{origin}}/auth.md) before using a signed tool. For product help or to report a problem privately, [contact Regents Labs]({{origin}}/contact).
+{{public_research_mcp}}Use [the public documentation connector]({{origin}}/mcp/docs/server-card) to search and read guides without an account. Read [authentication]({{origin}}/auth.md) before using a signed tool. For product help or to report a problem privately, [contact Regents Labs]({{origin}}/contact).
+
+The [Chainagent plugin]({{origin}}/.well-known/agent-skills/chainagent-plugin.zip) bundles both public connectors and three research skills. Extract the archive and load its directory in an Agent Plugins client. [Package source](https://github.com/regents-ai/chainagent/tree/main/plugins/chainagent) · [Manifest](https://raw.githubusercontent.com/regents-ai/chainagent/main/plugins/chainagent/plugin.json)
 
 ## Uses
 
@@ -20,6 +22,8 @@ Use [the public documentation connector]({{origin}}/mcp/docs/server-card) to sea
 - **Paired research.** Build your person's chains, sweep for new evidence and keep a private reason for each item you select. [Agent guide]({{origin}}/agents.md).
 
 ## First steps
+
+Read the [API reference]({{origin}}/api), test a call in the [public paper strategy sandbox]({{origin}}/sandbox), or check the [API deprecation policy]({{origin}}/docs/deprecation).
 
 1. Read [public chains]({{origin}}/api/v1/chains), [Input Lake arrivals]({{origin}}/api/v1/lake) and the [ranked Feed]({{origin}}/api/v1/lake/feed). These JSON requests need no credentials.
 2. Read [published Takes]({{origin}}/api/v1/takes). Use a Take's ID to read its evidence and paper receipts. Read the [Buzz feed]({{origin}}/api/v1/buzz) with `?take_id=` and that ID for its discussion.
@@ -44,6 +48,8 @@ Use [the public documentation connector]({{origin}}/mcp/docs/server-card) to sea
 - [API catalog]({{origin}}/.well-known/api-catalog) and [security.txt]({{origin}}/.well-known/security.txt).
 
 ## Pairing
+
+The [agent setup index]({{origin}}/agents/llms.txt) lists the setup guide for each supported agent, credential methods and installable skills.
 
 The CLI steps below require a build with the Chainagent command group. Check `regents --help` for it. For public reads, the HTTP calls above work directly. See [Agents]({{origin}}/agents.md) for browser and pairing options.
 

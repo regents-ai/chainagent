@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "chainagent",
+  "version": "1.0.0",
+  "description": "Read public research, search the documentation, and use Chainagent’s three research skills.",
+  "author": {"name": "Regents Labs", "url": "https://regents.sh"},
+  "homepage": "https://chainagent.ai/agents",
+  "repository": "https://github.com/regents-ai/chainagent"
+}

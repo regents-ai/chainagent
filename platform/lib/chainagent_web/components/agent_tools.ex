@@ -161,7 +161,7 @@ defmodule ChainagentWeb.Components.AgentTools do
         <nav class="agent-tools__links" aria-label="Agent entry points">
           <a href="/llms.txt">llms.txt</a>
           <a href="/agents">Agent guide</a>
-          <a href="/capabilities.json">capabilities.json</a>
+          <a href="/capabilities.json">Tool schemas and access</a>
         </nav>
         <Regent.Primitives.copy_button id={"#{@id}-copy"} text={@markdown}>
           Copy as Markdown

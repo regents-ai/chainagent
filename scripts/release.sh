@@ -3,9 +3,8 @@
 # Run it through `make release`, which runs every gate on that same tree first.
 # Load this site's Privy settings with `direnv exec platform make release`.
 #
-# The build context is `git archive` of HEAD's platform/ and skills/ folders and
-# cli/commands.json (the app reads the build skills it serves and the command
-# list its capability list names when it compiles), so nothing uncommitted,
+# The archive includes HEAD's platform, shared skills, Chainagent plugin and
+# command list. These provide the app's compile-time resources, so nothing uncommitted,
 # ignored or outside this repository enters the image. The build reuses no
 # cached layers, and the Dockerfile fetches every dependency at the version the
 # lockfiles pin; the shared libraries' repositories are public, so the build
@@ -70,7 +69,7 @@ fail() {
 }
 
 echo "==> Building $image from commit $commit"
-git archive --format=tar "$commit" .dockerignore platform skills cli/commands.json |
+git archive --format=tar "$commit" .dockerignore platform skills plugins/chainagent cli/commands.json |
   docker build --no-cache --file platform/Dockerfile \
     --build-arg SOURCE_COMMIT="$commit" \
     --label "org.opencontainers.image.revision=$commit" --tag "$image" -

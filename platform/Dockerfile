@@ -47,6 +47,7 @@ COPY platform/rel rel
 COPY platform/assets assets
 COPY platform/contracts contracts
 COPY skills /app/skills
+COPY plugins/chainagent /app/plugins/chainagent
 COPY cli/commands.json /app/cli/commands.json
 COPY --from=assets /app/node_modules node_modules
 RUN mix compile && mix assets.deploy && mix release

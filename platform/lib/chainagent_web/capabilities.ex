@@ -38,6 +38,12 @@ defmodule ChainagentWeb.Capabilities do
   @source files.source
   @manifest files.manifest
   @browser_tools Enum.filter(@manifest["tools"], &(&1["scope"] == "site"))
+  # The browser and this public catalog share the same definitions. Executable handlers stay in the page.
+  @webmcp Enum.map(@browser_tools, fn tool ->
+            tool
+            |> Map.take(~w(name title description annotations))
+            |> Map.put("inputSchema", tool["input_schema"])
+          end)
   @agents ~w(signed_agent paired_agent)
   @changes_nothing ~w(read quote)
   @to_person ~w(owner_only wallet)
@@ -300,6 +306,7 @@ defmodule ChainagentWeb.Capabilities do
       contract_revision: @source["contract_revision"],
       authorities: Enum.map(@source["authorities"], &%{name: &1["name"], words: &1["words"]}),
       conditions: Enum.map(@source["conditions"], &%{name: &1["name"], words: &1["words"]}),
+      webmcp: @webmcp,
       operations: operations()
     }
   end

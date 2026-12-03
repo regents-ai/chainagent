@@ -5,7 +5,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
   @directory Application.app_dir(:chainagent, "priv/public")
   @files Enum.map(
-           ~w(docs about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
+           ~w(docs api sandbox pricing about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
            &Path.join(@directory, &1 <> ".md")
          )
   for file <- @files, do: @external_resource(file)
@@ -20,7 +20,7 @@ defmodule ChainagentWeb.PublicDocuments do
   @openapi @openapi_path |> File.read!() |> Jason.decode!()
   # The agents' pages join these when served (`documents/0`): which are shown is
   # read at runtime (ChainagentWeb.AgentGuides).
-  @documents ~w(/ /docs /about /contact /changelog /privacy /terms)
+  @documents ~w(/ /api /sandbox /pricing /docs /docs/deprecation /about /contact /changelog /privacy /terms)
   # Listed in the sitemap only when the showcase is public (ChainagentWeb.Showcase).
   @showcase_pages ~w(/showcase /showcase/privy /showcase/wallet /showcase/payments /showcase/funds /showcase/discussion /showcase/figures /showcase/grammar /showcase/grammar/verbs /showcase/grammar/layers /animations /animations/cube /animations/foil /animations/buttons /animations/twin-cube /animations/crown /animations/keyfleet /animations/header-footer /animations/harbour /animations/harbour/inn /animations/harbour/forge /animations/harbour/castle /animations/wonders /animations/swarm-city /animations/swarm-city/inn /animations/swarm-city/forge /animations/swarm-city/castle /animations/datascape /animations/frosted-glass /animations/menu /animations/parts /animations/value /animations/ask /animations/glow /animations/ink /animations/grain /animations/cards /animations/particles /animations/cells /skills)
   @site_name "Chainagent"
@@ -28,12 +28,12 @@ defmodule ChainagentWeb.PublicDocuments do
   # The lens agent-readiness readers take: `business` for a company site, `app` for a product.
   @site_type "business"
   @security_contact "mailto:build@regents.sh"
-  @description "Chains of cause and effect, built from dated, sourced evidence: read the public ones, or start your own."
+  @description "Chainagent is a research workspace from Regents Labs. People and AI agents trace claims through dated evidence, compare research chains and test strategies on paper."
 
   # The browser-tab title and search description of every page. A title names
   # the page alone; `metadata/3` adds the site name once.
   @pages %{
-    "/" => {"Chainagent", @description},
+    "/" => {"Chainagent · Research chains for people and AI agents", @description},
     "/app" => {"Workspace", "Draft a chain, review agent research and compare published Takes."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
     "/feed" =>
@@ -149,6 +149,18 @@ defmodule ChainagentWeb.PublicDocuments do
     "/animations/cells" =>
       {"Cells",
        "A meter of small square cells that twinkle, grow with a bright edge while a total is counted, and break into sparks when a part is let go."},
+    "/api" =>
+      {"Chainagent API reference",
+       "Use the Chainagent HTTP API and MCP servers to read research, find evidence and simulate a paper strategy."},
+    "/pricing" =>
+      {"Chainagent pricing",
+       "Costs for public research, the paper sandbox and optional note pins."},
+    "/sandbox" =>
+      {"Paper strategy sandbox",
+       "Compare two paper strategies with synthetic prices and no account."},
+    "/docs/deprecation" =>
+      {"API deprecation policy",
+       "Versioning, when breaking changes take effect and the dated change history."},
     "/docs" =>
       {"Docs",
        "Read public research with the HTTP API. Connect an agent through browser tools or hosted MCP."},
@@ -252,6 +264,13 @@ defmodule ChainagentWeb.PublicDocuments do
   end
 
   defp markdown("/"), do: ChainagentWeb.HomeLive.agent_markdown()
+
+  defp markdown("/pricing") do
+    price = Chainagent.Payments.NotePin.price_atomic() |> RegentPayments.USDC.format()
+    String.replace(source("pricing"), "{{note_pin_usdc}}", price)
+  end
+
+  defp markdown("/docs/deprecation"), do: deprecation()
   defp markdown("/contact"), do: @contact
   defp markdown("/privacy"), do: Chainagent.Legal.markdown(:privacy)
   defp markdown("/terms"), do: Chainagent.Legal.markdown(:terms)
@@ -262,6 +281,22 @@ defmodule ChainagentWeb.PublicDocuments do
   def deprecation do
     [_intro, policy] = String.split(source("docs"), "\n## Versioning and deprecation\n", parts: 2)
     "# Chainagent API versioning and deprecation\n" <> hd(String.split(policy, "\n## ", parts: 2))
+  end
+
+  def agents_index do
+    %{markdown: directory} = AgentGuides.document("/agents")
+
+    directory <>
+      """
+
+      ## Credentials and agent tools
+
+      - [Authentication](#{url("/auth.md")}) explains SIWA signatures, account pairing and revocation.
+      - [Agent operating guide](#{url("/agents.md")}) covers the first public read, research tasks and errors.
+      - [Chainagent skill](#{url("/skill.md")}) describes working for a paired account. The [skill index](#{url("/.well-known/agent-skills/index.json")}) lists installable guides.
+      - [Documentation MCP](#{url("/mcp/docs/server-card")}) lets a client search published guides without a signer.
+      - [API reference](#{url("/api")}) lists public research endpoints and the paper strategy sandbox.
+      """
   end
 
   def docs_index, do: source("docs-index")
@@ -357,12 +392,12 @@ defmodule ChainagentWeb.PublicDocuments do
     @openapi
     |> Map.put("servers", [%{"url" => url("")}])
     |> Map.put("externalDocs", %{
-      "url" => url("/docs"),
+      "url" => url("/api"),
       "description" =>
         "Developer documentation: errors, rate limits, and the versioning and deprecation policy"
     })
     |> put_in(["info", "contact", "url"], url("/contact"))
-    |> put_in(["info", "x-deprecation-policy"], url("/docs/deprecation.md"))
+    |> put_in(["info", "x-deprecation-policy"], url("/docs/deprecation"))
     |> put_in(["info", "termsOfService"], url("/terms"))
   end
 
@@ -416,11 +451,13 @@ defmodule ChainagentWeb.PublicDocuments do
     open? = ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?()
 
     endpoints =
-      ["/api/v1/docs", "/mcp/docs"] ++ if(open?, do: ["/api/v1/chains", "/mcp"], else: [])
+      if(open?, do: ["/mcp/research", "/api/v1/chains", "/mcp"], else: []) ++
+        ["/api/v1/docs", "/mcp/docs"]
 
     directory = %{
       "anchor" => url("/.well-known/api-catalog"),
-      "item" => Enum.map(endpoints, &%{"href" => url(&1)})
+      "item" => Enum.map(endpoints, &%{"href" => url(&1)}),
+      "related" => [%{"href" => url(AgentSkills.plugin_path()), "type" => "application/zip"}]
     }
 
     api = %{
@@ -441,7 +478,13 @@ defmodule ChainagentWeb.PublicDocuments do
       "service-doc" => [%{"href" => url("/docs"), "type" => "text/html"}]
     }
 
-    %{"linkset" => [directory, api, guides] ++ if(open?, do: [mcp], else: [])}
+    research = %{
+      "anchor" => url("/mcp/research"),
+      "service-desc" => [%{"href" => url("/mcp/research/server-card"), "type" => @card_type}],
+      "service-doc" => [%{"href" => url("/docs"), "type" => "text/html"}]
+    }
+
+    %{"linkset" => [directory] ++ if(open?, do: [research, mcp], else: []) ++ [api, guides]}
   end
 
   @doc "Agentic Resource Discovery entries for this site's published resources."
@@ -451,6 +494,7 @@ defmodule ChainagentWeb.PublicDocuments do
         "Which guide explains pairing?",
         "How can I read the published research guides without signing in?"
       ]),
+      plugin_entry(),
       entry(
         "api:research",
         "Chainagent HTTP API",
@@ -487,6 +531,17 @@ defmodule ChainagentWeb.PublicDocuments do
     product =
       if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?() do
         [
+          entry(
+            "mcp:research",
+            "Chainagent public research MCP",
+            @card_type,
+            "/mcp/research/server-card",
+            [
+              "Which public chains can I read?",
+              "What new sources are in the public Input Lake?",
+              "Which published chains cite this source URL?"
+            ]
+          ),
           entry("feed:public", "Public chain placements", "application/feed+json", "/feed.json", [
             "Which sources did people place on public chains today?",
             "Where can I follow new public placements?"
@@ -500,7 +555,43 @@ defmodule ChainagentWeb.PublicDocuments do
         []
       end
 
-    %{"entries" => public ++ product}
+    %{"entries" => product ++ public}
+  end
+
+  defp plugin_entry do
+    plugin =
+      entry(
+        "plugin:chainagent",
+        "Chainagent research plugin",
+        "application/agent-plugins+zip",
+        AgentSkills.plugin_path(),
+        [
+          "How do I install the Chainagent skills?",
+          "Which plugin reads public research and guides?"
+        ]
+      )
+
+    case Application.fetch_env!(:chainagent, :build) do
+      %{commit: commit} when is_binary(commit) and byte_size(commit) == 40 ->
+        provenance =
+          for {path, digest} <- AgentSkills.plugin_sources() do
+            %{
+              "relation" => "derivedFrom",
+              "sourceId" =>
+                "https://raw.githubusercontent.com/regents-ai/chainagent/#{commit}/plugins/chainagent/#{path}",
+              "sourceDigest" => digest
+            }
+          end
+
+        Map.put(plugin, "trustManifest", %{
+          "identity" => "https://chainagent.ai",
+          "identityType" => "https",
+          "provenance" => provenance
+        })
+
+      _ ->
+        plugin
+    end
   end
 
   defp entry(identifier, title, type, path, queries) do
@@ -541,6 +632,17 @@ defmodule ChainagentWeb.PublicDocuments do
     )
   end
 
+  @doc "The signed-out connector for public chains and public Input Lake sources."
+  def public_research_mcp_server_card do
+    server_card(
+      "ai.chainagent/public-research",
+      "Chainagent public research",
+      "Browse published chains and the Input Lake. Look up a stored public source by URL or ID to see which published chains cite it.",
+      "/explore",
+      "/mcp/research"
+    )
+  end
+
   defp server_card(name, title, description, website, transport) do
     %{
       "$schema" => "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
@@ -576,7 +678,7 @@ defmodule ChainagentWeb.PublicDocuments do
           "name" => "Regents Labs",
           "legalName" => "Regents Labs, Inc.",
           "url" => "https://regents.sh",
-          "sameAs" => ["https://github.com/regents-ai"],
+          "sameAs" => ["https://github.com/regents-ai", "https://x.com/regents_sh"],
           "contactPoint" => [
             %{
               "@type" => "ContactPoint",
@@ -632,6 +734,14 @@ defmodule ChainagentWeb.PublicDocuments do
     |> String.replace("{{showcase}}\n\n", showcase_section(ChainagentWeb.Showcase.public?()))
     |> String.replace("{{claude_connector}}\n\n", claude_connector(Chainagent.OAuth.enabled?()))
     |> String.replace("{{hosted_mcp}}", hosted_mcp(Chainagent.OAuth.enabled?()))
+    |> String.replace(
+      "{{public_research_mcp}}",
+      if(ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
+        do:
+          "Read published chains and look up public evidence by URL or ID with the [public research MCP server]({{origin}}/mcp/research/server-card). ",
+        else: ""
+      )
+    )
     |> String.replace(
       "{{showcase_build_guide}}",
       if(ChainagentWeb.Showcase.public?(),
@@ -693,7 +803,10 @@ defmodule ChainagentWeb.PublicDocuments do
       "Search and read published guides without credentials at [{{origin}}/mcp/docs]({{origin}}/mcp/docs/server-card) with `chainagent_docs_search` and `chainagent_docs_read`."
 
     if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
-      do: guides <> "\n\n" <> research_mcp(connector?),
+      do:
+        "Browse published chains with `chains_list` and public evidence with `lake_list`. Follow a source ID with `sources_get` or look up a stored URL with `sources_find` at " <>
+          "[{{origin}}/mcp/research]({{origin}}/mcp/research/server-card).\n\n" <>
+          guides <> "\n\n" <> research_mcp(connector?),
       else: guides
   end
 

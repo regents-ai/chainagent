@@ -70,7 +70,11 @@ defmodule ChainagentWeb.ProductMetadata do
       "/" ->
         [
           node("SoftwareApplication", metadata, %{
+            "name" => "Chainagent",
+            "publisher" => %{"@id" => PublicDocuments.organization_id()},
+            "sameAs" => ["https://github.com/regents-ai/chainagent"],
             "applicationCategory" => "Research application",
+            "keywords" => ["cause-and-effect chains", "research evidence", "paper trading"],
             "operatingSystem" => "Web",
             "featureList" => ["Public research chains", "Input Lake", "Paper strategies"]
           })
