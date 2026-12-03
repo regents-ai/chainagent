@@ -1,7 +1,7 @@
 # Chainagent Privacy Policy
 
 **Effective date:** December 2, 2026  
-**Version:** 1.4
+**Version:** 1.5
 
 This Privacy Policy explains how **Regents Labs, Inc.** ("Regents Labs," "we," "us," or "our") collects, uses, discloses, and protects personal information when you use the website, applications, APIs, documentation, and related services that we operate under the **Chainagent** name at `chainagent.ai` (collectively, the "Services").
 
@@ -89,6 +89,7 @@ We use service providers to operate the Services. Depending on the feature, thes
 
 - **Privy** for authentication and wallet functionality;
 - **OpenRouter** and the web search and AI model providers it routes to, which receive the words you look up on a chain's Add view, and **Polymarket**, which receives the topic of that lookup;
+- **OpenRouter** and the AI model providers it routes to also receive the title and text of a note when you save it, and the title, publisher, and excerpt of each new Input Lake item, so that a model can choose its label; they are not told who wrote the note or who added the item;
 - hosting, database, and infrastructure providers;
 - email, support, monitoring, and error-diagnostic providers; and
 - professional advisers such as lawyers, accountants, auditors, and insurers.

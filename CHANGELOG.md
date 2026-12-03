@@ -12832,3 +12832,19 @@ Tests only; no code changed.
 - Main moved while this went out: `4a7554b2` (another session's homepage evidence
   trace) is on main and not in v31.
 - Rollback: v30 (`0e72fd9f`), image only. Nothing in the database changed.
+
+## 2026-12-03 — Privacy page names note and Input Lake labelling
+
+- The founder's "2a, add it". Section 6A of `platform/priv/legal/privacy.md` gains one
+  line: OpenRouter and the AI model providers it routes to receive the title and text of
+  a note when it is saved, and the title, publisher and excerpt of each new Input Lake
+  item, so that a model can choose its label; they are not told who wrote the note or who
+  added the item. Version 1.5. The effective date stays December 2, 2026, the day of the
+  edit, as it was for 1.4.
+- Read in the code before writing it: a note's save queues the label question
+  (`Chainagent.Notes.Decision`, `:request_label`), which sends the note's title and body
+  (`platform/lib/chainagent/notes/decision/ask_jev.ex`); a new Input Lake item sends its
+  title, publisher and excerpt (`platform/lib/chainagent/research/source/ask_jev.ex`).
+  The request holds the model, that text and the labels to choose from, and no account,
+  wallet or agent. Both run only within the day's number of questions.
+- The public changelog's Privacy page line says the same in two sentences.
