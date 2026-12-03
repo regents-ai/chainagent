@@ -12874,3 +12874,24 @@ Tests only; no code changed.
   wide: nothing open, no crash, no error line.
 - Rollback: v31 (`60337b73`), image only. Nothing in the database changed. It would also
   take the homepage evidence trace off the live site.
+
+## 2026-12-03 — Chainagent public agent setup (v33)
+
+- Chainagent.ai serves `65f7c0fd`. The agent page and developer guide link directly
+  to anonymous research. The API reference includes a dated Ethereum example with
+  primary sources. Tool descriptions explain which search words leave the site,
+  who pays for lookup and how successful retries are reported.
+- The release passed all seven checks, including 591 application checks and 896
+  browser cases, with nine existing skips. Its image ran against a disposable
+  PostgreSQL 17.12 database. No migrations were pending. No change to the
+  graphics, sign-in, Points, database schema or production Decisions settings.
+- After deployment, a signed-out visitor followed both setup paths without
+  JavaScript. The research source lookup agreed over HTTP and MCP. Chrome
+  registered 58 tools, retrieved the public chain list and refused a private
+  read before sending a request. Fly and the public health endpoint passed.
+  During machine startup one health probe and three proxy connections failed.
+- Ora’s independent browser audit improved from 77 to 83, with trust at 100.
+  Its overall site scan hit the ten-scan daily limit. The latest overall score
+  at release was 84 (scan 749386, on the previous image).
+- Rollback is v32, image `registry.fly.io/chainagent-ai:7d008f1`. No database
+  change is needed.
