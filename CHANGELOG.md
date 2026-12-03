@@ -12795,3 +12795,17 @@ Tests only; no code changed.
 - Not changed, and not named on the page yet: the note and Lake item labels also ask a
   model through OpenRouter (`Chainagent.Notes.Decision`, `Chainagent.Research.LabelAnswer`).
   Put to the founder as its own decision.
+
+## 2026-12-03 UTC — Released v30 with stable page fonts and search shortcuts
+
+- GitHub and the live capabilities document include the layout fix in release
+  commit `0e72fd9f940bc2f84a7957af41c0925b9aa01a79`. All seven source checks
+  passed. The local release image booted from a throwaway PostgreSQL database
+  with no migrations pending.
+- All 28 public pages recorded zero layout shift on both phone and desktop.
+  The homepage section that had moved down 27 pixels stayed in place, as did
+  the workbench tab that had moved sideways 6 pixels. Repeated cold visits to
+  About held the navigation, heading and prose still. Search opened and closed
+  with both Mac and Linux keyboard labels at both widths.
+- The previous release was v29, image `registry.fly.io/chainagent-ai:7c080d5`.
+  This release added no migrations.
