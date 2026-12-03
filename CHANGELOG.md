@@ -12781,3 +12781,17 @@ Tests only; no code changed.
   or crashes.
 - The previous release is v28, image `registry.fly.io/chainagent-ai:7644c58`.
   This release added no migrations.
+
+## 2026-12-03 — Privacy page names the services a lookup reaches
+
+- The founder's answer "1a, add both" to the decision put to him with v28. Two sentences
+  in `platform/priv/legal/privacy.md`: under "Service providers", OpenRouter with the web
+  search and AI model providers it routes to, which receive the words a person looks up on
+  a chain's Add view, and Polymarket, which receives that lookup's topic; under "Connected
+  and third-party services", that the browser's own speech service turns the microphone's
+  sound into words and Chainagent receives only the words.
+- The page's effective date is 2 December 2026 and its version 1.4 (was 27 October,
+  1.3), as each earlier edit that named a service did. One line in the public changelog.
+- Not changed, and not named on the page yet: the note and Lake item labels also ask a
+  model through OpenRouter (`Chainagent.Notes.Decision`, `Chainagent.Research.LabelAnswer`).
+  Put to the founder as its own decision.

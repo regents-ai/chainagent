@@ -15,6 +15,9 @@ Changes to Chainagent, newest first.
   node; select one to change it.
 - **Voice.** In Chrome, Safari and Edge, press the microphone and speak. The words are
   looked up when you stop.
+- **Privacy page.** It now names the services a lookup reaches, OpenRouter with the
+  search and AI model providers it routes to and Polymarket, and says your browser's own
+  speech service turns the microphone's sound into words.
 - **Series.** A chain can follow a market's price as a Series. Choose the market and the
   day it starts, and say whether a rise supports or disputes your claim. Its line on the
   chain's picture, and the word on its link to a point, follow the latest price. Your

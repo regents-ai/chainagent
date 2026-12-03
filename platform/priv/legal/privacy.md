@@ -1,7 +1,7 @@
 # Chainagent Privacy Policy
 
-**Effective date:** October 27, 2026  
-**Version:** 1.3
+**Effective date:** December 2, 2026  
+**Version:** 1.4
 
 This Privacy Policy explains how **Regents Labs, Inc.** ("Regents Labs," "we," "us," or "our") collects, uses, discloses, and protects personal information when you use the website, applications, APIs, documentation, and related services that we operate under the **Chainagent** name at `chainagent.ai` (collectively, the "Services").
 
@@ -88,6 +88,7 @@ We may use automated systems to detect abuse, fraud, or security threats and to 
 We use service providers to operate the Services. Depending on the feature, these may include:
 
 - **Privy** for authentication and wallet functionality;
+- **OpenRouter** and the web search and AI model providers it routes to, which receive the words you look up on a chain's Add view, and **Polymarket**, which receives the topic of that lookup;
 - hosting, database, and infrastructure providers;
 - email, support, monitoring, and error-diagnostic providers; and
 - professional advisers such as lawyers, accountants, auditors, and insurers.
@@ -105,6 +106,8 @@ Signing in, and staying signed in, also connects your browser to these services,
 - **WalletConnect** and **Coinbase Wallet**, when you connect a wallet through them.
 
 If your wallet has an ENS name with a picture, your browser loads that picture from the ENS avatar service, which can see your internet address and ENS name.
+
+When you use the microphone on a chain's Add view, your browser turns your speech into text with its own speech service (for example Google's in Chrome or Apple's in Safari), under that service's privacy policy. Chainagent receives only the resulting words.
 
 ### C. Legal, safety, and enforcement
 
