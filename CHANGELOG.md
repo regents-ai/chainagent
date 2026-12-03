@@ -12903,3 +12903,7 @@ Tests only; no code changed.
 ## 2026-12-03 — Long names fit the showcase
 
 - A signed-in visitor’s display name can wrap inside the Privy sample, including an 80-character name with no spaces.
+
+## 2026-12-03 — Patched wallet WebSocket dependencies
+
+- Update both supported versions of the JavaScript WebSocket library used by wallet connections to 7.5.14 and 8.23.0.
