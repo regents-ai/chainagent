@@ -12809,3 +12809,26 @@ Tests only; no code changed.
   with both Mac and Linux keyboard labels at both widths.
 - The previous release was v29, image `registry.fly.io/chainagent-ai:7c080d5`.
   This release added no migrations.
+
+## 2026-12-03 — Released v31: the privacy page names the services a lookup reaches
+
+- `60337b73` is v31 on chainagent.ai, switched on 3 Dec at 03:56 UTC with
+  `scripts/release.sh` then `scripts/deploy.sh chainagent-ai` from a clean worktree of
+  main (image `chainagent-ai:60337b7`). It carries the one commit since v30's
+  (`0e72fd9f`): the entry "Privacy page names the services a lookup reaches", the
+  founder's "1a, add both".
+- No migration (pending-migrations: none). API contract 27.1.0 as on v30. No pin moved.
+- Before release: compile with warnings as errors, format, the four test files that read
+  these pages (18 clean), the rendered page holds both sentences, and
+  `platform/test/browser/reading.spec.ts` at desktop and phone (18 clean). The full check
+  was not rerun for a change to two Markdown files.
+- Read back signed out after the switch: `/healthz` 200 and `/api/v1/health` ok with
+  migrations applied; `/capabilities.json` names `60337b73`; `/privacy` shows effective
+  date December 2, 2026, version 1.4 and both sentences, as a page and as Markdown;
+  `/changelog` shows the Privacy page line; `/`, `/docs`, `/agents` and `/terms` answer 200.
+- Logs since the switch: the one health check that failed as the machine restarted
+  (answering seven seconds later) and three requests the proxy could not hand over in
+  those seconds. Sentinel's read an hour wide: nothing open, no crash, no error line.
+- Main moved while this went out: `4a7554b2` (another session's homepage evidence
+  trace) is on main and not in v31.
+- Rollback: v30 (`0e72fd9f`), image only. Nothing in the database changed.
