@@ -17,6 +17,10 @@ defmodule Chainagent.Research.Node.FoundSeries do
   Polymarket hold no database connection. A market listed in step 1 stays
   listed when a later step is refused; nothing else is written then. A market
   with no price yet is refused in plain words.
+
+  `series/2` is steps 1 and 2 with the start day, so a paired agent's add
+  (`Chainagent.Research.AgentChange`) reads the market before its own
+  transaction and adds the Series inside it.
   """
 
   use Ash.Resource.Actions.Implementation
@@ -31,49 +35,50 @@ defmodule Chainagent.Research.Node.FoundSeries do
 
   @impl true
   def run(input, _opts, context) do
-    %{chain_id: chain_id, slug: slug, outcome: outcome} = input.arguments
+    %{chain_id: chain_id, rise: rise, expected_revision: expected} = input.arguments
 
-    with {:ok, market} <- market(chain_id, slug, outcome, context),
-         {:ok, market} <- prices(market, context),
-         {:ok, day} <- start(market, context) do
+    with {:ok, series} <- series(input.arguments, scope: context) do
       Research.add_node(
         chain_id,
-        %{
-          kind: :series,
-          market_id: market.id,
-          title: market.name,
-          rise: input.arguments.rise,
-          event_on: day,
-          expected_revision: input.arguments.expected_revision
-        },
+        Map.merge(series, %{rise: rise, expected_revision: expected}),
         scope: context
       )
     end
   end
 
-  defp market(chain_id, slug, outcome, context) do
+  @doc """
+  The Series of the market with `slug` and `outcome`, ready to add to the chain
+  `chain_id`: `%{kind: :series, market_id, title, event_on}`, after steps 1 and
+  2 as `opts` name the actor. It may call Polymarket, so it never runs inside a
+  transaction.
+  """
+  @spec series(map(), keyword()) :: {:ok, map()} | {:error, term()}
+  def series(%{chain_id: chain_id, slug: slug, outcome: outcome}, opts) do
+    with {:ok, market} <- market(chain_id, slug, outcome, opts),
+         {:ok, market} <- prices(market, opts),
+         {:ok, day} <- start(market, opts),
+         do: {:ok, %{kind: :series, market_id: market.id, title: market.name, event_on: day}}
+  end
+
+  defp market(chain_id, slug, outcome, opts) do
     Market
-    |> Ash.Query.for_read(:listed, %{}, scope: context)
+    |> Ash.Query.for_read(:listed, %{}, opts)
     |> Ash.Query.filter(venue == :polymarket and slug == ^slug and outcome == ^outcome)
     |> Ash.read_one()
     |> case do
       {:ok, nil} ->
-        Research.bring_market(%{chain_id: chain_id, link: slug, outcome: outcome},
-          scope: context
-        )
+        Research.bring_market(%{chain_id: chain_id, link: slug, outcome: outcome}, opts)
 
       found ->
         found
     end
   end
 
-  defp prices(%Market{checked_at: nil} = market, context),
-    do: Research.collect_market(market, scope: context)
+  defp prices(%Market{checked_at: nil} = market, opts), do: Research.collect_market(market, opts)
+  defp prices(market, _opts), do: {:ok, market}
 
-  defp prices(market, _context), do: {:ok, market}
-
-  defp start(market, context) do
-    case Ash.load(market, [:first_hour], scope: context) do
+  defp start(market, opts) do
+    case Ash.load(market, [:first_hour], opts) do
       {:ok, %Market{first_hour: %DateTime{} = hour}} ->
         {:ok, DateTime.to_date(hour)}
 

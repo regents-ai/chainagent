@@ -399,6 +399,57 @@ defmodule Chainagent.Research.Keep do
       run {AgentChange, change: :keep_and_place}
     end
 
+    action :agent_keep_found, :map do
+      argument :chain, :uuid,
+        allow_nil?: false,
+        description:
+          "Your person's chain you keep it for and place it on, as chains_mine gives it."
+
+      argument :url, :string,
+        allow_nil?: false,
+        constraints: [max_length: 2048],
+        description: "The page reporting the event, its url as chains_look_up gives it."
+
+      argument :page_title, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description: "The page's own title, as chains_look_up gives it."
+
+      argument :publisher, :string,
+        constraints: [max_length: 200],
+        description:
+          "Who published the page, as chains_look_up gives it; leave it out when it gives none."
+
+      argument :title, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description:
+          "The event in a few words, up to 300 characters, as chains_look_up gives it: the new evidence node's title."
+
+      argument :on, :date,
+        allow_nil?: false,
+        description:
+          "The day the event happened (YYYY-MM-DD), as chains_look_up gives it: the new node's day."
+
+      argument :bearing, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:supports, :contradicts, :neither]],
+        description: @bearing_input
+
+      argument :reason, :string,
+        allow_nil?: false,
+        constraints: [max_length: 300],
+        description: @reason_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :keep_found}
+    end
+
     action :agent_place, :map do
       argument :keep, :uuid,
         allow_nil?: false,
@@ -468,6 +519,7 @@ defmodule Chainagent.Research.Keep do
     policy action([
              :agent_keep,
              :agent_keep_and_place,
+             :agent_keep_found,
              :agent_place,
              :my_keeps,
              :chain_bearings

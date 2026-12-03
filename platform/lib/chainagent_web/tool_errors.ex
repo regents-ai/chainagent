@@ -21,7 +21,8 @@ defmodule ChainagentWeb.ToolErrors do
   with the same `details`, a chain read's `chain_not_found`, `source_not_found`,
   `invalid_url`, `invalid_limit`, `invalid_cursor` or `invalid_input`, a Lake or
   Feed read's `invalid_slice`, `invalid_at`, `invalid_label` or `invalid_stream`,
-  a keeps read's `invalid_state`, a bearings read's `invalid_bearing`, a market
+  a keeps read's `invalid_state`, a bearings read's `invalid_bearing`, a
+  lookup's `invalid_words`, a market
   read's `market_not_found` or `invalid_range`, a chain
   change's `invalid_change` with the same `details` (or the `*_not_found` of an id
   that is not one), a pairing's `invalid_request` in the library's words
@@ -48,6 +49,7 @@ defmodule ChainagentWeb.ToolErrors do
     :my_attachments,
     :my_keeps,
     :chain_bearings,
+    :agent_look_up,
     :read_markets,
     :read_market,
     :changes
@@ -63,6 +65,7 @@ defmodule ChainagentWeb.ToolErrors do
     :agent_add_point,
     :agent_add_reference,
     :agent_add_series,
+    :agent_add_found_series,
     :agent_edit_node,
     :agent_remove_node,
     :agent_add_source,
@@ -79,6 +82,7 @@ defmodule ChainagentWeb.ToolErrors do
     :agent_bring,
     :agent_keep,
     :agent_keep_and_place,
+    :agent_keep_found,
     :agent_place
   ]
 

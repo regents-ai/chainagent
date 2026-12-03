@@ -460,6 +460,36 @@ defmodule Chainagent.Research.Node do
       run {AgentChange, change: :add_series}
     end
 
+    action :agent_add_found_series, :map do
+      argument :chain, :uuid,
+        allow_nil?: false,
+        description: "Your person's chain, as chains_mine gives it."
+
+      argument :slug, :string,
+        allow_nil?: false,
+        constraints: [max_length: 200],
+        description: "The market's slug at Polymarket, as chains_look_up gives it."
+
+      argument :outcome, :string,
+        allow_nil?: false,
+        constraints: [max_length: 100],
+        description: "The outcome whose price the Series follows, as chains_look_up gives it."
+
+      argument :rise, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:supports, :disputes]],
+        description: @rise_input
+
+      argument :expected_revision, :integer,
+        allow_nil?: false,
+        constraints: [min: 0],
+        description: @expected_input
+
+      argument :reason, :string, constraints: [max_length: 500], description: @reason_input
+      argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
+      run {AgentChange, change: :add_found_series}
+    end
+
     action :agent_edit_node, :map do
       argument :chain, :uuid, allow_nil?: false, description: @chain_input
       argument :node, :uuid, allow_nil?: false, description: @node_input
@@ -528,6 +558,7 @@ defmodule Chainagent.Research.Node do
              :agent_add_point,
              :agent_add_reference,
              :agent_add_series,
+             :agent_add_found_series,
              :agent_edit_node,
              :agent_remove_node
            ]) do

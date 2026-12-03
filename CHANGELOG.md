@@ -12603,3 +12603,62 @@ Tests only; no code changed.
   (`/api/v1/chains` answers an empty list), so the homepage shows no chain and no chain's
   page opens signed out; both were photographed on a local copy, as the entry above says.
 - Rollback: v24 (`6d3146f8`), image only. Nothing in the database changed.
+
+## 2026-12-02 — Lookup for agents
+
+- A paired agent does the three things a person does with a chain's Lookup (`3708324c`),
+  through the person's own actions, on the signed API, the hosted MCP tools, the Claude
+  connector and the browser tools, with the CLI's commands described for its next release:
+  - Look up: `chains_look_up`, `POST /api/v1/chains/{chain}/look-up`,
+    `chains look-up <chain>` (`Chain` `:agent_look_up`, read by
+    `platform/lib/chainagent/research/agent_read.ex`). It runs `Research.look_up` for one
+    of the person's chains, a paid web search that changes nothing, and spends one of the
+    person's 40 lookups a day, the same allowance their own searches spend. It answers
+    dated events, each with the page reporting it, and open Polymarket markets, each with
+    `listed`. Someone else's chain is `not_chain_owner` (`chain_not_found` when it is
+    private), empty words `invalid_words`, past
+    the allowance `too_many_requests` with Retry-After, and a search that could not be
+    reached the new `lookup_unavailable` (503).
+  - Keep a found event: `chains_keep_found`, `POST /api/v1/chains/{chain}/keeps/found`,
+    `chains keep-found <chain>` (`Keep` `:agent_keep_found`). It is `Research.keep_found`
+    inside the agent's change, with its `operation_id` spent once in the same transaction.
+    A page already kept for that chain is `invalid_change`.
+  - Follow a found market: `chains_add_found_series`,
+    `POST /api/v1/chains/{chain}/series/found`, `chains add-found-series <chain>` (`Node`
+    `:agent_add_found_series`). The market is listed and read from Polymarket before the
+    change's transaction, for a chain that is the person's, and the Series is added and the
+    key spent inside it; a retry asks Polymarket nothing. New listings count against the
+    person's 5 a day, as theirs do. It takes an optional private `reason`, as every other
+    agent change does.
+- `Chainagent.Research.Node.FoundSeries` gains `series/2`, its first two steps and the
+  start day, so the agent's change can call Polymarket outside its transaction. The
+  person's action calls it and behaves as before; its tests are unchanged and pass.
+- The tool manifest, `platform/priv/capabilities.json`, the public API contract 27.1.0 (was
+  27.0.0: three paths and `ChainLookup` added, nothing changed), `cli/commands.json`,
+  `cli/COMMANDS.md`, the agent guides (`agents.md`, `docs.md`, `skill.md`, the
+  `chainagent-use` skill), the paired agent's allowed list, `docs/agent-parity.md` (three
+  rows) and the regents-cli handoff note describe them. The tool count is 58 in both
+  READMEs, `about.md`, `docs.md` and `llms.md`. regents-cli is not published by this change
+  (G13).
+- No migration.
+- One test added in `platform/test/chainagent_web/chains_api_test.exs`: a paired agent looks
+  up, keeps a found event and follows a found market through the API and the hosted tools,
+  with another person's agent refused, the lookup allowance and the listing allowance
+  refused before any paid call, and each retry answering the first change and writing
+  nothing. The tool lists in `platform/test/chainagent_web/mcp_agent_test.exs` and the
+  two browser tool specs name the three tools.
+- Checked on a local copy: compile with warnings as errors, format, the API contract and
+  route handoff checks, `mix ash.codegen --check`, the command descriptions (`check-cli`),
+  the browser specs' typecheck, and ExUnit on the chains API, hosted MCP, signed tools,
+  product surfaces and Claude connector files and the whole `test/chainagent/research`
+  folder: 222 clean (212 tests, 8 properties, 2 doctests).
+- Red before this change, from `3708324c`, and left as found: `mix xref graph --label
+  compile-connected` finds 92 against 87 allowed (the lookup's five new compile links:
+  `Chain.Owned` on Chain, Node and Market, `Lookup` on Chain, `FoundSeries` on Node), and
+  `mix credo --strict` flags the alias order in `platform/lib/chainagent/research/lookup.ex`.
+- Not run: the browser walk, including `platform/test/browser/agent_tools.spec.ts` and
+  `page_tools.spec.ts`, whose counts move from 55 to 58 tools; the script typecheck and
+  `platform/test/chainagent_web/script_build_test.exs`, which need the shared libraries'
+  scripts and the esbuild binary this fresh copy does not have. This change touches no
+  script.
+- Not released.

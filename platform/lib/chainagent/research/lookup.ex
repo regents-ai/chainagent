@@ -35,8 +35,8 @@ defmodule Chainagent.Research.Lookup do
 
   alias Ash.Error.Changes.InvalidArgument
   alias Chainagent.Limits
-  alias Chainagent.Research.{Market, OutsideRead, Polymarket}
   alias Chainagent.Research.Lookup.Events
+  alias Chainagent.Research.{Market, OutsideRead, Polymarket}
 
   @streams 5
   @limited "That’s today’s limit. Try again tomorrow."

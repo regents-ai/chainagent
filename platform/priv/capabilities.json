@@ -497,6 +497,31 @@
       "lifecycle": "immediate"
     },
     {
+      "operation": "lookUpChain",
+      "effect": "read",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains/{chain}/edit",
+      "may": "Look up events and markets for your chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "read_safe",
+      "lifecycle": "immediate"
+    },
+    {
       "operation": "listChainRevisions",
       "effect": "read",
       "authority": "signed_agent",
@@ -760,6 +785,31 @@
       "conditions": [],
       "person_page": "/yours",
       "may": "Keep Input Lake items for your chains, with a private reason",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "keepFoundItem",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains/{chain}/edit",
+      "may": "Change your chains",
       "switch": "app_surfaces",
       "cli_pending": true,
       "surfaces": {
@@ -1055,6 +1105,31 @@
     },
     {
       "operation": "addChainSeries",
+      "effect": "write",
+      "authority": "paired_agent",
+      "conditions": [],
+      "person_page": "/app/chains/{chain}/edit",
+      "may": "Change your chains",
+      "switch": "app_surfaces",
+      "cli_pending": true,
+      "surfaces": {
+        "webmcp": true,
+        "hosted_mcp": true,
+        "http": true,
+        "cli": true
+      },
+      "auth_modes": [
+        "siwa_request",
+        "site_oauth"
+      ],
+      "fresh_proof": true,
+      "actor": "agent",
+      "context": "none",
+      "retry": "operation_key",
+      "lifecycle": "immediate"
+    },
+    {
+      "operation": "addChainFoundSeries",
       "effect": "write",
       "authority": "paired_agent",
       "conditions": [],

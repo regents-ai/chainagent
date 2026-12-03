@@ -33,9 +33,16 @@ defmodule ChainagentWeb.ChainsApiTest do
   #   of days, through either door; a paired agent ties its person's chain to one
   #   and unties it, a retry answering the first, and the chain read carries the
   #   market and each dated node's last price that day, an undated node none;
-  #   another person's agent reads none of it on a private chain and ties nothing.
+  #   another person's agent reads none of it on a private chain and ties nothing;
+  # - a paired agent looks up possible items for its person's chain, keeps a found
+  #   event and follows a found market, through either door: a lookup changes
+  #   nothing, the paid search is not asked past the day's lookups or for another
+  #   person's chain, and a retry answers the first change and asks Polymarket
+  #   nothing.
   # The sign-in service is stubbed: it vouches for the wallet a request names when
   # the request carries the fixture proof. Each test calls from its own address.
+  # The lookup's model is `Lookup`, a local server, and Polymarket is
+  # `Polymarket`; no test calls the real ones.
   use ExUnit.Case, async: false
 
   defmodule Gone do
@@ -43,12 +50,105 @@ defmodule ChainagentWeb.ChainsApiTest do
     def request(:get, _url, _opts), do: {:ok, %{status: 404, headers: [], body: ""}}
   end
 
+  defmodule Lookup do
+    # The model a lookup asks: one dated event from one page its web search
+    # returned, and the topic its markets are searched by. It tells the test it
+    # was asked.
+    @moduledoc false
+    @behaviour Plug
+
+    @impl true
+    def init(test), do: test
+
+    @impl true
+    def call(conn, test) do
+      {:ok, _body, conn} = Plug.Conn.read_body(conn)
+      send(test, :model_asked)
+
+      found = %{
+        "topic" => "Harbour strike",
+        "events" => [
+          %{
+            "title" => "Dock workers walked out",
+            "on" => "2026-11-02",
+            "url" => "https://news.example.com/strike",
+            "publisher" => "Harbour Post"
+          }
+        ]
+      }
+
+      page = %{"url" => "https://news.example.com/strike", "title" => "Strike begins at the port"}
+
+      answer = %{
+        "choices" => [
+          %{
+            "message" => %{
+              "content" => JSON.encode!(found),
+              "annotations" => [%{"type" => "url_citation", "url_citation" => page}]
+            }
+          }
+        ],
+        "usage" => %{"cost" => 0.0125}
+      }
+
+      conn
+      |> Plug.Conn.put_resp_content_type("application/json")
+      |> Plug.Conn.send_resp(200, JSON.encode!(answer))
+    end
+  end
+
+  defmodule Polymarket do
+    # Polymarket's search finds one open market for the lookup's topic, its
+    # markets by slug answer that market, and its outcome's price is 41% each
+    # hour. It tells the caller what was asked. Every other page is gone.
+    @moduledoc false
+
+    def request(:get, url, _opts) do
+      url = URI.parse(url)
+      send(self(), {:polymarket, url.path})
+      answer(url)
+    end
+
+    defp answer(%URI{host: "gamma-api.polymarket.com", path: "/public-search"}),
+      do: json(%{"events" => [%{"markets" => [market()]}]})
+
+    defp answer(%URI{host: "gamma-api.polymarket.com", path: "/markets"}), do: json([market()])
+
+    defp answer(%URI{host: "clob.polymarket.com", path: "/prices-history", query: query}) do
+      %{"startTs" => start, "endTs" => stop} = URI.decode_query(query)
+      # The last three hours asked for: a start day and a price, quickly.
+      stop = String.to_integer(stop)
+      start = max(String.to_integer(start), stop - 3 * 3600)
+      hours = for t <- div(start, 3600)..div(stop, 3600), t * 3600 >= start, do: t * 3600
+      json(%{"history" => for(t <- hours, do: %{"t" => t, "p" => 0.41})})
+    end
+
+    defp answer(_page), do: {:ok, %{status: 404, headers: [], body: ""}}
+
+    defp market do
+      %{
+        "slug" => "harbour-reopens",
+        "question" => "Will the harbour reopen by December?",
+        "active" => true,
+        "closed" => false,
+        "outcomes" => JSON.encode!(["Yes", "No"]),
+        "clobTokenIds" => JSON.encode!(["111", "222"]),
+        "endDate" => "2026-12-31T12:00:00Z"
+      }
+    end
+
+    defp json(body),
+      do:
+        {:ok,
+         %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!(body)}}
+  end
+
   import Plug.Conn
   import Plug.Test
   import Chainagent.ResearchFixtures
 
   alias Chainagent.Accounts.VerifiedSession
-  alias Chainagent.Repo
+  alias Chainagent.{Limits, Repo}
   alias Chainagent.Research
   alias Chainagent.Research.{Market, MarketPrice}
 
@@ -1421,6 +1521,227 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{"chain" => %{"market" => nil}} =
              json(signed(from, agent, :get, "/api/v1/chains/#{chain.id}"))
+  end
+
+  test "a paired agent looks up items for its person's chain, keeps a found event and follows a found market, through either door",
+       %{from: from, owner: owner, agent: agent, stranger: stranger} do
+    model =
+      start_supervised!({Bandit, plug: {Lookup, self()}, ip: :loopback, port: 0, startup_log: false})
+
+    {:ok, {_ip, port}} = ThousandIsland.listener_info(model)
+
+    restore(
+      :chainagent,
+      :lookup,
+      Keyword.merge(Application.fetch_env!(:chainagent, :lookup),
+        endpoint: "http://127.0.0.1:#{port}/",
+        api_key: "test-key"
+      )
+    )
+
+    restore(:regent_http, :public_client, Polymarket)
+
+    chain = chain!(owner)
+    chain_id = chain.id
+    look_up = "/api/v1/chains/#{chain_id}/look-up"
+
+    event = %{
+      "title" => "Dock workers walked out",
+      "on" => "2026-11-02",
+      "url" => "https://news.example.com/strike",
+      "page_title" => "Strike begins at the port",
+      "publisher" => "Harbour Post"
+    }
+
+    stream = %{
+      "name" => "Will the harbour reopen by December?",
+      "slug" => "harbour-reopens",
+      "outcome" => "Yes",
+      "url" => "https://polymarket.com/market/harbour-reopens",
+      "listed" => false
+    }
+
+    # A lookup answers the same through either door and changes nothing.
+    assert %{"events" => [^event], "streams" => [^stream]} =
+             read!(from, agent, :post, look_up, %{words: "harbour strike"})
+
+    assert %{"isError" => false, "structuredContent" => %{"events" => [^event], "streams" => [^stream]}} =
+             mcp(from, agent, "chains_look_up", %{chain: chain_id, words: "harbour strike"})
+
+    for _asked <- 1..2 do
+      assert_received :model_asked
+      assert_received {:polymarket, "/public-search"}
+    end
+
+    assert revision(chain_id) == 0
+
+    # Words it cannot take, another person's chain, and a person past the day's
+    # lookups, theirs and their agents' together, never reach the paid search.
+    assert refused(signed(from, agent, :post, look_up, %{words: ""})) == {422, "invalid_words"}
+
+    assert refused(signed(from, stranger, :post, look_up, %{words: "harbour strike"})) ==
+             {404, "chain_not_found"}
+
+    for _spent <- 1..40, do: Limits.spend(:chain_lookup, Limits.writer(owner))
+    limited = signed(from, agent, :post, look_up, %{words: "harbour strike"})
+    assert refused(limited) == {429, "too_many_requests"}
+    assert [_seconds] = get_resp_header(limited, "retry-after")
+    refute_received :model_asked
+
+    # The found event is kept and placed as one change; a retry answers the
+    # first and writes nothing, and the same page again is refused.
+    keep_found = "/api/v1/chains/#{chain_id}/keeps/found"
+
+    found =
+      Map.merge(event, %{
+        "bearing" => "supports",
+        "reason" => "The walkout is the strike the claim names.",
+        "expected_revision" => 0
+      })
+      |> Map.put(:operation_id, Ecto.UUID.generate())
+
+    assert refused(signed(from, stranger, :post, keep_found, found)) == {404, "chain_not_found"}
+
+    assert %{
+             "outcome" => "accepted",
+             "id" => keep,
+             "chain_id" => ^chain_id,
+             "bearing" => "supports",
+             "revision" => 1,
+             "node_id" => node
+           } = send!(from, agent, :post, keep_found, found)
+
+    assert %{"outcome" => "duplicate", "id" => ^keep, "node_id" => ^node, "revision" => 1} =
+             send!(from, agent, :post, keep_found, found)
+
+    assert refused(
+             signed(from, agent, :post, keep_found, %{
+               found
+               | :operation_id => Ecto.UUID.generate(),
+                 "expected_revision" => 1
+             })
+           ) == {422, "invalid_change"}
+
+    assert %{"keeps" => [%{"id" => ^keep, "node_id" => ^node, "bearing" => "supports"}]} =
+             read!(from, agent, :post, "/api/v1/keeps/mine", %{})
+
+    assert %{
+             "chain" => %{
+               "revision" => 1,
+               "nodes" => [
+                 %{
+                   "id" => ^node,
+                   "kind" => "evidence",
+                   "title" => "Dock workers walked out",
+                   "event_on" => "2026-11-02",
+                   "citations" => [%{"source" => %{"url" => "https://news.example.com/strike"}}]
+                 }
+               ]
+             }
+           } = json(signed(from, agent, :get, "/api/v1/chains/#{chain_id}"))
+
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "revision" => 2}} =
+             mcp(from, agent, "chains_keep_found", %{
+               chain: chain_id,
+               url: "https://ships.example.com/wait",
+               page_title: "Ships wait",
+               title: "Ships wait outside the harbour",
+               on: "2026-11-05",
+               bearing: "neither",
+               reason: "Waiting ships show how far the strike reaches.",
+               expected_revision: 1,
+               operation_id: Ecto.UUID.generate()
+             })
+
+    # The found market is listed, read and followed as one Series; a retry
+    # answers the first and asks Polymarket nothing, and another person's
+    # agent lists and adds nothing.
+    series_found = "/api/v1/chains/#{chain_id}/series/found"
+
+    follow = %{
+      slug: "harbour-reopens",
+      outcome: "Yes",
+      rise: "supports",
+      expected_revision: 2,
+      operation_id: Ecto.UUID.generate()
+    }
+
+    assert refused(signed(from, stranger, :post, series_found, follow)) == {404, "chain_not_found"}
+    refute_received {:polymarket, _path}
+
+    assert %{"outcome" => "accepted", "chain_id" => ^chain_id, "revision" => 3, "id" => series} =
+             send!(from, agent, :post, series_found, follow)
+
+    assert asked_polymarket() |> Enum.uniq() |> Enum.sort() == ["/markets", "/prices-history"]
+
+    assert %{"outcome" => "duplicate", "revision" => 3, "id" => ^series} =
+             send!(from, agent, :post, series_found, follow)
+
+    refute_received {:polymarket, _path}
+
+    assert %{
+             "markets" => [
+               %{
+                 "id" => market,
+                 "url" => "https://polymarket.com/market/harbour-reopens",
+                 "outcome" => "Yes"
+               }
+             ]
+           } = json(public(from, "/api/v1/markets"))
+
+    assert %{"chain" => %{"nodes" => nodes}} =
+             json(signed(from, agent, :get, "/api/v1/chains/#{chain_id}"))
+
+    assert [
+             %{
+               "id" => ^series,
+               "title" => "Will the harbour reopen by December?",
+               "series" => %{"market" => %{"id" => ^market}, "rise" => "supports"}
+             }
+           ] = Enum.filter(nodes, &(&1["kind"] == "series"))
+
+    # A market the site lists already is followed through the hosted tools with
+    # no call to Polymarket; a new one past the person's listings for the day is
+    # refused before Polymarket is asked.
+    assert %{"isError" => false, "structuredContent" => %{"outcome" => "accepted", "revision" => 4}} =
+             mcp(from, agent, "chains_add_found_series", %{
+               chain: chain_id,
+               slug: "harbour-reopens",
+               outcome: "Yes",
+               rise: "disputes",
+               expected_revision: 3,
+               operation_id: Ecto.UUID.generate()
+             })
+
+    refute_received {:polymarket, _path}
+
+    for _spent <- 1..5, do: Limits.spend(:market_bring, Limits.writer(owner))
+
+    past = %{follow | slug: "ferry-strike-ends", expected_revision: 4, operation_id: Ecto.UUID.generate()}
+    assert refused(signed(from, agent, :post, series_found, past)) == {429, "too_many_requests"}
+    refute_received {:polymarket, _path}
+    assert revision(chain_id) == 4
+  end
+
+  # The paths the Polymarket stand-in was asked for since the last look.
+  defp asked_polymarket do
+    receive do
+      {:polymarket, path} -> [path | asked_polymarket()]
+    after
+      0 -> []
+    end
+  end
+
+  defp restore(app, key, value) do
+    old = Application.fetch_env(app, key)
+    Application.put_env(app, key, value)
+
+    on_exit(fn ->
+      case old do
+        {:ok, value} -> Application.put_env(app, key, value)
+        :error -> Application.delete_env(app, key)
+      end
+    end)
   end
 
   defp lake_item!(title) do

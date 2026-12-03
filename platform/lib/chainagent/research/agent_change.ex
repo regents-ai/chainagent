@@ -7,13 +7,22 @@ defmodule Chainagent.Research.AgentChange do
   removed answers the attachment's `id` and the attached chain's, whose revision
   it leaves as it is.
 
-  A keep (`Chainagent.Research.Keep`: keep, keep and place, place) answers
+  A keep (`Chainagent.Research.Keep`: keep, keep and place, place, and keep a
+  find) answers
   `%{outcome, id, chain_id, bearing, revision, node_id}`: the keep's `id`, its
   chain (nil when loose), its bearing on that chain's claim as stored (a keep
   answered as it already was keeps the bearing it has; nil when loose), the
   chain's revision after the change (as it stands when nothing was placed, nil
   when loose) and the node it was placed as, if it was.
-  Keeping and placing in one call is one change, spent once.
+  Keeping and placing in one call is one change, spent once, and so is keeping
+  and placing a page a lookup found (`Keep` `:keep_found`).
+
+  A Series of a market a lookup found reads its market first, outside the
+  change's transaction, for a chain that is its person's: the market the site
+  lists, or listed now at Polymarket, with its prices
+  (`Chainagent.Research.Node.FoundSeries.series/2`). The Series is then added
+  and the key spent in the transaction. A market listed then stays listed when
+  the add is refused, as it does for the person.
 
   Only the chain's owner, through the agent, changes the chain, attaches it to
   another chain, and confirms or detaches its attachment; and only the owner of
@@ -40,7 +49,9 @@ defmodule Chainagent.Research.AgentChange do
   that is not the chain's `attachment_not_found`, a writer past their allowance
   `too_many_requests` with `retry_after`, and input the change cannot take
   `invalid_change`. A market to tie a chain to, or for a Series to follow, that
-  is not on the site's list is `market_not_found`. An item to keep the agent
+  is not on the site's list is `market_not_found`; a found Series' market that
+  cannot be listed or has no prices yet is `invalid_change`, and one listed past
+  the person's allowance `too_many_requests`. An item to keep the agent
   may not read is `source_not_found`, a keep that is not its person's
   `keep_not_found`, one its person removed `keep_removed`, and a keep for no
   chain or already placed `keep_loose` or `keep_placed`. Publishing a chain already public is
@@ -56,8 +67,9 @@ defmodule Chainagent.Research.AgentChange do
   alias Chainagent.Agents.Operation
   alias Chainagent.Research
   alias Chainagent.Research.{AgentRefused, Chain, Conflict, Keep, Market, Refused}
+  alias Chainagent.Research.Node.FoundSeries
 
-  @keeps [:keep, :keep_and_place, :place]
+  @keeps [:keep, :keep_and_place, :place, :keep_found]
 
   @impl true
   def run(input, opts, %{actor: %Agent{pairing: :active} = actor}) do
@@ -78,17 +90,37 @@ defmodule Chainagent.Research.AgentChange do
 
   defp write(change, capability, fingerprint, args, actor) do
     result =
-      Ash.transact([Chain, Operation], fn ->
-        with {:ok, chain} <- chain_of(change, args, actor),
-             {:ok, record} <- change(change, chain, args, actor),
-             do: settle(record, chain, capability, fingerprint, args, actor)
-      end)
+      with {:ok, args} <- ready(change, args, actor),
+           do: transact(change, capability, fingerprint, args, actor)
 
     case result do
       {:ok, answer} -> {:ok, answer}
       {:error, error} -> answer_spent(error, change, capability, fingerprint, args, actor)
     end
   end
+
+  defp transact(change, capability, fingerprint, args, actor) do
+    Ash.transact([Chain, Operation], fn ->
+      with {:ok, chain} <- chain_of(change, args, actor),
+           {:ok, record} <- change(change, chain, args, actor),
+           do: settle(record, chain, capability, fingerprint, args, actor)
+    end)
+  end
+
+  # What a change reads from outside the site before its transaction, so no call
+  # holds a database connection: a found Series' market, for a chain that is the
+  # agent's person's.
+  defp ready(:add_found_series, args, actor) do
+    with {:ok, _chain} <- chain(:add_found_series, args.chain, actor),
+         {:ok, series} <-
+           FoundSeries.series(
+             %{chain_id: args.chain, slug: args.slug, outcome: args.outcome},
+             actor: actor
+           ),
+         do: {:ok, Map.put(args, :series, series)}
+  end
+
+  defp ready(_change, args, _actor), do: {:ok, args}
 
   # An add answered by the citation, link, attachment or keep already there
   # spends no key; any other change spends it on what it wrote, a new chain on
@@ -249,6 +281,10 @@ defmodule Chainagent.Research.AgentChange do
     end
   end
 
+  # The market was read before the transaction (`ready/3`).
+  defp change(:add_found_series, chain, args, actor),
+    do: Research.add_node(chain.id, Map.merge(args.series, take(args, [:rise])), actor: actor)
+
   defp change(:edit_node, chain, args, actor) do
     with {:ok, node} <-
            in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found"),
@@ -345,6 +381,13 @@ defmodule Chainagent.Research.AgentChange do
   defp change(:place, _chain, args, actor) do
     with {:ok, keep} <- found(Research.get_keep(args.keep, actor: actor), "keep_not_found"),
          do: place(keep, args, actor)
+  end
+
+  # A page a lookup found, kept for the chain with the keep's own reason and
+  # placed at the revision sent.
+  defp change(:keep_found, chain, args, actor) do
+    found = take(args, [:url, :page_title, :publisher, :title, :on, :bearing])
+    Research.keep_found(Map.put(found, :chain_id, chain.id), actor: actor)
   end
 
   # The item kept is one the agent may read (`Chainagent.Research.Source` `in_lake`).

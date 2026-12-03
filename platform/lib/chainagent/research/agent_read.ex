@@ -46,6 +46,14 @@ defmodule Chainagent.Research.AgentRead do
   - `:my_attachments`: the same for the attachments of the agent's person;
   - `:my_keeps`: `%{keeps: [keep], pagination}`, the keeps of the agent's
     person, newest first, optionally of one review `state`, each with its item;
+  - `:look_up`: `%{events: [%{title, on, url, page_title, publisher}], streams:
+    [%{name, slug, outcome, url, listed}]}`, what some words find for one of
+    the person's chains (`Chainagent.Research.Lookup`), spending one of the
+    person's lookups: dated events on the web, each with the page reporting it,
+    and open Polymarket markets, each saying whether the site lists it. Someone
+    else's chain is `not_chain_owner`, a lookup past the person's allowance
+    `too_many_requests` with `retry_after`, and a search that could not be
+    reached `lookup_unavailable`;
   - `:markets`: `%{markets: [market]}`, every market a chain may be tied to, by
     name;
   - `:market`: `%{market, prices: [%{hour, price}]}`, one market and its hourly
@@ -115,6 +123,7 @@ defmodule Chainagent.Research.AgentRead do
 
   use Ash.Resource.Actions.Implementation
 
+  alias Ash.Error.Changes.InvalidArgument
   alias Chainagent.Actors.Agent
   alias Chainagent.{Agents, Research}
 
@@ -140,7 +149,7 @@ defmodule Chainagent.Research.AgentRead do
   @default_days 30
 
   # The reads of a person's own: an agent reads them only for its person.
-  @own [:my_chains, :my_attachments, :my_keeps, :changes]
+  @own [:my_chains, :my_attachments, :my_keeps, :changes, :look_up]
 
   @impl true
   def run(input, opts, context), do: read(Keyword.fetch!(opts, :read), input.arguments, context)
@@ -209,6 +218,12 @@ defmodule Chainagent.Research.AgentRead do
          pagination: %{has_more: page.more?, next_cursor: cursor}
        }}
     end
+  end
+
+  defp read(:look_up, %{chain: id, words: words}, %{actor: %Agent{pairing: :active} = actor}) do
+    with {:ok, chain} <- own_chain(id, actor),
+         {:ok, found} <- look_up(chain, words, actor),
+         do: {:ok, %{events: found.events, streams: Enum.map(found.streams, &stream/1)}}
   end
 
   defp read(own, _args, %{actor: %Agent{pairing: :none}}) when own in @own,
@@ -384,6 +399,48 @@ defmodule Chainagent.Research.AgentRead do
 
   defp bearing_row(keep),
     do: %{item: source(keep.source), node_id: keep.node_id, kept_at: keep.inserted_at}
+
+  # The chain as the agent reads it, when it is its person's.
+  defp own_chain(id, actor) do
+    case Research.get_chain(id, actor: actor) do
+      {:ok, %Chain{owner_id: owner} = chain} when owner == actor.human_account_id -> {:ok, chain}
+      {:ok, %Chain{}} -> refuse("not_chain_owner")
+      {:ok, nil} -> refuse("chain_not_found")
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  # The person's own lookup, as the agent. Its refusals carry no field of the
+  # read's input: past the allowance it holds the seconds left, and otherwise
+  # the search could not be reached. A pairing that ended while it ran is
+  # `agent_not_paired`.
+  defp look_up(chain, words, actor) do
+    case Research.look_up(chain.id, words, actor: actor) do
+      {:ok, found} -> {:ok, found}
+      {:error, error} -> {:error, lookup_refusal(Ash.Error.to_error_class(error))}
+    end
+  end
+
+  defp lookup_refusal(%Ash.Error.Forbidden{}),
+    do: AgentRefused.exception(code: "agent_not_paired")
+
+  defp lookup_refusal(%Ash.Error.Invalid{errors: errors}) do
+    case Enum.find_value(errors, &(is_struct(&1, InvalidArgument) && &1.vars[:retry_after])) do
+      nil -> AgentRefused.exception(code: "lookup_unavailable")
+      seconds -> AgentRefused.exception(code: "too_many_requests", retry_after: seconds)
+    end
+  end
+
+  defp lookup_refusal(error), do: error
+
+  defp stream(stream),
+    do: %{
+      name: stream.name,
+      slug: stream.slug,
+      outcome: stream.outcome,
+      url: stream.url,
+      listed: stream.listed?
+    }
 
   # The public chains citing the source kept under `url`; none when nobody cited it.
   defp citing(url, nil, _args),

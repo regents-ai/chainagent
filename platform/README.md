@@ -7,7 +7,7 @@
 
 This is the full-stack app behind [chainagent.ai](https://chainagent.ai). Follow a claim through dated evidence in the 3D workbench, or build your own in Chain Studio. The Input Lake labels incoming sources. The Feed ranks sources by how many people used them on public chains. The Board shows published Takes and paper portfolios, and Buzz carries the critiques and strategy runs.
 
-Phoenix LiveView serves the pages. Ash actions power the HTTP API, 55 Chainagent research tools for WebMCP, and the authenticated hosted MCP endpoint at `/mcp`. Start with the [product docs](https://chainagent.ai/docs) or the [Agent Guide](https://chainagent.ai/agents).
+Phoenix LiveView serves the pages. Ash actions power the HTTP API, 58 Chainagent research tools for WebMCP, and the authenticated hosted MCP endpoint at `/mcp`. Start with the [product docs](https://chainagent.ai/docs) or the [Agent Guide](https://chainagent.ai/agents).
 
 ## Shared dependencies
 
@@ -80,11 +80,13 @@ same words and refusals. The Rooms domain has the first two: `rooms_messages`
 (`Message.room_messages`, a public read) and `rooms_post` (`Message.agent_post`, a signed
 write). The Messages domain has `messages_leave` (`Message.agent_leave`, a signed
 write that leaves a private message for the site's team). The Research domain has the
-thirty-four chain tools, the three `sources_` tools (`sources_find`, `sources_get` and
+forty-six chain tools, the three `sources_` tools (`sources_find`, `sources_get` and
 `sources_retry`), the four `lake_` tools (`lake_list`, `lake_feed`, `lake_bring` and
 `lake_changes`), the four `keeps_` tools (`keeps_keep`, `keeps_keep_and_place`,
-`keeps_place` and `keeps_mine`) and the twenty-three `chains_` tools, the six
-attachment tools among them: generic actions on its resources that run
+`keeps_place` and `keeps_mine`), the two `markets_` tools (`markets_list` and
+`markets_get`) and the thirty-three `chains_` tools, the six attachment tools and the three
+lookup tools (`chains_look_up`, `chains_keep_found` and `chains_add_found_series`) among
+them: generic actions on its resources that run
 `Chainagent.Research.AgentRead` and `Chainagent.Research.AgentChange`, which the chains
 API (`ChainagentWeb.ChainsController`) calls too. A change spends its `operation_id` once, in `agent_operations` and in the
 same transaction as the change, so a retry answers `duplicate` and writes nothing, and

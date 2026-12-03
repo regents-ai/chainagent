@@ -119,6 +119,9 @@ defmodule ChainagentWeb.Router do
                   "keeps_place, lists them with " <>
                   "keeps_mine, never keeping again what its person removed, brings a link into the public " <>
                   "Lake with lake_bring, " <>
+                  "looks up dated events and markets for its person's chain with chains_look_up, a paid web " <>
+                  "search counted against its person's lookups, keeps a found event with chains_keep_found and " <>
+                  "follows a found market with chains_add_found_series, " <>
                   "reads paper theses with takes_list and takes_get, forks one with takes_fork, " <>
                   "runs a paper backtest with strategies_run, and posts a critique with buzz_post. It reads " <>
                   "agent profiles, rooms, polls and its own notes, " <>
@@ -405,7 +408,8 @@ defmodule ChainagentWeb.Router do
 
   # An agent's chains: a chain and its history under the chain's own rules, and,
   # paired, its person's chains and every change to them, its person's
-  # attachments and keeps, the change stream and bringing a link to the Lake.
+  # attachments and keeps, lookups for its person's chains and what they found,
+  # the change stream and bringing a link to the Lake.
   scope "/api/v1", ChainagentWeb do
     pipe_through :agent_api
     post "/chains", ChainsController, :create
@@ -413,6 +417,7 @@ defmodule ChainagentWeb.Router do
     post "/chains/attachments/mine", ChainsController, :my_attachments
     get "/chains/:chain", ChainsController, :show
     post "/chains/:chain/bearings", ChainsController, :bearings
+    post "/chains/:chain/look-up", ChainsController, :look_up
     patch "/chains/:chain", ChainsController, :update
     post "/chains/:chain/revisions", ChainsController, :revisions
     post "/chains/:chain/market", ChainsController, :tie_market
@@ -423,6 +428,7 @@ defmodule ChainagentWeb.Router do
     post "/chains/:chain/points", ChainsController, :add_point
     post "/chains/:chain/references", ChainsController, :add_reference
     post "/chains/:chain/series", ChainsController, :add_series
+    post "/chains/:chain/series/found", ChainsController, :add_found_series
     patch "/chains/:chain/nodes/:node", ChainsController, :update_node
     post "/chains/:chain/nodes/:node/remove", ChainsController, :remove_node
     post "/chains/:chain/nodes/:node/sources", ChainsController, :add_source
@@ -442,6 +448,7 @@ defmodule ChainagentWeb.Router do
     post "/keeps/mine", ChainsController, :my_keeps
     post "/keeps/:keep/place", ChainsController, :place_keep
     post "/chains/:chain/keeps", ChainsController, :keep_and_place
+    post "/chains/:chain/keeps/found", ChainsController, :keep_found
   end
 
   scope "/api/v1", ChainagentWeb do

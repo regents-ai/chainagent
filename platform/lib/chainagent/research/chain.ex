@@ -530,6 +530,21 @@ defmodule Chainagent.Research.Chain do
       run {AgentChange, change: :unpublish}
     end
 
+    action :agent_look_up, :map do
+      argument :chain, :uuid,
+        allow_nil?: false,
+        description: "Your person's chain to look for, as chains_mine gives it."
+
+      argument :words, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 300, trim?: true],
+        description:
+          "What to look for, a few words of up to 300 characters, such as the chain's claim or an event on it."
+
+      validate match(:words, RegentFormat.Name.pattern()), message: @shown_text
+      run {AgentRead, read: :look_up}
+    end
+
     # The possible items some words find for one of the owner's chains
     # (`Chainagent.Research.Lookup`).
     action :look_up, :map do
@@ -562,7 +577,8 @@ defmodule Chainagent.Research.Chain do
              :agent_tie_market,
              :agent_untie_market,
              :agent_publish,
-             :agent_unpublish
+             :agent_unpublish,
+             :agent_look_up
            ]) do
       authorize_if actor_attribute_equals(:role, :agent)
     end

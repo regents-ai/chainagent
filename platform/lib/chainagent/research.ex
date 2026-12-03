@@ -128,6 +128,7 @@ defmodule Chainagent.Research do
       define :list_bearings, action: :bearing_on, args: [:chain_id, :bearing]
       define :agent_keep, action: :agent_keep
       define :agent_keep_and_place, action: :agent_keep_and_place
+      define :agent_keep_found, action: :agent_keep_found
       define :agent_place_keep, action: :agent_place
       define :my_keeps, action: :my_keeps
       define :chain_bearings, action: :chain_bearings
@@ -223,6 +224,7 @@ defmodule Chainagent.Research do
       define :agent_untie_market, action: :agent_untie_market
       define :agent_unpublish_chain, action: :agent_unpublish
       define :look_up, action: :look_up, args: [:chain_id, :words]
+      define :agent_look_up, action: :agent_look_up
     end
 
     resource Node do
@@ -235,6 +237,7 @@ defmodule Chainagent.Research do
       define :agent_add_point, action: :agent_add_point
       define :agent_add_reference, action: :agent_add_reference
       define :agent_add_series, action: :agent_add_series
+      define :agent_add_found_series, action: :agent_add_found_series
       define :agent_edit_node, action: :agent_edit_node
       define :agent_remove_node, action: :agent_remove_node
     end
@@ -295,6 +298,7 @@ defmodule Chainagent.Research do
           {:chains_mine, Chain, :my_chains},
           {:chains_get, Chain, :read_chain},
           {:chains_bearings, Keep, :chain_bearings},
+          {:chains_look_up, Chain, :agent_look_up},
           {:chains_revisions, Revision, :chain_revisions},
           {:lake_list, Source, :read_lake},
           {:lake_feed, Source, :read_feed},
@@ -307,6 +311,7 @@ defmodule Chainagent.Research do
           {:markets_get, Market, :read_market},
           {:keeps_keep, Keep, :agent_keep},
           {:keeps_keep_and_place, Keep, :agent_keep_and_place},
+          {:chains_keep_found, Keep, :agent_keep_found},
           {:keeps_place, Keep, :agent_place},
           {:keeps_mine, Keep, :my_keeps},
           {:chains_create, Chain, :agent_create},
@@ -319,6 +324,7 @@ defmodule Chainagent.Research do
           {:chains_add_point, Node, :agent_add_point},
           {:chains_add_reference, Node, :agent_add_reference},
           {:chains_add_series, Node, :agent_add_series},
+          {:chains_add_found_series, Node, :agent_add_found_series},
           {:chains_edit_node, Node, :agent_edit_node},
           {:chains_remove_node, Node, :agent_remove_node},
           {:chains_add_source, Citation, :agent_add_source},

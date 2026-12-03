@@ -262,3 +262,40 @@ to 27.0.0, since `kind` and `relation` each take a new value.
 
 `make check-cli` is clean on this site at the pinned `REGENTS_CLI_REV`. Nothing in
 regents-cli was changed from here.
+
+## Lookup
+
+A ninth note, for the commit that adds it. Send it the same way.
+
+```text
+Site: chainagent
+Commit on main: the commit that adds this note (live: no)
+Added: chains look-up <chain>; chains keep-found <chain>; chains add-found-series <chain>
+Changed: none
+Removed: none
+For callers: nothing changes for an existing command
+Docs: cli/COMMANDS.md#chains-look-up-chain, cli/COMMANDS.md#chains-keep-found-chain, cli/COMMANDS.md#chains-add-found-series-chain
+```
+
+The commands are described in `cli/COMMANDS.md`, "chains look-up", "chains keep-found"
+and "chains add-found-series", listed in `cli/commands.json`, and named in the
+2026-12-02 Lookup line under Changes. The OpenAPI documents move to 27.1.0, since three
+operations are added and nothing else changes.
+
+- `chains look-up <chain>` is a signed `POST` read with `--words` in the body, as `chains
+  bearings` sends `--bearing`. It changes nothing, but each call is a paid web search,
+  40 a day for the person: never retry it on its own.
+- `chains keep-found <chain>` is a signed `POST` change with stdin and an `operation_id`,
+  as `keeps keep-and-place` is. Stdin: `url`, `page_title`, `title` and `on` as `chains
+  look-up` gave them, optional `publisher`, and `bearing`, `reason`, `expected_revision`
+  and `operation_id`. It answers 201 as `keeps keep-and-place` does.
+- `chains add-found-series <chain>` is a signed `POST` change with stdin and an
+  `operation_id`, as `chains add-series` is. Stdin: `slug` and `outcome` as `chains
+  look-up` gave them, `rise`, `expected_revision` and `operation_id`, with optional
+  `reason`. It answers 201 as the other add commands do.
+- Refusals to try: 422 `invalid_words` (empty words); 429 `too_many_requests` with
+  `Retry-After` past the person's lookups or new market listings; 503
+  `lookup_unavailable` when the search could not be reached; 422 `invalid_change` for a
+  page already kept for that chain, or a market with no price yet.
+
+Nothing in regents-cli was changed from here.

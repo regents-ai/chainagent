@@ -60,7 +60,7 @@ test("a signed tool lists only its own input", async ({page}) => {
   const tools = await page.evaluate(() =>
     [...(window as unknown as {pageTools: Map<string, {name: string; inputSchema: {properties: object}}>}).pageTools.values()]
       .map(tool => ({name: tool.name, fields: Object.keys(tool.inputSchema.properties).sort()})))
-  expect(tools).toHaveLength(55)
+  expect(tools).toHaveLength(58)
   expect(tools.map(tool => tool.name).filter(name =>
     !/^(chains_|takes_|lake_|keeps_|sources_|markets_|buzz_|strategies_run$|portfolios_performance$)/.test(name))).toEqual([])
   expect(tools.find(tool => tool.name === "chains_add_point")!.fields).toEqual(["chain", "comment", "event_on", "expected_revision", "importance", "operation_id", "reason", "title"])

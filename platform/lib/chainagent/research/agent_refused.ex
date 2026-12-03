@@ -13,6 +13,7 @@ defmodule Chainagent.Research.AgentRefused do
     with the `revision` it is at;
   - `idempotency_conflict`: the `operation_id` was already spent on another change;
   - `too_many_requests`: past the writer's allowance, for `retry_after` seconds;
+  - `lookup_unavailable`: a lookup's web search could not be reached;
   - one of a chain's rules (`Chainagent.Research.Refused`, such as
     `led_to_backward` or `series_link`), with the `ids` it concerns;
   - `invalid_change`: input the change cannot take, with the `cause` that says why;

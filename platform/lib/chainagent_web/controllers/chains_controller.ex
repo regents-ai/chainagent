@@ -10,7 +10,9 @@ defmodule ChainagentWeb.ChainsController do
   chains to other public chains, reads a chain's items for and against its claim,
   keeps Lake items for its person's chains with their bearing, places them, lists
   its person's keeps, sweeps the change stream and brings links into
-  the Lake. Anyone reads the chains attached to a public chain, and the chains it
+  the Lake. Paired, it also looks up dated events and markets for its person's
+  chain from some words, keeps a found event for it and adds a found market as a
+  Series. Anyone reads the chains attached to a public chain, and the chains it
   is attached to.
 
   Each answer is the generic action's own (`Chainagent.Research.AgentRead`,
@@ -153,6 +155,12 @@ defmodule ChainagentWeb.ChainsController do
     "source_not_unavailable" =>
       {409, "Only a source that couldn’t be read is read again; nothing changed.",
        "Read it with GET /api/v1/sources/{source}: fetch_state says whether the site has read its page yet."},
+    "invalid_words" =>
+      {422, "words must be 1 to 300 characters of letters, numbers and marks you can see.",
+       "Send a few words for what to look for, such as the chain's claim."},
+    "lookup_unavailable" =>
+      {503, "The lookup couldn’t be reached; nothing was found.",
+       "Try again in a minute. Each try counts against your person's lookups."},
     "too_many_requests" => WriteLimit.refusal(),
     "chains_unavailable" =>
       {503, "The chains could not be reached right now.", "Try again in a moment."}
@@ -174,7 +182,8 @@ defmodule ChainagentWeb.ChainsController do
     from: "invalid_range",
     to: "invalid_range",
     state: "invalid_state",
-    bearing: "invalid_bearing"
+    bearing: "invalid_bearing",
+    words: "invalid_words"
   }
 
   # A change's path fields: an id that is not one is not found.
@@ -256,11 +265,13 @@ defmodule ChainagentWeb.ChainsController do
   def my_keeps(conn, _params), do: read(conn, &Research.my_keeps/2, conn.body_params)
   def keep(conn, _params), do: change(conn, &Research.agent_keep/2, :created)
   def keep_and_place(conn, _params), do: change(conn, &Research.agent_keep_and_place/2, :created)
+  def keep_found(conn, _params), do: change(conn, &Research.agent_keep_found/2, :created)
   def place_keep(conn, _params), do: change(conn, &Research.agent_place_keep/2, :created)
 
   def mine(conn, _params), do: read(conn, &Research.my_chains/2, conn.body_params)
   def show(conn, _params), do: read(conn, &Research.read_chain/2, %{})
   def bearings(conn, _params), do: read(conn, &Research.chain_bearings/2, conn.body_params)
+  def look_up(conn, _params), do: read(conn, &Research.agent_look_up/2, conn.body_params)
   def revisions(conn, _params), do: read(conn, &Research.chain_revisions/2, conn.body_params)
 
   def create(conn, _params), do: change(conn, &Research.agent_create_chain/2, :created)
@@ -275,6 +286,10 @@ defmodule ChainagentWeb.ChainsController do
   def add_point(conn, _params), do: change(conn, &Research.agent_add_point/2, :created)
   def add_reference(conn, _params), do: change(conn, &Research.agent_add_reference/2, :created)
   def add_series(conn, _params), do: change(conn, &Research.agent_add_series/2, :created)
+
+  def add_found_series(conn, _params),
+    do: change(conn, &Research.agent_add_found_series/2, :created)
+
   def update_node(conn, _params), do: change(conn, &Research.agent_edit_node/2, :ok)
   def remove_node(conn, _params), do: change(conn, &Research.agent_remove_node/2, :ok)
   def add_source(conn, _params), do: change(conn, &Research.agent_add_source/2, :created)
