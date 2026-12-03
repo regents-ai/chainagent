@@ -12761,3 +12761,23 @@ Tests only; no code changed.
 - Main moved while this went out: `7c080d58` (another session's MCP guide, three
   commits) is on main and not in v28; it goes out with the next release.
 - Rollback: v27 (`3400f300`), image only. Nothing in the database changed.
+
+## 2026-12-03 — Released v29 with the public MCP setup guide
+
+- Fly began serving `7c080d58` at 02:58 UTC. This revision includes v28’s Lookup
+  release. The homepage and API reference now link to `/docs/mcp`, where a
+  visitor can copy the public research and documentation connections, install
+  the three Chainagent skills and check both official MCP Registry records.
+- All seven release checks passed, including 591 application checks and 896
+  desktop and mobile browser cases. Nine browser cases retain their existing
+  skips. The clean release image served the site and skill catalog against a
+  disposable PostgreSQL 17.12 database.
+- On the live domain, a signed-out visitor found the guide through the
+  documentation server and called `chains_list` on the research server.
+  Chrome registered all 58 browser tools. A private account read returned 401.
+  The plugin ZIP and its three skill archives matched their published digests.
+- Ora scan 748884 returned 85/100, up from 84. Fly reported a passing health
+  check. The latest 100 application log lines at 03:04 UTC contained no errors
+  or crashes.
+- The previous release is v28, image `registry.fly.io/chainagent-ai:7644c58`.
+  This release added no migrations.
