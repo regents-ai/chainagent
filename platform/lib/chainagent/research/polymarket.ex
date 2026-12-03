@@ -5,7 +5,8 @@ defmodule Chainagent.Research.Polymarket do
 
   - Gamma (`https://gamma-api.polymarket.com/markets?slug=`): a market's
     question, its outcomes with each one's token, when it ends and whether it
-    has closed;
+    has closed; and its search (`/public-search?q=`), the markets whose events
+    match some words;
   - the order book's price history (`https://clob.polymarket.com/prices-history`):
     one outcome's price, a point an hour, as a probability from 0 to 1, read 14
     days a request (it answers at most 15).
@@ -37,6 +38,7 @@ defmodule Chainagent.Research.Polymarket do
           closed: boolean()
         }
   @type point :: %{hour: DateTime.t(), price: Decimal.t()}
+  @type found :: %{slug: String.t(), name: String.t(), outcomes: [String.t()]}
 
   @doc """
   The market slug in a polymarket.com link (its last path segment) or in the
@@ -99,6 +101,35 @@ defmodule Chainagent.Research.Polymarket do
   end
 
   defp market_of(_unreadable), do: {:unavailable, :unreadable}
+
+  @doc """
+  The open markets of the open events Gamma's search finds for `words`, in its
+  order, each with its question and its outcomes' names. An open event may hold
+  closed markets, which are left out.
+  """
+  @spec search(String.t()) :: {:ok, [found()]} | {:unavailable, atom()} | {:again, atom()}
+  def search(words) do
+    query = URI.encode_query(q: words, limit_per_type: 5, events_status: "active")
+    url = @gamma <> "/public-search?" <> query
+
+    with {:ok, %{body: body}} <- OutsideRead.get(url, @json, :unnamed) do
+      case Jason.decode(body) do
+        {:ok, %{"events" => events}} when is_list(events) -> {:ok, open_markets(events)}
+        {:ok, %{"events" => nil}} -> {:ok, []}
+        _other -> {:unavailable, :unreadable}
+      end
+    end
+  end
+
+  defp open_markets(events) do
+    for %{"markets" => markets} when is_list(markets) <- events,
+        %{"slug" => slug, "question" => question, "active" => true, "closed" => false} = found <-
+          markets,
+        is_binary(slug) and is_binary(question),
+        {:ok, slug} <- [plain_slug(slug)],
+        {:ok, [_one | _] = outcomes} <- [listed(found["outcomes"])],
+        do: %{slug: slug, name: question, outcomes: outcomes}
+  end
 
   # Gamma sends these lists as JSON text inside the JSON.
   defp listed(text) when is_binary(text) do

@@ -30,9 +30,17 @@ defmodule Chainagent.Research.Keep do
     person's chains or loose. Keeping it again for the same chain answers the
     keep already there (`Once`); one the person removed is refused.
   - **Place** (`:place`): puts a waiting keep's item on its chain as an evidence
-    node through the chain's own add (`Chainagent.Research.Node` `:add`), dated
-    by the item's published day when known, at the chain's `expected_revision`
-    under the same rules as every change, and records the node (`Place`).
+    node through the chain's own add (`Chainagent.Research.Node` `:add`), titled
+    as the item and dated by its published day when known, or by the `title` and
+    day (`on`) the place names, at the chain's `expected_revision` under the same
+    rules as every change, and records the node (`Place`).
+  - **Keep a find** (`:keep_found`): the chain's owner, or an agent they paired,
+    keeps a page a lookup found (`Chainagent.Research.Lookup`) for one of their
+    chains with its bearing and places it at once, in one transaction: the page
+    becomes a source, found or made (`Chainagent.Research.Source`
+    `:find_or_create`), it is kept, and it is placed as an evidence node titled
+    and dated by the event (`Found`). A stale revision or any refusal leaves
+    nothing; an item already kept for that chain is refused.
   - **Steering**, the person's own: `:review` sets the review state (`:kept` or
     `:approved`), and puts a removed keep back; `:remove` removes it; `:move`
     takes a keep not removed to another of their chains, with its bearing there,
@@ -66,7 +74,7 @@ defmodule Chainagent.Research.Keep do
     extensions: [AshStateMachine]
 
   alias Chainagent.Research.AgentChange
-  alias Chainagent.Research.Keep.{Allowed, Once, OwnChain, Place, Unplace}
+  alias Chainagent.Research.Keep.{Allowed, Found, Once, OwnChain, Place, Unplace}
   alias Chainagent.Research.LakeChange.Note
 
   @shown_text "Use letters, numbers and marks you can see."
@@ -246,9 +254,28 @@ defmodule Chainagent.Research.Keep do
       change Once
     end
 
+    create :keep_found do
+      accept [:chain_id, :bearing, :reason]
+      argument :url, :string, allow_nil?: false, constraints: [max_length: 2048]
+      argument :page_title, :string, allow_nil?: false, constraints: [max_length: 300]
+      argument :publisher, :string, constraints: [max_length: 200]
+      argument :title, :string, allow_nil?: false, constraints: [max_length: 300]
+      argument :on, :date, allow_nil?: false
+      argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      validate present(:chain_id)
+      validate match(:reason, RegentFormat.Name.pattern()), message: @shown_text
+      change set_attribute(:owner_id, actor(:human_account_id))
+      change set_attribute(:kept_by_agent_id, actor(:acting_agent_id))
+      change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      validate OwnChain
+      change Found
+    end
+
     update :place do
       accept []
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      argument :title, :string, constraints: [max_length: 300]
+      argument :on, :date
       require_atomic? false
       change get_and_lock_for_update()
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
@@ -448,12 +475,13 @@ defmodule Chainagent.Research.Keep do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    # An agent keeps for its person; the person or the agent places.
+    # An agent keeps for its person; the person or the agent places, and keeps a
+    # find.
     policy action(:keep) do
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
 
-    policy action(:place) do
+    policy action([:place, :keep_found]) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end

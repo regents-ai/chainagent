@@ -27,6 +27,11 @@ defmodule Chainagent.Research.Node do
   agent that added it, nil when the owner did. A change of `event_on` that would
   make a `led_to` link point backward is refused (`KeepLedToForward`).
 
+  A chain's owner adds a Series of a market a lookup found
+  (`Chainagent.Research.Lookup`) in one step (`:add_found_series`,
+  `Chainagent.Research.Node.FoundSeries`), listing the market first when the
+  site does not list it yet.
+
   Each add, edit and removal is one change to the chain (`Chainagent.Research`):
   it names the chain's `expected_revision` and records one revision. Removing a
   node removes its citations and its links with it. A node a keep placed takes
@@ -502,6 +507,18 @@ defmodule Chainagent.Research.Node do
       argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
       run {AgentChange, change: :remove_node}
     end
+
+    # A Series of a market a lookup found, listed first when the site does not
+    # list it yet (`Chainagent.Research.Node.FoundSeries`).
+    action :add_found_series, :struct do
+      constraints instance_of: __MODULE__
+      argument :chain_id, :uuid, allow_nil?: false
+      argument :slug, :string, allow_nil?: false, constraints: [max_length: 200]
+      argument :outcome, :string, allow_nil?: false, constraints: [max_length: 100]
+      argument :rise, :atom, allow_nil?: false, constraints: [one_of: [:supports, :disputes]]
+      argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
+      run Chainagent.Research.Node.FoundSeries
+    end
   end
 
   policies do
@@ -535,6 +552,18 @@ defmodule Chainagent.Research.Node do
     # On an add, checked against the row written, inside the add's transaction.
     policy action_type([:create, :update, :destroy]) do
       authorize_if expr(chain.owner_id == ^actor(:human_account_id))
+    end
+
+    # A found Series is the chain owner's, in person or through an agent they
+    # paired, checked before any market is listed or read; each step it takes is
+    # checked again under its own rules.
+    policy action(:add_found_series) do
+      authorize_if actor_attribute_equals(:role, :human)
+      authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
+    end
+
+    policy action(:add_found_series) do
+      authorize_if Chainagent.Research.Chain.Owned
     end
   end
 

@@ -35,6 +35,10 @@ defmodule Chainagent.Research.Chain do
   Each accepted change is told to the pages open on the chain once it commits
   (`topic/1`), and each new chain and change also to its owner's own pages
   (`owner_topic/1`); nothing durable depends on it.
+
+  Its owner, in person or through an agent they paired, looks up possible items
+  for it from some words (`:look_up`, `Chainagent.Research.Lookup`): dated
+  events on the web and markets to follow. A lookup changes nothing.
   """
 
   use Ash.Resource,
@@ -525,6 +529,19 @@ defmodule Chainagent.Research.Chain do
       argument :operation_id, :uuid, allow_nil?: false, description: @operation_input
       run {AgentChange, change: :unpublish}
     end
+
+    # The possible items some words find for one of the owner's chains
+    # (`Chainagent.Research.Lookup`).
+    action :look_up, :map do
+      argument :chain_id, :uuid, allow_nil?: false
+
+      argument :words, :string,
+        allow_nil?: false,
+        constraints: [min_length: 1, max_length: 300, trim?: true]
+
+      validate match(:words, RegentFormat.Name.pattern()), message: @shown_text
+      run Chainagent.Research.Lookup
+    end
   end
 
   policies do
@@ -568,6 +585,16 @@ defmodule Chainagent.Research.Chain do
 
     policy action_type(:update) do
       authorize_if expr(owner_id == ^actor(:human_account_id))
+    end
+
+    # A lookup is the chain owner's, in person or through an agent they paired.
+    policy action(:look_up) do
+      authorize_if actor_attribute_equals(:role, :human)
+      authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
+    end
+
+    policy action(:look_up) do
+      authorize_if Chainagent.Research.Chain.Owned
     end
   end
 

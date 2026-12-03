@@ -230,9 +230,11 @@ if config_env() != :test do
   end
 end
 
-# Jev labels saved notes while this key is set (Chainagent.Notes.Labels).
+# Jev labels saved notes while this key is set (Chainagent.Notes.Labels), and a chain
+# owner's lookup finds dated events with it (Chainagent.Research.Lookup).
 if openrouter_key = System.get_env("OPENROUTER_API_KEY") do
   config :regent_jev, api_key: openrouter_key
+  config :chainagent, :lookup, api_key: openrouter_key
 end
 
 # A local stand-in for OpenRouter's decisions endpoint, so development makes no paid call.

@@ -8,8 +8,11 @@ defmodule Chainagent.Research.Market do
   A site admin adds one from a link or a slug (`:add`,
   `Chainagent.Research.Market.Add`), which looks the market up at its venue and
   keeps its question (`name`), its own address (`url`), the outcome and its
-  token, and when it ends; and pauses, resumes and removes it. Anyone reads the
-  markets, their prices and the chains tied to them that are public.
+  token, and when it ends; and pauses, resumes and removes it. A chain's owner
+  lists one the same way for a Series on their chain (`:bring`), five a day
+  (`market_bring`, `Chainagent.Limits`), and may read a market's prices once
+  before the sweep first does (`:collect`). Anyone reads the markets, their
+  prices and the chains tied to them that are public.
 
   `state` moves as `state_machine` declares: `:active` is read, `:paused` waits,
   `:ended` once its venue closed it, and `:removed` once an admin removed it.
@@ -143,6 +146,11 @@ defmodule Chainagent.Research.Market do
       public? true
     end
 
+    first :first_hour, :prices, :hour do
+      sort hour: :asc
+      public? true
+    end
+
     count :public_chain_count, :chains do
       filter expr(visibility == :public)
       public? true
@@ -162,6 +170,22 @@ defmodule Chainagent.Research.Market do
       accept []
       argument :link, :string, allow_nil?: false, constraints: [max_length: 2048]
       argument :outcome, :string, allow_nil?: false, constraints: [max_length: 100]
+      change Chainagent.Research.Market.Add
+    end
+
+    # A chain's owner lists a market to follow on that chain
+    # (`Chainagent.Research.Node.FoundSeries`), as an admin adds one.
+    create :bring do
+      accept []
+      argument :chain_id, :uuid, allow_nil?: false
+      argument :link, :string, allow_nil?: false, constraints: [max_length: 2048]
+      argument :outcome, :string, allow_nil?: false, constraints: [max_length: 100]
+
+      change {Chainagent.Limits.LimitWrites,
+              allowance: :market_bring,
+              field: :link,
+              message: "That’s today’s limit. Try again tomorrow."}
+
       change Chainagent.Research.Market.Add
     end
 
@@ -261,6 +285,22 @@ defmodule Chainagent.Research.Market do
 
     policy action([:add, :pause, :resume, :remove]) do
       authorize_if RegentAgents.Checks.Admin
+    end
+
+    # A chain's owner, in person or through an agent they paired, lists a market
+    # for that chain, and reads a market's prices the first time without waiting
+    # for the sweep, once: only a market never read yet.
+    policy action([:bring, :collect]) do
+      authorize_if actor_attribute_equals(:role, :human)
+      authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
+    end
+
+    policy action(:bring) do
+      authorize_if Chainagent.Research.Chain.Owned
+    end
+
+    policy action(:collect) do
+      authorize_if expr(is_nil(checked_at))
     end
   end
 

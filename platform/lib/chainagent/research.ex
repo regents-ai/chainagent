@@ -120,6 +120,7 @@ defmodule Chainagent.Research do
       define :list_my_keeps, action: :mine
       define :keep_item, action: :keep
       define :place_keep, action: :place
+      define :keep_found, action: :keep_found
       define :review_keep, action: :review, args: [:state]
       define :remove_keep, action: :remove
       define :move_keep, action: :move, args: [:chain_id, :bearing]
@@ -180,6 +181,8 @@ defmodule Chainagent.Research do
       define :get_market, action: :read, get_by: [:id], not_found_error?: false
       define :get_listed_market, action: :listed, get_by: [:id], not_found_error?: false
       define :add_market, action: :add
+      define :bring_market, action: :bring
+      define :collect_market, action: :collect
       define :pause_market, action: :pause
       define :resume_market, action: :resume
       define :remove_market, action: :remove
@@ -219,10 +222,12 @@ defmodule Chainagent.Research do
       define :agent_tie_market, action: :agent_tie_market
       define :agent_untie_market, action: :agent_untie_market
       define :agent_unpublish_chain, action: :agent_unpublish
+      define :look_up, action: :look_up, args: [:chain_id, :words]
     end
 
     resource Node do
       define :add_node, action: :add, args: [:chain_id]
+      define :add_found_series, action: :add_found_series, args: [:chain_id]
       define :edit_node, action: :edit
       define :remove_node, action: :remove
       define :get_node, action: :read, get_by: [:id], not_found_error?: false

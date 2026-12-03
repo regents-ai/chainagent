@@ -207,6 +207,14 @@ config :chainagent, :markets,
   history_days: 90,
   large_move_points: [polymarket: 10]
 
+# A chain owner's lookup (Chainagent.Research.Lookup): one model call with web
+# search finds at most `results` dated events for the words, through OpenRouter.
+# The key is OPENROUTER_API_KEY (config/runtime.exs).
+config :chainagent, :lookup,
+  endpoint: "https://openrouter.ai/api/v1/chat/completions",
+  model: "openai/gpt-6-luna",
+  results: 8
+
 # How often one person or agent may save each kind of writing, and how often one
 # client address may post, like or search, each window (Chainagent.Limits). A
 # guest post is one no person stands behind: an unpaired agent's one post. A like
@@ -217,6 +225,8 @@ config :chainagent, :markets,
 # chain. Each new link a person or agent cites is read once: `source` counts the
 # new links a writer adds a day, `source_retry` the reads of an unavailable one they
 # ask for again, and `source_host` the reads of any one site a minute, whoever asked.
+# `chain_lookup` counts a chain owner's lookups a day and `market_bring` the markets
+# they list for their chains a day.
 config :chainagent, :limits,
   attachment: [limit: 50, window_seconds: 86_400],
   attachment_chain: [limit: 20, window_seconds: 86_400],
@@ -237,6 +247,8 @@ config :chainagent, :limits,
   source: [limit: 200, window_seconds: 86_400],
   source_retry: [limit: 20, window_seconds: 86_400],
   source_host: [limit: 10, window_seconds: 60],
+  chain_lookup: [limit: 40, window_seconds: 86_400],
+  market_bring: [limit: 5, window_seconds: 86_400],
   wallet_read: [limit: 30, window_seconds: 60],
   autotake_take: [limit: 30, window_seconds: 60],
   autotake_strategy: [limit: 30, window_seconds: 60],
