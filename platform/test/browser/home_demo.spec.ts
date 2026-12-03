@@ -32,11 +32,12 @@ for (const width of [0, 320]) {
     const problems = watch(page)
     await open(page)
     const demo = page.locator("#home-demo")
+    // The demo's own height, not the page's: the public chains listed further down
+    // change whenever anyone publishes one.
     const measure = () =>
       demo.evaluate(element => ({
         demo: Math.round(element.getBoundingClientRect().height),
         picture: Math.round(document.querySelector("#home-demo-chain")!.getBoundingClientRect().height),
-        page: document.documentElement.scrollHeight,
         sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       }))
     const start = await measure()

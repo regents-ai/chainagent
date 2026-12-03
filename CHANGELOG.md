@@ -13071,3 +13071,12 @@ Tests only; no code changed.
     falls into the orb's liquid and the surface ripples once. It uses transform,
     opacity and stroke dash only. It runs on screen in a visible tab when motion is
     allowed, and is rebuilt after every page update.
+- After the third review:
+  - The journey's chapters carry no "01" to "05" labels; the headings stand alone.
+  - A resting loop reverts its animations newest first. Every lane's river moves the
+    orb's one drop and ripple, and reverting oldest first left both with an inline
+    style once the picture left the screen or Less motion was switched on.
+  - `home_demo.spec.ts` holds the demo's and the picture's height through every
+    choice, and no longer the whole page's: the public chains listed further down
+    change when another visitor publishes one, which failed four cases of the first
+    full check while other cases were publishing.
