@@ -12956,3 +12956,33 @@ Tests only; no code changed.
   the picture's size. Reduced motion, and a browser without WebGPU, keep the still.
 - An earlier version of this picture (`5f64327c`, kept on the local branch
   `wt/temporal-fibers-1202`) was rejected by the founder and is not in main's history.
+
+## 2026-12-03 — Chainagent v35: the homepage picture as day planes
+
+- Released `7ac7d748` at 16:01 UTC, by `make release` (the full check, then the image
+  built and started on a disposable PostgreSQL 17.12 database) and `scripts/deploy.sh
+  chainagent-ai` from a clean worktree. The only change since v34 is the homepage
+  picture described above.
+- All seven release checks were clean on `661d9bb3`: 594 application checks, 180 script
+  checks and 900 browser cases, with nine existing skips. The released commit is that
+  commit moved onto the v34 release record, which added 27 lines to this file and
+  nothing else; the five quick gates were run again on it and were clean, and the two
+  long ones were not.
+- An earlier run of the check on this Mac had three failures, none from the picture.
+  `platform/test/chainagent/required_value_test.exs` failed because the local database
+  `chainagent_test` held version 6 of `public.ash_required` again: on 1 Dec the first
+  migration had been run a second time without the site's schema (its row is in
+  `public.schema_migrations`). The site's own version 7 statement was run again on that
+  local database; nothing was dropped. One access test and one desktop case in
+  `platform/test/browser/likes.spec.ts` lost to time while the load was over 50; each
+  was clean alone and in the release's own check.
+- No migrations between v34 and v35. No change to sign-in, Points, wallets, the
+  database or any setting.
+- Read on the live site in headless Chromium with WebGPU, in dark and light at 1440,
+  390 and 320 wide: the picture is drawn, no console errors, no sideways scroll, no date
+  or feed label over another or outside the picture; a press switches an event off and
+  an added event appears on its day. With reduced motion, and without WebGPU, the still
+  shows in both themes. `/healthz` answers ok, `/capabilities.json` names `7ac7d748`,
+  Fly's check passes, and the 100 log lines after the switch hold no error.
+- Rollback is v34, image `registry.fly.io/chainagent-ai:bf9a5ea`. No database change is
+  needed.
