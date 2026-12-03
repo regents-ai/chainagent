@@ -5,7 +5,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
   @directory Application.app_dir(:chainagent, "priv/public")
   @files Enum.map(
-           ~w(docs api sandbox pricing about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
+           ~w(docs api mcp sandbox pricing about changelog llms llms-showcase docs-index auth skill skills agents build-skill supported-host),
            &Path.join(@directory, &1 <> ".md")
          )
   for file <- @files, do: @external_resource(file)
@@ -20,7 +20,7 @@ defmodule ChainagentWeb.PublicDocuments do
   @openapi @openapi_path |> File.read!() |> Jason.decode!()
   # The agents' pages join these when served (`documents/0`): which are shown is
   # read at runtime (ChainagentWeb.AgentGuides).
-  @documents ~w(/ /api /sandbox /pricing /docs /docs/deprecation /about /contact /changelog /privacy /terms)
+  @documents ~w(/ /api /sandbox /pricing /docs /docs/mcp /docs/deprecation /about /contact /changelog /privacy /terms)
   # Listed in the sitemap only when the showcase is public (ChainagentWeb.Showcase).
   @showcase_pages ~w(/showcase /showcase/privy /showcase/wallet /showcase/payments /showcase/funds /showcase/discussion /showcase/figures /showcase/grammar /showcase/grammar/verbs /showcase/grammar/layers /animations /animations/cube /animations/foil /animations/buttons /animations/twin-cube /animations/crown /animations/keyfleet /animations/header-footer /animations/harbour /animations/harbour/inn /animations/harbour/forge /animations/harbour/castle /animations/wonders /animations/swarm-city /animations/swarm-city/inn /animations/swarm-city/forge /animations/swarm-city/castle /animations/datascape /animations/frosted-glass /animations/menu /animations/parts /animations/value /animations/ask /animations/glow /animations/ink /animations/grain /animations/cards /animations/particles /animations/cells /skills)
   @site_name "Chainagent"
@@ -158,6 +158,9 @@ defmodule ChainagentWeb.PublicDocuments do
     "/sandbox" =>
       {"Paper strategy sandbox",
        "Compare two paper strategies with synthetic prices and no account."},
+    "/docs/mcp" =>
+      {"Chainagent MCP servers",
+       "Configure an MCP client to read published research, look up evidence or search the Chainagent guides."},
     "/docs/deprecation" =>
       {"API deprecation policy",
        "Versioning, when breaking changes take effect and the dated change history."},
@@ -270,6 +273,7 @@ defmodule ChainagentWeb.PublicDocuments do
     String.replace(source("pricing"), "{{note_pin_usdc}}", price)
   end
 
+  defp markdown("/docs/mcp"), do: source("mcp")
   defp markdown("/docs/deprecation"), do: deprecation()
   defp markdown("/contact"), do: @contact
   defp markdown("/privacy"), do: Chainagent.Legal.markdown(:privacy)
@@ -637,7 +641,7 @@ defmodule ChainagentWeb.PublicDocuments do
     server_card(
       "ai.chainagent/public-research",
       "Chainagent public research",
-      "Browse published chains and the Input Lake. Look up a stored public source by URL or ID to see which published chains cite it.",
+      "Browse published chains and the Input Lake. Find chains citing a public source by URL or ID.",
       "/explore",
       "/mcp/research"
     )
@@ -679,6 +683,7 @@ defmodule ChainagentWeb.PublicDocuments do
           "legalName" => "Regents Labs, Inc.",
           "url" => "https://regents.sh",
           "sameAs" => ["https://github.com/regents-ai", "https://x.com/regents_sh"],
+          "address" => %{"@type" => "PostalAddress", "addressCountry" => "US"},
           "contactPoint" => [
             %{
               "@type" => "ContactPoint",

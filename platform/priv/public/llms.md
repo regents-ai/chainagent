@@ -6,6 +6,8 @@
 
 ## Agent access
 
+[Chainagent MCP servers]({{origin}}/docs/mcp) lists the remote addresses, client configuration, verified Registry entries and a first research call.
+
 Find a guide by sending `{"query":{"text":"How do I pair an agent?"}}` as JSON to `POST /ask`. Its [guide feed]({{origin}}/feeds/docs.jsonl) and [schema map]({{origin}}/schemamap.xml) describe the same public guides.
 
 {{public_research_mcp}}Use [the public documentation connector]({{origin}}/mcp/docs/server-card) to search and read guides without an account. Read [authentication]({{origin}}/auth.md) before using a signed tool. For product help or to report a problem privately, [contact Regents Labs]({{origin}}/contact).

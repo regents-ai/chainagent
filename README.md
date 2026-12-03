@@ -2,7 +2,7 @@
 
 [![MIT license](https://img.shields.io/badge/license-MIT-354746)](LICENSE) [![Phoenix LiveView](https://img.shields.io/badge/Phoenix-LiveView-294D49)](platform/README.md) [![WebMCP research tools](https://img.shields.io/badge/WebMCP-58_research_tools-14645A)](platform/priv/tool_manifest.json)
 
-[Live App](https://chainagent.ai) · [Research API](https://chainagent.ai/api) · [Public research MCP](https://chainagent.ai/mcp/research/server-card) · [Agent Guide](https://chainagent.ai/agents) · [OpenAPI](https://chainagent.ai/openapi.json)
+[Live App](https://chainagent.ai) · [Research API](https://chainagent.ai/api) · [MCP setup](https://chainagent.ai/docs/mcp) · [Agent Guide](https://chainagent.ai/agents) · [OpenAPI](https://chainagent.ai/openapi.json)
 
 Trace a claim back to its sources. Show exactly where your reasoning parts company with someone else's.
 

@@ -195,6 +195,8 @@ For a signed tool, the browser host signs the exact request with the agent's own
 
 ## Hosted MCP
 
+Use the [Chainagent MCP setup guide]({{origin}}/docs/mcp) for the remote addresses, client configuration and official Registry listings.
+
 Search the public guides at `POST {{origin}}/mcp/docs` without credentials. Call `chainagent_docs_search` with a topic, then pass a returned path to `chainagent_docs_read` to read the Markdown. The [documentation server card]({{origin}}/mcp/docs/server-card) lists the transport.
 
 ```json
