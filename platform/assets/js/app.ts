@@ -22,9 +22,10 @@ import {brandForShellApp} from "./shell_state"
 import {arriveAt, installShellPanels} from "./shell_panels"
 import {AccountPicture} from "./hooks/account_picture"
 import {Canvas} from "./hooks/canvas"
-import {ChainField} from "./hooks/chain_field"
 import {Datascape} from "./hooks/datascape"
 import {HolographicCard} from "./hooks/holographic_card"
+import {HomeChain} from "./hooks/home_chain"
+import {HomeWorkbench} from "./hooks/home_workbench"
 import {InfoDialog} from "./hooks/info_dialog"
 import {LookupDeck} from "./hooks/lookup_deck"
 import {LookupVoice} from "./hooks/lookup_voice"
@@ -220,9 +221,10 @@ const hooks = {
   AccountPicture,
   AutotakeChart,
   Canvas,
-  ChainField,
   Datascape,
   HolographicCard,
+  HomeChain,
+  HomeWorkbench,
   InfoDialog,
   LookupDeck,
   LookupVoice,

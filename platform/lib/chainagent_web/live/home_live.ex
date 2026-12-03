@@ -1,5 +1,5 @@
 defmodule ChainagentWeb.HomeLive do
-  @moduledoc "Public causal observatory, interactive workbench and source-backed chains."
+  @moduledoc "Public homepage: the Chain, the interactive Workbench and source-backed chains."
 
   use ChainagentWeb, :live_view
 
@@ -7,7 +7,7 @@ defmodule ChainagentWeb.HomeLive do
   alias Chainagent.Research.{Lake, MarketPrice, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, Shell, SiteChrome}
-  alias ChainagentWeb.{HomeNetwork, HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
+  alias ChainagentWeb.{HomeChain, HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
   alias Regent.{Icons, Primitives}
 
   # The site's one line, on the page and in the agent copy.
@@ -102,7 +102,10 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   def handle_event("reset_workbench", _params, socket) do
-    {:noreply, assign(socket, :workbench, HomeWorkbench.reset(socket.assigns.workbench))}
+    {:noreply,
+     socket
+     |> assign(:workbench, HomeWorkbench.reset(socket.assigns.workbench))
+     |> push_event("home:chain-deal", %{id: "home-chain"})}
   end
 
   def handle_event("set_importance", %{"id" => id, "importance" => raw}, socket) do
@@ -159,7 +162,7 @@ defmodule ChainagentWeb.HomeLive do
     wb_summary = HomeWorkbench.summary(wb)
     wb_meta = HomeWorkbench.current_perspective(wb)
     feeders = HomeWorkbench.feeding_chains(wb)
-    scene = HomeNetwork.scene(wb_nodes, feeders, wb_summary, wb.today)
+    scene = HomeChain.scene(wb_nodes, feeders, wb_summary, wb.selected_chain)
 
     core_tab = %{
       id: "core",
@@ -176,10 +179,6 @@ defmodule ChainagentWeb.HomeLive do
 
     selected_tab = Enum.find(tabs, &(&1.id == wb.selected_chain))
     frontier = HomeWorkbench.frontier(wb)
-    streams = Enum.filter(scene.nodes, &(&1.kind == "series"))
-    lane_streams = Enum.filter(streams, &(&1.lane == selected_tab.lane))
-    selected_stream = Enum.find(lane_streams, & &1.powered) || List.first(lane_streams)
-    still = HomeNetwork.still(scene)
 
     assigns =
       assign(assigns,
@@ -195,9 +194,7 @@ defmodule ChainagentWeb.HomeLive do
         selected_tab: selected_tab,
         at_limit?: HomeWorkbench.custom_limit?(wb),
         scene: scene,
-        still: still,
-        streams: Map.new(streams, &{&1.id, &1}),
-        stream: selected_stream,
+        still: HomeChain.still(scene),
         frontier: frontier,
         window_start: HomeWorkbench.window_start(wb),
         wb_summary: wb_summary,
@@ -261,7 +258,7 @@ defmodule ChainagentWeb.HomeLive do
             <figcaption class="home-instrument__head">
               <span>{@wb_meta.chain_title}</span>
               <span
-                id="home-field-status"
+                id="home-chain-status"
                 class="home-instrument__mode"
                 phx-hook="MotionCount"
                 data-variant={Motion.standard("count")}
@@ -270,75 +267,130 @@ defmodule ChainagentWeb.HomeLive do
               </span>
             </figcaption>
             <div
-              id="home-observatory"
-              class="chain-field"
-              phx-hook="ChainField"
+              id="home-chain"
+              class="home-chain"
+              phx-hook="HomeChain"
               phx-mounted={JS.ignore_attributes(["data-chain-ready"])}
               data-scene={Jason.encode!(@scene)}
-              data-selected-chain={@selected_tab.lane}
-              data-chain-count={@chain_total}
               role="group"
-              aria-label="Three connected evidence chains"
-              aria-description="Each plane marks a day. The data streams run beneath the events."
+              aria-label="Three chains into one thesis"
+              aria-description="Each block is an event, lit while it counts. Each row's beam carries its blocks' light into the thesis orb, filled to its conviction. The chosen chain is the middle row. Each series is a current along the top that drops its latest reading into the orb, and pipes lead from the orb to three Autotakes."
             >
-              <.field_drawing still={@still} />
+              <.chain_still scene={@scene} still={@still} />
               <span data-chain-inks hidden>
                 <span
-                  :for={ink <- HomeNetwork.inks()}
-                  class={"chain-field__ink--#{ink}"}
+                  :for={ink <- HomeChain.inks()}
+                  class={"home-chain__ink--#{ink}"}
                   data-ink={ink}
                 ></span>
               </span>
               <canvas
-                id="home-field-canvas"
+                id="home-chain-canvas"
                 data-chain-canvas
                 phx-update="ignore"
                 aria-hidden="true"
-                title="Drag to orbit · Tap evidence to toggle"
               ></canvas>
-              <span
-                :for={{day, i} <- Enum.with_index(@still.labels)}
-                id={"home-field-date-#{i}"}
-                class="chain-field__date"
-                data-plane-label={i}
-                data-today={day.today && "true"}
-                phx-update="ignore"
-                aria-hidden="true"
-                style={"--at-x: #{day.x}; --at-y: #{day.y}"}
+              <button
+                :for={row <- @scene.rows}
+                id={"home-chain-row-#{row.id}"}
+                type="button"
+                class="home-chain__row"
+                data-chain-row={row.id}
+                phx-click="select_chain"
+                phx-value-id={row.id}
+                aria-current={row.focused && "true"}
+                style={"--y: #{row.y}"}
               >
-                {day.label}
+                {row.name}
+              </button>
+              <button
+                :for={current <- @scene.currents}
+                id={"home-chain-bead-#{current.id}"}
+                type="button"
+                class={["home-chain__bead", "home-chain__ink--#{current.ink}"]}
+                data-chain-press={current.id}
+                data-on={to_string(current.on)}
+                data-caption={"#{current.title} · #{current.side}"}
+                phx-click="toggle_node"
+                phx-value-id={current.id}
+                aria-pressed={to_string(current.on)}
+                aria-label={"#{current.title} · #{current.latest} · #{current.side}"}
+                style={"--x: #{current.x}; --y: #{current.y}; --w: #{current.cell}; --size: #{2 * current.r}"}
+              >
+              </button>
+              <button
+                :for={block <- @scene.blocks}
+                id={"home-chain-block-#{block.id}"}
+                type="button"
+                class={["home-chain__block", "home-chain__ink--#{block.ink}"]}
+                data-chain-press={block.id}
+                data-chain-block={block.id}
+                data-on={to_string(block.on)}
+                data-caption={"#{block.title} · #{block.side}"}
+                phx-click="toggle_node"
+                phx-value-id={block.id}
+                aria-pressed={to_string(block.on)}
+                aria-label={"#{block.title} · #{block.date} · #{block.side}"}
+                style={"--x: #{block.x}; --y: #{block.y}; --w: #{block.cell}; --size: #{block.size}"}
+              >
+                <span :if={block.dated} class="home-chain__date" aria-hidden="true">
+                  {block.date}
+                </span>
+              </button>
+              <p
+                id="home-chain-thesis"
+                class="home-chain__thesis"
+                phx-hook="MotionCount"
+                data-variant={Motion.standard("count")}
+                style={"--x: #{@scene.orb.x}; --y: #{@scene.orb.y + @scene.orb.r + 13}"}
+              >
+                <span>Thesis</span>
+                <Primitives.figure value={"#{@scene.orb.conviction}%"} />
+              </p>
+              <p
+                id="home-chain-takes"
+                class="home-chain__takes-title"
+                style={"--x: #{hd(@scene.autotakes).x}; --y: #{hd(@scene.autotakes).y - 28}"}
+              >
+                Autotakes
+              </p>
+              <ul class="home-chain__takes" aria-labelledby="home-chain-takes">
+                <li
+                  :for={take <- @scene.autotakes}
+                  class="home-chain__take"
+                  data-running={take.running && "true"}
+                  style={"--x: #{take.x + take.r + 6}; --y: #{take.y}; --title-x: #{take.x}; --title-y: #{hd(@scene.autotakes).y - 28}"}
+                >
+                  {take.name}<span :if={take.running} class="visually-hidden">, running</span>
+                </li>
+              </ul>
+              <span
+                :if={@still.chip}
+                class="home-chain__chip home-chain__chip--still"
+                data-ink={@still.chip.ink}
+                aria-hidden="true"
+                style={"--x: #{@still.chip.x}; --y: #{@still.chip.y}"}
+              >
+                {@still.chip.text}
               </span>
               <span
-                :for={chip <- @still.chips}
-                id={"home-field-chip-#{chip.id}"}
-                class="chain-field__chip"
-                data-chain-chip={chip.id}
-                data-stream-ink={chip.ink}
-                data-chosen={chip.lane == @selected_tab.lane && "true"}
+                id="home-chain-chip"
+                class="home-chain__chip"
+                data-chain-chip
                 phx-update="ignore"
                 aria-hidden="true"
-                style={"--at-x: #{chip.x}; --at-y: #{chip.y}"}
-              >
-                {chip.text}
-              </span>
-              <span id="home-field-tag" data-chain-tag phx-update="ignore" hidden></span>
+                hidden
+              ></span>
             </div>
             <div class="home-instrument__controls">
-              <div
-                :if={@stream}
-                class="home-instrument__stream"
-                data-chain-stream
-                data-default-stream={@stream.id}
-                data-stream-ink={if @stream.powered, do: @stream.ink, else: "excluded"}
-              >
-                <span data-stream-title>{@stream.title}</span>
-                <span data-stream-last>Latest {List.last(@stream.feed).text} · {@stream.stance}</span>
-              </div>
-              <div id="home-field-motion" class="home-instrument__motion" phx-update="ignore">
-                <button id="home-field-pause" type="button" data-chain-pause aria-label="Pause motion">
+              <p class="home-chain__caption">
+                <span id="home-chain-hover" data-chain-caption phx-update="ignore"></span>
+                <span data-chain-default>{@wb_summary.headline}</span>
+              </p>
+              <div id="home-chain-motion" class="home-instrument__motion" phx-update="ignore">
+                <button id="home-chain-pause" type="button" data-chain-pause aria-label="Pause motion">
                   Pause
                 </button>
-                <button type="button" data-chain-replay aria-label="Replay timeline">Replay</button>
               </div>
             </div>
             <div class="home-instrument__foot">
@@ -352,7 +404,7 @@ defmodule ChainagentWeb.HomeLive do
                   ]
                 }>
                   <span
-                    class={"chain-field__glyph chain-field__glyph--#{glyph}"}
+                    class={"home-chain__glyph home-chain__glyph--#{glyph}"}
                     aria-hidden="true"
                   ></span>
                   {label}
@@ -376,6 +428,7 @@ defmodule ChainagentWeb.HomeLive do
           <div
             id="home-workbench"
             class="home-hero__workbench"
+            phx-hook="HomeWorkbench"
             role="region"
             aria-labelledby="home-workbench-title"
           >
@@ -505,8 +558,8 @@ defmodule ChainagentWeb.HomeLive do
                           <span class="home-wb__stream-reading">
                             <.spark readings={node.readings} supports?={node.polarity == :bullish} />
                             <span data-stream-latest>
-                              {List.last(@streams[node.id].feed).text}
-                              <span class="visually-hidden">· {@streams[node.id].stance}</span>
+                              {List.last(node.feed).text}
+                              <span class="visually-hidden">· {stance(node)}</span>
                             </span>
                           </span>
                         </div>
@@ -957,7 +1010,7 @@ defmodule ChainagentWeb.HomeLive do
 
   # A series' readings as a small line, with a dot on the latest one.
   defp spark(assigns) do
-    assigns = assign(assigns, :line, HomeNetwork.sparkline(assigns.readings))
+    assigns = assign(assigns, :line, sparkline(assigns.readings))
 
     ~H"""
     <svg
@@ -972,104 +1025,93 @@ defmodule ChainagentWeb.HomeLive do
     """
   end
 
-  attr :still, :map, required: true
+  # A series' readings as a 60 × 20 line, oldest at the left, the latest at the right.
+  defp sparkline(readings) do
+    last = length(readings) - 1
 
-  # The room as the resting camera sees it, for the moment before the canvas draws and
-  # for every visitor whose browser cannot: the floor, then each plane with what stands
-  # in front of it, then the ribbon and its tips.
-  defp field_drawing(assigns) do
-    ~H"""
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 760 320" class="chain-field__plate">
-      <defs>
-        <linearGradient id="chain-field-face" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" class="chain-field__face-top" />
-          <stop offset="1" class="chain-field__face-foot" />
-        </linearGradient>
-      </defs>
-      <g class="chain-field__floor">
-        <polygon points={@still.floor.points} />
-        <path :for={line <- @still.floor.lines} d={line.d} />
-      </g>
-      <g :for={layer <- @still.layers}>
-        <g
-          class="chain-field__plane"
-          data-time-plane={layer.plane.label}
-          data-today={layer.plane.today && "true"}
-        >
-          <polygon class="chain-field__face" points={layer.plane.face} />
-          <polygon class="chain-field__rim" points={layer.plane.top} />
-          <polygon class="chain-field__rim" points={layer.plane.edge} />
-        </g>
-        <path
-          :for={link <- layer.links}
-          d={link.d}
-          class={[
-            "chain-field__link",
-            "chain-field__link--#{link.kind}",
-            "chain-field__ink--#{link.ink}"
-          ]}
-          data-lane={link.lane}
-          data-powered={to_string(link.powered)}
-          data-feeder-lane={link.kind == "merge" && link.lane != 0 && link.lane}
-          stroke-width={link.width}
-        />
-        <.field_node :for={node <- layer.nodes} node={node} />
-      </g>
-      <path
-        :for={strand <- @still.strands}
-        d={strand.d}
-        class={["chain-field__fiber-sheath", "chain-field__ink--#{strand.ink}"]}
-        data-powered={to_string(strand.powered)}
-      />
-      <path
-        :for={strand <- @still.strands}
-        d={strand.d}
-        class={["chain-field__series", "chain-field__ink--#{strand.ink}"]}
-        data-lane={strand.lane}
-        data-powered={to_string(strand.powered)}
-      />
-      <.field_node :for={node <- @still.tips} node={node} />
-    </svg>
-    """
+    points =
+      readings
+      |> Enum.with_index()
+      |> Enum.map(fn {reading, i} -> {58 - 56 * (last - i) / max(last, 1), 10 - 7 * reading} end)
+
+    {cx, cy} = List.last(points)
+
+    %{
+      box: "0 0 60 20",
+      d: "M" <> Enum.map_join(points, " L", fn {x, y} -> "#{round1(x)} #{round1(y)}" end),
+      cx: round1(cx),
+      cy: round1(cy)
+    }
   end
 
-  attr :node, :map, required: true
+  defp round1(value), do: Float.round(value / 1, 1)
 
-  defp field_node(assigns) do
+  defp stance(%{subtracted?: true}), do: "Excluded"
+  defp stance(%{polarity: :noise}), do: "Noise"
+  defp stance(%{polarity: :risk_cap}), do: "Risk cap"
+  defp stance(%{polarity: :bullish}), do: "Supports"
+  defp stance(%{polarity: :bearish}), do: "Disputes"
+
+  attr :scene, :map, required: true
+  attr :still, :map, required: true
+
+  # The Chain as the server draws it, for the moment before the canvas does and for every
+  # visitor whose browser cannot. The paths stretch with the picture while their lines
+  # keep their width; the orb and Autotakes sit over them as page shapes, and the blocks
+  # and beads draw their own glass.
+  defp chain_still(assigns) do
     ~H"""
-    <g
-      class={[
-        "chain-field__node",
-        "chain-field__node--#{@node.kind}",
-        "chain-field__ink--#{@node.ink}"
-      ]}
-      data-field-node={@node.id}
-      data-lane={@node.lane}
-      data-subtracted={@node.kind != "output" && to_string(@node.subtracted)}
-      data-powered={to_string(@node.powered)}
-      data-terminal={@node.terminal && "true"}
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 760 320"
+      preserveAspectRatio="none"
+      class="home-chain__lines"
     >
-      <circle
-        :if={@node.lit && @node.kind != "series"}
-        cx={@node.cx}
-        cy={@node.cy}
-        r={@node.halo}
-        class="chain-field__halo"
+      <g
+        :for={current <- @still.currents}
+        class={"home-chain__ink--#{current.ink}"}
+        data-on={to_string(current.on)}
+      >
+        <path class="home-chain__current" d={current.d} />
+        <path
+          :for={glint <- current.glints}
+          class="home-chain__glint"
+          data-size={glint.size}
+          d={glint.d}
+        />
+      </g>
+      <path
+        :for={beam <- @still.beams}
+        class={["home-chain__beam", "home-chain__ink--#{beam.ink}"]}
+        d={beam.d}
       />
-      <circle
-        cx={@node.cx}
-        cy={@node.cy}
-        r={@node.radius}
-        pathLength={@node.kind == "series" && "6"}
+      <path
+        :for={pipe <- @still.pipes}
+        class="home-chain__pipe"
+        data-running={pipe.running && "true"}
+        d={pipe.d}
       />
-      <circle
-        :if={@node.lit && @node.kind == "output"}
-        cx={@node.cx}
-        cy={@node.cy}
-        r={@node.centre}
-        class="chain-field__centre"
+      <path
+        :for={drop <- @still.drops}
+        class={["home-chain__drop", "home-chain__ink--#{drop.ink}"]}
+        d={drop.d}
       />
-    </g>
+    </svg>
+    <span
+      class={["home-chain__orb", "home-chain__ink--#{@scene.orb.ink}"]}
+      aria-hidden="true"
+      style={"--x: #{@scene.orb.x}; --y: #{@scene.orb.y}; --size: #{2 * @scene.orb.r}; --level: #{@scene.orb.conviction}"}
+    >
+    </span>
+    <span
+      :for={take <- @scene.autotakes}
+      class="home-chain__end"
+      data-running={take.running && "true"}
+      aria-hidden="true"
+      style={"--x: #{take.x}; --y: #{take.y}; --size: #{2 * take.r}"}
+    >
+    </span>
     """
   end
 

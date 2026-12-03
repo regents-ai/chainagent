@@ -5,10 +5,11 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   Every node has a time. An event is fixed at its date and carries an importance the
   visitor can change. A time series is a run of readings from its first date to today,
-  and its latest reading sets its signal. Its feed holds the figures and headlines the
-  picture carries along its strand, oldest first: each stands for one reading and takes
-  that reading's side, so the last one, standing for the latest reading, takes the
-  series' own. The home page starts with a prior included and hype excluded. Visitors
+  and its latest reading sets its signal. Its feed holds the figures and headlines of
+  its readings, oldest first: each stands for one reading and takes that reading's
+  side, so the last one, standing for the latest reading, takes the series' own; the
+  picture drops that last one into the thesis. The home page starts with a prior
+  included and hype excluded. Visitors
   can toggle nodes, weigh events or add their own to see the conclusion and conviction
   score change.
   """
@@ -297,6 +298,12 @@ defmodule ChainagentWeb.HomeWorkbench do
     prior: %{label: "Prior", icon: "brain", class: "prior"},
     risk: %{label: "Risk", icon: "shield-alert", class: "risk"}
   }
+
+  @autotakes [
+    {"momentum", "Momentum", [:aligned, :tempered, :risk_capped, :constructive]},
+    {"stand-aside", "Stand aside", [:thin, :contested, :partial, :unfiltered]},
+    {"hedge", "Hedge", [:invalidated]}
+  ]
 
   @composer_tags [:fact, :signal, :hype, :prior, :risk]
   @max_custom_nodes 6
@@ -685,6 +692,17 @@ defmodule ChainagentWeb.HomeWorkbench do
       diffs: build_diffs(active, subtracted, noise > 0),
       lake_label: if(state.perspective == "beta" and risk > 0, do: "signal", else: "fact")
     }
+  end
+
+  @doc """
+  The three Autotakes a thesis can hand to, each marked `running` when the summary's
+  stance runs it: Momentum for a bullish stance, Stand aside while the evidence is
+  thin, mixed or short, and Hedge once the thesis is invalidated. An empty thesis runs
+  none.
+  """
+  def autotakes(%{stance: stance}) do
+    for {id, name, stances} <- @autotakes,
+        do: %{id: id, name: name, running: stance in stances}
   end
 
   defp verdict([], _, _, _, _, _, _, _),
