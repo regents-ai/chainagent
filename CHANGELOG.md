@@ -12719,3 +12719,13 @@ Tests only; no code changed.
   seconds and cost one to two cents at OpenRouter.
 - Not run: a real microphone (the walk stands in for the browser's speech recognition), a
   real phone, and a real lookup through the page, which needs a signed-in person.
+- One ceiling for the whole site, added before release: 250 lookups a day, everyone's
+  together (`chain_lookup_site` in `config :chainagent, :limits`, spent in
+  `Chainagent.Research.Lookup` after the person's own 40). A lookup is a paid search of a
+  cent or two, so the site spends at most about $5 a day on it however many accounts ask;
+  the figure follows the $5 a day the founder set for Decisions on 2 December. Past it the
+  answer is the same as past a person's own allowance, with the seconds to wait. One test
+  added in `platform/test/chainagent/research/lookup_test.exs`: past the site's day the
+  model is not asked. The lookup's five test files are clean (35), with format, compile
+  with warnings as errors and `mix credo --strict`. Like every allowance here it is
+  counted in the one running machine's memory, so a restart starts the day again.

@@ -16,8 +16,9 @@ defmodule Chainagent.Research.Lookup do
     first outcome (normally "Yes"), its page (`Chainagent.Research.Polymarket.url/1`),
     and whether the site lists that market and outcome; at most five.
 
-  Each lookup spends one of the person's `chain_lookup` allowance
-  (`Chainagent.Limits`), refused past it in plain words. The events come from
+  Each lookup spends one of the person's `chain_lookup` allowance and one of the
+  site's `chain_lookup_site`, everyone's lookups a day together
+  (`Chainagent.Limits`), refused past either in plain words. The events come from
   one model call and the streams from one market search, both outside any
   transaction and never retried. A lookup whose model call fails is refused in
   one plain sentence; a market search that fails leaves the streams empty.
@@ -60,11 +61,12 @@ defmodule Chainagent.Research.Lookup do
     end
   end
 
+  # The person's own day first, so someone past theirs spends none of the site's.
   defp spend(actor) do
-    case Limits.spend_until(:chain_lookup, Limits.writer(actor)) do
-      :ok ->
-        :ok
-
+    with :ok <- Limits.spend_until(:chain_lookup, Limits.writer(actor)),
+         :ok <- Limits.spend_until(:chain_lookup_site, :everyone) do
+      :ok
+    else
       {:limited, seconds} ->
         {:error,
          InvalidArgument.exception(

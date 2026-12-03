@@ -6,8 +6,8 @@ defmodule Chainagent.Research.LookupTest do
   #   shown text; one event a page, the first;
   # - the markets the topic's words find are the open ones, each saying whether
   #   the site lists it already;
-  # - each lookup spends one of the person's day's allowance, and past it the
-  #   model is not asked;
+  # - each lookup spends one of the person's day's allowance and one of the
+  #   site's, and past either the model is not asked;
   # - a model that cannot be reached, or answers what cannot be read, refuses
   #   the lookup in plain words; a market search that fails leaves the events.
   # OpenRouter is `OpenRouter` below, a local server, and Polymarket is `Site`;
@@ -296,6 +296,26 @@ defmodule Chainagent.Research.LookupTest do
 
   test "past the day's allowance the model is not asked", ctx do
     for _spent <- 1..40, do: :ok = Limits.spend(:chain_lookup, Limits.writer(ctx.person))
+
+    assert {:error,
+            %Ash.Error.Invalid{
+              errors: [%InvalidArgument{field: :words, vars: [retry_after: seconds]}]
+            }} = Research.look_up(ctx.chain.id, "ferry strike", actor: ctx.person)
+
+    assert seconds in 1..86_400
+    refute_received {:openrouter, _asked, _auth}
+  end
+
+  test "past the site's day the model is not asked, whoever asks", ctx do
+    limits = Application.fetch_env!(:chainagent, :limits)
+
+    restore(
+      :chainagent,
+      :limits,
+      Keyword.put(limits, :chain_lookup_site, limit: 1, window_seconds: 86_400)
+    )
+
+    Limits.spend(:chain_lookup_site, :everyone)
 
     assert {:error,
             %Ash.Error.Invalid{

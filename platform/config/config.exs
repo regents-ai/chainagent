@@ -227,7 +227,8 @@ config :chainagent, :lookup,
 # new links a writer adds a day, `source_retry` the reads of an unavailable one they
 # ask for again, and `source_host` the reads of any one site a minute, whoever asked.
 # `chain_lookup` counts a chain owner's lookups a day and `market_bring` the markets
-# they list for their chains a day.
+# they list for their chains a day. Each lookup is a paid search of a cent or two, so
+# `chain_lookup_site` counts everyone's a day together: at most about $5 a day.
 config :chainagent, :limits,
   attachment: [limit: 50, window_seconds: 86_400],
   attachment_chain: [limit: 20, window_seconds: 86_400],
@@ -249,6 +250,7 @@ config :chainagent, :limits,
   source_retry: [limit: 20, window_seconds: 86_400],
   source_host: [limit: 10, window_seconds: 60],
   chain_lookup: [limit: 40, window_seconds: 86_400],
+  chain_lookup_site: [limit: 250, window_seconds: 86_400],
   market_bring: [limit: 5, window_seconds: 86_400],
   wallet_read: [limit: 30, window_seconds: 60],
   autotake_take: [limit: 30, window_seconds: 60],
