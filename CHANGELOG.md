@@ -13050,3 +13050,24 @@ Tests only; no code changed.
 - Checks: `home_workbench_test.exs` and `home_live_test.exs` are rewritten for the new
   model and page; `home_observatory.spec.ts` is now `home_demo.spec.ts`, and
   `homepage.spec.ts` reads the new title.
+- After the second review:
+  - The demo's simple view has no empty bands. The lanes share the picture's height
+    (738px on a desktop, 858px on a phone) and re-share it when Supports or Disputes
+    adds a lane. On a phone the orb and the Autotakes sit at the bottom, and lane names
+    may take two lines.
+  - In the detailed view on a phone, the kind word is never cut and the reading gives
+    way. The title has the card's full width and two lines, and the side pill moves
+    down beside the switch. Card and picture heights are unchanged.
+  - The journey stage is a fixed window where the resting picture sits. The window
+    carries the frame and clips; the camera moves inside it.
+  - An Autotake strategy wraps only between its parts, and its column is never
+    narrower than the longest part, so no part breaks in either picture.
+  - On a phone the camera keeps each chapter's subject in frame. It stays on the
+    figures while they count, holds on the thesis head and rows while they light, then
+    moves to the headline. It holds on the typed strategy before moving to the bars.
+    The count-up timing is the same on a desktop.
+  - The simple view's river is a slow run of soft, shimmering lights: three per
+    switched-on series, each at its own pace. When a lane's light arrives, a drop
+    falls into the orb's liquid and the surface ripples once. It uses transform,
+    opacity and stroke dash only. It runs on screen in a visible tab when motion is
+    allowed, and is rebuilt after every page update.

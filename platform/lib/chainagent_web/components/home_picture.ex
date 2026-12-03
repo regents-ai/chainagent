@@ -115,7 +115,12 @@ defmodule ChainagentWeb.Components.HomePicture do
                   style={"--x: #{drop.x}; --age: #{drop.age}"}
                   aria-hidden="true"
                 ></span>
-                <span :if={lane.kind != :event} class="chain-pic__drift" aria-hidden="true"></span>
+                <span
+                  :for={_light <- 1..3}
+                  :if={lane.kind != :event}
+                  class="chain-pic__drift"
+                  aria-hidden="true"
+                ></span>
                 <span
                   :if={lane.kind != :event}
                   class="chain-pic__drift chain-pic__drift--ride"
@@ -156,6 +161,8 @@ defmodule ChainagentWeb.Components.HomePicture do
         <div class="chain-pic__thesis">
           <div class="chain-pic__orb" data-stance={@summary.stance}>
             <span class="chain-pic__liquid" aria-hidden="true"></span>
+            <span class="chain-pic__drip" aria-hidden="true"></span>
+            <span class="chain-pic__ripple" aria-hidden="true"></span>
             <strong class="chain-pic__level">{@summary.conviction}<small>%</small></strong>
           </div>
         </div>
@@ -320,7 +327,7 @@ defmodule ChainagentWeb.Components.HomePicture do
                 <span>{take.name}</span>
                 <Icons.icon :if={take.running} name="check" />
               </p>
-              <code :if={take.running} class="chain-pic__dsl">{@summary.dsl}</code>
+              <code :if={take.running} class="chain-pic__dsl">{strategy(@summary.dsl)}</code>
             </li>
           </ul>
           <figure class="chain-pic__chart">
@@ -519,6 +526,9 @@ defmodule ChainagentWeb.Components.HomePicture do
   # A node's cube switches it off or on; a chain's cube opens that chain.
   defp press(%{kind: :chain, id: id}), do: %{"phx-click" => "select_chain", "phx-value-id" => id}
   defp press(%{id: id}), do: %{"phx-click" => "toggle_node", "phx-value-id" => id}
+
+  # A strategy wraps only between its parts: "max_dd: 10%" keeps its value on its line.
+  defp strategy(dsl), do: String.replace(dsl, ": ", ":\u00A0")
 
   defp switch_word(%{kind: :chain}), do: "Open"
   defp switch_word(%{on: true}), do: "On"

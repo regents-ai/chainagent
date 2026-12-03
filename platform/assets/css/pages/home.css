@@ -571,35 +571,54 @@ a.home-intake__channel {
   block-size: var(--stage-h);
   min-width: 0;
 }
-/* The camera holds the picture; on the journey it zooms and pans to the part each
- * chapter is about. */
-.home-journey__camera { position: absolute; inset: var(--cam-y) var(--cam-x); transform-origin: 0 0; }
 /* The stage draws the Chain at one size and scales it to fit, top first, so every
- * screen shows the same picture. tan(atan2(a, b)) divides one length by another. Both
- * views share one cell; the chapter picks which one shows. */
-.home-journey .chain-pic {
+ * screen shows the same picture. tan(atan2(a, b)) divides one length by another. */
+.home-journey__stage {
   --pic-w: 52rem;
   --pic-h: 48rem;
+  --fit: min(1, tan(atan2(calc(100cqi - 2 * var(--cam-x)), var(--pic-w))),
+    tan(atan2(calc(100cqb - 2 * var(--cam-y)), var(--pic-h))));
+}
+/* The window stands where the picture rests and carries its frame; the camera zooms
+ * and pans inside it to the part each chapter is about. */
+.home-journey__window {
+  position: absolute;
+  inset-block-start: var(--cam-y);
+  inset-inline-start: 50%;
+  inline-size: calc(var(--pic-w) * var(--fit));
+  block-size: calc(var(--pic-h) * var(--fit));
+  translate: -50% 0;
+  overflow: clip;
+  border-radius: calc(var(--radius-lg) * var(--fit));
+  background: var(--pic-ground);
+}
+.home-journey__window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--pic-line);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.home-journey__camera { position: absolute; inset: 0; transform-origin: 0 0; }
+/* Both views share one cell; the chapter picks which one shows. */
+.home-journey .chain-pic {
   --lane-h: 4rem;
   position: absolute;
   inset-block-start: 0;
-  inset-inline-start: 50%;
+  inset-inline-start: 0;
   display: grid;
   inline-size: var(--pic-w);
   block-size: var(--pic-h);
-  translate: -50% 0;
-  transform-origin: 50% 0;
-  scale: min(1, tan(atan2(calc(100cqi - 2 * var(--cam-x)), var(--pic-w))),
-    tan(atan2(calc(100cqb - 2 * var(--cam-y)), var(--pic-h))));
+  transform-origin: 0 0;
+  scale: var(--fit);
+  border-color: transparent;
+  background: none;
 }
 .home-journey .chain-pic__layer {
   grid-area: 1 / 1;
   transition: opacity 300ms var(--ease-out), visibility 300ms;
 }
-/* On the stage the lanes share the whole height, so the Chain starts at the top. */
-.home-journey .chain-pic__simple { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; padding-block-end: 2rem; }
-.home-journey .chain-pic__simple > .chain-pic__chain { align-self: stretch; }
-.home-journey .chain-pic__simple .chain-pic__lanes { grid-auto-rows: minmax(var(--lane-h), 1fr); }
 .home-journey .chain-pic__detail { opacity: 0; visibility: hidden; }
 /* Without the scroll's own motion, each chapter shows its picture at once. */
 .home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__detail { opacity: 1; visibility: visible; }
@@ -644,8 +663,17 @@ a.home-intake__channel {
     overflow: visible;
     block-size: auto;
   }
+  .home-journey__window {
+    position: relative;
+    inset: auto;
+    inline-size: auto;
+    block-size: auto;
+    translate: none;
+    overflow: visible;
+    border-radius: var(--radius-lg);
+  }
   .home-journey__camera { position: static; }
-  .home-journey .chain-pic { position: static; inline-size: auto; block-size: auto; translate: none; scale: none; }
+  .home-journey .chain-pic { position: static; inline-size: auto; block-size: auto; scale: none; }
   .home-journey .chain-pic__detail { display: none; }
   .home-journey__chapter,
   .home-journey__chapter:last-child { min-height: 0; padding-block: 2rem; }
@@ -797,9 +825,10 @@ a.home-intake__channel {
   .home-demo__reset { min-block-size: 2.75rem; }
 }
 
-/* The Chain picture. Its inks are defined once per theme; light reads as a product
- * panel, dark as a console. */
-.chain-pic {
+/* The Chain picture. Its inks are defined once per theme, for the picture and the
+ * journey's window around it; light reads as a product panel, dark as a console. */
+.chain-pic,
+.home-journey__window {
   --pic-supports: light-dark(oklch(.56 .14 155), oklch(.8 .15 155));
   --pic-disputes: light-dark(oklch(.56 .19 25), oklch(.72 .17 22));
   --pic-noise: light-dark(oklch(.66 .14 70), oklch(.84 .14 82));
@@ -813,6 +842,8 @@ a.home-intake__channel {
   --pic-wire: light-dark(oklch(.86 .008 262), oklch(.34 .02 265));
   --pic-text: light-dark(var(--color-text-primary), oklch(.94 .008 265));
   --pic-muted: light-dark(var(--color-text-secondary), oklch(.7 .016 265));
+}
+.chain-pic {
   --tone: var(--pic-noise);
   --lane-h: 3.5rem;
   --wire-w: clamp(2.5rem, 6cqi, 5rem);
@@ -848,15 +879,18 @@ a.home-intake__channel {
   text-transform: uppercase;
 }
 
-/* Simple view: Chain, Thesis and Autotakes left to right, wires in the gaps. */
+/* Simple view: Chain, Thesis and Autotakes left to right, wires in the gaps. The lanes
+ * share the whole height under the labels, with room below for the day axis. */
 .chain-pic__simple {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 13cqi, 8.5rem) minmax(8.5rem, 12rem);
-  grid-template-rows: auto auto;
-  align-content: center;
+  grid-template-rows: auto minmax(0, 1fr);
   align-items: center;
   min-height: 0;
+  padding-block-end: 2rem;
 }
+.chain-pic__simple > .chain-pic__chain { align-self: stretch; }
+.chain-pic__simple .chain-pic__lanes { grid-auto-rows: minmax(var(--lane-h), 1fr); }
 .chain-pic__simple .chain-pic__label--chain { grid-area: 1 / 1; }
 .chain-pic__simple .chain-pic__label--thesis { grid-area: 1 / 2; justify-self: center; }
 .chain-pic__simple .chain-pic__label--takes { grid-area: 1 / 3; padding-inline-start: var(--wire-w); }
@@ -943,17 +977,18 @@ a.home-intake__channel {
   opacity: calc(1 - var(--age) * .5);
 }
 .chain-pic__lane[data-side="off"] .chain-pic__drop { opacity: .25; }
-/* A drop that drifts along its line into the cube, unseen at rest. The river moves one
- * kind; the journey's cursor carries the other. */
+/* A soft light that travels along its line into the cube, unseen at rest. The river
+ * moves three on each lane; the journey's cursor carries the other. */
 .chain-pic__drift {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 0;
-  inline-size: .5rem;
-  block-size: .5rem;
-  margin: -.25rem 0 0 -.25rem;
+  inline-size: 1.25rem;
+  block-size: .625rem;
+  margin: -.3125rem 0 0 -.625rem;
   border-radius: 50%;
-  background: radial-gradient(circle in oklch, white, var(--side) 45%, transparent 72%);
+  background: radial-gradient(closest-side in oklch, color-mix(in oklch, light-dark(var(--side), white) 60%, var(--side)),
+    color-mix(in oklch, var(--side) 55%, transparent) 40%, transparent);
   opacity: 0;
   pointer-events: none;
 }
@@ -1109,6 +1144,29 @@ a.home-intake__channel {
   transform: translateY(calc((100 - var(--level)) * 1%));
   transition: transform 500ms var(--ease-out);
 }
+/* A drop that falls into the liquid where the wires meet the orb, and the ripple its
+ * surface answers with; both unseen at rest. */
+.chain-pic__drip,
+.chain-pic__ripple {
+  position: absolute;
+  inset-block-start: calc((100 - var(--level)) * 1%);
+  inset-inline-start: var(--drip-x, 24%);
+  translate: -50% -50%;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.chain-pic__drip {
+  inline-size: .4rem;
+  block-size: .5rem;
+  background: radial-gradient(closest-side in oklch, color-mix(in oklch, light-dark(var(--tone), white) 65%, var(--tone)),
+    color-mix(in oklch, var(--tone) 70%, transparent) 60%, transparent);
+}
+.chain-pic__ripple {
+  inline-size: 44%;
+  block-size: 9%;
+  border: 1px solid color-mix(in oklch, light-dark(var(--tone), white) 35%, var(--tone));
+}
 .chain-pic__level {
   position: relative;
   color: var(--pic-text);
@@ -1152,7 +1210,7 @@ a.home-intake__channel {
  * the Autotakes with the conviction after each change. */
 .chain-pic__detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(11rem, 22cqi, 16rem) clamp(9.5rem, 18cqi, 14rem);
+  grid-template-columns: minmax(0, 1fr) clamp(11rem, 22cqi, 16rem) minmax(min-content, clamp(9.5rem, 18cqi, 14rem));
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
@@ -1227,7 +1285,8 @@ a.home-intake__channel {
   pointer-events: none;
 }
 .chain-pic__card[data-latest] > .chain-pic__lit { opacity: 1; }
-/* The title bar names the kind of node and, in its side's colour, its latest reading. */
+/* The title bar names the kind of node and, in its side's colour, its latest reading.
+ * The kind word stays whole; the reading gives way. */
 .chain-pic__bar {
   display: flex;
   align-items: center;
@@ -1242,19 +1301,17 @@ a.home-intake__channel {
 }
 .chain-pic__bar svg { flex: none; width: .8125rem; height: .8125rem; color: var(--side); }
 .chain-pic__kind {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  flex: none;
   color: var(--pic-muted);
   font-size: .6875rem;
   letter-spacing: .06em;
-  text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
 }
 .chain-pic__reading {
   flex: 0 1 auto;
   min-width: 0;
+  margin-inline-start: auto;
   overflow: hidden;
   color: var(--side);
   font-variant-numeric: tabular-nums;
@@ -1274,6 +1331,7 @@ a.home-intake__channel {
 .chain-pic__body > .chain-pic__title {
   grid-column: 1;
   grid-row: 1;
+  align-self: start;
   display: -webkit-box;
   font-size: .8125rem;
   line-height: 1.25;
@@ -1429,8 +1487,10 @@ a.home-intake__channel {
   font-variant-numeric: tabular-nums;
 }
 /* Three compact Autotakes of one height, with the conviction chart below taking the
- * rest. Their wires end at each card's middle: 15.5, 50 and 84.5% of the three rows. */
+ * rest. Their wires end at each card's middle: 15.5, 50 and 84.5% of the three rows.
+ * The column is never narrower than the strategy's longest part, so no part breaks. */
 .chain-pic__detail > .chain-pic__takes {
+  grid-template-columns: var(--wire-w) minmax(min-content, 1fr);
   grid-template-rows: repeat(3, 4.5rem) minmax(0, 1fr);
   row-gap: .5rem;
 }
@@ -1462,12 +1522,12 @@ a.home-intake__channel {
   font-family: var(--font-family-mono);
   font-size: .625rem;
   line-height: 1.3;
-  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
 .chain-pic__chart {
   grid-column: 2;
+  contain: inline-size;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: .5rem;
@@ -1531,14 +1591,22 @@ a.home-intake__channel {
   .cube { --s: 1.45rem; }
   .chain-pic__cube[data-size="s"] .cube { --s: 1.25rem; }
   .chain-pic__cube[data-size="l"] .cube { --s: 1.7rem; }
+  /* The lanes take the height the orb and the Autotakes leave at the bottom. */
   .chain-pic__simple {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
-    align-content: center;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    padding-block-end: 0;
   }
   .chain-pic__simple .chain-pic__label--chain { grid-area: 1 / 1; }
-  .chain-pic__simple > .chain-pic__chain { grid-area: 2 / 1; }
+  .chain-pic__simple > .chain-pic__chain { grid-area: 2 / 1; grid-template-rows: minmax(0, 1fr) auto auto; }
+  .home-demo .chain-pic__name > .chain-pic__title {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .chain-pic__simple > .chain-pic__thesis { grid-area: 3 / 1; }
+  .chain-pic__orb { --drip-x: 50%; }
   .chain-pic__simple .chain-pic__label--thesis { grid-area: 3 / 1; justify-self: start; align-self: center; padding: 0; }
   .chain-pic__simple > .chain-pic__takes { grid-area: 4 / 1; }
   .chain-pic__simple .chain-pic__label--takes { grid-area: 4 / 1; align-self: start; padding: .25rem 0 0; }
@@ -1582,13 +1650,35 @@ a.home-intake__channel {
     scrollbar-width: thin;
     padding-block-end: .375rem;
   }
-  .chain-pic__card { grid-template-rows: auto auto auto; margin-block: 0; scroll-snap-align: start; }
+  /* A narrow card gives its title the full width and two whole lines; the side moves
+   * down beside the switch, or just above it on cards with room there. */
+  .chain-pic__card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    margin-block: 0;
+    scroll-snap-align: start;
+  }
   .chain-pic__card::before { content: none; }
+  .chain-pic__bar { grid-column: 1 / -1; }
+  .chain-pic__body { display: contents; }
+  .chain-pic__body > .chain-pic__title { grid-area: 2 / 1 / 3 / -1; min-block-size: calc(2 * 1.25em); margin: .5rem .5rem 0; overflow: hidden; }
+  .chain-pic__body > :is(.chain-pic__spark-row, .chain-pic__weight, .chain-pic__when) { grid-area: 3 / 1 / 4 / -1; margin: .3rem .5rem 0; }
+  .chain-pic__body > .chain-pic__feed { grid-area: 4 / 1 / 5 / -1; margin: .3rem .5rem 0; }
+  .chain-pic__body > .chain-pic__pill {
+    grid-area: 5 / 1;
+    justify-self: start;
+    align-self: center;
+    margin: .5rem 0 0 .5rem;
+    padding-inline: .3rem;
+    font-size: .625rem;
+  }
+  .chain-pic__card:not([data-kind="series"]) > .chain-pic__body > .chain-pic__pill { grid-area: 4 / 1 / 5 / -1; align-self: end; margin-block-start: .3rem; }
+  .chain-pic__controls { grid-area: 5 / 2; padding: .5rem .375rem .5rem .25rem; }
   .chain-pic__feed li:first-child { display: none; }
   .chain-pic__detail > .chain-pic__chain > .chain-pic__trunk { inline-size: 100%; block-size: 1.25rem; margin: 0; }
   .chain-pic__rows { display: none; }
   .chain-pic__policy { grid-template-rows: auto auto auto; }
-  .chain-pic__detail > .chain-pic__takes { grid-template-rows: auto auto auto; row-gap: .5rem; }
+  .chain-pic__detail > .chain-pic__takes { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; row-gap: .5rem; }
   .chain-pic__detail > .chain-pic__takes > .chain-pic__wires--down { grid-area: auto; block-size: 1.25rem; }
   .chain-pic__take-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
   .chain-pic__take-card { grid-column: auto; padding: .5rem; }

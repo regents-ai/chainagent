@@ -131,57 +131,85 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   })
   ;[c1, c2, c3, c4, c5].forEach((time, i) => tl.label(`chapter-${i + 1}`, time))
 
-  // The camera: one pose per chapter from the boxes in focus. On a phone it zooms
-  // until the focused words read at 11px or more and pans across what does not fit;
-  // a desktop moves the same way, more gently.
+  // The camera: poses from the boxes in focus, held while something happens in them.
+  // On a phone it zooms until the focused words read at 11px or more and pans across
+  // what does not fit; a desktop moves the same way, more gently.
   const whole = box(picture)
-  const pose = (b: Box, words: Element): [Pose, Pose] => {
+  const lens = (b: Box, words: Element, most = 3) => {
     const read = 11 / (px(getComputedStyle(words).fontSize) * fit)
     const fits = Math.min(view.width / b.w, view.height / b.h) * 0.92
-    const scale = narrow ? Math.max(read, Math.min(fits, 3)) : Math.min(Math.max(fits, 1), Math.max(1.3, read))
-    const along = (start: number, size: number, room: number, from: number, length: number): [number, number] => {
-      const keep = (t: number) =>
-        scale * length >= room
-          ? Math.min(-scale * from, Math.max(room - scale * (from + length), t))
-          : (room - scale * length) / 2 - scale * from
-      if (scale * size <= room) {
-        const t = keep(room / 2 - scale * (start + size / 2))
-        return [t, t]
-      }
-      const margin = room * 0.04
-      return [keep(margin - scale * start), keep(room - margin - scale * (start + size))]
-    }
-    const [x0, x1] = along(b.x, b.w, view.width, whole.x, whole.w)
-    const [y0, y1] = along(b.y, b.h, view.height, whole.y, whole.h)
-    return [{x: x0, y: y0, scale}, {x: x1, y: y1, scale}]
+    return narrow ? Math.max(read, Math.min(fits, most)) : Math.min(Math.max(fits, 1), Math.max(1.3, read))
   }
-  const move = (from: Pose, to: Pose, time: number, duration: number) => {
-    tl.add(camera, {x: [from.x, to.x], y: [from.y, to.y], scale: [from.scale, to.scale], duration, ease: EASE_IN_OUT}, time)
+  // One axis: the chapter's box centred when it fits, else the part in focus centred
+  // when that fits, else the part held at the start or the end margin. The picture
+  // always covers the window.
+  const along = (scale: number, start: number, size: number, partStart: number, partSize: number,
+    room: number, from: number, length: number, end: number) => {
+    const keep = (t: number) =>
+      scale * length >= room
+        ? Math.min(-scale * from, Math.max(room - scale * (from + length), t))
+        : (room - scale * length) / 2 - scale * from
+    if (scale * size <= room) return keep(room / 2 - scale * (start + size / 2))
+    if (scale * partSize <= room * 0.92) return keep(room / 2 - scale * (partStart + partSize / 2))
+    const margin = room * 0.04
+    return keep(end ? room - margin - scale * (partStart + partSize) : margin - scale * partStart)
   }
+  const look = (scale: number, b: Box, part: Box, ax = 0, ay = ax): Pose => ({
+    scale,
+    x: along(scale, b.x, b.w, part.x, part.w, view.width, whole.x, whole.w, ax),
+    y: along(scale, b.y, b.h, part.y, part.h, view.height, whole.y, whole.h, ay),
+  })
 
   const lanes = all(simple, ".chain-pic__lane")
   const cards = all(detail, ".chain-pic__card")
   const policy = detail.querySelector<HTMLElement>(".chain-pic__policy")!
   const takes = detail.querySelector<HTMLElement>(":scope > .chain-pic__takes")!
-  const focus: [Pose, Pose][] = [
-    pose(box(simple.querySelector(".chain-pic__chain")!), simple.querySelector(".chain-pic__title")!),
-    pose(box(detail.querySelector(".chain-pic__figures")!, detail.querySelector(".chain-pic__cards")!),
-      detail.querySelector(".chain-pic__body > .chain-pic__title") ?? detail),
-    pose(box(policy), policy.querySelector(".chain-pic__rows li") ?? policy),
-    pose(box(takes), takes.querySelector(".chain-pic__take-name") ?? takes),
+  const lead = (k: number) => at[k]! - span(k - 1) * 0.06
+  const end = (k: number) => at[k + 1]! - span(k) * 0.06
+
+  // 1. The lanes, panning with the cursor. 2. The figures while they count, then down
+  // the cards. 3. The thesis' head and rows while the rows light, then its headline.
+  // 4. The running Autotake while it types, then the bars. 5. The whole picture.
+  const chainBox = box(simple.querySelector(".chain-pic__chain")!)
+  const s1 = lens(chainBox, simple.querySelector(".chain-pic__title")!)
+  const figureBox = box(...all(detail, ".chain-pic__figure"))
+  const cardBox = box(detail.querySelector(".chain-pic__cards")!)
+  const gridBox = box(...all(detail, ".chain-pic__figure"), detail.querySelector(".chain-pic__cards")!)
+  const s2 = lens(gridBox, detail.querySelector(".chain-pic__body > .chain-pic__title") ?? detail)
+  const policyBox = box(policy)
+  const listBox = box(...all(policy, ".chain-pic__policy-head, .chain-pic__rows li"))
+  const closing = all(policy, ".chain-pic__headline, .chain-pic__policy-foot")
+  const closeBox = box(...closing)
+  const s3 = lens(listBox, policy.querySelector(".chain-pic__rows li") ?? policy)
+  const s3end = lens(closeBox, closing[0] ?? policy, 4)
+  const takesBox = box(takes)
+  const name = takes.querySelector(".chain-pic__take-name") ?? takes
+  const cardsBox = box(...all(takes, ":scope > .chain-pic__wires--out, .chain-pic__take-card").filter(shown))
+  const barsBox = box(...all(takes, ".chain-pic__bars li"))
+  const keys: [number, Pose][] = [
+    [c1, REST],
+    [c1 + l1 * 0.22, look(s1, chainBox, chainBox, 0)],
+    [end(0), look(s1, chainBox, chainBox, 1)],
+    [lead(1) + l2 * 0.22, look(s2, gridBox, figureBox, 0, 0)],
+    [c2 + l2 * 0.5, look(s2, gridBox, figureBox, 1, 0)],
+    [end(1), look(s2, gridBox, cardBox, 1, 1)],
+    [lead(2) + l3 * 0.22, look(s3, policyBox, listBox, 0)],
+    [c3 + l3 * 0.3, look(s3, policyBox, listBox, 0)],
+    [c3 + l3 * 0.64, look(s3, policyBox, listBox, 0, 1)],
+    [c3 + l3 * 0.8, look(s3end, policyBox, closeBox, 0, 1)],
+    [end(2), look(s3end, policyBox, closeBox, 0, 1)],
+    [lead(3) + l4 * 0.22, look(lens(cardsBox, name), takesBox, cardsBox, 0)],
+    [c4 + l4 * 0.58, look(lens(cardsBox, name), takesBox, cardsBox, 0)],
+    [c4 + l4 * 0.66, look(lens(barsBox, name), takesBox, barsBox, 0, 1)],
+    [c5 - l4 * 0.06, look(lens(barsBox, name), takesBox, barsBox, 0, 1)],
+    [c5 - l4 * 0.06 + l5 * 0.4, REST],
   ]
-  // Each chapter's pose arrives a little before its words do, then pans across what
-  // does not fit until just before the next chapter.
-  let last = REST
-  focus.forEach(([arrive, leave], k) => {
-    const start = k === 0 ? c1 : at[k]! - span(k - 1) * 0.06
-    const length = span(k) * 0.22
-    move(last, arrive, start, length)
-    const end = at[k + 1]! - span(k) * 0.06
-    if (arrive.x !== leave.x || arrive.y !== leave.y) move(arrive, leave, start + length, Math.max(1, end - start - length))
-    last = leave
+  keys.reduce(([time, from], [next, to]) => {
+    if (from.x !== to.x || from.y !== to.y || from.scale !== to.scale) {
+      tl.add(camera, {x: [from.x, to.x], y: [from.y, to.y], scale: [from.scale, to.scale], duration: Math.max(1, next - time), ease: EASE_IN_OUT}, time)
+    }
+    return [next, to]
   })
-  move(last, REST, c5 - l4 * 0.06, l5 * 0.4)
 
   // 1. Chain. The wires let go, a cursor sweeps the days from the first to today, and
   // as it passes each cube pings, the droplets it carries run in, and the cube's
@@ -263,10 +291,10 @@ function journey(root: HTMLElement, stage: HTMLElement) {
 
   const figures = all(detail, ".chain-pic__figure dd").map(odometer)
   const policyFigure = odometer(policy.querySelector(".chain-pic__policy-head strong")!)
-  const countFrom = c2 + l2 * 0.5
-  tl.add(detail.querySelector(".chain-pic__figures")!, {opacity: [0, 1], duration: l2 * 0.08}, countFrom - l2 * 0.04)
+  const countFrom = c2 + l2 * 0.18
+  tl.add(detail.querySelector(".chain-pic__figures")!, {opacity: [0, 1], duration: l2 * 0.06}, countFrom - l2 * 0.06)
   for (const {column, digit} of figures.flatMap(figure => figure.columns)) {
-    tl.add(column, {y: ["0em", `${-1.2 * digit}em`], duration: l2 * 0.24, ease: EASE_OUT}, countFrom)
+    tl.add(column, {y: ["0em", `${-1.2 * digit}em`], duration: l2 * 0.32, ease: EASE_OUT}, countFrom)
   }
 
   const detailWires = all(detail, ".chain-pic__chain > .chain-pic__wires--in").filter(shown)
@@ -283,7 +311,6 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   const chain = detail.querySelector<HTMLElement>(":scope > .chain-pic__chain")!
   const rows = all(policy, ".chain-pic__rows li")
   const sides = all(policy, ".chain-pic__row-side")
-  const closing = all(policy, ".chain-pic__headline, .chain-pic__policy-foot")
   tl.add(thesis, {opacity: [0, 1], duration: l2 * 0.12}, c2 + l2 * 0.4)
   tl.add(takes, {opacity: [0, 0.5], duration: l2 * 0.12}, c2 + l2 * 0.45)
   tl.add(rows, {opacity: [0.35, 0.35], duration: 1}, c2 + l2 * 0.4)
@@ -291,13 +318,15 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   tl.add(closing, {opacity: [0, 0], duration: 1}, c2 + l2 * 0.4)
 
   // 3. Thesis. Packets run from the cards into the thesis; as each arrives its row
-  // lights and its figure appears. Conviction counts up; the headline comes last.
+  // lights and its figure appears, and conviction counts up alongside. The headline
+  // comes last.
   tl.add(policy.querySelector(":scope > .chain-pic__lit")!, {opacity: [0, 1], duration: l3 * 0.08}, c3 + l3 * 0.04)
   const packets = detailWires.flatMap(svg => all<SVGPathElement>(svg, ".chain-pic__packet"))
   const run = l3 * 0.14
-  const step = rows.length > 1 ? (l3 * 0.42) / (rows.length - 1) : 0
+  const step = rows.length > 1 ? (l3 * 0.4) / (rows.length - 1) : 0
+  const firstArrival = c3 + l3 * 0.1 + run * 0.85
   rows.forEach((row, i) => {
-    const time = c3 + l3 * 0.14 + i * step
+    const time = c3 + l3 * 0.1 + i * step
     const packet = packets.find(path => path.dataset.packet === row.dataset.node)
     if (packet) tl.add(packet, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: run}, time)
     const arrives = time + run * 0.85
@@ -308,9 +337,9 @@ function journey(root: HTMLElement, stage: HTMLElement) {
     if (side) tl.add(side, {opacity: [0, 1], x: [6, 0], duration: l3 * 0.06, ease: EASE_OUT}, arrives)
   })
   for (const {column, digit} of policyFigure.columns) {
-    tl.add(column, {y: ["0em", `${-1.2 * digit}em`], duration: l3 * 0.2, ease: EASE_OUT}, c3 + l3 * 0.62)
+    tl.add(column, {y: ["0em", `${-1.2 * digit}em`], duration: Math.max(1, step * (rows.length - 1))}, firstArrival)
   }
-  tl.add(closing, {opacity: [0, 1], y: [6, 0], duration: l3 * 0.08, delay: stagger(l3 * 0.03), ease: EASE_OUT}, c3 + l3 * 0.84)
+  tl.add(closing, {opacity: [0, 1], y: [6, 0], duration: l3 * 0.08, delay: stagger(l3 * 0.03), ease: EASE_OUT}, c3 + l3 * 0.68)
 
   // 4. Autotake. The wire to the running Autotake draws and lights, its card takes
   // the accent, its strategy types in behind a caret and the bars grow.
@@ -321,19 +350,19 @@ function journey(root: HTMLElement, stage: HTMLElement) {
   const running = takeWires.flatMap(svg => all<SVGPathElement>(svg, "path[data-running]"))
   const runningId = takes.querySelector<HTMLElement>(".chain-pic__take-card[data-running]")?.dataset.autotake
   const runningPacket = takeWires.flatMap(svg => all<SVGPathElement>(svg, `.chain-pic__packet[data-packet="${runningId}"]`))
-  tl.add(running, {strokeDasharray: ["100 100", "100 100"], strokeDashoffset: [100, 0], duration: l4 * 0.14, ease: EASE_OUT}, c4 + l4 * 0.14)
-  tl.add(runningPacket, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: l4 * 0.14}, c4 + l4 * 0.14)
+  tl.add(running, {strokeDasharray: ["100 100", "100 100"], strokeDashoffset: [100, 0], duration: l4 * 0.12, ease: EASE_OUT}, c4 + l4 * 0.1)
+  tl.add(runningPacket, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: l4 * 0.12}, c4 + l4 * 0.1)
   const runningLit = takes.querySelector(".chain-pic__take-card[data-running] > .chain-pic__lit")
-  if (runningLit) tl.add(runningLit, {opacity: [0, 1], duration: l4 * 0.06}, c4 + l4 * 0.26)
+  if (runningLit) tl.add(runningLit, {opacity: [0, 1], duration: l4 * 0.06}, c4 + l4 * 0.2)
 
   const dsl = takes.querySelector<HTMLElement>(".chain-pic__dsl")
   if (dsl?.clientHeight) {
-    const typed = splitText(dsl, {words: false, chars: "<span data-char='{i}'>{value}</span>"})
+    const typed = splitText(dsl, {words: "<span>{value}</span>", chars: "<span data-char='{i}'>{value}</span>"})
     const caret = Object.assign(document.createElement("span"), {className: "chain-pic__caret"})
     dsl.append(caret)
     const visible = typed.chars.filter(char => char.offsetTop < dsl.clientHeight)
-    const from = c4 + l4 * 0.32
-    const each = visible.length ? (l4 * 0.32) / visible.length : 0
+    const from = c4 + l4 * 0.24
+    const each = visible.length ? (l4 * 0.26) / visible.length : 0
     tl.add(visible, {opacity: [0, 0], duration: 1}, c4)
     tl.add(caret, {opacity: [0, 1], duration: 1}, from)
     visible.forEach((char, i) => {
@@ -343,7 +372,7 @@ function journey(root: HTMLElement, stage: HTMLElement) {
     tl.add(caret, {opacity: [1, 0], duration: l4 * 0.04}, from + visible.length * each + l4 * 0.06)
   }
   const bars = all(takes, ".chain-pic__bars li")
-  if (bars.length) tl.add(bars, {scaleY: [0, 1], duration: l4 * 0.1, delay: stagger((l4 * 0.3) / bars.length), ease: EASE_OUT}, c4 + l4 * 0.4)
+  if (bars.length) tl.add(bars, {scaleY: [0, 1], duration: l4 * 0.1, delay: stagger((l4 * 0.2) / bars.length), ease: EASE_OUT}, c4 + l4 * 0.64)
 
   // 5. Your call. The camera pulls back to the whole picture, everything lit.
   tl.add([chain, thesis], {opacity: [0.45, 1], duration: l5 * 0.2}, c5)

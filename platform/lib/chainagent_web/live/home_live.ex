@@ -273,8 +273,10 @@ defmodule ChainagentWeb.HomeLive do
             inert
             aria-hidden="true"
           >
-            <div class="home-journey__camera">
-              <HomePicture.picture id="home-journey-chain" picture={@journey} />
+            <div class="home-journey__window">
+              <div class="home-journey__camera">
+                <HomePicture.picture id="home-journey-chain" picture={@journey} />
+              </div>
             </div>
           </div>
         </section>

@@ -1,9 +1,10 @@
 /**
  * Motion the homepage's two Chain pictures share, the journey's stage and the demo:
- * the river that drifts through the simple view, the gate that runs a loop only
- * while its picture is on screen, and where things sit inside the picture.
+ * the river that runs through the simple view, the gate that runs a loop only while
+ * its picture is on screen, and where things sit inside the picture.
  */
-import {createTimeline, type Timeline} from "animejs"
+import {animate, createTimeline, cubicBezier, type Timeline} from "animejs"
+import {EASE_OUT} from "./motion/shared"
 
 // Where a lane's cube sits along its track, in the picture's own pixels: its centre,
 // from the track's start. Cubes stand at their day, from the first day to today.
@@ -18,40 +19,74 @@ export function cubeAt(track: HTMLElement) {
 export const lanesOn = (picture: HTMLElement) =>
   [...picture.querySelectorAll<HTMLElement>(".chain-pic__simple .chain-pic__lane:not([data-side='off'])")]
 
+// A loop that is built each time it plays and reverted when it rests, so nothing it
+// moved is left part-way.
+export type Ambient = {play(): void; rest(): void}
+type Revertible = {revert(): unknown}
+
+export const ambient = (build: () => Revertible[]): Ambient => {
+  let running: Revertible[] = []
+  return {
+    play() {
+      if (!running.length) running = build()
+    },
+    rest() {
+      for (const animation of running) animation.revert()
+      running = []
+    },
+  }
+}
+
+// A drop speeds up as it falls.
+const FALL = cubicBezier(0.5, 0, 0.9, 0.5)
+// A light's glow breathes as it travels, never quite steady.
+const SHIMMER = [0, 0.85, 0.5, 0.95, 0.55, 0.8, 0]
+
 /**
- * The river: in the simple view, a droplet drifts slowly along each switched-on
- * series into its cube, and a short bright packet then runs along the cube's wire
- * into the orb. One loop, built paused.
+ * The river: in the simple view, soft lights travel slowly along each switched-on
+ * series into its cube, each at its own pace. After the first light of a lane
+ * arrives, a packet runs along the cube's wire to the orb, a drop falls into the
+ * liquid and its surface ripples once. Every lane keeps its own time.
  */
-export function river(picture: HTMLElement): Timeline {
-  const loop = createTimeline({loop: true, autoplay: false, defaults: {ease: "linear"}})
-  lanesOn(picture).forEach((lane, i) => {
-    const track = lane.querySelector<HTMLElement>(".chain-pic__track")
-    const drift = lane.querySelector<HTMLElement>(".chain-pic__drift:not(.chain-pic__drift--ride)")
-    const packet = picture.querySelector(`.chain-pic__simple .chain-pic__packet[data-packet="${lane.dataset.node}"]`)
-    const start = i * 900
-    let arrives = start
-    if (track && drift) {
-      loop.add(drift, {x: [0, cubeAt(track).centre], opacity: [0, 0.9, 0.9, 0], duration: 3600}, start)
-      arrives += 3600
-    }
-    if (packet) loop.add(packet, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: 1400}, arrives)
+export function river(picture: HTMLElement): Ambient {
+  return ambient(() => {
+    const orb = picture.querySelector<HTMLElement>(".chain-pic__simple .chain-pic__orb")
+    const drip = orb?.querySelector<HTMLElement>(".chain-pic__drip")
+    const ripple = orb?.querySelector<HTMLElement>(".chain-pic__ripple")
+    const fall = orb && drip ? Math.max(6, drip.offsetTop - orb.clientHeight * 0.1) : 0
+    const lanes = lanesOn(picture).filter(lane => lane.querySelector(".chain-pic__drift:not(.chain-pic__drift--ride)"))
+    return lanes.flatMap((lane, i) => {
+      const track = lane.querySelector<HTMLElement>(".chain-pic__track")!
+      const [first, ...more] = lane.querySelectorAll<HTMLElement>(".chain-pic__drift:not(.chain-pic__drift--ride)")
+      const packet = picture.querySelector<SVGPathElement>(`.chain-pic__simple .chain-pic__packet[data-packet="${lane.dataset.node}"]`)
+      const wired = packet?.getClientRects().length ? packet : null
+      const to = cubeAt(track).centre
+      const travel = 5600 + 420 * (i % 3)
+      const lands = travel + (wired ? 1400 : 600)
+      const cycle: Timeline = createTimeline({loop: true, defaults: {ease: "linear"}})
+      cycle.add(first!, {x: [0, to], opacity: SHIMMER, duration: travel}, 0)
+      if (wired) cycle.add(wired, {strokeDashoffset: [7, -100], opacity: [0, 1, 1, 0], duration: 1400}, travel)
+      if (drip) cycle.add(drip, {y: [-fall, 0], opacity: [0, 1, 1, 0], duration: 520, ease: FALL, composition: "none"}, lands)
+      if (ripple) cycle.add(ripple, {scale: [0.3, 1.5], opacity: [0, 0.8, 0], duration: 900, ease: EASE_OUT, composition: "none"}, lands + 500)
+      cycle.add({duration: 1}, lands + 1400 + 300 * (i % 2))
+      cycle.seek(cycle.iterationDuration * (i / lanes.length))
+      const others = more.map((light, j) =>
+        animate(light, {x: [0, to], opacity: SHIMMER, duration: travel * (1.12 + 0.09 * j), ease: "linear", loop: true})
+          .seek(travel * (0.35 + 0.33 * j + 0.07 * (i % 3))))
+      return [cycle, ...others]
+    })
   })
-  return loop
 }
 
 /**
- * Plays a loop only while `el` is on screen and nothing holds it, and puts it back
- * at its start otherwise, so nothing it moved is left part-way. The engine itself
- * pauses every animation while the tab is hidden.
+ * Plays a loop only while `el` is on screen and nothing holds it, and rests it
+ * otherwise, so nothing it moved is left part-way. The engine itself pauses every
+ * animation while the tab is hidden.
  */
-export function onScreen(el: Element, loop: Timeline) {
+export function onScreen(el: Element, loop: Ambient) {
   let seen = false
   let held = false
-  const sync = () => {
-    if (seen && !held) loop.play()
-    else loop.pause().seek(0)
-  }
+  const sync = () => (seen && !held ? loop.play() : loop.rest())
   const watch = new IntersectionObserver(([entry]) => {
     seen = entry?.isIntersecting ?? false
     sync()
@@ -63,7 +98,10 @@ export function onScreen(el: Element, loop: Timeline) {
       held = on
       sync()
     },
-    stop: () => watch.disconnect(),
+    stop() {
+      watch.disconnect()
+      loop.rest()
+    },
   }
 }
 

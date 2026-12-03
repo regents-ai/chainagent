@@ -15,7 +15,7 @@
 import {animate, createScope, createTimeline, createTimer, spring, splitText, stagger} from "animejs"
 import type {AnimationParams, JSAnimation, Scope, TextSplitter, Timeline, Timer} from "animejs"
 import {BASE, CLIPPED_CHAR, EASE_OUT, FAST, SLOW, lastInputByPointer, play, still} from "./motion/shared"
-import {onScreen, river} from "./home_motion"
+import {ambient, onScreen, river} from "./home_motion"
 
 type Incoming = {id: string; rect: DOMRect; text: string; font: string; color: string}
 
@@ -155,7 +155,6 @@ export const HomeWorkbench = {
       const moving = new Set<JSAnimation>()
       const splits = new Set<TextSplitter>()
       const ghosts = new Set<HTMLElement>()
-      let loop: Timeline | null = null
       let gate: ReturnType<typeof onScreen> | null = null
       let quiet: Timer | null = null
 
@@ -175,8 +174,7 @@ export const HomeWorkbench = {
       const stopAmbient = () => {
         quiet?.revert()
         gate?.stop()
-        loop?.revert()
-        quiet = loop = gate = null
+        quiet = gate = null
       }
 
       // Ambient motion starts once the picture has been still for a moment.
@@ -186,8 +184,7 @@ export const HomeWorkbench = {
         quiet = createTimer({
           duration: 1200,
           onComplete: () => scope.execute(() => {
-            loop = picture.dataset.view === "detailed" ? walk(picture) : river(picture)
-            gate = onScreen(picture, loop)
+            gate = onScreen(picture, picture.dataset.view === "detailed" ? walk(picture) : river(picture))
           }),
         })
       }
@@ -356,10 +353,12 @@ export const HomeWorkbench = {
 /**
  * The detailed view's walk: every 1.6 s the next switched-on node's card takes the
  * accent edge, a packet runs along its wire, its thesis row lights, a packet runs on
- * to the running Autotake and the newest bar of the chart pulses. One loop, paused.
+ * to the running Autotake and the newest bar of the chart pulses. One loop.
  */
-function walk(picture: HTMLElement): Timeline {
-  const loop = createTimeline({loop: true, autoplay: false, defaults: {ease: "linear"}})
+const walk = (picture: HTMLElement) => ambient(() => [steps(picture)])
+
+function steps(picture: HTMLElement): Timeline {
+  const loop = createTimeline({loop: true, defaults: {ease: "linear"}})
   const detail = picture.querySelector<HTMLElement>(".chain-pic__detail")!
   const running = runningId(picture)
   const take = all<SVGPathElement>(detail, `.chain-pic__takes .chain-pic__packet[data-packet="${running}"]`).filter(visible)
