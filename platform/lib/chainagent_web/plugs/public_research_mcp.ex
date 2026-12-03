@@ -1,16 +1,16 @@
 defmodule ChainagentWeb.Plugs.PublicResearchMcp do
-  @moduledoc "The published-chains and public-lake reads, with the same anonymous actor as HTTP."
+  @moduledoc "Public research reads with the same anonymous actor as HTTP."
   @behaviour Plug
 
   @impl true
   def init(_opts) do
     AshAi.Mcp.Router.init(
       otp_app: :chainagent,
-      tools: [:chains_list, :lake_list],
+      tools: [:chains_list, :lake_list, :sources_find, :sources_get],
       mcp_resources: [:published_chains, :current_lake],
       mcp_name: "chainagent-research",
       instructions:
-        "Use chains_list to browse published research chains and lake_list to read public evidence. For a private workspace or a write, follow the signing instructions at /auth.md.",
+        "Browse published chains with chains_list and public evidence with lake_list. Use sources_get for a source ID or sources_find for a URL to read the stored source and its published citing chains. For private work or writes, follow /auth.md.",
       tool_definition_transformer: &Chainagent.ToolDescriptions.describe_public_input/3,
       allowed_origins: &(&1 == ChainagentWeb.Endpoint.url())
     )

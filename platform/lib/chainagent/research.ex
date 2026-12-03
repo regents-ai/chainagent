@@ -357,7 +357,7 @@ defmodule Chainagent.Research do
       tool name, resource, action do
         description ToolDescriptions.hosted(name)
 
-        if name in [:chains_list, :lake_list] do
+        if name in [:chains_list, :lake_list, :sources_find, :sources_get] do
           annotations(
             read_only_hint: true,
             destructive_hint: false,

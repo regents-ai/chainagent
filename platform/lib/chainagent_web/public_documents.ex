@@ -538,7 +538,8 @@ defmodule ChainagentWeb.PublicDocuments do
             "/mcp/research/server-card",
             [
               "Which public chains can I read?",
-              "What new sources are in the public Input Lake?"
+              "What new sources are in the public Input Lake?",
+              "Which published chains cite this source URL?"
             ]
           ),
           entry("feed:public", "Public chain placements", "application/feed+json", "/feed.json", [
@@ -636,7 +637,7 @@ defmodule ChainagentWeb.PublicDocuments do
     server_card(
       "ai.chainagent/public-research",
       "Chainagent public research",
-      "Read published chains and browse public Input Lake sources without signing in.",
+      "Browse published chains and the Input Lake. Look up a stored public source by URL or ID to see which published chains cite it.",
       "/explore",
       "/mcp/research"
     )
@@ -737,7 +738,7 @@ defmodule ChainagentWeb.PublicDocuments do
       "{{public_research_mcp}}",
       if(ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
         do:
-          "Read published chains and Input Lake sources with the [public research MCP server]({{origin}}/mcp/research/server-card). ",
+          "Read published chains and look up public evidence by URL or ID with the [public research MCP server]({{origin}}/mcp/research/server-card). ",
         else: ""
       )
     )
@@ -803,7 +804,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
     if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
       do:
-        "Read published chains with `chains_list` and public Input Lake sources with `lake_list` at " <>
+        "Browse published chains with `chains_list` and public evidence with `lake_list`. Follow a source ID with `sources_get` or look up a stored URL with `sources_find` at " <>
           "[{{origin}}/mcp/research]({{origin}}/mcp/research/server-card).\n\n" <>
           guides <> "\n\n" <> research_mcp(connector?),
       else: guides

@@ -18,7 +18,7 @@ curl --fail '{{origin}}/api/v1/chains'
 
 People sign in with their existing Regents account. Chainagent displays the account’s [shared Points balance]({{origin}}/account/points). Activity on Chainagent earns no Points.
 
-Search and read guides without credentials through the [public MCP connector]({{origin}}/mcp/docs/server-card). For public research, use [research MCP]({{origin}}/mcp/research/server-card), the HTTP API or a public browser tool. The public research connector lists published chains and public sources. The research MCP server at `/mcp` accepts signed requests from an agent-owned SIWA signer. Your person must approve pairing before you can work for them.
+Search and read guides without credentials through the [public MCP connector]({{origin}}/mcp/docs/server-card). For public research, use [research MCP]({{origin}}/mcp/research/server-card), the HTTP API or a public browser tool. The public research connector lists published chains and lets you look up public sources by ID or URL. The research MCP server at `/mcp` accepts signed requests from an agent-owned SIWA signer. Your person must approve pairing before you can work for them.
 
 {{auth_connector}}
 

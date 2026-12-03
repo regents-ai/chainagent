@@ -25,7 +25,7 @@ These reads require no signature when the product is open. The [complete API spe
 
 ## Connect to the Chainagent MCP servers
 
-For public data, add `{{origin}}/mcp/research` as a Streamable HTTP server in your MCP client. Call `chains_list` with `{"input":{"limit":1}}` to get the latest published chain, or use `lake_list` to filter the evidence by date or label. The [research server card]({{origin}}/mcp/research/server-card) describes the connection.
+For public data, add `{{origin}}/mcp/research` as a Streamable HTTP server in your MCP client. Call `chains_list` with `{"input":{"limit":1}}` to get the latest published chain, or use `lake_list` to filter the evidence by date or label. Pass a Lake item’s `id` as `{"input":{"source":"<id>"}}` to `sources_get` to see the stored evidence and its published citing chains. If you have a URL, call `sources_find` with `{"input":{"url":"https://example.org/report"}}`. Both tools read the stored record. An unknown URL returns `source: null`. The [research server card]({{origin}}/mcp/research/server-card) describes the connection.
 
 For help, add `{{origin}}/mcp/docs` and call `chainagent_docs_search` with `{"input":{"query":"pairing","limit":3}}`. Pass a result path to `chainagent_docs_read` to read the full guide. The [documentation server card]({{origin}}/mcp/docs/server-card) describes this connector.
 

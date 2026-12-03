@@ -43,6 +43,9 @@ defmodule Chainagent.ToolDescriptions do
       "Pagination for published research chains. Send an empty object for the first page.",
     lake_list:
       "Time, source filters and pagination for public evidence. Send an empty object for the current hour.",
+    sources_find:
+      "A source URL to look up in public evidence, with pagination for its citing chains.",
+    sources_get: "A public source ID, with pagination for the published chains that cite it.",
     chainagent_docs_read: "The exact published guide path returned by the documentation search.",
     chainagent_docs_search:
       "The words to search for in public guides and the maximum number of matches."
