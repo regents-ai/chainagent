@@ -12895,3 +12895,7 @@ Tests only; no code changed.
   at release was 84 (scan 749386, on the previous image).
 - Rollback is v32, image `registry.fly.io/chainagent-ai:7d008f1`. No database
   change is needed.
+
+## 2026-12-03 — API contract in local development
+
+- The YAML API contract opens at its documented address with Phoenix code reloading enabled. Its contents, version, digest and cache headers stay the same.

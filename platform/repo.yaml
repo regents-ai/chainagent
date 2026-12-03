@@ -13,7 +13,7 @@ source_of_truth:
     - id: chainagent_api
       owner: chainagent
       path: contracts/api-contract.openapiv3.yaml
-      served_copy: priv/static/api-contract.openapiv3.yaml
+      served_copy: priv/public/api-contract.openapiv3.yaml
   cli_contracts: []
   runtime_contracts: []
   chain_contracts: []
