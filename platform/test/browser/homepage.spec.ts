@@ -3,8 +3,9 @@ import {expect, test} from "./support/test"
 import {signedIn, watch} from "./support/person"
 
 // The home page (HomeLive): the site's line and its ways on (GitHub, Feed, New, Explore,
-// the agent guide), then the newest public chain whole, its claim, its Spine and a still picture
-// of its canvas, then the next newest as tiles, and the shared footer. The walk's
+// the agent guide), the journey and the demo (home_demo.spec.ts), then the newest public
+// chain whole, its claim, its Spine and a still picture of its canvas, then the next
+// newest as tiles, and the shared footer. The walk's
 // database holds the friend's public chains (sign_in.exs), so a chain always shows;
 // the page without one is checked in home_live_test.exs. These checks see it at
 // desktop and phone width, signed in and out, in either theme, and press a card in
@@ -52,7 +53,7 @@ test("without scripts the page is whole: the line, its ways on, a chain and the 
   const page = await context.newPage()
   await page.goto("/")
 
-  await expect(page.getByRole("heading", {level: 1})).toHaveText("Cause and effect, built from sources")
+  await expect(page.getByRole("heading", {level: 1})).toHaveText("Agents Monitor the Situation")
   const hero = page.locator(".home-hero")
   const github = "https://github.com/regents-ai/chainagent"
   const primaryAction = hero.getByRole("link").first()
@@ -162,7 +163,7 @@ test.describe("quickstart", () => {
 
   test("each mode copies the displayed command and keeps the hero inside the screen", async ({page}) => {
     await open(page)
-    expect(await page.locator("#home-title").textContent()).toBe("Cause and effect, built from sources")
+    expect(await page.locator("#home-title").textContent()).toBe("Agents Monitor the Situation")
     const origin = new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).origin
     const modes = page.getByRole("group", {name: "Agent quickstart"})
     for (const [mode, command] of [

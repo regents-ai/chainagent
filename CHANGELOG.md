@@ -12986,3 +12986,35 @@ Tests only; no code changed.
   Fly's check passes, and the 100 log lines after the switch hold no error.
 - Rollback is v34, image `registry.fly.io/chainagent-ai:bf9a5ea`. No database change is
   needed.
+
+## 2026-12-03 — Homepage: the Chain journey and "Your call"
+
+- The homepage title is now "Agents Monitor the Situation", with "the Situation" in the
+  accent colour, and the line under it "Easily build and save the cause and effect
+  chains for the events you care about." The agent copy follows. The shared social
+  picture (`/images/og-image.png`) and its alt text in `root.html.heex` still show the
+  old line; the picture is a static file and was left as it is.
+- Under the masthead, five short chapters (Chain, Detail, Thesis, Autotake, Your call)
+  stand beside one sticky picture of the demo's Chain: glass cubes on a day axis that
+  ends today, wires into the thesis' orb, and wires on to the three Autotakes. The
+  picture is drawn once at a fixed size and scaled to fit its stage; on a phone the
+  stage sits at the top of the screen, opaque. The journey's chapter sets the picture's
+  state in CSS (`data-chapter` 1 to 5); nothing moves it yet. Without scripts the stage
+  is a still picture in the page's flow.
+- "Your call" replaces the workbench. A visitor picks a chain from its tab (the arrow
+  keys, Home and End move between tabs), then says whether each incoming item supports
+  or disputes it, or skips it; four items wait in each chain's queue, and an empty queue
+  offers Deal again. Simple shows the cubes; Detailed shows every node as a card with
+  its readings or its importance slider, the thesis as one list and the conviction
+  after each change. Any node can be switched off and on, an event weighed from 1 to 5
+  and a taken item removed. A feeding chain's cube opens that chain. Build chain and
+  Copy evidence query stay. No choice changes the demo's height, at any width.
+- `ChainagentWeb.HomeWorkbench` holds the queues (`incoming/1`, `take/2`) and the
+  conviction after each change (`history`, the latest 24); the composer, the
+  perspectives and the risk-capped verdict that only a perspective could reach are gone.
+  `ChainagentWeb.Components.HomePicture` draws both views from the same state, every
+  node with `data-node` and `data-side` and every wire with `data-wire`. The WebGPU
+  picture (`home_chain.ex`, `assets/js/home_chain/`) is removed.
+- Checks: `home_workbench_test.exs` and `home_live_test.exs` are rewritten for the new
+  model and page; `home_observatory.spec.ts` is now `home_demo.spec.ts`, and
+  `homepage.spec.ts` reads the new title.

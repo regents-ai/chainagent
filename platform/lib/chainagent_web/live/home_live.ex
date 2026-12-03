@@ -1,21 +1,24 @@
 defmodule ChainagentWeb.HomeLive do
-  @moduledoc "Public homepage: the Chain, the interactive Workbench and source-backed chains."
+  @moduledoc "Public homepage: the journey through a Chain, the demo and source-backed chains."
 
   use ChainagentWeb, :live_view
 
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, MarketPrice, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
-  alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, Shell, SiteChrome}
-  alias ChainagentWeb.{HomeChain, HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
+  alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, HomePicture}
+  alias ChainagentWeb.Components.{Shell, SiteChrome}
+  alias ChainagentWeb.{HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
   alias Regent.{Icons, Primitives}
 
   # The site's one line, on the page and in the agent copy.
-  @line "Cause and effect, built from sources"
-  @subtitle "Trace a claim to its sources. Add a prior or subtract the noise to see how the conclusion changes."
+  @line "Agents Monitor the Situation"
+  @subtitle "Easily build and save the cause and effect chains for the events you care about."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
   @install_modes ~w(MCP HTTP Skill)
+  @views ~w(simple detailed)
+  @sides %{"supports" => :supports, "disputes" => :disputes, "skip" => :skip}
 
   defp quickstart("MCP"), do: PublicDocuments.url("/mcp/research")
   defp quickstart("HTTP"), do: "curl -fsS '#{PublicDocuments.url("/api/v1/chains")}'"
@@ -36,9 +39,13 @@ defmodule ChainagentWeb.HomeLive do
 
     [View on GitHub](#{SiteChrome.repository_url()}) · [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
-    ## Observatory
+    ## Chain
 
-    Choose a chain to inspect its evidence. Click any node to agree or disagree, or add your own evidence to that chain. The final conviction updates with each edit.
+    #{Enum.map_join(chapters(), "\n\n", &"**#{&1.title}.** #{&1.body}")}
+
+    ## Your call
+
+    Choose a chain, then say whether each incoming item supports or disputes it, or skip it. Switch any node off or on, weigh its importance, and watch the thesis' conviction and the running Autotake follow.
 
     ## Why chains exist
 
@@ -78,8 +85,11 @@ defmodule ChainagentWeb.HomeLive do
        chains: %Read{},
        series_closes: %Read{},
        lake: %Read{},
-       workbench: HomeWorkbench.new("alpha", Date.utc_today())
+       workbench: HomeWorkbench.new(Date.utc_today()),
+       view: "simple",
+       chapters: chapters()
      )
+     |> assign_journey()
      |> read()
      |> read_lake()}
   end
@@ -102,10 +112,19 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   def handle_event("reset_workbench", _params, socket) do
+    {:noreply, assign(socket, :workbench, HomeWorkbench.reset(socket.assigns.workbench))}
+  end
+
+  def handle_event("set_view", %{"value" => view}, socket) when view in @views,
+    do: {:noreply, assign(socket, :view, view)}
+
+  def handle_event("take", %{"side" => side}, socket) when is_map_key(@sides, side) do
     {:noreply,
-     socket
-     |> assign(:workbench, HomeWorkbench.reset(socket.assigns.workbench))
-     |> push_event("home:chain-deal", %{id: "home-chain"})}
+     assign(
+       socket,
+       :workbench,
+       HomeWorkbench.take(socket.assigns.workbench, Map.fetch!(@sides, side))
+     )}
   end
 
   def handle_event("set_importance", %{"id" => id, "importance" => raw}, socket) do
@@ -120,21 +139,6 @@ defmodule ChainagentWeb.HomeLive do
 
       _other ->
         {:noreply, socket}
-    end
-  end
-
-  def handle_event("add_node", %{"title" => title, "tag" => tag, "on" => on}, socket) do
-    previous = socket.assigns.workbench
-
-    next =
-      previous |> HomeWorkbench.select_composer_tag(tag) |> HomeWorkbench.add_node(title, on)
-
-    socket = assign(socket, :workbench, next)
-
-    if next.seq == previous.seq do
-      {:noreply, socket}
-    else
-      {:noreply, push_event(socket, "home:evidence-added", %{id: next.last_toggled})}
     end
   end
 
@@ -158,27 +162,20 @@ defmodule ChainagentWeb.HomeLive do
     shown = assigns.chains.value || %{chain: nil, others: [], total: 0}
     chain = shown.chain
     wb = assigns.workbench
-    wb_nodes = HomeWorkbench.nodes(wb)
-    wb_summary = HomeWorkbench.summary(wb)
-    wb_meta = HomeWorkbench.current_perspective(wb)
     feeders = HomeWorkbench.feeding_chains(wb)
-    scene = HomeChain.scene(wb_nodes, feeders, wb_summary, wb.selected_chain)
-
-    core_tab = %{
-      id: "core",
-      title: "ETH L2 & ETF",
-      label: HomeWorkbench.chain_label("core"),
-      lane: 0,
-      badge: "#{wb_summary.active_count}/#{length(wb_nodes)}",
-      stance: :core
-    }
+    core = HomeWorkbench.nodes(wb)
 
     tabs = [
-      core_tab | Enum.map(feeders, &Map.put(&1, :badge, HomeWorkbench.signed_impact(&1.impact)))
+      %{
+        id: "core",
+        title: "ETH L2 & ETF",
+        label: HomeWorkbench.chain_label("core"),
+        badge: "#{Enum.count(core, &(not &1.subtracted?))}/#{length(core)}"
+      }
+      | Enum.map(feeders, &Map.put(&1, :badge, HomeWorkbench.signed_impact(&1.impact)))
     ]
 
-    selected_tab = Enum.find(tabs, &(&1.id == wb.selected_chain))
-    frontier = HomeWorkbench.frontier(wb)
+    picture = HomePicture.build(wb)
 
     assigns =
       assign(assigns,
@@ -188,19 +185,10 @@ defmodule ChainagentWeb.HomeLive do
         others: shown.others,
         chain_total: shown.total,
         nodes: if(chain, do: Map.new(chain.nodes, &{&1.id, &1}), else: %{}),
-        wb_nodes: HomeWorkbench.selected_nodes(wb),
-        core_count: length(wb_nodes),
         tabs: tabs,
-        selected_tab: selected_tab,
-        at_limit?: HomeWorkbench.custom_limit?(wb),
-        scene: scene,
-        still: HomeChain.still(scene),
-        frontier: frontier,
-        window_start: HomeWorkbench.window_start(wb),
-        wb_summary: wb_summary,
-        wb_meta: wb_meta,
-        wb_dirty?: HomeWorkbench.dirty?(wb),
-        composer_tags: Enum.map(HomeWorkbench.composer_tags(), &{&1, HomeWorkbench.tag_meta(&1)})
+        picture: picture,
+        incoming: HomeWorkbench.incoming(wb),
+        chain_label: HomeWorkbench.chain_label(wb.selected_chain)
       )
 
     ~H"""
@@ -225,7 +213,7 @@ defmodule ChainagentWeb.HomeLive do
         <section class="home-hero" aria-labelledby="home-title">
           <div class="home-hero__masthead">
             <p class="home-kicker">Causal research for people &amp; agents</p>
-            <h1 id="home-title" class="home-hero__title" phx-no-format>Cause and effect,<span class="home-hero__accent">{" built from sources"}</span></h1>
+            <h1 id="home-title" class="home-hero__title" phx-no-format>Agents Monitor<span class="home-hero__accent">{" the Situation"}</span></h1>
             <p class="home-hero__subtitle">{@subtitle}</p>
             <div class="home-hero__actions">
               <a
@@ -254,452 +242,179 @@ defmodule ChainagentWeb.HomeLive do
               </.link>
             </div>
           </div>
-          <figure class="home-instrument">
-            <figcaption class="home-instrument__head">
-              <span>{@wb_meta.chain_title}</span>
-              <span
-                id="home-chain-status"
-                class="home-instrument__mode"
-                phx-hook="MotionCount"
-                data-variant={Motion.standard("count")}
-              >
-                3 chains · <Primitives.figure value={to_string(@core_count)} /> core nodes
-              </span>
-            </figcaption>
-            <div
-              id="home-chain"
-              class="home-chain"
-              phx-hook="HomeChain"
-              phx-mounted={JS.ignore_attributes(["data-chain-ready"])}
-              data-scene={Jason.encode!(@scene)}
-              role="group"
-              aria-label="Three chains into one thesis"
-              aria-description="Each block is an event, lit while it counts. Each row's beam carries its blocks' light into the thesis orb, filled to its conviction. The chosen chain is the middle row. Each series is a current along the top that drops its latest reading into the orb, and pipes lead from the orb to three Autotakes."
+        </section>
+
+        <section
+          id="home-journey"
+          class="home-journey"
+          data-chapter="1"
+          aria-labelledby="home-journey-ch-1-title"
+        >
+          <div class="home-journey__chapters">
+            <article
+              :for={chapter <- @chapters}
+              id={"home-journey-ch-#{chapter.n}"}
+              class="home-journey__chapter"
+              data-chapter={chapter.n}
             >
-              <.chain_still scene={@scene} still={@still} />
-              <span data-chain-inks hidden>
-                <span
-                  :for={ink <- HomeChain.inks()}
-                  class={"home-chain__ink--#{ink}"}
-                  data-ink={ink}
-                ></span>
-              </span>
-              <canvas
-                id="home-chain-canvas"
-                data-chain-canvas
-                phx-update="ignore"
-                aria-hidden="true"
-              ></canvas>
-              <button
-                :for={row <- @scene.rows}
-                id={"home-chain-row-#{row.id}"}
-                type="button"
-                class="home-chain__row"
-                data-chain-row={row.id}
-                phx-click="select_chain"
-                phx-value-id={row.id}
-                aria-current={row.focused && "true"}
-                style={"--y: #{row.y}"}
-              >
-                {row.name}
-              </button>
-              <button
-                :for={current <- @scene.currents}
-                id={"home-chain-bead-#{current.id}"}
-                type="button"
-                class={["home-chain__bead", "home-chain__ink--#{current.ink}"]}
-                data-chain-press={current.id}
-                data-on={to_string(current.on)}
-                data-caption={"#{current.title} · #{current.side}"}
-                phx-click="toggle_node"
-                phx-value-id={current.id}
-                aria-pressed={to_string(current.on)}
-                aria-label={"#{current.title} · #{current.latest} · #{current.side}"}
-                style={"--x: #{current.x}; --y: #{current.y}; --w: #{current.cell}; --size: #{2 * current.r}"}
-              >
-              </button>
-              <button
-                :for={block <- @scene.blocks}
-                id={"home-chain-block-#{block.id}"}
-                type="button"
-                class={["home-chain__block", "home-chain__ink--#{block.ink}"]}
-                data-chain-press={block.id}
-                data-chain-block={block.id}
-                data-on={to_string(block.on)}
-                data-caption={"#{block.title} · #{block.side}"}
-                phx-click="toggle_node"
-                phx-value-id={block.id}
-                aria-pressed={to_string(block.on)}
-                aria-label={"#{block.title} · #{block.date} · #{block.side}"}
-                style={"--x: #{block.x}; --y: #{block.y}; --w: #{block.cell}; --size: #{block.size}"}
-              >
-                <span :if={block.dated} class="home-chain__date" aria-hidden="true">
-                  {block.date}
-                </span>
-              </button>
-              <p
-                id="home-chain-thesis"
-                class="home-chain__thesis"
-                phx-hook="MotionCount"
-                data-variant={Motion.standard("count")}
-                style={"--x: #{@scene.orb.x}; --y: #{@scene.orb.y + @scene.orb.r + 13}"}
-              >
-                <span>Thesis</span>
-                <Primitives.figure value={"#{@scene.orb.conviction}%"} />
-              </p>
-              <p
-                id="home-chain-takes"
-                class="home-chain__takes-title"
-                style={"--x: #{hd(@scene.autotakes).x}; --y: #{hd(@scene.autotakes).y - 28}"}
-              >
-                Autotakes
-              </p>
-              <ul class="home-chain__takes" aria-labelledby="home-chain-takes">
-                <li
-                  :for={take <- @scene.autotakes}
-                  class="home-chain__take"
-                  data-running={take.running && "true"}
-                  style={"--x: #{take.x + take.r + 6}; --y: #{take.y}; --title-x: #{take.x}; --title-y: #{hd(@scene.autotakes).y - 28}"}
-                >
-                  {take.name}<span :if={take.running} class="visually-hidden">, running</span>
-                </li>
-              </ul>
-              <span
-                :if={@still.chip}
-                class="home-chain__chip home-chain__chip--still"
-                data-ink={@still.chip.ink}
-                aria-hidden="true"
-                style={"--x: #{@still.chip.x}; --y: #{@still.chip.y}"}
-              >
-                {@still.chip.text}
-              </span>
-              <span
-                id="home-chain-chip"
-                class="home-chain__chip"
-                data-chain-chip
-                phx-update="ignore"
-                aria-hidden="true"
-                hidden
-              ></span>
-            </div>
-            <div class="home-instrument__controls">
-              <p class="home-chain__caption">
-                <span id="home-chain-hover" data-chain-caption phx-update="ignore"></span>
-                <span data-chain-default>{@wb_summary.headline}</span>
-              </p>
-              <div id="home-chain-motion" class="home-instrument__motion" phx-update="ignore">
-                <button id="home-chain-pause" type="button" data-chain-pause aria-label="Pause motion">
-                  Pause
-                </button>
-              </div>
-            </div>
-            <div class="home-instrument__foot">
-              <ul class="home-instrument__legend" aria-label="Legend">
-                <li :for={
-                  {glyph, label} <- [
-                    {"event", "Event"},
-                    {"series", "Series"},
-                    {"supports", "Supports"},
-                    {"disputes", "No support"}
-                  ]
-                }>
-                  <span
-                    class={"home-chain__glyph home-chain__glyph--#{glyph}"}
-                    aria-hidden="true"
-                  ></span>
-                  {label}
-                </li>
-              </ul>
-              <div
-                id="home-frontier"
-                class="home-frontier"
-                phx-hook="MotionCount"
-                data-variant={Motion.standard("count")}
-                aria-label="Outputs from the three most recent nodes"
-              >
-                <span>Frontier</span>
-                <span class="home-frontier__plus"><Primitives.figure value={"+#{@frontier.positive}"} />
-                positive</span>
-                <span class="home-frontier__minus"><Primitives.figure value={"−#{@frontier.negative}"} />
-                negative</span>
-              </div>
-            </div>
-          </figure>
-          <div
-            id="home-workbench"
-            class="home-hero__workbench"
-            phx-hook="HomeWorkbench"
-            role="region"
-            aria-labelledby="home-workbench-title"
-          >
-            <div class="home-wb">
-              <div class="home-wb__head">
-                <h2 id="home-workbench-title" class="home-wb__title">Workbench</h2>
-                <p id="home-wb-delta" class="home-wb__delta" role="status" aria-atomic="true">
-                  {@workbench.delta ||
-                    "Choose a chain. Agree or disagree with a fact to change conviction."}
-                </p>
-                <button
-                  :if={@wb_dirty?}
-                  id="home-wb-reset"
-                  type="button"
-                  class="home-wb__reset"
-                  phx-click="reset_workbench"
-                >
-                  <Icons.icon name="rotate-ccw" />
-                  <span>Reset</span>
-                </button>
-              </div>
-
-              <div
-                id="home-wb-feeders"
-                class="home-wb__chains"
-                role="tablist"
-                aria-label="Evidence chains"
-              >
-                <button
-                  :for={chain <- @tabs}
-                  id={"home-wb-tab-#{chain.id}"}
-                  role="tab"
-                  aria-controls="home-wb-evidence"
-                  tabindex={if @workbench.selected_chain == chain.id, do: 0, else: -1}
-                  type="button"
-                  data-chain-id={chain.id}
-                  data-stance={chain.stance}
-                  aria-label={"#{chain.title} · #{chain.badge}"}
-                  aria-selected={to_string(@workbench.selected_chain == chain.id)}
-                  phx-click="select_chain"
-                  phx-value-id={chain.id}
-                >
-                  <span class="home-wb__full-name">{chain.title}</span>
-                  <span class="home-wb__short-name">{chain.label}</span>
-                  <span class="home-wb__impact">{chain.badge}</span>
-                </button>
-              </div>
-
-              <div class="home-wb__grid">
-                <%!-- Left: Additive & Subtractive Node Stack --%>
-                <div
-                  id="home-wb-evidence"
-                  role="tabpanel"
-                  aria-labelledby={"home-wb-tab-#{@selected_tab.id}"}
-                  class="home-wb__nodes-col"
-                >
-                  <ol id={"home-wb-list-#{@selected_tab.id}"} class="home-wb__list">
-                    <li
-                      :for={node <- @wb_nodes}
-                      id={"home-wb-node-#{node.id}"}
-                      data-node-id={node.id}
-                      data-just-toggled={to_string(@workbench.last_toggled == node.id)}
-                      class="home-wb__item"
-                    >
-                      <% meta = HomeWorkbench.tag_meta(node.tag) %>
-                      <div class={[
-                        "home-wb__row",
-                        node.subtracted? && "home-wb__row--sub",
-                        node.origin != :public && !node.subtracted? && "home-wb__row--personal"
-                      ]}>
-                        <button
-                          type="button"
-                          class="home-wb__row-btn"
-                          phx-click="toggle_node"
-                          phx-value-id={node.id}
-                          aria-pressed={to_string(!node.subtracted?)}
-                          aria-label={"Agree with #{meta.label}: #{node.title}"}
-                        >
-                          <span
-                            class={[
-                              "home-tag-icon",
-                              "home-tag-icon--#{if node.subtracted? or node.polarity in [:bearish, :risk_cap] or (node.chain != "core" and node.polarity == :noise), do: "risk", else: meta.class}"
-                            ]}
-                            aria-hidden="true"
-                          >
-                            <Icons.icon name={meta.icon} />
-                            {meta.label}
-                          </span>
-                          <span class="home-wb__row-title">{node.title}</span>
-                          <span
-                            class={[
-                              "home-wb__toggle",
-                              node.effect < 0 && "home-wb__toggle--sub",
-                              node.effect > 0 && "home-wb__toggle--add",
-                              node.tag == :hype && node.chain == "core" && !node.subtracted? &&
-                                "home-wb__toggle--noise"
-                            ]}
-                            aria-hidden="true"
-                          >
-                            <Icons.icon name={if node.effect < 0, do: "minus", else: "plus"} />
-                          </span>
-                        </button>
-                        <div :if={node.kind == :event} class="home-wb__reading">
-                          <time class="home-wb__when" datetime={Date.to_iso8601(node.on)}>
-                            {HomeWorkbench.short_date(node.on)}
-                          </time>
-                          <form
-                            id={"home-wb-weight-#{node.id}"}
-                            class="home-wb__weight"
-                            phx-change="set_importance"
-                            phx-value-id={node.id}
-                          >
-                            <label class="home-wb__weight-label" for={"home-wb-importance-#{node.id}"}>
-                              Importance
-                            </label>
-                            <ChainParts.importance_slider
-                              id={"home-wb-importance-#{node.id}"}
-                              name="importance"
-                              value={node.importance}
-                              class="home-wb__range"
-                              aria-label={"Importance: #{node.title}"}
-                            />
-                          </form>
-                        </div>
-                        <div :if={node.kind == :series} class="home-wb__reading">
-                          <span class="home-wb__when">Latest</span>
-                          <span class="home-wb__stream-reading">
-                            <.spark readings={node.readings} supports?={node.polarity == :bullish} />
-                            <span data-stream-latest>
-                              {List.last(node.feed).text}
-                              <span class="visually-hidden">· {stance(node)}</span>
-                            </span>
-                          </span>
-                        </div>
-                        <button
-                          :if={node.origin == :custom}
-                          type="button"
-                          class="home-wb__remove"
-                          phx-click="remove_custom_node"
-                          phx-value-id={node.id}
-                          aria-label={"Remove custom node: #{node.title}"}
-                        >
-                          <Icons.icon name="x" />
-                        </button>
-                      </div>
-                    </li>
-                  </ol>
-
-                  <form
-                    id="home-wb-composer"
-                    class="home-wb__composer"
-                    phx-submit="add_node"
-                    aria-label="Add your own node"
-                  >
-                    <select
-                      name="tag"
-                      aria-label="Node type"
-                      class="home-wb__type"
-                      disabled={@at_limit?}
-                    >
-                      <option
-                        :for={{tag, meta} <- @composer_tags}
-                        value={tag}
-                        selected={tag == @workbench.composer_tag}
-                      >
-                        {meta.label}
-                      </option>
-                    </select>
-                    <input
-                      id="home-wb-date"
-                      type="date"
-                      name="on"
-                      value={Date.to_iso8601(@workbench.today)}
-                      min={Date.to_iso8601(@window_start)}
-                      max={Date.to_iso8601(@workbench.today)}
-                      required
-                      disabled={@at_limit?}
-                      aria-label="Date"
-                      class="home-wb__date"
-                    />
-                    <input
-                      id="home-wb-input"
-                      type="text"
-                      name="title"
-                      value={@workbench.composer_text}
-                      placeholder={
-                        if @at_limit?,
-                          do: "6 custom nodes added",
-                          else: "Add to #{@selected_tab.label}…"
-                      }
-                      required
-                      disabled={@at_limit?}
-                      aria-label={"New evidence for #{@selected_tab.label}"}
-                      maxlength="120"
-                      class="home-wb__input"
-                    />
-                    <button type="submit" class="home-wb__add-btn" disabled={@at_limit?}>
-                      <Icons.icon name="plus" />
-                      <span>Add</span>
-                    </button>
-                  </form>
-                </div>
-
-                <%!-- Right: Compact Derived Conclusion Card --%>
-                <aside
-                  id="home-wb-conclusion"
-                  class="home-wb__conclusion"
-                  aria-label="Derived conclusion"
-                >
-                  <div class="home-wb__conc-head">
-                    <span class="home-wb__conc-eyebrow">
-                      <Icons.icon name="target" />
-                      <span>Conclusion</span>
-                    </span>
-                  </div>
-
-                  <h3 class="home-wb__conc-title">{@wb_summary.headline}</h3>
-                  <p
-                    class={["home-wb__conc-score", "home-wb__conc-score--#{@wb_summary.tone}"]}
-                    data-stance={@wb_summary.stance}
-                  >
-                    <strong>{@wb_summary.conviction}<small>%</small></strong>
-                    <span>Conviction</span>
-                  </p>
-
-                  <div
-                    class="home-wb__meter"
-                    role="meter"
-                    aria-label="Conviction"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    aria-valuenow={@wb_summary.conviction}
-                  >
-                    <span
-                      class={["home-wb__meter-fill", "home-wb__meter-fill--#{@wb_summary.tone}"]}
-                      data-stance={@wb_summary.stance}
-                      style={"width: #{@wb_summary.conviction}%"}
-                    ></span>
-                  </div>
-
-                  <details
-                    id="home-wb-reasoning"
-                    class="home-wb__reasoning"
-                    phx-mounted={JS.ignore_attributes(["open"])}
-                  >
-                    <summary>Drivers and strategy</summary>
-                    <p class="home-wb__drivers">{@wb_summary.drivers}</p>
-                    <p class="home-wb__conc-dsl"><code>{@wb_summary.dsl}</code></p>
-                  </details>
-
-                  <div class="home-wb__conc-foot">
-                    <div class="home-wb__conc-actions">
-                      <.link navigate={~p"/app/chains"} class="home-wb__conc-cta">
-                        <span>Build chain</span>
-                        <Icons.icon name="arrow-right" />
-                      </.link>
-                      <Primitives.copy_button
-                        id="home-wb-copy-query"
-                        variant="quiet"
-                        text={"curl -fsS '#{PublicDocuments.url("/api/v1/lake?label=#{@wb_summary.lake_label}")}'"}
-                        title={"Copy a public Input Lake query for #{@wb_summary.lake_label} evidence"}
-                        class="home-wb__copy"
-                      >
-                        Copy evidence query
-                      </Primitives.copy_button>
-                    </div>
-                  </div>
-                </aside>
-              </div>
-            </div>
+              <p class="home-journey__count">0{chapter.n}</p>
+              <h2 id={"home-journey-ch-#{chapter.n}-title"}>{chapter.title}</h2>
+              <p class="home-journey__body">{chapter.body}</p>
+            </article>
           </div>
+          <div
+            id="home-journey-stage"
+            class="home-journey__stage"
+            phx-update="ignore"
+            inert
+            aria-hidden="true"
+          >
+            <HomePicture.picture id="home-journey-chain" picture={@journey} />
+          </div>
+        </section>
+
+        <section
+          id="home-demo"
+          class="home-demo"
+          phx-hook="HomeWorkbench"
+          aria-labelledby="home-demo-title"
+        >
+          <header class="home-demo__head">
+            <h2 id="home-demo-title">Your call</h2>
+            <div class="home-demo__controls">
+              <div id="home-demo-chains" class="home-demo__chains" role="tablist" aria-label="Chains">
+                <button
+                  :for={tab <- @tabs}
+                  id={"home-demo-tab-#{tab.id}"}
+                  role="tab"
+                  type="button"
+                  aria-controls="home-demo-panel"
+                  aria-selected={to_string(@workbench.selected_chain == tab.id)}
+                  tabindex={if @workbench.selected_chain == tab.id, do: 0, else: -1}
+                  aria-label={"#{tab.title} · #{tab.badge}"}
+                  phx-click="select_chain"
+                  phx-value-id={tab.id}
+                >
+                  <span>{tab.label}</span>
+                  <span class="home-demo__badge">{tab.badge}</span>
+                </button>
+              </div>
+              <Primitives.segmented
+                id="home-view"
+                label="View"
+                name="view"
+                event="set_view"
+                phx-hook="MotionTravel"
+                options={[
+                  %{value: "simple", label: "Simple"},
+                  %{value: "detailed", label: "Detailed"}
+                ]}
+                value={@view}
+              />
+              <button
+                id="home-reset"
+                type="button"
+                class="home-demo__reset"
+                phx-click="reset_workbench"
+              >
+                <Icons.icon name="rotate-ccw" />
+                <span>Reset</span>
+              </button>
+            </div>
+          </header>
+
+          <div
+            id="home-demo-panel"
+            class="home-demo__panel"
+            role="tabpanel"
+            aria-labelledby={"home-demo-tab-#{@workbench.selected_chain}"}
+          >
+            <section id="home-incoming" class="home-incoming" aria-labelledby="home-incoming-title">
+              <p class="home-incoming__head">
+                <span id="home-incoming-title">Incoming</span>
+                <span>{@chain_label}</span>
+              </p>
+              <%= if @incoming do %>
+                <div id={"home-incoming-#{@incoming.id}"} class="home-incoming__item">
+                  <p class="home-incoming__source">
+                    <Icons.icon name={HomeWorkbench.tag_meta(@incoming.tag).icon} />
+                    <span>{@incoming.source}</span>
+                    <span>Today</span>
+                  </p>
+                  <p class="home-incoming__text">{@incoming.text}</p>
+                </div>
+                <div class="home-incoming__actions">
+                  <button
+                    id="home-take-supports"
+                    type="button"
+                    class="home-incoming__take"
+                    data-side="supports"
+                    phx-click="take"
+                    phx-value-side="supports"
+                  >
+                    <Icons.icon name="plus" />
+                    <span>Supports</span>
+                  </button>
+                  <button
+                    id="home-take-disputes"
+                    type="button"
+                    class="home-incoming__take"
+                    data-side="disputes"
+                    phx-click="take"
+                    phx-value-side="disputes"
+                  >
+                    <Icons.icon name="minus" />
+                    <span>Disputes</span>
+                  </button>
+                  <button
+                    id="home-take-skip"
+                    type="button"
+                    class="home-incoming__take"
+                    data-side="skip"
+                    phx-click="take"
+                    phx-value-side="skip"
+                  >
+                    <span>Skip</span>
+                  </button>
+                </div>
+              <% else %>
+                <div id="home-incoming-empty" class="home-incoming__item">
+                  <p class="home-incoming__text">Queue empty</p>
+                </div>
+                <div class="home-incoming__actions">
+                  <button
+                    id="home-deal"
+                    type="button"
+                    class="home-incoming__take"
+                    phx-click="reset_workbench"
+                  >
+                    <Icons.icon name="rotate-ccw" />
+                    <span>Deal again</span>
+                  </button>
+                </div>
+              <% end %>
+            </section>
+
+            <HomePicture.picture id="home-demo-chain" picture={@picture} view={@view} />
+            <p class="visually-hidden" role="status" aria-atomic="true">
+              Conviction {@picture.summary.conviction}%
+            </p>
+          </div>
+
+          <footer class="home-demo__foot">
+            <.link navigate={~p"/app/chains"} class="home-cta home-cta--main">
+              <span>Build chain</span>
+              <Icons.icon name="arrow-right" class="home-cta__icon" />
+            </.link>
+            <Primitives.copy_button
+              id="home-copy-query"
+              variant="quiet"
+              text={"curl -fsS '#{PublicDocuments.url("/api/v1/lake?label=fact")}'"}
+              title="Copy a public Input Lake query for fact evidence"
+            >
+              Copy evidence query
+            </Primitives.copy_button>
+          </footer>
         </section>
 
         <section id="home-why" class="home-section home-why" aria-labelledby="home-why-heading">
@@ -1005,115 +720,39 @@ defmodule ChainagentWeb.HomeLive do
     ]
   end
 
-  attr :readings, :list, required: true
-  attr :supports?, :boolean, required: true
-
-  # A series' readings as a small line, with a dot on the latest one.
-  defp spark(assigns) do
-    assigns = assign(assigns, :line, sparkline(assigns.readings))
-
-    ~H"""
-    <svg
-      class={["home-wb__spark", "home-wb__spark--#{if @supports?, do: "supports", else: "disputes"}"]}
-      viewBox={@line.box}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d={@line.d} />
-      <circle cx={@line.cx} cy={@line.cy} r="2" />
-    </svg>
-    """
+  defp chapters do
+    [
+      %{
+        n: 1,
+        title: "Chain",
+        body:
+          "A Chain is your reasoning in time order. Events that happened and series still running, each one a block you can back or switch off."
+      },
+      %{
+        n: 2,
+        title: "Detail",
+        body:
+          "Open a block to see its source: the latest reading, the date, the weight and the side it takes."
+      },
+      %{
+        n: 3,
+        title: "Thesis",
+        body:
+          "Every block feeds one thesis. Conviction moves as evidence arrives and as you change your mind."
+      },
+      %{
+        n: 4,
+        title: "Autotake",
+        body:
+          "An Autotake acts on the thesis by rule: a paper strategy with a receipt for every trade."
+      },
+      %{n: 5, title: "Your call", body: "New information arrives. Say which side it takes."}
+    ]
   end
 
-  # A series' readings as a 60 × 20 line, oldest at the left, the latest at the right.
-  defp sparkline(readings) do
-    last = length(readings) - 1
-
-    points =
-      readings
-      |> Enum.with_index()
-      |> Enum.map(fn {reading, i} -> {58 - 56 * (last - i) / max(last, 1), 10 - 7 * reading} end)
-
-    {cx, cy} = List.last(points)
-
-    %{
-      box: "0 0 60 20",
-      d: "M" <> Enum.map_join(points, " L", fn {x, y} -> "#{round1(x)} #{round1(y)}" end),
-      cx: round1(cx),
-      cy: round1(cy)
-    }
-  end
-
-  defp round1(value), do: Float.round(value / 1, 1)
-
-  defp stance(%{subtracted?: true}), do: "Excluded"
-  defp stance(%{polarity: :noise}), do: "Noise"
-  defp stance(%{polarity: :risk_cap}), do: "Risk cap"
-  defp stance(%{polarity: :bullish}), do: "Supports"
-  defp stance(%{polarity: :bearish}), do: "Disputes"
-
-  attr :scene, :map, required: true
-  attr :still, :map, required: true
-
-  # The Chain as the server draws it, for the moment before the canvas does and for every
-  # visitor whose browser cannot. The paths stretch with the picture while their lines
-  # keep their width; the orb and Autotakes sit over them as page shapes, and the blocks
-  # and beads draw their own glass.
-  defp chain_still(assigns) do
-    ~H"""
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      viewBox="0 0 760 320"
-      preserveAspectRatio="none"
-      class="home-chain__lines"
-    >
-      <g
-        :for={current <- @still.currents}
-        class={"home-chain__ink--#{current.ink}"}
-        data-on={to_string(current.on)}
-      >
-        <path class="home-chain__current" d={current.d} />
-        <path
-          :for={glint <- current.glints}
-          class="home-chain__glint"
-          data-size={glint.size}
-          d={glint.d}
-        />
-      </g>
-      <path
-        :for={beam <- @still.beams}
-        class={["home-chain__beam", "home-chain__ink--#{beam.ink}"]}
-        d={beam.d}
-      />
-      <path
-        :for={pipe <- @still.pipes}
-        class="home-chain__pipe"
-        data-running={pipe.running && "true"}
-        d={pipe.d}
-      />
-      <path
-        :for={drop <- @still.drops}
-        class={["home-chain__drop", "home-chain__ink--#{drop.ink}"]}
-        d={drop.d}
-      />
-    </svg>
-    <span
-      class={["home-chain__orb", "home-chain__ink--#{@scene.orb.ink}"]}
-      aria-hidden="true"
-      style={"--x: #{@scene.orb.x}; --y: #{@scene.orb.y}; --size: #{2 * @scene.orb.r}; --level: #{@scene.orb.conviction}"}
-    >
-    </span>
-    <span
-      :for={take <- @scene.autotakes}
-      class="home-chain__end"
-      data-running={take.running && "true"}
-      aria-hidden="true"
-      style={"--x: #{take.x}; --y: #{take.y}; --size: #{2 * take.r}"}
-    >
-    </span>
-    """
-  end
+  # The journey's stage draws the demo's seed once; nothing on it changes.
+  defp assign_journey(socket),
+    do: assign(socket, :journey, HomePicture.build(socket.assigns.workbench))
 
   # The chain's canvas as a still picture, each card opening the chain's page at
   # that node, each Series' line through its market's closes once read.
