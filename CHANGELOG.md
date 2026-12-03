@@ -12729,3 +12729,35 @@ Tests only; no code changed.
   model is not asked. The lookup's five test files are clean (35), with format, compile
   with warnings as errors and `mix credo --strict`. Like every allowance here it is
   counted in the one running machine's memory, so a restart starts the day again.
+
+## 2026-12-03 — Released v28: the chain editor in three views, with Lookup
+
+- `7644c580` is v28 on chainagent.ai, switched on 3 Dec at 02:34 UTC with
+  `scripts/release.sh` then `scripts/deploy.sh chainagent-ai` from a clean worktree of
+  main (image `chainagent-ai:7644c58`). It carries the seven commits since v27's
+  (`3400f300`): the two entries above ("Lookup for agents" and "Lookup: the chain editor
+  in three views") and the site-wide ceiling of 250 lookups a day.
+- No migration ("Migrations already up" in the release step). API contract 27.1.0 (was
+  27.0.0): three operations added, none changed. No pin moved; `check-siwa-latest` was
+  clean. `make release` was not the path: it reruns the full check, which loses four
+  timing cases on this busy Mac (named in the entry above, each clean alone).
+- Read back signed out after the switch: `/healthz` 200 and `/api/v1/health` ok with
+  migrations applied; `/capabilities.json` names `7644c580` and lists 58 browser tools
+  (55 on v27), `chains_look_up`, `chains_keep_found` and `chains_add_found_series` among
+  them; `/openapi.json` is 27.1.0 with `POST /api/v1/chains/{chain}/look-up`,
+  `/keeps/found` and `/series/found`; `/`, `/docs`, `/changelog`, `/agents` and
+  `/privacy` answer 200; the changelog page shows Lookup, Views and Voice; the docs name
+  the lookup; the served stylesheet carries the deck and the three views. Signed out,
+  `/app/chains` and a chain's editor address show the start page with its sign-in, as
+  before.
+- Logs since the switch: no error line beyond the one health check that ran as the
+  machine started (it answered seven seconds later). Sentinel's read an hour wide:
+  nothing open, no crash, no error line; its ten warning lines are the machine's own
+  start-up notes.
+- Not read live: the editor itself, which needs a signed-in person (the browser at hand
+  was signed out); a real lookup through the page (one to two cents each); a real
+  microphone; a real phone. All three views were photographed on a local copy, as the
+  entry above says.
+- Main moved while this went out: `7c080d58` (another session's MCP guide, three
+  commits) is on main and not in v28; it goes out with the next release.
+- Rollback: v27 (`3400f300`), image only. Nothing in the database changed.
