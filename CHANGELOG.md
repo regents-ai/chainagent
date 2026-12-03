@@ -12907,3 +12907,30 @@ Tests only; no code changed.
 ## 2026-12-03 — Patched wallet WebSocket dependencies
 
 - Update both supported versions of the JavaScript WebSocket library used by wallet connections to 7.5.14 and 8.23.0.
+
+## 2026-12-03 — Chainagent v34
+
+- Released `bf9a5eac` at 15:41 UTC. The wallet dependencies use WebSocket 7.5.14
+  and 8.23.0. Ash is at 3.39.0. Both development and production serve the same
+  YAML API contract. An 80-character account name fits the signed-in showcase
+  at 320, 390, 768, 1280 and 1440 pixels.
+- All seven release checks passed, including 591 application checks, 177
+  JavaScript checks and 896 browser checks. Nine device-specific cases were
+  skipped. The release image started on a fresh PostgreSQL 17.12 database.
+- All 29 live sitemap pages returned 200 on phones and desktops. Across 58
+  cold loads, no layout shift or horizontal overflow was recorded. The live
+  site reported the release commit, and the YAML contract matched the
+  committed file for GET, HEAD and conditional requests.
+- The production browser suite recorded 168 passes, 107 failures and one
+  skip. At both widths, its fixtures expected 45 disabled routes, six detail
+  pages without live records, and populated Feed and Explore directories.
+  The production checks confirmed all 45 routes returned 404, missing records
+  returned 404, and both directories showed their sample content. The final
+  failure expected a paired agent. Six public browser tools returned 200 and
+  five private tools returned 403 for the unpaired agent. Regents CLI 1.14.0
+  did not expose a Chainagent command group.
+- The Fly health check passed. The first Sentinel read found no open incident
+  on chainagent.ai and no error line for the app in the past hour.
+- Rollback is v33, image `registry.fly.io/chainagent-ai:65f7c0f` at
+  `sha256:34d7e72385e1c32f58dd9f642ff92228767bbecac1553b74dd5c334b4a0c2749`.
+  The release added no database migration.
