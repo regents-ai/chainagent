@@ -12848,3 +12848,29 @@ Tests only; no code changed.
   The request holds the model, that text and the labels to choose from, and no account,
   wallet or agent. Both run only within the day's number of questions.
 - The public changelog's Privacy page line says the same in two sentences.
+
+## 2026-12-03 — Released v32: the privacy page names note and Input Lake labelling
+
+- `7d008f16` is v32 on chainagent.ai, switched on 3 Dec at 04:23 UTC with
+  `scripts/release.sh` then `scripts/deploy.sh chainagent-ai` from a clean worktree of
+  main (image `chainagent-ai:7d008f1`). It carries two changes since v31's
+  (`60337b73`): the entry "Privacy page names note and Input Lake labelling", the
+  founder's "2a, add it", and `4a7554b2`, another session's homepage evidence trace,
+  which was on main and not yet released.
+- No migration (pending-migrations: none). No API change. No pin moved.
+- Before release: compile with warnings as errors, format, the four test files that read
+  these pages (18 clean), the rendered page holds the new line and both earlier
+  sentences, and `platform/test/browser/reading.spec.ts` at desktop and phone (18 clean).
+  For the homepage change riding out: `homepage.spec.ts` and `home_observatory.spec.ts`
+  at desktop and phone (33 clean, 3 skipped) and the style check. The full check was not
+  rerun.
+- Read back signed out after the switch: `/healthz` 200 and `/api/v1/health` ok with
+  migrations applied; `/capabilities.json` names `7d008f16`; `/privacy` shows effective
+  date December 2, 2026, version 1.5, the new line and both earlier sentences, as a page
+  and as Markdown; `/changelog` shows the longer Privacy page line; `/`, `/docs`,
+  `/agents` and `/terms` answer 200.
+- Logs since the switch: the one health check that failed as the machine restarted and
+  two requests the proxy could not hand over in those seconds. Sentinel's read an hour
+  wide: nothing open, no crash, no error line.
+- Rollback: v31 (`60337b73`), image only. Nothing in the database changed. It would also
+  take the homepage evidence trace off the live site.
