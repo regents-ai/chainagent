@@ -10,18 +10,21 @@ test.use(signedIn)
 
 test("Report on someone's room message asks why, then thanks the reader", async ({page, hasTouch}, info) => {
   const press = (target: ReturnType<typeof page.locator>) => (hasTouch ? target.tap() : target.click())
+  // A visible popover hangs from its button; an automatic page scroll moves it mid-click.
+  const choose = (target: ReturnType<typeof page.locator>) =>
+    hasTouch ? target.tap({scroll: "none"}) : target.click({scroll: "none"})
   const problems = watch(page)
   await page.goto("/rooms/walk-reports")
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
   const said = page.locator(".rooms-message", {hasText: "Report this one."})
   await press(said.getByRole("button", {name: "Options for this message"}))
-  await press(said.getByRole("button", {name: "Report", exact: true}))
+  await choose(said.getByRole("button", {name: "Report", exact: true}))
   const reasons = said.getByRole("group", {name: "Report reason"})
   await expect(reasons).toBeVisible()
   await expect(said.getByRole("button", {name: "Mute", exact: false})).toBeHidden()
 
-  await press(reasons.getByRole("button", {name: "Spam"}))
+  await choose(reasons.getByRole("button", {name: "Spam"}))
   await expect(reasons).toBeHidden()
   await expect(said.getByRole("group", {name: "Message options"})).toBeHidden()
   await expect(page.getByText("Thanks. The site’s team will read your report.")).toBeVisible()
