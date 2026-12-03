@@ -12899,3 +12899,7 @@ Tests only; no code changed.
 ## 2026-12-03 — API contract in local development
 
 - The YAML API contract opens at its documented address with Phoenix code reloading enabled. Its contents, version, digest and cache headers stay the same.
+
+## 2026-12-03 — Long names fit the showcase
+
+- A signed-in visitor’s display name can wrap inside the Privy sample, including an 80-character name with no spaces.

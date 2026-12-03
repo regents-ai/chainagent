@@ -118,6 +118,7 @@ body:has(.sc) { margin: 0; background: var(--color-bg); color: var(--color-fg); 
 .sc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
 .sc-example.rg-feature { display: block; grid-row: auto; min-width: 0; }
 .sc-card { padding: var(--rg-panel-padding); height: 100%; }
+.sc-card [data-account-target="profile"] { overflow-wrap: anywhere; }
 .sc-card > .rg-notice { margin-top: 12px; }
 .sc-card h3:not(:first-child) { margin-top: 24px; }
 .sc .rg-panel__heading h3 { margin: 0; }
