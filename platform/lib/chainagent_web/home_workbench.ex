@@ -13,7 +13,7 @@ defmodule ChainagentWeb.HomeWorkbench do
   Each chain has a short queue of incoming items. The visitor says which side the head
   item takes; a taken item becomes an event dated today, like any other node. `history`
   holds the thesis' conviction after each step: the seed nodes added in time order, then
-  every change the visitor makes.
+  every change the visitor makes. It keeps the latest 24; `steps` counts them all.
   """
 
   # Seeds are written in days before today. Events fall inside the window that ends
@@ -318,11 +318,12 @@ defmodule ChainagentWeb.HomeWorkbench do
       custom_nodes: [],
       queues: deal(),
       last_toggled: nil,
-      changes: 0,
+      steps: 0,
       history: []
     }
 
-    %{state | history: seed_history(state)}
+    history = seed_history(state)
+    %{state | history: history, steps: length(history)}
   end
 
   @doc "Restores all three chains, their queues and the history to the seed."
@@ -435,22 +436,11 @@ defmodule ChainagentWeb.HomeWorkbench do
   @doc "The core chain's nodes, which set the thesis' verdict."
   def nodes(state), do: chain_nodes(state, "core")
 
-  @doc "Counts for the demo's figures: every node, every series reading and every change."
-  def figures(state) do
-    all = all_nodes(state)
-
-    %{
-      nodes: length(all),
-      readings: Enum.sum_by(all, &length(Map.get(&1, :readings, []))),
-      changes: state.changes
-    }
-  end
-
   defp all_nodes(state), do: nodes(state) ++ Enum.flat_map(feeding_chains(state), & &1.nodes)
 
   defp record(state) do
     history = Enum.take(state.history ++ [summary(state).conviction], -@history_size)
-    %{state | changes: state.changes + 1, history: history}
+    %{state | steps: state.steps + 1, history: history}
   end
 
   # The conviction after each seed node that starts on, added one at a time in the

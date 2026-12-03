@@ -5,7 +5,7 @@
 [![Phoenix 1.8](https://img.shields.io/badge/phoenix-1.8-lightgrey)](https://www.phoenixframework.org)
 [![Ash 3.34](https://img.shields.io/badge/ash-3.34-lightgrey)](https://ash-hq.org)
 
-This is the full-stack app behind [chainagent.ai](https://chainagent.ai). Follow a claim through dated evidence in the 3D workbench, or build your own in Chain Studio. The Input Lake labels incoming sources. The Feed ranks sources by how many people used them on public chains. The Board shows published Takes and paper portfolios, and Buzz carries the critiques and strategy runs.
+This is the full-stack app behind [chainagent.ai](https://chainagent.ai). Follow a claim from dated evidence to its thesis and Autotake on the homepage, or build your own in Chain Studio. The Input Lake labels incoming sources. The Feed ranks sources by how many people used them on public chains. The Board shows published Takes and paper portfolios, and Buzz carries the critiques and strategy runs.
 
 Phoenix LiveView serves the pages. Ash actions power the HTTP API, 58 Chainagent research tools for WebMCP, and the authenticated hosted MCP endpoint at `/mcp`. Start with the [product docs](https://chainagent.ai/docs) or the [Agent Guide](https://chainagent.ai/agents).
 

@@ -10,6 +10,10 @@ defmodule ChainagentWeb.Components.HomePicture do
   `data-view` picks one in the demo; on the journey's stage the page's chapter does.
   Every node carries `data-node`, `data-side` and its own id in both views, and the
   wires are drawn here, so the whole picture stands without scripts.
+
+  The parts that only move are drawn here too, unseen at rest: a packet beside each
+  wire, a drop that drifts along each line into its cube, a glow in each cube, a light
+  on each card, row and Autotake, and the cursor that sweeps the day axis.
   """
 
   use Phoenix.Component
@@ -37,17 +41,17 @@ defmodule ChainagentWeb.Components.HomePicture do
         do: Enum.map(HomeWorkbench.feeding_chains(workbench), &chain_lane/1),
         else: []
 
-    figures = HomeWorkbench.figures(workbench)
+    lanes = nodes ++ chains
 
     %{
       chain: workbench.selected_chain,
-      lanes: nodes ++ chains,
+      lanes: lanes,
       summary: summary,
       autotakes: HomeWorkbench.autotakes(summary),
       figures: [
-        {"Nodes", figures.nodes, ""},
-        {"Readings", figures.readings, ""},
-        {"Changes", figures.changes, ""},
+        {"Nodes", length(lanes), ""},
+        {"Readings", Enum.sum_by(lanes, &length(&1.readings || [])), ""},
+        {"Changes", workbench.steps, ""},
         {"Conviction", summary.conviction, "%"}
       ],
       history: workbench.history,
@@ -111,6 +115,12 @@ defmodule ChainagentWeb.Components.HomePicture do
                   style={"--x: #{drop.x}; --age: #{drop.age}"}
                   aria-hidden="true"
                 ></span>
+                <span :if={lane.kind != :event} class="chain-pic__drift" aria-hidden="true"></span>
+                <span
+                  :if={lane.kind != :event}
+                  class="chain-pic__drift chain-pic__drift--ride"
+                  aria-hidden="true"
+                ></span>
                 <button
                   id={"#{@id}-node-#{lane.id}"}
                   type="button"
@@ -130,6 +140,7 @@ defmodule ChainagentWeb.Components.HomePicture do
           <p class="chain-pic__axis" aria-hidden="true">
             <span>{@picture.start}</span><span>Today</span>
           </p>
+          <span class="chain-pic__cursor" aria-hidden="true"></span>
           <.lane_wires lanes={@lanes} />
           <svg
             class="chain-pic__trunk"
@@ -190,12 +201,14 @@ defmodule ChainagentWeb.Components.HomePicture do
               data-side={lane.side}
               data-latest={lane.latest && "true"}
             >
+              <span class="chain-pic__lit" aria-hidden="true"></span>
               <p class="chain-pic__bar">
                 <Icons.icon name={lane.icon} />
-                <span class="chain-pic__title">{lane.title}</span>
+                <span class="chain-pic__kind">{lane.kind_word}</span>
                 <span class="chain-pic__reading">{lane.note}</span>
               </p>
               <div class="chain-pic__body">
+                <span class="chain-pic__title">{lane.title}</span>
                 <span class="chain-pic__pill">{lane.word}</span>
                 <%= case lane.kind do %>
                   <% :series -> %>
@@ -206,7 +219,6 @@ defmodule ChainagentWeb.Components.HomePicture do
                       <li :for={item <- lane.feed} data-side={item.side}>{item.text}</li>
                     </ul>
                   <% :event -> %>
-                    <span class="chain-pic__when">{lane.when}</span>
                     <form
                       id={"#{@id}-weight-#{lane.id}"}
                       class="chain-pic__weight"
@@ -265,6 +277,7 @@ defmodule ChainagentWeb.Components.HomePicture do
 
         <div class="chain-pic__thesis">
           <article class="chain-pic__policy">
+            <span class="chain-pic__lit" aria-hidden="true"></span>
             <header class="chain-pic__policy-head">
               <span>Thesis</span>
               <strong>{@summary.conviction}<small>%</small></strong>
@@ -277,6 +290,7 @@ defmodule ChainagentWeb.Components.HomePicture do
                 data-side={lane.side}
                 data-latest={lane.latest && "true"}
               >
+                <span class="chain-pic__lit" aria-hidden="true"></span>
                 <span class="chain-pic__row-title">{lane.title}</span>
                 <span class="chain-pic__row-side">{lane.word} {HomeWorkbench.signed_impact(
                   lane.weight
@@ -291,7 +305,7 @@ defmodule ChainagentWeb.Components.HomePicture do
         </div>
 
         <div class="chain-pic__takes">
-          <.take_wires autotakes={@picture.autotakes} rows={[11, 33, 55]} />
+          <.take_wires autotakes={@picture.autotakes} rows={[15.5, 50, 84.5]} />
           <.take_wires autotakes={@picture.autotakes} down />
           <ul class="chain-pic__take-cards">
             <li
@@ -301,6 +315,7 @@ defmodule ChainagentWeb.Components.HomePicture do
               data-autotake={take.id}
               data-running={take.running && "true"}
             >
+              <span class="chain-pic__lit" aria-hidden="true"></span>
               <p class="chain-pic__take-name">
                 <span>{take.name}</span>
                 <Icons.icon :if={take.running} name="check" />
@@ -322,17 +337,22 @@ defmodule ChainagentWeb.Components.HomePicture do
     """
   end
 
-  # A cube's six faces and the light at its centre.
+  # A cube's six faces and the light at its centre, a glow around it and its
+  # reflection on the floor. The box turns; the cube around it stays flat, so it can move.
   defp cube(assigns) do
     ~H"""
     <span class="cube" aria-hidden="true">
-      <span class="cube__face cube__face--front"></span>
-      <span class="cube__face cube__face--back"></span>
-      <span class="cube__face cube__face--left"></span>
-      <span class="cube__face cube__face--right"></span>
-      <span class="cube__face cube__face--top"></span>
-      <span class="cube__face cube__face--bottom"></span>
-      <span class="cube__core"></span>
+      <span class="cube__floor"></span>
+      <span class="cube__box">
+        <span class="cube__face cube__face--back"></span>
+        <span class="cube__face cube__face--bottom"></span>
+        <span class="cube__face cube__face--left"></span>
+        <span class="cube__core"></span>
+        <span class="cube__face cube__face--right"></span>
+        <span class="cube__face cube__face--top"></span>
+        <span class="cube__face cube__face--front"></span>
+      </span>
+      <span class="cube__glow"></span>
     </span>
     """
   end
@@ -353,7 +373,10 @@ defmodule ChainagentWeb.Components.HomePicture do
     wires =
       assigns.lanes
       |> Enum.with_index()
-      |> Enum.map(fn {lane, index} -> {lane, 100 * (div(index, per_row) + 0.5) / rows} end)
+      |> Enum.map(fn {lane, index} ->
+        y = round1(100 * (div(index, per_row) + 0.5) / rows)
+        {lane, "M0 #{y} C55 #{y} 45 50 100 50"}
+      end)
 
     assigns = assign(assigns, :wires, wires)
 
@@ -366,13 +389,10 @@ defmodule ChainagentWeb.Components.HomePicture do
       aria-hidden="true"
       focusable="false"
     >
-      <path
-        :for={{lane, y} <- @wires}
-        data-wire={lane.id}
-        data-side={lane.side}
-        pathLength="100"
-        d={"M0 #{round1(y)} C55 #{round1(y)} 45 50 100 50"}
-      />
+      <%= for {lane, d} <- @wires do %>
+        <path data-wire={lane.id} data-side={lane.side} pathLength="100" d={d} />
+        <path class="chain-pic__packet" data-packet={lane.id} pathLength="100" d={d} />
+      <% end %>
     </svg>
     """
   end
@@ -384,7 +404,10 @@ defmodule ChainagentWeb.Components.HomePicture do
   # One wire from the thesis out to each Autotake; the running one is lit. Across, the
   # Autotakes stand in a column to the right; down, in a row below.
   defp take_wires(assigns) do
-    assigns = assign(assigns, :wires, Enum.zip(assigns.autotakes, assigns.rows))
+    wires =
+      Enum.zip_with(assigns.autotakes, assigns.rows, &{&1, take_path(assigns.down, round1(&2))})
+
+    assigns = assign(assigns, :wires, wires)
 
     ~H"""
     <svg
@@ -397,20 +420,16 @@ defmodule ChainagentWeb.Components.HomePicture do
       aria-hidden="true"
       focusable="false"
     >
-      <path
-        :for={{take, at} <- @wires}
-        data-wire={take.id}
-        data-running={take.running && "true"}
-        pathLength="100"
-        d={
-          if @down,
-            do: "M50 0 C50 55 #{round1(at)} 45 #{round1(at)} 100",
-            else: "M0 50 C55 50 45 #{round1(at)} 100 #{round1(at)}"
-        }
-      />
+      <%= for {take, d} <- @wires do %>
+        <path data-wire={take.id} data-running={take.running && "true"} pathLength="100" d={d} />
+        <path class="chain-pic__packet" data-packet={take.id} pathLength="100" d={d} />
+      <% end %>
     </svg>
     """
   end
+
+  defp take_path(true, at), do: "M50 0 C50 55 #{at} 45 #{at} 100"
+  defp take_path(false, at), do: "M0 50 C55 50 45 #{at} 100 #{at}"
 
   attr :readings, :list, required: true
 
@@ -420,7 +439,7 @@ defmodule ChainagentWeb.Components.HomePicture do
 
     ~H"""
     <svg class="chain-pic__spark" viewBox="0 0 60 20" aria-hidden="true" focusable="false">
-      <path d={@line.d} />
+      <path d={@line.d} pathLength="100" />
       <circle cx={@line.cx} cy={@line.cy} r="2" />
     </svg>
     """
@@ -452,6 +471,7 @@ defmodule ChainagentWeb.Components.HomePicture do
       kind: node.kind,
       title: node.title,
       icon: HomeWorkbench.tag_meta(node.tag).icon,
+      kind_word: HomeWorkbench.tag_meta(node.tag).label,
       side: side,
       word: side_word(side),
       on: not node.subtracted?,
@@ -463,7 +483,6 @@ defmodule ChainagentWeb.Components.HomePicture do
       x: x(node, start, days),
       drops: drops(node, start, days),
       note: note(node, workbench.today),
-      when: node |> Map.get(:on) |> when_label(workbench.today),
       importance: Map.get(node, :importance),
       readings: Map.get(node, :readings),
       feed: feed(node)
@@ -478,6 +497,7 @@ defmodule ChainagentWeb.Components.HomePicture do
       kind: :chain,
       title: chain.title,
       icon: @chain_icon,
+      kind_word: "Chain",
       side: side,
       word: chain_word(chain.stance),
       on: chain.active?,
@@ -489,7 +509,6 @@ defmodule ChainagentWeb.Components.HomePicture do
       x: 1,
       drops: [],
       note: HomeWorkbench.signed_impact(chain.impact),
-      when: nil,
       count: "#{Enum.count(chain.nodes, &(not &1.subtracted?))} of #{length(chain.nodes)} on",
       importance: nil,
       readings: nil,

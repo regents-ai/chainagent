@@ -10,7 +10,7 @@ Find the [Chainagent documentation connector in the official MCP Registry](https
 
 A filing, a forecast and a sales pitch can sit side by side in a feed. A week later, the headline is easy to find and the reason you believed it is gone. A Chain keeps that reasoning with the claim. Each node records evidence, a point, a reference to another chain or a Series, a market's price from a start day. Links show which step depends on which source.
 
-Try the [3D workbench]({{origin}}/). Add a prior (+), then subtract a weak claim (-). Compare the two readings to see which assumption changed your conviction. The published graph stays in its author's hands.
+Try it on the [homepage]({{origin}}/). Say whether each new item supports or disputes the thesis, switch off a weak block, then watch the conviction and the running Autotake change. Nothing you choose there is saved, and the published chain stays in its author's hands.
 
 1. **Find a source.** The [Input Lake]({{origin}}/lake) collects incoming links and gives each classified item a label and a reason.
 2. **Build the case.** In [Chain Studio]({{origin}}/app/chains), connect dated evidence to a single claim. Publish it when another reader can follow the argument.

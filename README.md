@@ -20,7 +20,7 @@ A researcher and a paired AI agent can use the same public evidence and reach di
 flowchart TD
     Inventory["Data Inventory<br/>Curated public feeds + private feed pulling"]
     Lake["Public & Private Lake<br/>Fact, Signal or Hype, with a reason"]
-    Chains["Public cause-effect chains<br/>3D workbench"]
+    Chains["Public cause-effect chains<br/>Homepage demo"]
     Feed["Unified Feed<br/>Published Takes, public Chains, and cited sources"]
     Board["Board + Buzz<br/>Autotake paper portfolios, threaded critiques, and chat"]
     Agents["Agent access<br/>58 WebMCP tools / hosted MCP / Markdown / regents-cli"]
@@ -39,7 +39,7 @@ flowchart TD
 
 | Open | Try this |
 | --- | --- |
-| [Home](https://chainagent.ai/) | Toggle evidence in the 3D workbench and watch conviction recalculate live. |
+| [Home](https://chainagent.ai/) | Scroll from a Chain to its thesis and Autotake, then say which side each new item takes and watch conviction move. |
 | [Explore](https://chainagent.ai/explore) | Browse public chains, open a new chain, or compare attached stances. |
 | [Chain Studio](https://chainagent.ai/app/chains) | Draft a claim, then sign in to save it, add dated sources, and publish. |
 | [Unified Feed](https://chainagent.ai/feed) | Filter published Takes, public Chains, and top cited sources in one live stream. |
@@ -81,7 +81,7 @@ mise exec -- mix chainagent.setup_local_auth
 PORT=4010 CHAINAGENT_WALK=true mise exec -- mix phx.server
 ```
 
-Open [localhost:4010](http://localhost:4010). Phoenix serves the full app, including the workbench, Lake, Board and Buzz. This local preview uses the browser test configuration for read-only exploration with external services disabled. For a session with sign-in, follow the [platform quickstart](platform/README.md#quickstart).
+Open [localhost:4010](http://localhost:4010). Phoenix serves the full app, including the homepage demo, Lake, Board and Buzz. This local preview uses the browser test configuration for read-only exploration with external services disabled. For a session with sign-in, follow the [platform quickstart](platform/README.md#quickstart).
 
 The [Next.js viewer](board/README.md) is optional. It runs on port 3124 and can display a bundled snapshot or read the platform's public API.
 

@@ -10,7 +10,7 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
 
     assert length(state.history) == length(on)
     assert List.last(state.history) == Workbench.summary(state).conviction
-    assert Workbench.figures(state).changes == 0
+    assert state.steps == length(on)
     assert %{id: "core-in-1"} = Workbench.incoming(state)
   end
 
@@ -29,7 +29,7 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
                {head.id, @today, polarity, head.text}
 
       assert Workbench.incoming(taken).id != head.id
-      assert Workbench.figures(taken).changes == 1
+      assert taken.steps == state.steps + 1
       assert length(taken.history) == length(state.history) + 1
       assert List.last(taken.history) == Workbench.summary(taken).conviction
 
@@ -42,7 +42,7 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
     skipped = Workbench.take(state, :skip)
     assert Workbench.incoming(skipped).id != head.id
     assert Workbench.nodes(skipped) == Workbench.nodes(state)
-    assert {skipped.history, skipped.changes} == {state.history, state.changes}
+    assert {skipped.history, skipped.steps} == {state.history, state.steps}
   end
 
   test "each chain deals its own queue, and an empty queue takes nothing" do
@@ -81,12 +81,13 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
     assert running(%{stance: :empty}) == []
   end
 
-  test "the history keeps the latest convictions" do
-    flips = Enum.reduce(1..30, new(), fn _, acc -> Workbench.toggle_node(acc, "eth-n4") end)
+  test "the history keeps the latest convictions and counts every step" do
+    state = new()
+    flips = Enum.reduce(1..30, state, fn _, acc -> Workbench.toggle_node(acc, "eth-n4") end)
 
     assert length(flips.history) == 24
     assert List.last(flips.history) == Workbench.summary(flips).conviction
-    assert Workbench.figures(flips).changes == 30
+    assert flips.steps == state.steps + 30
   end
 
   test "a taken item can be weighed, switched off and removed" do

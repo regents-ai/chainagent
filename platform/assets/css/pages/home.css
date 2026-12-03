@@ -511,21 +511,32 @@ a.home-intake__channel {
 }
 
 /* The journey: five chapters on the left, one sticky stage with the Chain on the right.
+ * Each chapter's words stay level with the top of the stage until the next chapter
+ * pushes them on. The last chapter runs a stage taller, so its words stay to the end.
  * On a phone the stage sticks at the top and the chapters pass beneath it. */
 .home-journey {
   --journey-top: 4.25rem;
+  --stage-top: calc(var(--journey-top) + 1.5rem);
+  --stage-h: calc(100svh - var(--journey-top) - 3rem);
+  --copy-top: var(--stage-top);
+  --chapter-h: 85svh;
+  --tail: var(--stage-h);
+  --cam-x: 0px;
+  --cam-y: 0px;
   display: grid;
   grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
   gap: clamp(1.5rem, 3vw, 3rem);
-  padding-inline: var(--site-gutter);
+  padding: 1.5rem var(--site-gutter) 0;
   border-block-end: 1px solid var(--color-border-default);
 }
-.home-journey__chapters { display: grid; min-width: 0; }
-.home-journey__chapter {
+.home-journey__chapters { display: grid; align-content: start; min-width: 0; }
+.home-journey__chapter { min-height: var(--chapter-h); }
+.home-journey__chapter:last-child { min-height: calc(var(--chapter-h) + var(--tail)); }
+.home-journey__copy {
+  position: sticky;
+  inset-block-start: var(--copy-top);
   display: grid;
-  align-content: center;
   gap: .75rem;
-  min-height: 85svh;
   max-inline-size: 30rem;
 }
 .home-journey__count {
@@ -554,60 +565,77 @@ a.home-intake__channel {
 .home-journey__stage {
   container-type: size;
   position: sticky;
-  inset-block-start: calc(var(--journey-top) + 1.5rem);
+  inset-block-start: var(--stage-top);
   align-self: start;
   overflow: clip;
-  block-size: calc(100svh - var(--journey-top) - 3rem);
+  block-size: var(--stage-h);
   min-width: 0;
-  padding-block: 1.5rem;
 }
-/* The stage draws the Chain at one size and scales it to fit, so every screen shows the
- * same picture. tan(atan2(a, b)) divides one length by another. Both views share one
- * cell; the chapter picks which one shows. */
+/* The camera holds the picture; on the journey it zooms and pans to the part each
+ * chapter is about. */
+.home-journey__camera { position: absolute; inset: var(--cam-y) var(--cam-x); transform-origin: 0 0; }
+/* The stage draws the Chain at one size and scales it to fit, top first, so every
+ * screen shows the same picture. tan(atan2(a, b)) divides one length by another. Both
+ * views share one cell; the chapter picks which one shows. */
 .home-journey .chain-pic {
-  --stage-w: 52rem;
-  --stage-h: 48rem;
+  --pic-w: 52rem;
+  --pic-h: 48rem;
   --lane-h: 4rem;
   position: absolute;
-  inset-block-start: 50%;
+  inset-block-start: 0;
   inset-inline-start: 50%;
   display: grid;
-  inline-size: var(--stage-w);
-  block-size: var(--stage-h);
-  translate: -50% -50%;
-  scale: min(1, tan(atan2(100cqi, var(--stage-w))), tan(atan2(100cqb, var(--stage-h))));
+  inline-size: var(--pic-w);
+  block-size: var(--pic-h);
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  scale: min(1, tan(atan2(calc(100cqi - 2 * var(--cam-x)), var(--pic-w))),
+    tan(atan2(calc(100cqb - 2 * var(--cam-y)), var(--pic-h))));
 }
 .home-journey .chain-pic__layer {
   grid-area: 1 / 1;
   transition: opacity 300ms var(--ease-out), visibility 300ms;
 }
+/* On the stage the lanes share the whole height, so the Chain starts at the top. */
+.home-journey .chain-pic__simple { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; padding-block-end: 2rem; }
+.home-journey .chain-pic__simple > .chain-pic__chain { align-self: stretch; }
+.home-journey .chain-pic__simple .chain-pic__lanes { grid-auto-rows: minmax(var(--lane-h), 1fr); }
 .home-journey .chain-pic__detail { opacity: 0; visibility: hidden; }
-.home-journey:not([data-chapter="1"]) .chain-pic__detail { opacity: 1; visibility: visible; }
-.home-journey:not([data-chapter="1"]) .chain-pic__simple { opacity: 0; visibility: hidden; }
-.home-journey[data-chapter="3"] .chain-pic__policy,
-.home-journey:is([data-chapter="4"], [data-chapter="5"]) .chain-pic__take-card[data-running] {
-  border-color: var(--pic-accent);
+/* Without the scroll's own motion, each chapter shows its picture at once. */
+.home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__detail { opacity: 1; visibility: visible; }
+.home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__simple { opacity: 0; visibility: hidden; }
+.home-journey:not([data-scrub])[data-chapter="3"] .chain-pic__policy > .chain-pic__lit,
+.home-journey:not([data-scrub]):is([data-chapter="4"], [data-chapter="5"]) .chain-pic__take-card[data-running] > .chain-pic__lit {
+  opacity: 1;
 }
-.home-journey[data-chapter="3"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__takes),
-.home-journey:is([data-chapter="4"], [data-chapter="5"]) .chain-pic__detail :is(.chain-pic__chain, .chain-pic__thesis) {
+.home-journey:not([data-scrub])[data-chapter="3"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__takes),
+.home-journey:not([data-scrub])[data-chapter="4"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__thesis) {
   opacity: .45;
 }
+/* While the scroll moves the picture, both views stay in the cell and the motion
+ * shows each one. */
+.home-journey[data-scrub] .chain-pic__layer { visibility: visible; transition: none; }
 @media (max-width: 40rem) {
-  .home-journey { grid-template-columns: minmax(0, 1fr); gap: 0; padding-inline: 0; }
+  .home-journey {
+    --stage-top: var(--journey-top);
+    --stage-h: min(54svh, calc(100vw * 48 / 52));
+    --copy-top: calc(var(--journey-top) + var(--stage-h) + 1rem);
+    --chapter-h: 70svh;
+    --tail: 40svh;
+    --cam-x: clamp(1rem, 3vw, 3rem);
+    --cam-y: .75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
   .home-journey__stage {
     order: -1;
     isolation: isolate;
     z-index: 1;
-    inset-block-start: var(--journey-top);
-    block-size: auto;
-    max-block-size: 54svh;
-    aspect-ratio: 52 / 48;
-    padding: .75rem var(--site-gutter);
     border-block-end: 1px solid var(--color-border-default);
     background: var(--color-bg-page);
   }
-  .home-journey__chapters { padding-inline: var(--site-gutter); }
-  .home-journey__chapter { min-height: 70svh; }
+  .home-journey__chapters { padding: 1rem var(--site-gutter) 0; }
 }
 @media (scripting: none) {
   .home-journey__stage {
@@ -615,12 +643,13 @@ a.home-intake__channel {
     position: static;
     overflow: visible;
     block-size: auto;
-    max-block-size: none;
-    aspect-ratio: auto;
   }
+  .home-journey__camera { position: static; }
   .home-journey .chain-pic { position: static; inline-size: auto; block-size: auto; translate: none; scale: none; }
   .home-journey .chain-pic__detail { display: none; }
-  .home-journey__chapter { min-height: 0; padding-block: 2rem; }
+  .home-journey__chapter,
+  .home-journey__chapter:last-child { min-height: 0; padding-block: 2rem; }
+  .home-journey__copy { position: static; }
 }
 
 /* The demo: chain tabs, the view switch and Reset over the incoming item and the Chain. */
@@ -785,9 +814,9 @@ a.home-intake__channel {
   --pic-text: light-dark(var(--color-text-primary), oklch(.94 .008 265));
   --pic-muted: light-dark(var(--color-text-secondary), oklch(.7 .016 265));
   --tone: var(--pic-noise);
-  --lane-h: 3rem;
+  --lane-h: 3.5rem;
   --wire-w: clamp(2.5rem, 6cqi, 5rem);
-  --cube-box: 2.75rem;
+  --cube-box: 3rem;
   --name-w: clamp(8rem, 28cqi, 15rem);
 
   container-type: inline-size;
@@ -914,6 +943,30 @@ a.home-intake__channel {
   opacity: calc(1 - var(--age) * .5);
 }
 .chain-pic__lane[data-side="off"] .chain-pic__drop { opacity: .25; }
+/* A drop that drifts along its line into the cube, unseen at rest. The river moves one
+ * kind; the journey's cursor carries the other. */
+.chain-pic__drift {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  inline-size: .5rem;
+  block-size: .5rem;
+  margin: -.25rem 0 0 -.25rem;
+  border-radius: 50%;
+  background: radial-gradient(circle in oklch, white, var(--side) 45%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+/* The cursor that sweeps the day axis from its first day to today, unseen at rest. */
+.chain-pic__cursor {
+  position: absolute;
+  inset-block: -.5rem 0;
+  inset-inline-start: calc(var(--name-w) + .75rem + var(--cube-box) / 2);
+  inline-size: 1px;
+  background: linear-gradient(in oklch, transparent, var(--pic-accent) 12% 88%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
 .chain-pic__axis {
   position: absolute;
   inset-block-start: 100%;
@@ -939,14 +992,26 @@ a.home-intake__channel {
   vector-effect: non-scaling-stroke;
 }
 .chain-pic__wires--in path { stroke: color-mix(in oklch, var(--side) 55%, transparent); }
-.chain-pic__wires--in path[data-side="off"] { stroke: var(--pic-wire); stroke-dasharray: 2 3; }
+.chain-pic__wires--in path[data-wire][data-side="off"] { stroke: var(--pic-wire); stroke-dasharray: 2 3; }
 .chain-pic__wires path[data-running] { stroke: var(--tone); stroke-width: 1.75; }
+/* A packet: a short bright dash that runs along its wire, unseen at rest. */
+.chain-pic__wires .chain-pic__packet {
+  stroke: color-mix(in oklch, white 45%, var(--side, var(--tone)));
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 7 100;
+  stroke-dashoffset: 7;
+  opacity: 0;
+}
+.chain-pic__wires--in .chain-pic__packet[data-side="off"] { stroke: var(--pic-muted); }
 .chain-pic__wires--down,
 .chain-pic__trunk { display: none; }
 .chain-pic__chain > .chain-pic__wires--in { grid-area: 1 / 2; }
 
 /* A cube is a real box: six translucent faces at a fixed three-quarter tilt, tinted by
- * the side its node takes, with the light at its core. A node switched off is clear. */
+ * the side its node takes, with the light at its core and its back edges showing
+ * through. A node switched off is clear. The box turns inside a flat cube, which is the
+ * part that moves. */
 .chain-pic__cube {
   position: absolute;
   inset-block-start: 50%;
@@ -961,44 +1026,67 @@ a.home-intake__channel {
   background: transparent;
   translate: 0 -50%;
   cursor: pointer;
-  perspective: 20rem;
   transition: transform var(--duration-fast) var(--ease-out);
 }
 .chain-pic__cube:active { transform: scale(var(--active-scale)); }
+/* Edges of 1.35, 1.7 and 2.05rem show as cubes about 31, 39 and 47px across. */
 .cube {
-  --s: 1.05rem;
+  --s: 1.7rem;
   --half: calc(var(--s) / 2);
   position: relative;
   inline-size: var(--s);
   block-size: var(--s);
+  perspective: 20rem;
+}
+.chain-pic__cube[data-size="s"] .cube { --s: 1.35rem; }
+.chain-pic__cube[data-size="l"] .cube { --s: 2.05rem; }
+.cube__box {
+  position: absolute;
+  inset: 0;
   transform: rotateX(-24deg) rotateY(-38deg);
   transform-style: preserve-3d;
 }
-.chain-pic__cube[data-size="s"] .cube { --s: .8rem; }
-.chain-pic__cube[data-size="l"] .cube { --s: 1.35rem; }
 .cube__face {
   position: absolute;
   inset: 0;
-  border: 1px solid color-mix(in oklch, var(--side) 78%, transparent);
+  border: 1px solid color-mix(in oklch, var(--side) 85%, transparent);
   border-radius: var(--radius-xs);
-  background: color-mix(in oklch, var(--side) 18%, transparent);
+  background: color-mix(in oklch, var(--side) 10%, transparent);
 }
 .cube__face--front { transform: translateZ(var(--half)); }
-.cube__face--back { transform: rotateY(180deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 8%, transparent); }
-.cube__face--left { transform: rotateY(-90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 12%, transparent); }
-.cube__face--right { transform: rotateY(90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 24%, transparent); }
-.cube__face--top { transform: rotateX(90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 34%, transparent); }
-.cube__face--bottom { transform: rotateX(-90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 8%, transparent); }
+.cube__face--back { transform: rotateY(180deg) translateZ(var(--half)); border-color: color-mix(in oklch, var(--side) 60%, transparent); background: color-mix(in oklch, var(--side) 4%, transparent); }
+.cube__face--left { transform: rotateY(-90deg) translateZ(var(--half)); border-color: color-mix(in oklch, var(--side) 60%, transparent); background: color-mix(in oklch, var(--side) 7%, transparent); }
+.cube__face--right { transform: rotateY(90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 16%, transparent); }
+.cube__face--top { transform: rotateX(90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 26%, transparent); }
+.cube__face--bottom { transform: rotateX(-90deg) translateZ(var(--half)); border-color: color-mix(in oklch, var(--side) 50%, transparent); background: color-mix(in oklch, var(--side) 4%, transparent); }
 .cube__core {
   position: absolute;
-  inset: 12%;
+  inset: 16%;
   border-radius: 50%;
-  background: radial-gradient(circle in oklch, color-mix(in oklch, white 75%, var(--side)), var(--side) 38%,
-    color-mix(in oklch, var(--side) 35%, transparent) 62%, transparent 75%);
+  background: radial-gradient(circle in oklch, white, color-mix(in oklch, white 55%, var(--side)) 20%, var(--side) 44%,
+    color-mix(in oklch, var(--side) 30%, transparent) 66%, transparent 76%);
   transform: rotateY(38deg) rotateX(24deg);
 }
+/* The glow brightens when a cube takes in a reading; at rest it is dark. */
+.cube__glow {
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side in oklch, color-mix(in oklch, white 30%, var(--side)),
+    color-mix(in oklch, var(--side) 40%, transparent) 35%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.cube__floor {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 118%;
+  block-size: 24%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side in oklch, color-mix(in oklch, var(--side) 32%, transparent), transparent);
+}
 .chain-pic__cube[data-side="off"] .cube__face { border-color: var(--pic-off); background: color-mix(in oklch, var(--pic-off) 8%, transparent); }
-.chain-pic__cube[data-side="off"] .cube__core { visibility: hidden; }
+.chain-pic__cube[data-side="off"] :is(.cube__core, .cube__floor) { visibility: hidden; }
 
 /* The thesis: an orb filled to its conviction, coloured by its tone. */
 .chain-pic__thesis { display: grid; place-items: center; min-width: 0; }
@@ -1064,7 +1152,7 @@ a.home-intake__channel {
  * the Autotakes with the conviction after each change. */
 .chain-pic__detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(13rem, 16rem) minmax(11rem, 14rem);
+  grid-template-columns: minmax(0, 1fr) clamp(11rem, 22cqi, 16rem) clamp(9.5rem, 18cqi, 14rem);
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
@@ -1096,24 +1184,50 @@ a.home-intake__channel {
 .chain-pic__detail > .chain-pic__chain,
 .chain-pic__detail > .chain-pic__thesis,
 .chain-pic__detail > .chain-pic__takes { grid-row: 3; align-self: stretch; min-height: 0; }
+/* Rows stand without a gap, so each row's wire leaves from its middle; each card keeps
+ * its own margin instead. A hairline rail behind each row's cards carries their wires
+ * out to the grid's edge. */
 .chain-pic__cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: .5rem;
+  gap: 0 .5rem;
   min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 2px;
 }
 .chain-pic__card {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  margin-block: .25rem;
   border: 1px solid var(--pic-line);
   border-radius: var(--radius-md);
   background: var(--pic-panel);
 }
-.chain-pic__card[data-latest] { border-color: var(--pic-accent); }
+.chain-pic__card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 100%;
+  inline-size: 100cqi;
+  border-block-start: 1px solid color-mix(in oklch, var(--side) 45%, transparent);
+  pointer-events: none;
+}
+.chain-pic__card[data-side="off"]::before { border-block-start-style: dashed; border-color: var(--pic-wire); }
+/* A light over a card, the thesis or an Autotake: the accent edge, unseen at rest. */
+.chain-pic__lit {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--pic-accent);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+.chain-pic__card[data-latest] > .chain-pic__lit { opacity: 1; }
+/* The title bar names the kind of node and, in its side's colour, its latest reading. */
 .chain-pic__bar {
   display: flex;
   align-items: center;
@@ -1121,14 +1235,26 @@ a.home-intake__channel {
   min-width: 0;
   padding: .375rem .5rem;
   border-block-end: 1px solid var(--pic-line);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
   background: var(--pic-raised);
   font-size: .75rem;
 }
 .chain-pic__bar svg { flex: none; width: .8125rem; height: .8125rem; color: var(--side); }
-.chain-pic__bar .chain-pic__title { flex: 1 1 auto; font-size: .75rem; }
+.chain-pic__kind {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  letter-spacing: .06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .chain-pic__reading {
-  flex: none;
-  max-inline-size: 45%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--side);
   font-variant-numeric: tabular-nums;
@@ -1138,11 +1264,22 @@ a.home-intake__channel {
 .chain-pic__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: .25rem .5rem;
+  grid-template-rows: auto auto;
+  gap: .3rem .5rem;
   min-height: 0;
   padding: .5rem;
   overflow: hidden;
+}
+.chain-pic__card[data-kind="series"] .chain-pic__body { grid-template-rows: auto auto minmax(0, 1fr); }
+.chain-pic__body > .chain-pic__title {
+  grid-column: 1;
+  grid-row: 1;
+  display: -webkit-box;
+  font-size: .8125rem;
+  line-height: 1.25;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .chain-pic__pill {
   grid-column: 2;
@@ -1155,7 +1292,7 @@ a.home-intake__channel {
   font-size: .6875rem;
   white-space: nowrap;
 }
-.chain-pic__spark-row { grid-row: 1; display: flex; align-items: center; }
+.chain-pic__spark-row { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; }
 .chain-pic__spark { inline-size: 4rem; block-size: 1.3rem; overflow: visible; }
 .chain-pic__spark path { fill: none; stroke: var(--side); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .chain-pic__spark circle { fill: var(--side); }
@@ -1163,6 +1300,7 @@ a.home-intake__channel {
  * into a second column, out of sight. */
 .chain-pic__feed {
   grid-column: 1 / -1;
+  grid-row: 3;
   display: flex;
   flex-flow: column wrap;
   gap: .1rem;
@@ -1181,8 +1319,8 @@ a.home-intake__channel {
   border-radius: 50%;
   background: var(--side);
 }
-.chain-pic__when { grid-row: 1; color: var(--pic-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
-.chain-pic__weight { grid-column: 1 / -1; align-self: start; display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.chain-pic__when { grid-column: 1 / -1; grid-row: 2; color: var(--pic-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.chain-pic__weight { grid-column: 1 / -1; grid-row: 2; align-self: start; display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .chain-pic__weight .importance__value { font-size: .75rem; }
 .chain-pic__range { --importance-size: 1.75rem; flex: 1 1 auto; min-width: 0; }
 .chain-pic__controls { display: flex; justify-content: flex-end; gap: .25rem; padding: 0 .5rem .5rem; }
@@ -1224,11 +1362,11 @@ a.home-intake__channel {
 .chain-pic__wires--in[data-per-row="2"] { display: none; }
 
 .chain-pic__policy {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   block-size: 100%;
   min-height: 0;
-  overflow: hidden;
   border: 1px solid var(--pic-line);
   border-radius: var(--radius-lg);
   background: var(--pic-panel);
@@ -1250,16 +1388,33 @@ a.home-intake__channel {
 .chain-pic__policy-head small { font-size: .65em; }
 .chain-pic__rows { display: grid; align-content: start; gap: .1rem; min-height: 0; overflow: hidden; padding: .5rem .375rem; }
 .chain-pic__rows li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .5rem;
-  padding: .2rem .5rem;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .5rem;
+  padding: .25rem .5rem;
   border-radius: var(--radius-sm);
   font-size: .75rem;
+  line-height: 1.35;
+  & > .chain-pic__lit {
+    z-index: -1;
+    inset: 0;
+    border: 0;
+    background: color-mix(in oklch, var(--pic-accent) 14%, transparent);
+  }
 }
-.chain-pic__rows li[data-latest] { background: color-mix(in oklch, var(--pic-accent) 14%, transparent); }
-.chain-pic__row-title { overflow: hidden; color: var(--pic-text); text-overflow: ellipsis; white-space: nowrap; }
-.chain-pic__row-side { color: var(--side); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chain-pic__rows li[data-latest] > .chain-pic__lit { opacity: 1; }
+.chain-pic__row-title {
+  flex: 1 1 8rem;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pic-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.chain-pic__row-side { margin-inline-start: auto; color: var(--side); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chain-pic__headline {
   padding: .5rem .875rem;
   border-block-start: 1px solid var(--pic-line);
@@ -1273,36 +1428,43 @@ a.home-intake__channel {
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
 }
+/* Three compact Autotakes of one height, with the conviction chart below taking the
+ * rest. Their wires end at each card's middle: 15.5, 50 and 84.5% of the three rows. */
 .chain-pic__detail > .chain-pic__takes {
-  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
+  grid-template-rows: repeat(3, 4.5rem) minmax(0, 1fr);
   row-gap: .5rem;
 }
-.chain-pic__detail > .chain-pic__takes > .chain-pic__wires--out { grid-area: 1 / 1 / -1 / 2; }
+.chain-pic__detail > .chain-pic__takes > .chain-pic__wires--out { grid-area: 1 / 1 / 4 / 2; }
 .chain-pic__take-cards { display: contents; }
 .chain-pic__take-card {
+  position: relative;
   grid-column: 2;
   display: grid;
   align-content: center;
-  gap: .3rem;
+  gap: .2rem;
   min-width: 0;
   min-height: 0;
-  padding: .5rem .75rem;
+  padding: .35rem .65rem;
   border: 1px solid var(--pic-line);
   border-radius: var(--radius-md);
   background: var(--pic-panel);
   color: var(--pic-muted);
 }
 .chain-pic__take-card[data-running] { border-color: color-mix(in oklch, var(--tone) 70%, transparent); color: var(--pic-text); }
-.chain-pic__take-name { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8125rem; }
+.chain-pic__take-name { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8125rem; line-height: 1.25; }
 .chain-pic__take-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chain-pic__take-name svg { flex: none; width: .875rem; height: .875rem; color: var(--tone); }
 .chain-pic__dsl {
+  position: relative;
+  display: -webkit-box;
   overflow: hidden;
   color: var(--pic-muted);
   font-family: var(--font-family-mono);
-  font-size: .6875rem;
-  line-height: 1.4;
+  font-size: .625rem;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 .chain-pic__chart {
   grid-column: 2;
@@ -1316,6 +1478,7 @@ a.home-intake__channel {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: .5rem;
   color: var(--pic-muted);
   font-size: .6875rem;
   letter-spacing: .1em;
@@ -1326,14 +1489,33 @@ a.home-intake__channel {
 .chain-pic__bars li {
   flex: 1 1 0;
   block-size: calc(max(var(--value), 2) * 1%);
+  transform-origin: 50% 100%;
   border-radius: var(--radius-xs);
   background: linear-gradient(in oklch, color-mix(in oklch, var(--pic-accent) 80%, transparent),
     color-mix(in oklch, var(--pic-accent) 35%, transparent));
 }
 .chain-pic__bars li:last-child { background: var(--tone); }
+/* On the journey, a figure counts up with each digit turning like a counter, and the
+ * running strategy types in behind a caret. Both exist only while the scroll moves
+ * the picture. */
+.chain-pic__odo { position: relative; display: inline-block; line-height: 1.2; clip-path: inset(0); }
+.chain-pic__odo-hold { visibility: hidden; }
+.chain-pic__odo-roll { position: absolute; inset: 0 0 auto; }
+.chain-pic__odo-roll > span { display: block; block-size: 1.2em; }
+.chain-pic__caret {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1.3em;
+  background: var(--pic-accent);
+  opacity: 0;
+}
 
 /* The demo's picture keeps one height for every choice: room for the core chain with
- * both feeding chains and four taken items, in either view. */
+ * both feeding chains and four taken items, in either view. It clips what moves inside
+ * it, so a cube flying in from a card scrolled out of sight never widens the page. */
+#home-demo-chain { overflow: clip; }
 #home-demo-chain > .chain-pic__layer { block-size: 44rem; }
 
 /* A mid-width picture sets its cards two to a row. */
@@ -1345,7 +1527,10 @@ a.home-intake__channel {
 
 /* A narrow picture stacks: Chain, then Thesis, then Autotakes in a row. */
 @container (width < 44rem) {
-  .chain-pic__layer { --lane-h: 2.75rem; --wire-w: 2rem; }
+  .chain-pic__layer { --lane-h: 2.75rem; --wire-w: 2rem; --cube-box: 2.75rem; }
+  .cube { --s: 1.45rem; }
+  .chain-pic__cube[data-size="s"] .cube { --s: 1.25rem; }
+  .chain-pic__cube[data-size="l"] .cube { --s: 1.7rem; }
   .chain-pic__simple {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto auto;
@@ -1385,18 +1570,20 @@ a.home-intake__channel {
   .chain-pic__detail > :is(.chain-pic__chain, .chain-pic__thesis, .chain-pic__takes) { grid-row: auto; }
   /* Cards stand two high and scroll sideways, so the picture's height holds for any count. */
   .chain-pic__cards {
+    row-gap: .5rem;
     grid-template-columns: none;
     grid-template-rows: repeat(2, auto);
     grid-auto-columns: 46%;
     grid-auto-flow: column;
     grid-auto-rows: auto;
-    overflow-x: auto;
+    overflow: auto hidden;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scrollbar-width: thin;
     padding-block-end: .375rem;
   }
-  .chain-pic__card { grid-template-rows: auto auto auto; scroll-snap-align: start; }
+  .chain-pic__card { grid-template-rows: auto auto auto; margin-block: 0; scroll-snap-align: start; }
+  .chain-pic__card::before { content: none; }
   .chain-pic__feed li:first-child { display: none; }
   .chain-pic__detail > .chain-pic__chain > .chain-pic__trunk { inline-size: 100%; block-size: 1.25rem; margin: 0; }
   .chain-pic__rows { display: none; }
@@ -1416,12 +1603,14 @@ a.home-intake__channel {
 @media (max-width: 40rem) {
   .chain-pic { padding: .75rem; }
 }
+/* Presses in the demo are at least 44px on a phone or touch screen. The journey's
+ * picture is only looked at, so it keeps the desktop sizes. */
 @media (max-width: 40rem), (hover: none), (pointer: coarse) {
-  .chain-pic__switch,
-  .chain-pic__remove { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
-  .chain-pic__range { --importance-size: 2.75rem; }
+  #home-demo-chain :is(.chain-pic__switch, .chain-pic__remove) { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+  #home-demo-chain .chain-pic__range { --importance-size: 2.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chain-pic__liquid,
   .home-journey .chain-pic__layer { transition: none; }
 }
+[data-motion="reduced"] :is(.chain-pic__liquid, .home-journey .chain-pic__layer) { transition: none; }

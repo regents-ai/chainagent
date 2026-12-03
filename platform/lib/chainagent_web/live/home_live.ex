@@ -248,6 +248,8 @@ defmodule ChainagentWeb.HomeLive do
           id="home-journey"
           class="home-journey"
           data-chapter="1"
+          phx-hook="HomeJourney"
+          phx-mounted={JS.ignore_attributes(["data-chapter", "data-scrub"])}
           aria-labelledby="home-journey-ch-1-title"
         >
           <div class="home-journey__chapters">
@@ -257,9 +259,11 @@ defmodule ChainagentWeb.HomeLive do
               class="home-journey__chapter"
               data-chapter={chapter.n}
             >
-              <p class="home-journey__count">0{chapter.n}</p>
-              <h2 id={"home-journey-ch-#{chapter.n}-title"}>{chapter.title}</h2>
-              <p class="home-journey__body">{chapter.body}</p>
+              <div class="home-journey__copy">
+                <p class="home-journey__count">0{chapter.n}</p>
+                <h2 id={"home-journey-ch-#{chapter.n}-title"}>{chapter.title}</h2>
+                <p class="home-journey__body">{chapter.body}</p>
+              </div>
             </article>
           </div>
           <div
@@ -269,7 +273,9 @@ defmodule ChainagentWeb.HomeLive do
             inert
             aria-hidden="true"
           >
-            <HomePicture.picture id="home-journey-chain" picture={@journey} />
+            <div class="home-journey__camera">
+              <HomePicture.picture id="home-journey-chain" picture={@journey} />
+            </div>
           </div>
         </section>
 

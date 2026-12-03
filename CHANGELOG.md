@@ -12998,9 +12998,41 @@ Tests only; no code changed.
   stand beside one sticky picture of the demo's Chain: glass cubes on a day axis that
   ends today, wires into the thesis' orb, and wires on to the three Autotakes. The
   picture is drawn once at a fixed size and scaled to fit its stage; on a phone the
-  stage sits at the top of the screen, opaque. The journey's chapter sets the picture's
-  state in CSS (`data-chapter` 1 to 5); nothing moves it yet. Without scripts the stage
-  is a still picture in the page's flow.
+  stage sits at the top of the screen, opaque. Without scripts the stage is a still
+  picture in the page's flow.
+- The scroll plays the journey (`HomeJourney`, `assets/js/hooks/home_journey.ts`): one
+  Anime.js 5 timeline scrubbed by `onScroll`, a label per chapter, tweens only, so it
+  runs the same forward and back and its first frame is the server's picture. A camera
+  moves between poses measured from the boxes in focus, at mount and on resize; on a
+  phone it starts on the whole picture and zooms until the text in focus is at least
+  11px. Chain: a time cursor sweeps to Today, each cube pings as it passes and droplets
+  run into it while its wire draws. Detail: each card grows out of its cube, the figures
+  count up, card wires, sparklines and feed lines follow. Thesis: packets run from the
+  cards and light each row as they arrive, then the conviction and the headline.
+  Autotake: the running Autotake's wire draws, its card takes the accent, its strategy
+  types in and the bars grow. Your call: the whole picture, at rest. With less motion
+  asked for, the hook only sets `data-chapter` and the CSS states show each chapter.
+- The demo answers each change (`HomeWorkbench` hook): a view switch plays each cube or
+  card from its counterpart's place; Supports and Disputes send the Incoming sentence
+  into its new node, which settles in while its wire draws and a packet runs to the
+  thesis; Skip slides the next item in without moving the Incoming card; switches,
+  weights and removals move only what they touch; figures roll. Between changes the
+  simple view's river drifts along the series into the cubes and on into the orb, and
+  the detailed view walks one node at a time to the running Autotake. Every loop runs
+  only on screen, in a visible tab, with motion allowed; a keyboard change and less
+  motion are instant. Motion uses transform, opacity and stroke dash only, and leaves no
+  inline style on the server's elements.
+- The picture after review: cubes are larger by importance (about 31, 39 and 47px on a
+  desktop, at least 28px in the demo on a phone) with back edges, a brighter core and a
+  floor reflection. Cards carry the kind word and the latest reading or date in their title
+  bar, the title on up to two lines in the body, and a rail behind each row for its
+  wire. The three Autotake cards are compact and the chart takes the height left. The
+  figures count what the picture shows: Nodes (a feeding chain counts once), Readings of
+  the series shown, and Changes, the steps in the conviction history
+  (`HomeWorkbench.steps`). Thesis rows put their figure under the title when the column
+  is narrow.
+- `README.md`, `platform/README.md`, `docs.md` and `about.md` describe the homepage demo
+  instead of the 3D workbench.
 - "Your call" replaces the workbench. A visitor picks a chain from its tab (the arrow
   keys, Home and End move between tabs), then says whether each incoming item supports
   or disputes it, or skips it; four items wait in each chain's queue, and an empty queue

@@ -24,6 +24,7 @@ import {AccountPicture} from "./hooks/account_picture"
 import {Canvas} from "./hooks/canvas"
 import {Datascape} from "./hooks/datascape"
 import {HolographicCard} from "./hooks/holographic_card"
+import {HomeJourney} from "./hooks/home_journey"
 import {HomeWorkbench} from "./hooks/home_workbench"
 import {InfoDialog} from "./hooks/info_dialog"
 import {LookupDeck} from "./hooks/lookup_deck"
@@ -222,6 +223,7 @@ const hooks = {
   Canvas,
   Datascape,
   HolographicCard,
+  HomeJourney,
   HomeWorkbench,
   InfoDialog,
   LookupDeck,

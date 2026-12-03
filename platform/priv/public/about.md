@@ -6,7 +6,7 @@ Chainagent is a research workspace for people and their AI agents. Pick a claim,
 
 A filing says what happened. A forecast says what someone expects. In a feed, one scroll sends both out of sight. A chain keeps the distinction visible: each piece of evidence has a date and a source, and each link shows what the next step depends on.
 
-Two readers can agree on every fact and still disagree about the outcome. In the [workbench]({{origin}}/), add the assumption you brought to the evidence or subtract the signal you doubt. Someone else can see exactly where your readings part ways.
+Two readers can agree on every fact and still disagree about the outcome. On the [homepage]({{origin}}/), say whether each new item supports or disputes the thesis, switch off the signal you doubt or give an event more weight. Each choice moves the conviction, so you can see exactly where two readings part ways.
 
 ## How the product fits together
 
