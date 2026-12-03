@@ -19,8 +19,8 @@ export function cubeAt(track: HTMLElement) {
 export const lanesOn = (picture: HTMLElement) =>
   [...picture.querySelectorAll<HTMLElement>(".chain-pic__simple .chain-pic__lane:not([data-side='off'])")]
 
-// A loop that is built each time it plays and reverted when it rests, so nothing it
-// moved is left part-way.
+// A loop that is built each time it plays and reverted when it rests, newest first
+// since its animations may share an element, so nothing it moved is left part-way.
 export type Ambient = {play(): void; rest(): void}
 type Revertible = {revert(): unknown}
 
@@ -31,7 +31,7 @@ export const ambient = (build: () => Revertible[]): Ambient => {
       if (!running.length) running = build()
     },
     rest() {
-      for (const animation of running) animation.revert()
+      for (const animation of running.reverse()) animation.revert()
       running = []
     },
   }

@@ -539,13 +539,6 @@ a.home-intake__channel {
   gap: .75rem;
   max-inline-size: 30rem;
 }
-.home-journey__count {
-  margin: 0;
-  color: var(--color-accent-text);
-  font-size: .75rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-microlabel);
-}
 .home .home-journey__chapter h2,
 .home .home-demo__head h2 {
   margin: 0;

@@ -260,7 +260,6 @@ defmodule ChainagentWeb.HomeLive do
               data-chapter={chapter.n}
             >
               <div class="home-journey__copy">
-                <p class="home-journey__count">0{chapter.n}</p>
                 <h2 id={"home-journey-ch-#{chapter.n}-title"}>{chapter.title}</h2>
                 <p class="home-journey__body">{chapter.body}</p>
               </div>
