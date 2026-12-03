@@ -291,7 +291,7 @@ defmodule ChainagentWeb.KeepPrivacyTest do
     # The publish preview shows the bearing each placed item will show.
     {:ok, %{keeps: keeps}} = Research.my_keeps(%{}, actor: ctx.agent)
     [%{node_id: node_id}] = Enum.filter(keeps, &(&1.node_id && &1.chain_id == ctx.chain.id))
-    {:ok, editor, _html} = live(signed_in(ctx.account), "/app/chains/#{ctx.chain.id}/edit")
+    {:ok, editor, _html} = live(signed_in(ctx.account), "/app/chains/#{ctx.chain.id}/edit?show=edit")
     editor |> element("#chain-publish") |> render_click()
     assert has_element?(editor, "#chain-preview-bearing-#{node_id}", "For")
     assert has_element?(editor, "#chain-preview-bearings")

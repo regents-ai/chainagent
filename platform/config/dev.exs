@@ -34,6 +34,9 @@ if walk? do
   config :regent_http, :public_client, Chainagent.WalkOffline
   config :chainagent, :walk_outside_file, Path.expand("../tmp/walk-outside.txt", __DIR__)
   config :chainagent, :indexnow_key, "walk-indexnow-key"
+  # A chain owner's lookup calls OpenRouter only with a key; the walk's is answered
+  # here (Chainagent.WalkOffline).
+  config :chainagent, :lookup, api_key: "walk-lookup-key"
   # The walk is many visitors from this one machine. Each check arrives with its own
   # address in Fly's header (test/browser/support/test.ts), and the server keys its
   # request limits by that header, as it does behind Fly, so one run of many checks

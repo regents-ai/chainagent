@@ -362,9 +362,6 @@ defmodule ChainagentWeb.Components.ChainParts do
       "the tied market's `%{outcome, days}`, its last price by day (`Chainagent.Research.MarketPrice.closes/1`); nil for none"
 
   slot :reference, doc: "what a chain node shows of the chain it refers to, given the node"
-  slot :node_actions, doc: "a node's own controls, given the node"
-  slot :source_actions, doc: "a source's own controls, given its citation"
-  slot :link_actions, doc: "a link's own controls, given the link"
 
   @doc """
   A chain's Timeline: its dated planes in date order, then its undated nodes.
@@ -395,9 +392,6 @@ defmodule ChainagentWeb.Components.ChainParts do
             selected={@selected}
             hidden={@hidden}
             reference={@reference}
-            node_actions={@node_actions}
-            source_actions={@source_actions}
-            link_actions={@link_actions}
           />
         </ol>
       </li>
@@ -558,9 +552,6 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :selected, :string, required: true
   attr :hidden, :list, required: true
   attr :reference, :list, required: true
-  attr :node_actions, :list, required: true
-  attr :source_actions, :list, required: true
-  attr :link_actions, :list, required: true
 
   defp node_card(assigns) do
     ~H"""
@@ -581,12 +572,7 @@ defmodule ChainagentWeb.Components.ChainParts do
         {render_slot(@reference, @node)}
       </div>
       <.series :if={@node.kind == :series} id={"#{@prefix}node-#{@node.id}"} node={@node} />
-      <.sources
-        :if={@node.kind == :evidence}
-        citations={@node.citations}
-        prefix={@prefix}
-        source_actions={@source_actions}
-      />
+      <.sources :if={@node.kind == :evidence} citations={@node.citations} prefix={@prefix} />
       <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
       <.links
         node={@node}
@@ -595,9 +581,7 @@ defmodule ChainagentWeb.Components.ChainParts do
         prefix={@prefix}
         hidden={@hidden}
         anchored
-        link_actions={@link_actions}
       />
-      {render_slot(@node_actions, @node)}
     </li>
     """
   end
@@ -608,7 +592,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   attr :prefix, :string, default: ""
   attr :anchored, :boolean, default: false, doc: "whether each link leaving it sits at its anchor"
   attr :hidden, :list, default: [], doc: "the relations whose links the reader turned off"
-  attr :link_actions, :list, default: []
+  slot :link_actions, doc: "a link's own controls, given the link"
 
   @doc """
   A node's links, each to the node at its other end: those leaving it by their
@@ -667,7 +651,7 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   attr :citations, :list, required: true
   attr :prefix, :string, required: true
-  attr :source_actions, :list, default: []
+  slot :source_actions, doc: "a source's own controls, given its citation"
 
   @doc """
   An evidence node's sources, and how many when there is more than one. Each opens

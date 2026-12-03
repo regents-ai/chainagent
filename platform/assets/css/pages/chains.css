@@ -652,34 +652,497 @@ a.chain-node__title {
   }
 }
 
-/* ---- The editor ---- */
+/* ---- The editor: Add, Edit and Timeline ---- */
 
-/* Its details and whether it is public, then its Timeline with the adding forms
-   beside it; wide, each pair side by side. */
-.chain-edit {
+/* The chain's title at the start, the switch between the three views in the
+   middle and View at the end; then the view, filling the window under the site's
+   header and this bar. On a phone the switch has a row of its own. */
+.chain-editor {
+  --editor-bar: 3.5rem;
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-3);
   min-width: 0;
-  max-width: 76rem;
 }
 
-.chain-edit__about,
-.chain-edit__layout {
+.chain-editor__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-block-size: var(--editor-bar);
+}
+
+.chain-editor__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chain-editor__switch {
+  justify-self: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.chain-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+@media (max-width: 40rem) {
+  .chain-editor {
+    --editor-bar: 6rem;
+  }
+
+  .chain-editor__bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title actions"
+      "switch switch";
+  }
+
+  .chain-editor__title {
+    grid-area: title;
+  }
+
+  .chain-editor__actions {
+    grid-area: actions;
+  }
+
+  .chain-editor__switch {
+    grid-area: switch;
+    justify-self: stretch;
+  }
+}
+
+.chain-editor__view {
+  min-width: 0;
+  min-block-size: calc(100dvh - 4.25rem - var(--editor-bar));
+}
+
+/* Add: the words to look up, the deck they deal under them, and Manual last, all
+   down the middle. A card thrown off the deck leaves at the view's edge. */
+.editor-add {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-4);
+  overflow-x: clip;
+}
+
+.editor-add > * {
+  inline-size: min(100%, 40rem);
+}
+
+/* Edit: the details beside their visibility and market, wide. */
+.editor-edit {
   display: grid;
   align-content: start;
   gap: var(--space-5);
-  min-width: 0;
 }
 
 @media (min-width: 64rem) {
-  .chain-edit__about,
-  .chain-edit__layout {
-    grid-template-columns: minmax(0, 1fr) 22rem;
+  .editor-edit {
+    grid-template-columns: minmax(0, 1fr) 24rem;
     align-items: start;
   }
 }
 
-/* The editor and both feed views must be able to shrink their segmented controls. */
+/* Timeline: the chain's Timeline across the view, with the node chosen on it
+   open beside it, wide, or risen over it from the bottom edge (the inspector). */
+.editor-timeline {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+@media (min-width: 64rem) {
+  .editor-timeline[data-inspecting="true"] {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: start;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .editor-timeline[data-inspecting="true"] {
+    padding-block-end: 70dvh;
+  }
+}
+
+/* The line for the node's answers keeps its room under the title, so the title
+   takes none of its own. */
+.editor-inspector .chain-inspector__title {
+  margin: 0;
+}
+
+.editor-inspector__part {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--hairline);
+}
+
+.editor-inspector__part h3 {
+  margin: 0;
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.editor-inspector__remove {
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--hairline);
+}
+
+/* ---- The lookup ---- */
+
+/* One wide field with the microphone and Look up inside its edge, its label over
+   it and a line under it that keeps its room while empty. */
+.lookup {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lookup__label {
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  text-align: center;
+}
+
+.lookup__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.lookup__bar:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.lookup .lookup__field {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ash-ink);
+  font: inherit;
+  font-size: var(--type-headline-size);
+}
+
+.lookup .lookup__field:focus,
+.lookup .lookup__field:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.lookup__field::-webkit-search-cancel-button {
+  display: none;
+}
+
+.lookup__voice {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ash-ink);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.lookup__voice[hidden] {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lookup__voice:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+/* Listening: the microphone fills and breathes, gently, until it stops. */
+.lookup__voice[aria-pressed="true"] {
+  background: var(--color-error);
+  color: var(--color-fg-on-accent);
+  animation: lookup-listening 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes lookup-listening {
+  50% {
+    opacity: 0.8;
+    transform: scale(1.08);
+  }
+}
+
+.lookup__submit {
+  flex: none;
+}
+
+.lookup__said {
+  min-block-size: var(--type-caption-line);
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  text-align: center;
+}
+
+/* ---- The deck ---- */
+
+/* The cards stack in one place of one fixed height, whatever it holds (nothing
+   yet, the lookup under way, cards or none left), the top card in front and the
+   next two peeking under its foot. Under it, the top card's choices and how far
+   through the deck it is, in rows that keep their height. */
+.lookup-deck {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.lookup-deck__stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  block-size: clamp(17rem, calc(100dvh - 32rem), 30rem);
+  border-radius: var(--radius-xl);
+
+  & > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    margin-block-end: 1.5rem;
+  }
+
+  & > .lookup-card[data-depth="0"] { z-index: 3; }
+  & > .lookup-card[data-depth="1"] { z-index: 2; }
+  & > .lookup-card[data-depth="2"] { z-index: 1; }
+  & > .lookup-card--leaving[data-thrown] { z-index: 4; }
+}
+
+#lookup-refused {
+  margin-block-start: 0;
+  color: var(--ash-ink);
+}
+
+.lookup-deck__pulse {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+  background: var(--ash-ink);
+  animation: lookup-looking 0.8s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes lookup-looking {
+  from {
+    opacity: 0.3;
+    transform: scale(0.75);
+  }
+}
+
+.lookup-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  transform-origin: 50% 100%;
+  transition:
+    translate var(--duration-base) var(--ease-out),
+    scale var(--duration-base) var(--ease-out);
+}
+
+.lookup-card[data-depth="1"] {
+  translate: 0 0.75rem;
+  scale: 0.95;
+}
+
+.lookup-card[data-depth="2"] {
+  translate: 0 1.5rem;
+  scale: 0.9;
+}
+
+:root[data-dragging] .lookup-card {
+  cursor: grabbing;
+}
+
+/* A card that left by a key or a button is simply gone; one thrown finishes its
+   flight over the deck. */
+.lookup-card--leaving {
+  pointer-events: none;
+}
+
+.lookup-card--leaving:not([data-thrown]) {
+  visibility: hidden;
+}
+
+.lookup-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.lookup-card__day {
+  min-width: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.lookup-card__title {
+  align-self: center;
+  margin: 0;
+  font-family: var(--font-family-title);
+  font-size: var(--type-title-size);
+  line-height: var(--type-title-line);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+
+.lookup-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.lookup-card__from {
+  min-width: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-label-size);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lookup-card__link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0);
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-2);
+  margin-inline-end: calc(-1 * var(--space-2));
+  border-radius: var(--radius-full);
+  color: var(--ash-ink);
+  font-size: var(--type-label-size);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lookup-card__link:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+/* The word a card is kept as, shown on the side it leans to once it leans far
+   enough. */
+.lookup-card__lean {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  padding: var(--space-0) var(--space-2);
+  border: 2px solid currentColor;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.lookup-card__lean[data-way="right"] {
+  inset-inline-end: var(--space-3);
+  color: var(--color-positive-text);
+  rotate: 8deg;
+}
+
+.lookup-card__lean[data-way="left"] {
+  inset-inline-start: var(--space-3);
+  color: var(--color-negative-text);
+  rotate: -8deg;
+}
+
+.lookup-card[data-leaning="right"] .lookup-card__lean[data-way="right"],
+.lookup-card[data-leaning="left"] .lookup-card__lean[data-way="left"] {
+  opacity: 1;
+}
+
+.lookup-deck__controls {
+  display: grid;
+  grid-template-rows: 2.75rem var(--type-caption-line);
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lookup-deck__meta {
+  display: flex;
+  grid-row: 2;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--ash-quiet);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+  white-space: nowrap;
+}
+
+.lookup-deck__said {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lookup__voice[aria-pressed="true"],
+  .lookup-deck__pulse {
+    animation: none;
+  }
+
+  .lookup-card,
+  .lookup-card__lean {
+    transition: none;
+  }
+}
+
+/* The adding control must be able to shrink, and so must both feed views'. */
 #chain-add-control,
 .edition-switch {
   min-inline-size: 0;
@@ -894,17 +1357,6 @@ a.chain-node__title {
   block-size: 1.125rem;
   margin: 0;
   accent-color: var(--ash-ink);
-}
-
-.chain-node__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-0) var(--space-1);
-  margin-inline-start: calc(-1 * var(--space-1));
-}
-
-.chain-node__form {
-  padding-block-start: var(--space-1);
 }
 
 /* A node's, a source's and a link's own quiet presses: words in ink, 44px tall
@@ -2389,10 +2841,81 @@ a.chain-node__title {
 }
 }
 
-/* The editor's form column is narrow on desktop too, and its five kinds share it:
-   their words a size down and the cells unpadded, so "Evidence" reads whole. */
+/* The adding control's five kinds share a phone's width: their words a size
+   down and the cells unpadded, so "Evidence" reads whole. */
 #chain-add-control .rg-segmented { font-size: var(--type-caption-size); }
 #chain-add-control .rg-segmented__cell { padding-inline: 0; }
+
+/* The editor's view switch: a set width in the bar, the whole row on a phone,
+   each view a finger's height. */
+.chain-editor__switch .rg-segmented {
+  --rg-segment-h: 2.75rem;
+  inline-size: 20rem;
+}
+
+@media (max-width: 40rem) {
+  .chain-editor__switch .rg-segmented {
+    inline-size: 100%;
+  }
+}
+
+/* The deck's place while it holds no card: a sunken well with a dashed edge. */
+.lookup-deck__note {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-sunken);
+  color: var(--ash-quiet);
+  text-align: center;
+}
+
+/* The top card's choices in one row, each as wide as its word needs and at most
+   7rem, closer on a phone so four fit at 320 wide. */
+.lookup-deck__choices {
+  display: grid;
+  grid-row: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 7rem);
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (max-width: 28rem) {
+  .lookup-deck__choice {
+    padding-inline: var(--space-1);
+  }
+}
+
+/* Manual: the adding forms, folded under the deck in a card. */
+.editor-manual {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.editor-manual > summary {
+  min-block-size: 3rem;
+  padding-inline: var(--space-3);
+}
+
+.editor-manual > .rg-disclosure-body {
+  padding-inline: var(--space-3);
+}
+
+.editor-manual__body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
 
 @media (max-width: 28rem) {
   .edition-switch .rg-segmented__cell { padding-inline: .25rem; }

@@ -70,10 +70,10 @@ defmodule ChainagentWeb.SharedStateLiveTest do
     ev_node = Enum.find(shown.nodes, &(&1.id == ev_ans.id))
     [first_citation | _] = ev_node.citations
 
-    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit")
+    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit?show=timeline")
 
-    # Open the edit form on the point node.
-    view |> element("#node-#{pt_ans.id}-edit") |> render_click()
+    # Open the point node in the inspector.
+    view |> element("#node-#{pt_ans.id} a.chain-node__title") |> render_click()
     assert has_element?(view, "#node-#{pt_ans.id}-form")
 
     # Paired agent removes link, citation, and point node via agent actions.

@@ -1,10 +1,12 @@
 import {expect, onThisMachine, test} from "./support/test"
 import {signedIn, watch} from "./support/person"
 
-// The walk's person starts a chain, adds two dated pieces of evidence and a point,
-// each from the one adding form chosen above it, links them (a backward "led to" is refused beside the form), refers to the
-// friend's public chain (sign_in.exs), and publishes it once the point is held up,
-// each time first shown what becomes public, which Cancel puts away.
+// The walk's person starts a chain and, in the editor's Manual forms under Add,
+// adds two dated pieces of evidence and a point, each from the one adding form
+// chosen above it, links them (a backward "led to" is refused beside the form) and
+// refers to the friend's public chain (sign_in.exs). The Timeline view shows them
+// all; the Edit view publishes the chain once the point is held up, each time
+// first showing what becomes public, which Cancel puts away.
 // A signed-out visitor then reads it as a dated timeline, opens a node in the
 // inspector, and opens the chain it refers to in place.
 test.use(signedIn)
@@ -26,15 +28,24 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await page.locator("#chain-new-claim").fill(claim)
   await press(page.locator("#chain-new-form button[type=submit]"))
   await expect(page).toHaveURL(/\/app\/chains\/[0-9a-f-]{36}\/edit$/)
-  await expect(page.locator("#details-form")).toBeVisible()
+  await expect(page.locator("#lookup-form")).toBeVisible()
   const chain = new URL(page.url()).pathname.replace(/\/edit$/, "").replace("/app", "")
 
-  const timeline = page.locator("#chain-edit-planes")
-  // One adding form shows at a time, chosen above it; Evidence first.
+  // The editor's three views, chosen at its top.
+  const view = async (name: "Add" | "Edit" | "Timeline") => {
+    await press(page.locator("#chain-studio-view label", {hasText: name}))
+    await expect(page.locator(`#chain-studio-${name.toLowerCase()}`)).toBeVisible()
+  }
+
+  // The Manual forms, folded under Add's lookup. One shows at a time, chosen
+  // above it; Evidence first. Each node added is offered to link at once.
+  const manual = () => press(page.locator("#chain-manual summary"))
   const adding = async (kind: "Evidence" | "Point" | "Link" | "Chain") => {
     await press(page.locator("#chain-add-kind label", {hasText: kind}))
     await expect(page.locator(`#chain-add-kind input[value="${kind.toLowerCase()}"]`)).toBeChecked()
   }
+  const offered = (title: string) => page.locator("#link-from option", {hasText: title})
+  await manual()
   await expect(page.locator("#evidence-form")).toBeVisible()
   await expect(page.locator("#point-form")).toBeHidden()
   for (const [title, on] of [["Storm warning", "2026-03-01"], ["Harbour shut", "2026-03-04"]]) {
@@ -42,7 +53,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
     await page.locator("#evidence-url").fill(`https://news.example.com/${info.project.name}-${on}`)
     await page.locator("#evidence-date").fill(on)
     await press(page.locator("#evidence-actions button[type=submit]"))
-    await expect(timeline.locator(".chain-node", {hasText: title})).toBeVisible()
+    await expect(offered(title)).toHaveCount(1)
     await expect(page.locator("#evidence-title")).toHaveValue("")
   }
 
@@ -54,7 +65,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await page.locator("#point-title").fill("Shelves emptied")
   await page.locator("#point-date").fill("2026-03-09")
   await press(page.locator("#point-actions button[type=submit]"))
-  await expect(timeline.locator(".chain-node", {hasText: "Shelves emptied"})).toBeVisible()
+  await expect(offered("Shelves emptied")).toHaveCount(1)
 
   const link = async (from: string, relation: string, to: string) => {
     await page.locator("#link-from").selectOption({label: from})
@@ -67,19 +78,27 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await adding("Link")
   await link("4 Mar 2026 · Harbour shut", "Led to", "1 Mar 2026 · Storm warning")
   await expect(page.locator("#link-said p")).toBeVisible()
-  await expect(timeline.locator("li.chain-link")).toHaveCount(0)
 
   await link("1 Mar 2026 · Storm warning", "Led to", "4 Mar 2026 · Harbour shut")
   await expect(page.locator("#link-said p")).toHaveCount(0)
-  await expect(timeline.locator("li.chain-link[id]")).toHaveCount(1)
 
   await adding("Chain")
   await page.locator("#reference-address").fill(`${baseURL}${referenced}`)
   await press(page.locator("#reference-actions button[type=submit]"))
+
+  // The Timeline shows each node, the one link and the chain referred to.
+  await view("Timeline")
+  await expect(page).toHaveURL(/\/edit\?show=timeline$/)
+  const timeline = page.locator("#chain-edit-planes")
+  for (const title of ["Storm warning", "Harbour shut", "Shelves emptied"])
+    await expect(timeline.locator(".chain-node__title", {hasText: title})).toBeVisible()
+  await expect(timeline.locator("li.chain-link[id]")).toHaveCount(1)
   await expect(timeline.locator(".chain-reference__claim", {hasText: "The drought raised grain prices."})).toBeVisible()
 
-  // Private to the person, said once on the editor. Publish shows first what
-  // becomes public, and Cancel puts that away with nothing changed.
+  // Private to the person, said once on the editor's Edit view. Publish shows
+  // first what becomes public, and Cancel puts that away with nothing changed.
+  await view("Edit")
+  await expect(page).toHaveURL(/\/edit\?show=edit$/)
   await expect(page.locator("#chain-edit-private")).toContainText("Keep secrets with your agent.")
   await press(page.locator("#chain-publish"))
   const preview = page.locator("#chain-publish-preview")
@@ -94,7 +113,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   // The chain's own page says the same to its owner while it is private.
   await page.goto(chain)
   await expect(page.locator("#chain-private")).toContainText("Keep secrets with your agent.")
-  await page.goto(`/app${chain}/edit`)
+  await page.goto(`/app${chain}/edit?show=edit`)
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
   // The point is held up by nothing yet: refused, and the chain stays draft.
@@ -103,9 +122,13 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await expect(page.locator("#chain-publish-said p")).toBeVisible()
   await expect(page.locator("#chain-visibility-state")).toHaveText("Draft")
 
+  await view("Add")
+  await manual()
   await adding("Link")
   await link("4 Mar 2026 · Harbour shut", "Supports", "9 Mar 2026 · Shelves emptied")
+  await view("Timeline")
   await expect(timeline.locator("li.chain-link[id]")).toHaveCount(2)
+  await view("Edit")
   await press(page.locator("#chain-publish"))
   await expect(preview.locator("[id^=chain-preview-link-]")).toHaveCount(2)
   await press(page.locator("#chain-publish-confirm"))

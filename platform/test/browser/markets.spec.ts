@@ -138,6 +138,9 @@ test.describe("signed in", () => {
     await expect(page).toHaveURL(/\/app\/chains\/[0-9a-f-]{36}\/edit$/)
     await opened(page)
 
+    // The market is tied in the editor's Edit view.
+    await press(page.locator("#chain-studio-view label", {hasText: "Edit"}))
+    await expect(page).toHaveURL(/\/edit\?show=edit$/)
     await expect(page.locator("label[for=market-choice]")).toHaveText("Tie to")
     await page.locator("#market-choice").selectOption({label: `${market} · Yes`})
     await press(page.locator("#market-actions button[type=submit]"))

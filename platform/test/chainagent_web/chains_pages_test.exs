@@ -45,7 +45,7 @@ defmodule ChainagentWeb.ChainsPagesTest do
     assert has_element?(view, "#chain-edit")
 
     {:ok, view, _html} = live(signed_in(owner_account), editor)
-    assert has_element?(view, "#details-form")
+    assert has_element?(view, "#lookup-form")
 
     ResearchFixtures.evidence!(chain.id, owner)
     {:ok, _public} = ResearchFixtures.publish(chain.id, owner)
@@ -59,7 +59,7 @@ defmodule ChainagentWeb.ChainsPagesTest do
   test "a change against a revision that moved on is a conflict; the page reloads and keeps what was typed" do
     {owner, account} = ResearchFixtures.person()
     chain = ResearchFixtures.chain!(owner)
-    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit")
+    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit?show=edit")
 
     # A change made elsewhere that this page is not told of, so its next press is
     # sent against the revision it still shows.

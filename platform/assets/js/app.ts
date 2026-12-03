@@ -26,6 +26,8 @@ import {ChainField} from "./hooks/chain_field"
 import {Datascape} from "./hooks/datascape"
 import {HolographicCard} from "./hooks/holographic_card"
 import {InfoDialog} from "./hooks/info_dialog"
+import {LookupDeck} from "./hooks/lookup_deck"
+import {LookupVoice} from "./hooks/lookup_voice"
 import {MotionChart} from "./hooks/motion/chart"
 import {MotionCrumbs} from "./hooks/motion/crumbs"
 import {MotionActivity, MotionCount, MotionList, MotionRefusal} from "./hooks/motion/moments"
@@ -222,6 +224,8 @@ const hooks = {
   Datascape,
   HolographicCard,
   InfoDialog,
+  LookupDeck,
+  LookupVoice,
   MotionActivity,
   MotionCascade,
   MotionChart,

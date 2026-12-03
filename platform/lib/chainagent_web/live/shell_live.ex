@@ -92,6 +92,7 @@ defmodule ChainagentWeb.ShellLive do
        hearing_autotake?: false,
        time_zone: TimeZone.of(socket),
        node_id: nil,
+       show: nil,
        hide: nil,
        layers: nil,
        full?: false,
@@ -145,6 +146,7 @@ defmodule ChainagentWeb.ShellLive do
        take: take,
        page_data: ChainagentWeb.ProductMetadata.take(take),
        node_id: params["node"],
+       show: params["show"],
        lake_label: params["label"],
        hide: params["hide"],
        layers: params["layers"],
@@ -790,6 +792,8 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           chain_id={@chain && @chain.id}
+          show={@show}
+          node_id={@node_id}
         />
 
         <DesignLive.page :if={@route_spec.route_id == :design} />

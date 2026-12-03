@@ -218,12 +218,14 @@ defmodule ChainagentWeb.SourcePagesTest do
       })
 
     Oban.drain_queue(queue: :source_reads)
-    {:ok, view, _html} = live(signed_in(owner_account), "/app/chains/#{chain.id}/edit")
+    {:ok, view, _html} =
+      live(signed_in(owner_account), "/app/chains/#{chain.id}/edit?show=timeline")
 
-    view |> element("#node-#{dated.id}-edit") |> render_click()
+    view |> element("#node-#{dated.id} a.chain-node__title") |> render_click()
+    assert has_element?(view, "#node-#{dated.id}-form")
     refute has_element?(view, "#node-#{dated.id}-offer")
 
-    view |> element("#node-#{undated.id}-edit") |> render_click()
+    view |> element("#node-#{undated.id} a.chain-node__title") |> render_click()
     view |> element("#node-#{undated.id}-use-date") |> render_click()
     assert has_element?(view, ~s(#node-#{undated.id}-date[value="2026-05-02"]))
     refute has_element?(view, "#node-#{undated.id}-offer")

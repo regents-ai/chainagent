@@ -159,7 +159,7 @@ defmodule ChainagentWeb.MarketsPagesTest do
     {owner, account} = ResearchFixtures.person()
     chain = ResearchFixtures.chain!(owner)
     ResearchFixtures.evidence!(chain.id, owner, %{event_on: ~D[2026-11-02]})
-    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit")
+    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit?show=edit")
 
     view |> form("#market-form", market: %{market_id: market.id}) |> render_submit()
     assert Research.get_chain!(chain.id, actor: owner).market_id == market.id
@@ -178,7 +178,7 @@ defmodule ChainagentWeb.MarketsPagesTest do
     {owner, account} = ResearchFixtures.person()
     chain = tied_chain!(owner, market, "The harbour reopens before December.")
     Ash.Seed.update!(market, %{state: :removed})
-    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit")
+    {:ok, view, _html} = live(signed_in(account), "/app/chains/#{chain.id}/edit?show=edit")
 
     assert has_element?(view, "#chain-edit-market", market.name)
     refute has_element?(view, "#market-choice")

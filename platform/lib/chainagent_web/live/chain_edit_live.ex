@@ -1,16 +1,35 @@
 defmodule ChainagentWeb.ChainEditLive do
   @moduledoc """
-  A chain's editor, for its owner alone (`Chainagent.Research`): its details and
-  whether it is public above its Timeline, and beside it one control that shows
-  one adding form at a time: evidence, a point, a Series on a market from the
-  site's list, a link between nodes, or a reference to another chain. A link
-  from a Series reaches only a point and carries the Series' reading, which the
-  link form shows instead of a relation to choose.
+  A chain's editor, for its owner alone (`Chainagent.Research`), in three views
+  that each fill the window, moved between by one control at the top: Add, Edit
+  and Timeline. The view is in the page's address (`?show=edit`,
+  `?show=timeline`, with `&node=` for the node open there; Add has none), so
+  Back, Forward and a reload keep it.
+
+  - **Add** looks up words, spoken or typed, and deals what they find as one
+    deck of cards (`ChainagentWeb.Components.Lookup`): a dated event is kept as
+    evidence For, Against or Neither the claim (`Chainagent.Research.Keep`
+    `:keep_found`), and a market is added as a Series that a rise Supports or
+    Disputes (`Chainagent.Research.Node` `:add_found_series`). Under the deck,
+    Manual holds one control that shows one adding form at a time: evidence, a
+    point, a Series on a market from the site's list, a link between nodes, or a
+    reference to another chain. A link from a Series reaches only a point and
+    carries the Series' reading, which the link form shows instead of a relation
+    to choose.
+  - **Edit** holds the chain's details, whether it is public and its market.
+  - **Timeline** shows the chain's Timeline; a node chosen on it opens beside it,
+    or over it on a phone, with its own form, its sources and its links, each
+    with its own Remove, and Remove for the node itself.
 
   Every change is sent at the revision the page shows. One that meets a newer
   revision is refused as a conflict: the page says so, reads the chain again and
   keeps what the person typed. A change one of the chain's rules refuses is
   answered in plain words beside the control that sent it.
+
+  The choices on the deck are sent one at a time, in the order they were made,
+  each at the revision the last one left; a card leaves the deck when its choice
+  is made and comes back to the top when the choice is refused. A page already
+  kept for the chain leaves for good.
 
   The chain is read for the page, after each change sent from it, and each time
   the shell says it changed anywhere (`Chainagent.Research.Chain.topic/1`) or that
@@ -40,10 +59,11 @@ defmodule ChainagentWeb.ChainEditLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Chain, Conflict, Market, Refused}
-  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.Components.{ChainParts, Lookup}
   alias ChainagentWeb.FormErrors
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.{Read, ShellLive}
+  alias Phoenix.LiveView.JS
   alias Regent.Primitives
 
   @forms %{
@@ -70,8 +90,24 @@ defmodule ChainagentWeb.ChainEditLive do
     %{value: "chain", label: "Chain"}
   ]
 
+  @views [
+    %{value: "add", label: "Add"},
+    %{value: "edit", label: "Edit"},
+    %{value: "timeline", label: "Timeline"}
+  ]
+
+  # The views the address names; with none named, the page shows Add.
+  @shown_views %{"edit" => :edit, "timeline" => :timeline}
+
+  # A choice on a card, as the backend takes it: an event's bearing on the
+  # claim, a market's reading of a rise.
+  @bearings %{"for" => :supports, "against" => :contradicts, "neither" => :neither}
+  @rises %{"supports" => :supports, "disputes" => :disputes}
+
   @unknown_chain "No chain you can read has that address."
   @failed "That couldn’t be saved. Try again."
+  @lookup_failed "That lookup didn’t finish. Try again."
+  @already_kept "Already on this chain"
 
   @impl true
   def mount(socket) do
@@ -82,37 +118,95 @@ defmodule ChainagentWeb.ChainEditLive do
        actor: nil,
        chain_id: nil,
        shown: :nobody,
+       view: :add,
+       # The node open on the Timeline, from the address.
+       node_id: nil,
        chain: %Read{},
        markets: %Read{},
        forms: %{},
-       # The node whose own form is open: `{node_id, :node | :source}`.
-       open: nil,
        # What the page answered each control's last press with.
        said: %{},
        # Whether Publish is showing what becomes public, before it publishes.
        previewing?: false
-     )}
+     )
+     |> assign(fresh_deck())}
   end
+
+  # The lookup as the page opens: no words, no cards, nothing sent. `round`
+  # numbers each lookup, so only the latest one's answer lands; `queue` holds the
+  # choices made on cards, in order, the first of them sending.
+  defp fresh_deck,
+    do: [
+      lookup: %{words: "", asked: "", state: :idle, refused: nil, round: 0},
+      cards: [],
+      total: 0,
+      queue: [],
+      deck_said: nil
+    ]
 
   @impl true
   def update(%{changed: true}, socket), do: {:ok, reload(socket)}
 
   # The shell renders this with every update of its own, so the chain is read
   # again only for a different person or chain.
-  def update(%{id: id, lease: lease, account: account, chain_id: chain_id}, socket) do
+  def update(
+        %{
+          id: id,
+          lease: lease,
+          account: account,
+          chain_id: chain_id,
+          show: show,
+          node_id: node_id
+        },
+        socket
+      ) do
     actor = account && Human.for_account(account)
-    socket = assign(socket, id: id, lease: lease, actor: actor, chain_id: chain_id)
+    view = Map.get(@shown_views, show, :add)
+
+    socket =
+      socket
+      |> assign(id: id, lease: lease, actor: actor, chain_id: chain_id, view: view)
+      |> select(if(view == :timeline, do: node_id))
 
     if socket.assigns.shown == {actor, chain_id},
       do: {:ok, socket},
       else:
         {:ok,
          socket
-         |> assign(shown: {actor, chain_id}, forms: %{}, open: nil, said: %{}, previewing?: false)
+         |> assign(shown: {actor, chain_id}, forms: %{}, said: %{}, previewing?: false)
+         |> assign(fresh_deck())
          |> reload()}
   end
 
   @impl true
+  def handle_event("show", %{"show" => name}, socket) do
+    view = Map.get(@shown_views, name, :add)
+
+    if view == socket.assigns.view,
+      do: {:noreply, socket},
+      else: {:noreply, push_patch(socket, to: view_path(socket.assigns.chain_id, view))}
+  end
+
+  def handle_event("words", %{"words" => words}, socket),
+    do: {:noreply, update(socket, :lookup, &%{&1 | words: words})}
+
+  def handle_event("look_up", %{"words" => words}, socket) do
+    %{chain_id: chain_id, actor: actor, lookup: lookup} = socket.assigns
+    round = lookup.round + 1
+
+    {:noreply,
+     socket
+     |> assign(:lookup, %{lookup | words: words, asked: words, state: :loading, round: round})
+     |> start_async({:lookup, round}, fn -> Research.look_up(chain_id, words, actor: actor) end)}
+  end
+
+  def handle_event("choose", %{"card" => id, "choice" => choice}, socket) do
+    case Enum.find(socket.assigns.cards, &(&1.id == id and not &1.sending?)) do
+      nil -> {:noreply, socket}
+      card -> {:noreply, choose(socket, card, choice)}
+    end
+  end
+
   def handle_event("validate", %{"form" => name} = params, socket) do
     with {:ok, key} <- Map.fetch(@forms, name),
          {:ok, form} <- Map.fetch(socket.assigns.forms, key) do
@@ -143,21 +237,6 @@ defmodule ChainagentWeb.ChainEditLive do
     end
   end
 
-  def handle_event("open", %{"node" => node_id, "form" => form}, socket) do
-    what = Map.fetch!(%{"node" => :node, "source" => :source}, form)
-
-    {:noreply,
-     socket
-     |> assign(open: {node_id, what})
-     |> update(:forms, &Map.drop(&1, [:node, :source]))
-     |> said({:node, node_id}, nil)
-     |> open_form()}
-  end
-
-  def handle_event("close", _params, socket),
-    do:
-      {:noreply, socket |> assign(:open, nil) |> update(:forms, &Map.drop(&1, [:node, :source]))}
-
   def handle_event("preview_publish", _params, socket),
     do: {:noreply, assign(socket, :previewing?, true)}
 
@@ -177,10 +256,18 @@ defmodule ChainagentWeb.ChainEditLive do
   def handle_event("untie", _params, %{assigns: %{chain: %Read{value: chain}}} = socket),
     do: {:noreply, write(socket, :market, &Research.untie_chain(chain, &1, actor: &2))}
 
+  # A node removed closes where it was open.
   def handle_event("remove_node", %{"node" => id}, socket) do
     case find(socket, :nodes, id) do
-      nil -> {:noreply, reload(socket)}
-      node -> {:noreply, write(socket, {:node, id}, &Research.remove_node(node, &1, actor: &2))}
+      nil ->
+        {:noreply, reload(socket)}
+
+      node ->
+        socket = write(socket, {:node, id}, &Research.remove_node(node, &1, actor: &2))
+
+        if find(socket, :nodes, id),
+          do: {:noreply, socket},
+          else: {:noreply, push_patch(socket, to: view_path(socket.assigns.chain_id, :timeline))}
     end
   end
 
@@ -205,6 +292,29 @@ defmodule ChainagentWeb.ChainEditLive do
     end
   end
 
+  # Only the latest lookup's answer lands, and each choice's answer in the order
+  # the choices were sent.
+  @impl true
+  def handle_async({:lookup, round}, result, %{assigns: %{lookup: %{round: round}}} = socket),
+    do: {:noreply, found(socket, result)}
+
+  def handle_async({:lookup, _earlier}, _result, socket), do: {:noreply, socket}
+
+  def handle_async(
+        {:choice, id},
+        result,
+        %{assigns: %{queue: [{%{id: id} = card, choice} | rest]}} = socket
+      ),
+      do:
+        {:noreply,
+         socket
+         |> assign(:queue, rest)
+         |> landed(card, choice, result)
+         |> reload()
+         |> send_next()}
+
+  def handle_async({:choice, _left}, _result, socket), do: {:noreply, socket}
+
   # The account as it reads now, before each event (`Session.check_component_lease/2`).
   defp take_account(socket, account), do: assign(socket, :actor, Human.for_account(account))
 
@@ -221,17 +331,40 @@ defmodule ChainagentWeb.ChainEditLive do
   def render(%{chain: %Read{value: %Chain{} = chain}} = assigns) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
     ordered = for plane <- chain.planes, id <- plane.node_ids, do: Map.fetch!(nodes, id)
-    assigns = assign(assigns, shown_chain: chain, nodes: nodes, ordered: ordered)
+
+    assigns =
+      assign(assigns,
+        shown_chain: chain,
+        nodes: nodes,
+        ordered: ordered,
+        selected: assigns.node_id && nodes[assigns.node_id]
+      )
 
     ~H"""
-    <article id="chain-edit-page" class="chain-edit">
-      <.page_head title="Edit">
-        <:actions>
+    <article id="chain-edit-page" class="chain-editor" data-view={@view}>
+      <header class="chain-editor__bar">
+        <h1 id="page-title" class="chain-editor__title" tabindex="-1">{@shown_chain.title}</h1>
+        <form
+          id="chain-studio-switch"
+          class="chain-editor__switch"
+          phx-change="show"
+          phx-target={@myself}
+        >
+          <Primitives.segmented
+            id="chain-studio-view"
+            label="View"
+            name="show"
+            phx-hook="MotionTravel"
+            options={views()}
+            value={Atom.to_string(@view)}
+          />
+        </form>
+        <div class="chain-editor__actions">
           <ChainParts.link_button id="chain-view" navigate={~p"/chains/#{@shown_chain.id}"}>
             View
           </ChainParts.link_button>
-        </:actions>
-      </.page_head>
+        </div>
+      </header>
 
       <Primitives.notice :if={@chain.state == :stale} tone="error">
         The latest changes couldn’t be loaded. Refresh the page to try again.
@@ -239,201 +372,85 @@ defmodule ChainagentWeb.ChainEditLive do
 
       <ChainagentWeb.LiveConnection.offline
         id="chain-edit-offline"
-        controls="#chain-edit-page fieldset.chain-form__actions, #chain-edit-page .chain-edit__press"
+        controls="#chain-edit-page fieldset.chain-form__actions, #chain-edit-page .chain-edit__press, #chain-edit-page fieldset.lookup-deck__choices, #lookup-submit"
       />
 
-      <div class="chain-edit__about">
-        <section id="chain-details" class="chain-panel" aria-labelledby="chain-details-title">
-          <h2 id="chain-details-title">Details</h2>
-          <.form
-            for={@forms.details}
-            id="details-form"
-            class="chain-form"
-            phx-change="validate"
-            phx-submit="submit"
-            phx-target={@myself}
-          >
-            <input type="hidden" name="form" value="details" />
-            <.text_field form={@forms.details} field={:title} id="details-title" label="Title" />
-            <.text_field form={@forms.details} field={:claim} id="details-claim" label="Claim" />
-            <Primitives.field
-              :let={field}
-              id="details-description"
-              label="Description"
-              errors={FormErrors.messages(@forms.details[:description])}
-            >
-              <textarea
-                id={field.id}
-                name={@forms.details[:description].name}
-                rows="4"
-                maxlength="5000"
-                phx-debounce="blur"
-                aria-invalid={field.aria_invalid}
-                aria-describedby={field.described_by}
-              >{@forms.details[:description].value}</textarea>
-            </Primitives.field>
-            <Primitives.field
-              :let={field}
-              id="details-mode"
-              label="Mode"
-              errors={FormErrors.messages(@forms.details[:mode])}
-            >
-              <select
-                id={field.id}
-                name={@forms.details[:mode].name}
-                aria-describedby={field.described_by}
-              >
-                <option
-                  :for={{label, mode} <- modes()}
-                  value={mode}
-                  selected={to_string(@forms.details[:mode].value) == to_string(mode)}
-                >
-                  {label}
-                </option>
-              </select>
-            </Primitives.field>
-            <.actions id="details" said={@said[:details]}>Save</.actions>
-          </.form>
-        </section>
+      <div :if={@view == :add} id="chain-studio-add" class="chain-editor__view editor-add">
+        <Lookup.lookup_form words={@lookup.words} target={@myself} />
+        <Lookup.deck
+          state={@lookup.state}
+          refused={@lookup.refused}
+          cards={@cards}
+          total={@total}
+          said={@deck_said}
+          target={@myself}
+        />
+        <.manual
+          forms={@forms}
+          said={@said}
+          markets={@markets}
+          nodes={@nodes}
+          ordered={@ordered}
+          chain={@shown_chain}
+          myself={@myself}
+        />
+      </div>
 
+      <div :if={@view == :edit} id="chain-studio-edit" class="chain-editor__view editor-edit">
+        <.details forms={@forms} said={@said} myself={@myself} />
         <div class="chain-edit__side">
-          <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
-            <h2 id="chain-visibility-title">Visibility</h2>
-            <ChainParts.private_notice
-              :if={@shown_chain.visibility == :private}
-              id="chain-edit-private"
-            />
-            <div class="chain-publish">
-              <Primitives.status id="chain-visibility-state">
-                {if @shown_chain.visibility == :public, do: "Published", else: "Draft"}
-              </Primitives.status>
-              <span class="chain-publish__revision">
-                Revision <Primitives.figure value={Integer.to_string(@shown_chain.revision)} />
-              </span>
-              <fieldset class="chain-form__actions">
-                <Primitives.button
-                  :if={@shown_chain.visibility == :private and not @previewing?}
-                  id="chain-publish"
-                  type="button"
-                  phx-click="preview_publish"
-                  phx-target={@myself}
-                >
-                  Publish
-                </Primitives.button>
-                <Primitives.button
-                  :if={@shown_chain.visibility == :public}
-                  id="chain-unpublish"
-                  type="button"
-                  variant="secondary"
-                  phx-click="unpublish"
-                  phx-target={@myself}
-                  phx-disable-with="Unpublishing…"
-                >
-                  Unpublish
-                </Primitives.button>
-              </fieldset>
-            </div>
-            <.publish_preview
-              :if={@shown_chain.visibility == :private and @previewing?}
-              chain={@shown_chain}
-              ordered={@ordered}
-              nodes={@nodes}
-              myself={@myself}
-            />
-            <.said id="chain-publish-said" said={@said[:publish]} />
-          </section>
-
-          <section id="chain-market" class="chain-panel" aria-labelledby="chain-market-title">
-            <h2 id="chain-market-title">Market</h2>
-            <ChainParts.market
-              :if={@shown_chain.market}
-              id="chain-edit-market"
-              market={@shown_chain.market}
-            />
-            <p
-              :if={@markets.value == [] and is_nil(@shown_chain.market)}
-              id="chain-markets-none"
-              class="chain-panel__note"
-            >
-              No markets are listed yet.
-            </p>
-            <%!-- Untie stays beside Tie, and stays when the tied market has left the list. --%>
-            <.form
-              :if={@shown_chain.market || @markets.value not in [nil, []]}
-              for={@forms.market}
-              id="market-form"
-              class="chain-form"
-              phx-change="validate"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="market" />
-              <Primitives.field
-                :let={field}
-                :if={@markets.value not in [nil, []]}
-                id="market-choice"
-                label={if @shown_chain.market, do: "Change to", else: "Tie to"}
-                errors={FormErrors.messages(@forms.market[:market_id])}
-              >
-                <select
-                  id={field.id}
-                  name={@forms.market[:market_id].name}
-                  aria-describedby={field.described_by}
-                >
-                  <option
-                    :for={market <- @markets.value}
-                    value={market.id}
-                    selected={to_string(@forms.market[:market_id].value) == market.id}
-                  >
-                    {market.name} · {market.outcome}
-                  </option>
-                </select>
-              </Primitives.field>
-              <fieldset id="market-actions" class="chain-form__actions">
-                <Primitives.button
-                  :if={@markets.value not in [nil, []]}
-                  type="submit"
-                  variant="secondary"
-                  phx-disable-with="Saving…"
-                >
-                  Tie
-                </Primitives.button>
-                <Primitives.button
-                  :if={@shown_chain.market}
-                  id="chain-untie"
-                  type="button"
-                  variant="secondary"
-                  arrow={false}
-                  phx-click="untie"
-                  phx-target={@myself}
-                  phx-disable-with="Untying…"
-                >
-                  Untie
-                </Primitives.button>
-              </fieldset>
-              <.said id="market-said" said={@said[:market]} />
-            </.form>
-          </section>
+          <.visibility
+            chain={@shown_chain}
+            previewing?={@previewing?}
+            ordered={@ordered}
+            nodes={@nodes}
+            said={@said}
+            myself={@myself}
+          />
+          <.market_panel
+            chain={@shown_chain}
+            markets={@markets}
+            forms={@forms}
+            said={@said}
+            myself={@myself}
+          />
         </div>
       </div>
 
-      <div class="chain-edit__layout">
+      <div
+        :if={@view == :timeline}
+        id="chain-studio-timeline"
+        class="chain-editor__view editor-timeline"
+        data-inspecting={to_string(@selected != nil)}
+      >
         <section
           id="chain-edit-timeline"
-          class="chain-panel"
+          class="chain-panel editor-timeline__list"
           aria-labelledby="chain-edit-timeline-title"
         >
-          <h2 id="chain-edit-timeline-title">Timeline</h2>
+          <h2 id="chain-edit-timeline-title" class="visually-hidden">Timeline</h2>
           <Primitives.empty_state
             :if={@shown_chain.nodes == []}
             id="chain-edit-empty"
             title="No nodes"
-          />
+          >
+            <:action>
+              <.link
+                id="chain-edit-empty-add"
+                patch={view_path(@shown_chain.id, :add)}
+                class="rg-button rg-button--secondary"
+              >
+                <span class="rg-button__label">Add</span>
+              </.link>
+            </:action>
+          </Primitives.empty_state>
           <ChainParts.timeline
             id="chain-edit-planes"
             planes={@shown_chain.planes}
             nodes={@nodes}
             links={@shown_chain.links}
+            select={&node_path(@shown_chain.id, &1)}
+            selected={@node_id}
           >
             <:reference :let={node}>
               <.link
@@ -444,253 +461,25 @@ defmodule ChainagentWeb.ChainEditLive do
                 {node.referenced_chain.claim}
               </.link>
             </:reference>
-            <:source_actions :let={citation}>
-              <button
-                type="button"
-                class="chain-edit__press chain-edit__quiet"
-                phx-click="remove_source"
-                phx-value-node={citation.node_id}
-                phx-value-citation={citation.id}
-                phx-target={@myself}
-              >
-                Remove
-              </button>
-            </:source_actions>
-            <:link_actions :let={link}>
-              <button
-                id={"link-#{link.id}-remove"}
-                type="button"
-                class="chain-edit__press chain-edit__quiet"
-                phx-click="remove_link"
-                phx-value-link={link.id}
-                phx-target={@myself}
-              >
-                Remove
-              </button>
-            </:link_actions>
-            <:node_actions :let={node}>
-              <.node_controls
-                node={node}
-                open={@open}
-                forms={@forms}
-                said={@said[{:node, node.id}]}
-                myself={@myself}
-              />
-            </:node_actions>
           </ChainParts.timeline>
         </section>
 
-        <section id="chain-add" class="chain-panel" aria-labelledby="chain-add-title">
-          <h2 id="chain-add-title">Add</h2>
-          <div id="chain-add-control" phx-update="ignore">
-            <Primitives.segmented
-              id="chain-add-kind"
-              label="Add"
-              name="chain-add-kind"
-              phx-hook="MotionTravel"
-              options={adding()}
-              value="evidence"
-            />
-          </div>
-          <div class="chain-add__forms">
-            <.form
-              for={@forms.evidence}
-              id="evidence-form"
-              class="chain-form"
-              phx-change="validate"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="evidence" />
-              <.text_field form={@forms.evidence} field={:title} id="evidence-title" label="Title" />
-              <.text_field
-                form={@forms.evidence}
-                field={:url}
-                id="evidence-url"
-                label="Link"
-                type="url"
-                errors={link_errors(@forms.evidence)}
-              />
-              <.text_field
-                form={@forms.evidence}
-                field={:event_on}
-                id="evidence-date"
-                label="Date"
-                type="date"
-              />
-              <ChainParts.importance field={@forms.evidence[:importance]} id="evidence-importance" />
-              <.comment_field form={@forms.evidence} id="evidence-comment" />
-              <.first_hand form={@forms.evidence} id="evidence-first-hand" />
-              <.actions id="evidence" said={@said[:evidence]}>Add</.actions>
-            </.form>
-            <.form
-              for={@forms.point}
-              id="point-form"
-              class="chain-form"
-              phx-change="validate"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="point" />
-              <.text_field form={@forms.point} field={:title} id="point-title" label="Title" />
-              <.text_field
-                form={@forms.point}
-                field={:event_on}
-                id="point-date"
-                label="Date"
-                type="date"
-              />
-              <ChainParts.importance field={@forms.point[:importance]} id="point-importance" />
-              <.comment_field form={@forms.point} id="point-comment" />
-              <.actions id="point" said={@said[:point]}>Add</.actions>
-            </.form>
-            <p :if={@markets.value == []} id="series-markets-none" class="chain-panel__note">
-              No markets are listed yet.
-            </p>
-            <.form
-              :if={@markets.value not in [nil, []]}
-              for={@forms.series}
-              id="series-form"
-              class="chain-form"
-              phx-change="validate"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="series" />
-              <Primitives.field
-                :let={field}
-                id="series-market"
-                label="Market"
-                errors={FormErrors.messages(@forms.series[:market_id])}
-              >
-                <select
-                  id={field.id}
-                  name={@forms.series[:market_id].name}
-                  aria-invalid={field.aria_invalid}
-                  aria-describedby={field.described_by}
-                >
-                  <option
-                    :for={market <- @markets.value}
-                    value={market.id}
-                    selected={to_string(@forms.series[:market_id].value) == market.id}
-                  >
-                    {market.name} · {market.outcome}
-                  </option>
-                </select>
-              </Primitives.field>
-              <.text_field form={@forms.series} field={:title} id="series-title" label="Title" />
-              <.text_field
-                form={@forms.series}
-                field={:event_on}
-                id="series-start"
-                label="Start"
-                type="date"
-                max={Date.to_iso8601(Date.utc_today())}
-              />
-              <.rise
-                field={@forms.series[:rise]}
-                id="series-rise"
-                round={@shown_chain.revision}
-              />
-              <ChainParts.importance field={@forms.series[:importance]} id="series-importance" />
-              <.comment_field form={@forms.series} id="series-comment" />
-              <.actions id="series" said={@said[:series]}>Add</.actions>
-            </.form>
-            <.form
-              for={@forms.link}
-              id="link-form"
-              class="chain-form"
-              phx-change="validate"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="link" />
-              <.node_select
-                form={@forms.link}
-                field={:from_node_id}
-                id="link-from"
-                label="From"
-                nodes={@ordered}
-              />
-              <%= case @nodes[to_string(@forms.link[:from_node_id].value)] do %>
-                <% %{kind: :series} = from -> %>
-                  <div id="link-relation" class="rg-field">
-                    <span class="rg-field__label">Relation</span>
-                    <p
-                      id="link-relation-reading"
-                      class="chain-series__reading chain-form__reading"
-                      data-reading={ChainParts.side(from)}
-                    >
-                      <span class="chain-series__side">{ChainParts.reading(from)}</span>
-                    </p>
-                    <input type="hidden" name={@forms.link[:relation].name} value="bears_on" />
-                    <div class="rg-field-errors"></div>
-                  </div>
-                  <.node_select
-                    form={@forms.link}
-                    field={:to_node_id}
-                    id="link-to"
-                    label="To"
-                    nodes={Enum.filter(@ordered, &(&1.kind == :point))}
-                  />
-                <% _other -> %>
-                  <Primitives.field
-                    :let={field}
-                    id="link-relation"
-                    label="Relation"
-                    errors={FormErrors.messages(@forms.link[:relation])}
-                  >
-                    <select
-                      id={field.id}
-                      name={@forms.link[:relation].name}
-                      aria-describedby={field.described_by}
-                    >
-                      <option
-                        :for={{label, relation} <- ChainParts.relations()}
-                        value={relation}
-                        selected={to_string(@forms.link[:relation].value) == to_string(relation)}
-                      >
-                        {label}
-                      </option>
-                    </select>
-                  </Primitives.field>
-                  <.node_select
-                    form={@forms.link}
-                    field={:to_node_id}
-                    id="link-to"
-                    label="To"
-                    nodes={Enum.reject(@ordered, &(&1.kind == :series))}
-                  />
-              <% end %>
-              <.actions id="link" said={@said[:link]}>Add</.actions>
-            </.form>
-            <.form
-              for={@forms.reference}
-              id="reference-form"
-              class="chain-form"
-              phx-submit="submit"
-              phx-target={@myself}
-            >
-              <input type="hidden" name="form" value="reference" />
-              <Primitives.field
-                :let={field}
-                id="reference-address"
-                label="Address"
-                errors={List.wrap(@said[:reference_address])}
-              >
-                <input
-                  id={field.id}
-                  name={@forms.reference[:address].name}
-                  value={@forms.reference[:address].value}
-                  autocomplete="off"
-                  aria-invalid={field.aria_invalid}
-                  aria-describedby={field.described_by}
-                />
-              </Primitives.field>
-              <.actions id="reference" said={@said[:reference]}>Add</.actions>
-            </.form>
-          </div>
-        </section>
+        <aside
+          :if={@selected}
+          id="chain-studio-inspector"
+          class="chain-inspector editor-inspector"
+          aria-labelledby="chain-studio-inspector-title"
+        >
+          <.inspector
+            node={@selected}
+            nodes={@nodes}
+            links={@shown_chain.links}
+            forms={@forms}
+            said={@said[{:node, @selected.id}]}
+            close={view_path(@shown_chain.id, :timeline)}
+            myself={@myself}
+          />
+        </aside>
       </div>
     </article>
     """
@@ -710,68 +499,467 @@ defmodule ChainagentWeb.ChainEditLive do
 
   defp modes, do: @modes
   defp adding, do: @adding
+  defp views, do: @views
 
-  attr :node, :map, required: true
-  attr :open, :any, required: true
+  # The editor's address in `view`; Add is the editor's own.
+  defp view_path(chain_id, :add), do: ~p"/app/chains/#{chain_id}/edit"
+  defp view_path(chain_id, view), do: ~p"/app/chains/#{chain_id}/edit?#{[show: view]}"
+
+  defp node_path(chain_id, node_id),
+    do: ~p"/app/chains/#{chain_id}/edit?#{[show: :timeline, node: node_id]}"
+
   attr :forms, :map, required: true
-  attr :said, :string, default: nil
+  attr :said, :map, required: true
   attr :myself, :any, required: true
 
-  # A node's own controls, and the one of its forms that is open.
-  defp node_controls(assigns) do
-    open_here =
-      case assigns.open do
-        {node_id, what} when node_id == assigns.node.id -> what
-        _elsewhere -> nil
-      end
+  defp details(assigns) do
+    ~H"""
+    <section id="chain-details" class="chain-panel" aria-labelledby="chain-details-title">
+      <h2 id="chain-details-title">Details</h2>
+      <.form
+        for={@forms.details}
+        id="details-form"
+        class="chain-form"
+        phx-change="validate"
+        phx-submit="submit"
+        phx-target={@myself}
+      >
+        <input type="hidden" name="form" value="details" />
+        <.text_field form={@forms.details} field={:title} id="details-title" label="Title" />
+        <.text_field form={@forms.details} field={:claim} id="details-claim" label="Claim" />
+        <Primitives.field
+          :let={field}
+          id="details-description"
+          label="Description"
+          errors={FormErrors.messages(@forms.details[:description])}
+        >
+          <textarea
+            id={field.id}
+            name={@forms.details[:description].name}
+            rows="6"
+            maxlength="5000"
+            phx-debounce="blur"
+            aria-invalid={field.aria_invalid}
+            aria-describedby={field.described_by}
+          >{@forms.details[:description].value}</textarea>
+        </Primitives.field>
+        <Primitives.field
+          :let={field}
+          id="details-mode"
+          label="Mode"
+          errors={FormErrors.messages(@forms.details[:mode])}
+        >
+          <select
+            id={field.id}
+            name={@forms.details[:mode].name}
+            aria-describedby={field.described_by}
+          >
+            <option
+              :for={{label, mode} <- modes()}
+              value={mode}
+              selected={to_string(@forms.details[:mode].value) == to_string(mode)}
+            >
+              {label}
+            </option>
+          </select>
+        </Primitives.field>
+        <.actions id="details" said={@said[:details]} primary>Save</.actions>
+      </.form>
+    </section>
+    """
+  end
 
-    assigns = assign(assigns, open_here: open_here, offered: offered_date(assigns.node))
+  attr :chain, Chain, required: true
+  attr :previewing?, :boolean, required: true
+  attr :ordered, :list, required: true
+  attr :nodes, :map, required: true
+  attr :said, :map, required: true
+  attr :myself, :any, required: true
+
+  defp visibility(assigns) do
+    ~H"""
+    <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
+      <h2 id="chain-visibility-title">Visibility</h2>
+      <ChainParts.private_notice :if={@chain.visibility == :private} id="chain-edit-private" />
+      <div class="chain-publish">
+        <Primitives.status id="chain-visibility-state">
+          {if @chain.visibility == :public, do: "Published", else: "Draft"}
+        </Primitives.status>
+        <span class="chain-publish__revision">
+          Revision <Primitives.figure value={Integer.to_string(@chain.revision)} />
+        </span>
+        <fieldset class="chain-form__actions">
+          <Primitives.button
+            :if={@chain.visibility == :private and not @previewing?}
+            id="chain-publish"
+            type="button"
+            variant="secondary"
+            phx-click="preview_publish"
+            phx-target={@myself}
+          >
+            Publish
+          </Primitives.button>
+          <Primitives.button
+            :if={@chain.visibility == :public}
+            id="chain-unpublish"
+            type="button"
+            variant="secondary"
+            phx-click="unpublish"
+            phx-target={@myself}
+            phx-disable-with="Unpublishing…"
+          >
+            Unpublish
+          </Primitives.button>
+        </fieldset>
+      </div>
+      <.publish_preview
+        :if={@chain.visibility == :private and @previewing?}
+        chain={@chain}
+        ordered={@ordered}
+        nodes={@nodes}
+        myself={@myself}
+      />
+      <.said id="chain-publish-said" said={@said[:publish]} />
+    </section>
+    """
+  end
+
+  attr :chain, Chain, required: true
+  attr :markets, Read, required: true
+  attr :forms, :map, required: true
+  attr :said, :map, required: true
+  attr :myself, :any, required: true
+
+  defp market_panel(assigns) do
+    ~H"""
+    <section id="chain-market" class="chain-panel" aria-labelledby="chain-market-title">
+      <h2 id="chain-market-title">Market</h2>
+      <ChainParts.market :if={@chain.market} id="chain-edit-market" market={@chain.market} />
+      <p
+        :if={@markets.value == [] and is_nil(@chain.market)}
+        id="chain-markets-none"
+        class="chain-panel__note"
+      >
+        No markets are listed yet.
+      </p>
+      <%!-- Untie stays beside Tie, and stays when the tied market has left the list. --%>
+      <.form
+        :if={@chain.market || @markets.value not in [nil, []]}
+        for={@forms.market}
+        id="market-form"
+        class="chain-form"
+        phx-change="validate"
+        phx-submit="submit"
+        phx-target={@myself}
+      >
+        <input type="hidden" name="form" value="market" />
+        <Primitives.field
+          :let={field}
+          :if={@markets.value not in [nil, []]}
+          id="market-choice"
+          label={if @chain.market, do: "Change to", else: "Tie to"}
+          errors={FormErrors.messages(@forms.market[:market_id])}
+        >
+          <select
+            id={field.id}
+            name={@forms.market[:market_id].name}
+            aria-describedby={field.described_by}
+          >
+            <option
+              :for={market <- @markets.value}
+              value={market.id}
+              selected={to_string(@forms.market[:market_id].value) == market.id}
+            >
+              {market.name} · {market.outcome}
+            </option>
+          </select>
+        </Primitives.field>
+        <fieldset id="market-actions" class="chain-form__actions">
+          <Primitives.button
+            :if={@markets.value not in [nil, []]}
+            type="submit"
+            variant="secondary"
+            phx-disable-with="Saving…"
+          >
+            Tie
+          </Primitives.button>
+          <Primitives.button
+            :if={@chain.market}
+            id="chain-untie"
+            type="button"
+            variant="secondary"
+            arrow={false}
+            phx-click="untie"
+            phx-target={@myself}
+            phx-disable-with="Untying…"
+          >
+            Untie
+          </Primitives.button>
+        </fieldset>
+        <.said id="market-said" said={@said[:market]} />
+      </.form>
+    </section>
+    """
+  end
+
+  attr :forms, :map, required: true
+  attr :said, :map, required: true
+  attr :markets, Read, required: true
+  attr :nodes, :map, required: true
+  attr :ordered, :list, required: true
+  attr :chain, Chain, required: true
+  attr :myself, :any, required: true
+
+  # The adding forms, folded under the deck until opened; the person's opening
+  # stays through every change the page draws.
+  defp manual(assigns) do
+    ~H"""
+    <Primitives.disclosure
+      id="chain-manual"
+      summary="Manual"
+      class="editor-manual"
+      phx-mounted={JS.ignore_attributes(["open"])}
+    >
+      <section id="chain-add" class="editor-manual__body">
+        <div id="chain-add-control" phx-update="ignore">
+          <Primitives.segmented
+            id="chain-add-kind"
+            label="Add"
+            name="chain-add-kind"
+            phx-hook="MotionTravel"
+            options={adding()}
+            value="evidence"
+          />
+        </div>
+        <div class="chain-add__forms">
+          <.form
+            for={@forms.evidence}
+            id="evidence-form"
+            class="chain-form"
+            phx-change="validate"
+            phx-submit="submit"
+            phx-target={@myself}
+          >
+            <input type="hidden" name="form" value="evidence" />
+            <.text_field form={@forms.evidence} field={:title} id="evidence-title" label="Title" />
+            <.text_field
+              form={@forms.evidence}
+              field={:url}
+              id="evidence-url"
+              label="Link"
+              type="url"
+              errors={link_errors(@forms.evidence)}
+            />
+            <.text_field
+              form={@forms.evidence}
+              field={:event_on}
+              id="evidence-date"
+              label="Date"
+              type="date"
+            />
+            <ChainParts.importance field={@forms.evidence[:importance]} id="evidence-importance" />
+            <.comment_field form={@forms.evidence} id="evidence-comment" />
+            <.first_hand form={@forms.evidence} id="evidence-first-hand" />
+            <.actions id="evidence" said={@said[:evidence]}>Add</.actions>
+          </.form>
+          <.form
+            for={@forms.point}
+            id="point-form"
+            class="chain-form"
+            phx-change="validate"
+            phx-submit="submit"
+            phx-target={@myself}
+          >
+            <input type="hidden" name="form" value="point" />
+            <.text_field form={@forms.point} field={:title} id="point-title" label="Title" />
+            <.text_field
+              form={@forms.point}
+              field={:event_on}
+              id="point-date"
+              label="Date"
+              type="date"
+            />
+            <ChainParts.importance field={@forms.point[:importance]} id="point-importance" />
+            <.comment_field form={@forms.point} id="point-comment" />
+            <.actions id="point" said={@said[:point]}>Add</.actions>
+          </.form>
+          <p :if={@markets.value == []} id="series-markets-none" class="chain-panel__note">
+            No markets are listed yet.
+          </p>
+          <.form
+            :if={@markets.value not in [nil, []]}
+            for={@forms.series}
+            id="series-form"
+            class="chain-form"
+            phx-change="validate"
+            phx-submit="submit"
+            phx-target={@myself}
+          >
+            <input type="hidden" name="form" value="series" />
+            <Primitives.field
+              :let={field}
+              id="series-market"
+              label="Market"
+              errors={FormErrors.messages(@forms.series[:market_id])}
+            >
+              <select
+                id={field.id}
+                name={@forms.series[:market_id].name}
+                aria-invalid={field.aria_invalid}
+                aria-describedby={field.described_by}
+              >
+                <option
+                  :for={market <- @markets.value}
+                  value={market.id}
+                  selected={to_string(@forms.series[:market_id].value) == market.id}
+                >
+                  {market.name} · {market.outcome}
+                </option>
+              </select>
+            </Primitives.field>
+            <.text_field form={@forms.series} field={:title} id="series-title" label="Title" />
+            <.text_field
+              form={@forms.series}
+              field={:event_on}
+              id="series-start"
+              label="Start"
+              type="date"
+              max={Date.to_iso8601(Date.utc_today())}
+            />
+            <.rise field={@forms.series[:rise]} id="series-rise" round={@chain.revision} />
+            <ChainParts.importance field={@forms.series[:importance]} id="series-importance" />
+            <.comment_field form={@forms.series} id="series-comment" />
+            <.actions id="series" said={@said[:series]}>Add</.actions>
+          </.form>
+          <.form
+            for={@forms.link}
+            id="link-form"
+            class="chain-form"
+            phx-change="validate"
+            phx-submit="submit"
+            phx-target={@myself}
+          >
+            <input type="hidden" name="form" value="link" />
+            <.node_select
+              form={@forms.link}
+              field={:from_node_id}
+              id="link-from"
+              label="From"
+              nodes={@ordered}
+            />
+            <%= case @nodes[to_string(@forms.link[:from_node_id].value)] do %>
+              <% %{kind: :series} = from -> %>
+                <div id="link-relation" class="rg-field">
+                  <span class="rg-field__label">Relation</span>
+                  <p
+                    id="link-relation-reading"
+                    class="chain-series__reading chain-form__reading"
+                    data-reading={ChainParts.side(from)}
+                  >
+                    <span class="chain-series__side">{ChainParts.reading(from)}</span>
+                  </p>
+                  <input type="hidden" name={@forms.link[:relation].name} value="bears_on" />
+                  <div class="rg-field-errors"></div>
+                </div>
+                <.node_select
+                  form={@forms.link}
+                  field={:to_node_id}
+                  id="link-to"
+                  label="To"
+                  nodes={Enum.filter(@ordered, &(&1.kind == :point))}
+                />
+              <% _other -> %>
+                <Primitives.field
+                  :let={field}
+                  id="link-relation"
+                  label="Relation"
+                  errors={FormErrors.messages(@forms.link[:relation])}
+                >
+                  <select
+                    id={field.id}
+                    name={@forms.link[:relation].name}
+                    aria-describedby={field.described_by}
+                  >
+                    <option
+                      :for={{label, relation} <- ChainParts.relations()}
+                      value={relation}
+                      selected={to_string(@forms.link[:relation].value) == to_string(relation)}
+                    >
+                      {label}
+                    </option>
+                  </select>
+                </Primitives.field>
+                <.node_select
+                  form={@forms.link}
+                  field={:to_node_id}
+                  id="link-to"
+                  label="To"
+                  nodes={Enum.reject(@ordered, &(&1.kind == :series))}
+                />
+            <% end %>
+            <.actions id="link" said={@said[:link]}>Add</.actions>
+          </.form>
+          <.form
+            for={@forms.reference}
+            id="reference-form"
+            class="chain-form"
+            phx-submit="submit"
+            phx-target={@myself}
+          >
+            <input type="hidden" name="form" value="reference" />
+            <Primitives.field
+              :let={field}
+              id="reference-address"
+              label="Address"
+              errors={List.wrap(@said[:reference_address])}
+            >
+              <input
+                id={field.id}
+                name={@forms.reference[:address].name}
+                value={@forms.reference[:address].value}
+                autocomplete="off"
+                aria-invalid={field.aria_invalid}
+                aria-describedby={field.described_by}
+              />
+            </Primitives.field>
+            <.actions id="reference" said={@said[:reference]}>Add</.actions>
+          </.form>
+        </div>
+      </section>
+    </Primitives.disclosure>
+    """
+  end
+
+  attr :node, :map, required: true
+  attr :nodes, :map, required: true
+  attr :links, :list, required: true
+  attr :forms, :map, required: true
+  attr :said, :string, default: nil
+  attr :close, :string, required: true, doc: "the Timeline's address with no node open"
+  attr :myself, :any, required: true
+
+  # One node, open to change at once: its own form, its sources and its links,
+  # each with Remove, a source to add to evidence, and Remove for the node.
+  defp inspector(assigns) do
+    assigns = assign(assigns, :offered, offered_date(assigns.node))
 
     ~H"""
-    <div class="chain-node__controls">
-      <button
-        id={"node-#{@node.id}-edit"}
-        type="button"
-        class="chain-edit__press chain-edit__quiet"
-        phx-click="open"
-        phx-value-node={@node.id}
-        phx-value-form="node"
-        phx-target={@myself}
-      >
-        Edit
-      </button>
-      <button
-        :if={@node.kind == :evidence}
-        id={"node-#{@node.id}-source"}
-        type="button"
-        class="chain-edit__press chain-edit__quiet"
-        phx-click="open"
-        phx-value-node={@node.id}
-        phx-value-form="source"
-        phx-target={@myself}
-      >
-        Source
-      </button>
-      <button
-        id={"node-#{@node.id}-remove"}
-        type="button"
-        class="chain-edit__press chain-edit__quiet"
-        phx-click="remove_node"
-        phx-value-node={@node.id}
-        phx-target={@myself}
-        data-confirm="Remove this node and its links?"
-        data-confirm-action="Remove"
-      >
-        Remove
-      </button>
+    <div class="chain-inspector__head">
+      <Primitives.status>{ChainParts.kind(@node.kind)}</Primitives.status>
+      <.link patch={@close} id="chain-studio-inspector-close" class="chain-inspector__close">
+        Close
+      </.link>
     </div>
+    <h2 id="chain-studio-inspector-title" class="chain-inspector__title">
+      {ChainParts.label(@node)}
+    </h2>
     <.said id={"node-#{@node.id}-said"} said={@said} />
 
     <.form
-      :if={@open_here == :node}
+      :if={@forms[:node]}
       for={@forms.node}
       id={"node-#{@node.id}-form"}
-      class="chain-form chain-node__form"
+      class="chain-form"
       phx-change="validate"
       phx-submit="submit"
       phx-target={@myself}
@@ -826,36 +1014,91 @@ defmodule ChainagentWeb.ChainEditLive do
       </p>
       <ChainParts.importance field={@forms.node[:importance]} id={"node-#{@node.id}-importance"} />
       <.comment_field form={@forms.node} id={"node-#{@node.id}-comment"} />
-      <.actions id={"node-#{@node.id}"} close={@myself}>Save</.actions>
+      <.actions id={"node-#{@node.id}"} answer={false} primary>Save</.actions>
     </.form>
 
-    <.form
-      :if={@open_here == :source}
-      for={@forms.source}
-      id={"node-#{@node.id}-source-form"}
-      class="chain-form chain-node__form"
-      phx-change="validate"
-      phx-submit="submit"
-      phx-target={@myself}
+    <section
+      :if={@node.kind == :evidence}
+      class="editor-inspector__part"
+      aria-labelledby={"node-#{@node.id}-sources-title"}
     >
-      <input type="hidden" name="form" value="source" />
-      <.text_field
-        form={@forms.source}
-        field={:title}
-        id={"node-#{@node.id}-source-title"}
-        label="Title"
-      />
-      <.text_field
-        form={@forms.source}
-        field={:url}
-        id={"node-#{@node.id}-source-url"}
-        label="Link"
-        type="url"
-        errors={link_errors(@forms.source)}
-      />
-      <.first_hand form={@forms.source} id={"node-#{@node.id}-source-first-hand"} />
-      <.actions id={"node-#{@node.id}-source"} close={@myself}>Add</.actions>
-    </.form>
+      <h3 id={"node-#{@node.id}-sources-title"}>Sources</h3>
+      <ChainParts.sources citations={@node.citations} prefix="inspector-">
+        <:source_actions :let={citation}>
+          <button
+            id={"citation-#{citation.id}-remove"}
+            type="button"
+            class="chain-edit__press chain-edit__quiet"
+            phx-click="remove_source"
+            phx-value-node={citation.node_id}
+            phx-value-citation={citation.id}
+            phx-target={@myself}
+          >
+            Remove
+          </button>
+        </:source_actions>
+      </ChainParts.sources>
+      <.form
+        :if={@forms[:source]}
+        for={@forms.source}
+        id={"node-#{@node.id}-source-form"}
+        class="chain-form"
+        phx-change="validate"
+        phx-submit="submit"
+        phx-target={@myself}
+      >
+        <input type="hidden" name="form" value="source" />
+        <.text_field
+          form={@forms.source}
+          field={:title}
+          id={"node-#{@node.id}-source-title"}
+          label="Title"
+        />
+        <.text_field
+          form={@forms.source}
+          field={:url}
+          id={"node-#{@node.id}-source-url"}
+          label="Link"
+          type="url"
+          errors={link_errors(@forms.source)}
+        />
+        <.first_hand form={@forms.source} id={"node-#{@node.id}-source-first-hand"} />
+        <.actions id={"node-#{@node.id}-source"} answer={false}>Add</.actions>
+      </.form>
+    </section>
+
+    <section class="editor-inspector__part" aria-labelledby={"node-#{@node.id}-links-title"}>
+      <h3 id={"node-#{@node.id}-links-title"}>Links</h3>
+      <ChainParts.links node={@node} nodes={@nodes} links={@links}>
+        <:link_actions :let={link}>
+          <button
+            id={"link-#{link.id}-remove"}
+            type="button"
+            class="chain-edit__press chain-edit__quiet"
+            phx-click="remove_link"
+            phx-value-link={link.id}
+            phx-target={@myself}
+          >
+            Remove
+          </button>
+        </:link_actions>
+      </ChainParts.links>
+    </section>
+
+    <div class="editor-inspector__remove">
+      <button
+        id={"node-#{@node.id}-remove"}
+        type="button"
+        class="chain-edit__press chain-edit__quiet"
+        phx-click="remove_node"
+        phx-value-node={@node.id}
+        phx-target={@myself}
+        data-confirm="Remove this node and its links?"
+        data-confirm-action="Remove"
+      >
+        Remove node
+      </button>
+    </div>
     """
   end
 
@@ -995,10 +1238,11 @@ defmodule ChainagentWeb.ChainEditLive do
 
   attr :id, :string, required: true
   attr :said, :string, default: nil
+  attr :primary, :boolean, default: false, doc: "whether the button is the view's one primary"
 
-  attr :close, :any,
-    default: nil,
-    doc: "the component a Cancel beside the button closes the form of"
+  attr :answer, :boolean,
+    default: true,
+    doc: "whether the line answering its last press is the form's own"
 
   slot :inner_block, required: true
 
@@ -1007,21 +1251,15 @@ defmodule ChainagentWeb.ChainEditLive do
   defp actions(assigns) do
     ~H"""
     <fieldset id={"#{@id}-actions"} class="chain-form__actions">
-      <Primitives.button type="submit" variant="secondary" phx-disable-with="Saving…">
+      <Primitives.button
+        type="submit"
+        variant={if @primary, do: "primary", else: "secondary"}
+        phx-disable-with="Saving…"
+      >
         {render_slot(@inner_block)}
       </Primitives.button>
-      <Primitives.button
-        :if={@close}
-        type="button"
-        variant="quiet"
-        arrow={false}
-        phx-click="close"
-        phx-target={@close}
-      >
-        Cancel
-      </Primitives.button>
     </fieldset>
-    <.said :if={is_nil(@close)} id={"#{@id}-said"} said={@said} />
+    <.said :if={@answer} id={"#{@id}-said"} said={@said} />
     """
   end
 
@@ -1131,6 +1369,7 @@ defmodule ChainagentWeb.ChainEditLive do
         <Primitives.button
           id="chain-publish-confirm"
           type="button"
+          variant="secondary"
           phx-click="publish"
           phx-target={@myself}
           phx-disable-with="Publishing…"
@@ -1140,7 +1379,7 @@ defmodule ChainagentWeb.ChainEditLive do
         <Primitives.button
           id="chain-publish-cancel"
           type="button"
-          variant="secondary"
+          variant="quiet"
           arrow={false}
           phx-click="cancel_publish"
           phx-target={@myself}
@@ -1181,6 +1420,150 @@ defmodule ChainagentWeb.ChainEditLive do
   defp find(%{assigns: %{chain: %Read{value: chain}}}, list, id),
     do: chain |> Map.fetch!(list) |> Enum.find(&(&1.id == id))
 
+  # The lookup's answer: the cards it deals, or why it found none, in the
+  # backend's own words.
+  defp found(%{assigns: %{lookup: lookup}} = socket, {:ok, {:ok, %{events: e, streams: s}}}) do
+    cards = Lookup.deal(e, s, lookup.asked, lookup.round)
+
+    assign(socket,
+      lookup: %{lookup | state: :ready, refused: nil},
+      cards: cards,
+      total: length(cards),
+      deck_said: nil
+    )
+  end
+
+  defp found(%{assigns: %{lookup: lookup}} = socket, failure) do
+    refused =
+      case failure do
+        {:ok, {:error, %Ash.Error.Invalid{} = error}} -> first_detail(error) || @lookup_failed
+        _failed -> @lookup_failed
+      end
+
+    assign(socket, :lookup, %{lookup | state: :refused, refused: refused})
+  end
+
+  # A card's choice: Skip moves on; any other leaves the deck and waits its turn
+  # to be sent, after every choice made before it.
+  defp choose(socket, card, "skip"), do: drop(socket, card)
+
+  defp choose(socket, %{kind: kind} = card, choice)
+       when (kind == :event and is_map_key(@bearings, choice)) or
+              (kind == :stream and is_map_key(@rises, choice)) do
+    idle? = socket.assigns.queue == []
+
+    socket =
+      socket
+      |> change_card(card, &%{&1 | sending?: true})
+      |> update(:queue, &(&1 ++ [{card, choice}]))
+
+    if idle?, do: send_next(socket), else: socket
+  end
+
+  defp choose(socket, _card, _unknown), do: socket
+
+  # The first choice waiting, sent at the revision the page shows.
+  defp send_next(
+         %{
+           assigns: %{
+             queue: [{card, choice} | _later],
+             actor: actor,
+             chain: %Read{value: %Chain{id: chain_id, revision: revision}}
+           }
+         } = socket
+       ),
+       do:
+         start_async(socket, {:choice, card.id}, fn ->
+           add(card, choice, chain_id, revision, actor)
+         end)
+
+  defp send_next(socket), do: socket
+
+  defp add(%{kind: :event, item: event, words: words}, choice, chain_id, revision, actor),
+    do:
+      Research.keep_found(
+        %{
+          chain_id: chain_id,
+          bearing: Map.fetch!(@bearings, choice),
+          reason: words,
+          url: event.url,
+          page_title: event.page_title,
+          publisher: event.publisher,
+          title: event.title,
+          on: event.on,
+          expected_revision: revision
+        },
+        actor: actor
+      )
+
+  defp add(%{kind: :stream, item: stream}, choice, chain_id, revision, actor),
+    do:
+      Research.add_found_series(
+        chain_id,
+        %{
+          slug: stream.slug,
+          outcome: stream.outcome,
+          rise: Map.fetch!(@rises, choice),
+          expected_revision: revision
+        },
+        actor: actor
+      )
+
+  # A choice's answer: the card goes once it is added, or already was; refused,
+  # it comes back to the deck with the reason.
+  defp landed(socket, card, choice, {:ok, {:ok, _added}}),
+    do: socket |> drop(card) |> assign(:deck_said, "Added as #{Lookup.word(choice)}")
+
+  defp landed(socket, card, _choice, {:ok, {:error, error}}) do
+    cond do
+      refusal(error) == :conflict ->
+        socket |> back(card) |> assign(:deck_said, ChainParts.conflict())
+
+      already_kept?(error) ->
+        socket |> drop(card) |> assign(:deck_said, @already_kept)
+
+      true ->
+        socket |> back(card) |> assign(:deck_said, sentence(error))
+    end
+  end
+
+  defp landed(socket, card, _choice, {:exit, _reason}),
+    do: socket |> back(card) |> assign(:deck_said, @failed)
+
+  defp drop(socket, %{id: id}),
+    do: update(socket, :cards, &Enum.reject(&1, fn card -> card.id == id end))
+
+  # A card back on the deck after its choice was refused, drawn afresh.
+  defp back(socket, card),
+    do: change_card(socket, card, &%{&1 | sending?: false, back: &1.back + 1})
+
+  defp change_card(socket, %{id: id}, change),
+    do:
+      update(
+        socket,
+        :cards,
+        &Enum.map(&1, fn card -> if card.id == id, do: change.(card), else: card end)
+      )
+
+  defp already_kept?(%Ash.Error.Invalid{errors: errors}),
+    do: Enum.any?(errors, &match?(%{field: :owner_id}, &1))
+
+  defp already_kept?(_error), do: false
+
+  # A refusal in the chain's own words, or the first the backend gave.
+  defp sentence(error) do
+    ChainParts.refusal(refusal(error)) ||
+      (match?(%Ash.Error.Invalid{}, error) && first_detail(error)) ||
+      @failed
+  end
+
+  defp first_detail(error) do
+    case FormErrors.details(error) do
+      [%{message: message} | _rest] -> message
+      [] -> nil
+    end
+  end
+
   # Sends one change at the revision the page shows.
   defp write(
          %{assigns: %{actor: actor, chain: %Read{value: %Chain{revision: revision}}}} = socket,
@@ -1206,10 +1589,9 @@ defmodule ChainagentWeb.ChainEditLive do
     case AshPhoenix.Form.submit(form, params: params) do
       {:ok, _written} ->
         socket
-        |> said(key, nil)
+        |> said(control(socket, key), nil)
         |> said(:reference_address, nil)
         |> update(:forms, &Map.delete(&1, key))
-        |> close(key)
         |> reload()
 
       {:error, form} ->
@@ -1218,13 +1600,10 @@ defmodule ChainagentWeb.ChainEditLive do
     end
   end
 
-  # A node's own form closes once its change is in.
-  defp close(socket, key) when key in [:node, :source], do: assign(socket, :open, nil)
-  defp close(socket, _key), do: socket
-
   # Where the answer to a press shows: a node's own forms answer on the node.
-  defp control(%{assigns: %{open: {node_id, _what}}}, key) when key in [:node, :source],
-    do: {:node, node_id}
+  defp control(%{assigns: %{node_id: node_id}}, key)
+       when key in [:node, :source] and is_binary(node_id),
+       do: {:node, node_id}
 
   defp control(_socket, key), do: key
 
@@ -1300,7 +1679,7 @@ defmodule ChainagentWeb.ChainEditLive do
       |> Read.now(:markets, actor.human_account_id, fn -> Research.list_markets(actor: actor) end)
 
     case socket.assigns.chain.value do
-      %Chain{} = chain -> socket |> refresh_forms(chain) |> open_form() |> ShellLive.cites(chain)
+      %Chain{} = chain -> socket |> refresh_forms(chain) |> node_forms() |> ShellLive.cites(chain)
       _gone -> socket
     end
   end
@@ -1326,27 +1705,42 @@ defmodule ChainagentWeb.ChainEditLive do
     assign(socket, :forms, forms)
   end
 
-  # The open node's form, made again on the node as it now is; closed when the
-  # node is gone.
-  defp open_form(
-         %{assigns: %{open: {node_id, what}, chain: %Read{value: %Chain{} = chain}}} = socket
-       ) do
+  # The node open on the Timeline; its forms are made afresh for another.
+  defp select(%{assigns: %{node_id: node_id}} = socket, node_id), do: socket
+
+  defp select(socket, node_id) do
+    socket
+    |> assign(:node_id, node_id)
+    |> update(:forms, &Map.drop(&1, [:node, :source]))
+    |> node_forms()
+  end
+
+  # The open node's forms, made again on the node as it now is: its own, and for
+  # evidence, a source to add; none when the node is gone.
+  defp node_forms(
+         %{assigns: %{node_id: node_id, actor: actor, chain: %Read{value: %Chain{} = chain}}} =
+           socket
+       )
+       when is_binary(node_id) do
     case Enum.find(chain.nodes, &(&1.id == node_id)) do
       nil ->
-        socket |> assign(:open, nil) |> update(:forms, &Map.drop(&1, [:node, :source]))
+        update(socket, :forms, &Map.drop(&1, [:node, :source]))
+
+      %{kind: :evidence} = node ->
+        update(socket, :forms, fn forms ->
+          forms
+          |> Map.put(:node, node_form(node, forms[:node], actor))
+          |> Map.put(:source, source_form(node, forms[:source], actor))
+        end)
 
       node ->
-        update(
-          socket,
-          :forms,
-          &Map.put(&1, what, node_form(what, node, &1[what], socket.assigns.actor))
-        )
+        update(socket, :forms, &Map.put(&1, :node, node_form(node, &1[:node], actor)))
     end
   end
 
-  defp open_form(socket), do: socket
+  defp node_forms(socket), do: socket
 
-  defp node_form(:node, node, typed, actor),
+  defp node_form(node, typed, actor),
     do:
       kept(
         typed,
@@ -1357,9 +1751,9 @@ defmodule ChainagentWeb.ChainEditLive do
         )
       )
 
-  defp node_form(:source, _node, %Phoenix.HTML.Form{} = typed, _actor), do: typed
+  defp source_form(_node, %Phoenix.HTML.Form{} = typed, _actor), do: typed
 
-  defp node_form(:source, node, nil, actor) do
+  defp source_form(node, nil, actor) do
     node.id
     |> Research.form_to_add_citation(actor: actor, as: "source", warn_on_unhandled_errors?: false)
     |> to_form()

@@ -2,10 +2,11 @@ defmodule Chainagent.WalkOffline do
   @moduledoc """
   The browser walk's server never leaves the machine. With `CHAINAGENT_WALK` set
   (playwright.config.ts), every request the server makes through Req comes here
-  first: one to this machine goes ahead, each Regent site's published tool list
-  and IndexNow's receipt of the site's pages are answered here, and any other is written to the walk's list of outside
-  requests and refused by raising, so a quick call fails the walk as surely as
-  one that holds a connection open.
+  first: one to this machine goes ahead, each Regent site's published tool list,
+  IndexNow's receipt of the site's pages and a chain owner's lookup (two events
+  on news.example.com, as OpenRouter answers) are answered here, and any other is
+  written to the walk's list of outside requests and refused by raising, so a
+  quick call fails the walk as surely as one that holds a connection open.
 
   Every request through the safe client for addresses someone supplied
   (`RegentHttp.Public`) comes here too (`request/3`): the walk's sources on
@@ -13,8 +14,9 @@ defmodule Chainagent.WalkOffline do
   in `-gone` as a page that site no longer has, and one ending in `.xml` as a news
   feed listing the Lake's four walk items (`lake_items/0`); Polymarket's two public
   APIs are answered for the walk's markets, each slug starting `walk-` an open
-  market whose Yes price stood at 37% (markets.spec.ts); any other is refused the
-  same way.
+  market whose Yes price stood at 37% (markets.spec.ts), and its market search
+  finds `walk-lookup-<last word>` for any words (lookup.spec.ts); any other is
+  refused the same way.
   """
 
   @this_machine ["127.0.0.1", "localhost", "::1"]
@@ -40,7 +42,48 @@ defmodule Chainagent.WalkOffline do
   def run(%Req.Request{method: :post, url: %URI{host: "api.indexnow.org"}} = request),
     do: {request, Req.Response.new(status: 202)}
 
+  def run(%Req.Request{method: :post, url: %URI{host: "openrouter.ai", path: "/api/v1/chat/completions"}} = request) do
+    %{"messages" => messages} = request.body |> IO.iodata_to_binary() |> JSON.decode!()
+    %{"role" => "user", "content" => words} = List.last(messages)
+    {request, Req.Response.json(found(words))}
+  end
+
   def run(%Req.Request{method: method, url: url}), do: refuse(method, url)
+
+  # The events every lookup finds, `{slug, title, days_ago}`, each reported on
+  # news.example.com at `walk-lookup-<slug>` (lookup.spec.ts).
+  @found [
+    {"pilots", "Canal pilots walk out over night shifts", 30},
+    {"berths", "Port stops loading at four berths", 27}
+  ]
+
+  # A chain owner's lookup, answered as OpenRouter answers one: the events as the
+  # model's JSON, each page it cites, and the words looked up as the topic the
+  # market search uses, so each check finds a market of its own.
+  defp found(words) do
+    today = Date.utc_today()
+
+    events =
+      for {slug, title, days_ago} <- @found do
+        %{
+          "title" => title,
+          "on" => today |> Date.add(-days_ago) |> Date.to_iso8601(),
+          "url" => "https://news.example.com/walk-lookup-#{slug}",
+          "publisher" => "Walk News"
+        }
+      end
+
+    cited =
+      for %{"url" => url, "title" => title} <- events,
+          do: %{"type" => "url_citation", "url_citation" => %{"url" => url, "title" => title}}
+
+    content = JSON.encode!(%{"topic" => words, "events" => events})
+
+    %{
+      "choices" => [%{"message" => %{"role" => "assistant", "content" => content, "annotations" => cited}}],
+      "usage" => %{"cost" => 0}
+    }
+  end
 
   @page """
   <!doctype html>
@@ -95,6 +138,26 @@ defmodule Chainagent.WalkOffline do
     }
 
     {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!([market])}}
+  end
+
+  def request(:get, "https://gamma-api.polymarket.com/public-search?" <> query, _opts) do
+    %{"q" => words} = URI.decode_query(query)
+    name = "lookup-" <> (words |> String.split() |> List.last())
+
+    market = %{
+      "slug" => "walk-" <> name,
+      "question" => "Will the canal reopen by December, #{name}?",
+      "active" => true,
+      "closed" => false,
+      "outcomes" => JSON.encode!(["Yes", "No"])
+    }
+
+    {:ok,
+     %{
+       status: 200,
+       headers: [{"content-type", "application/json"}],
+       body: JSON.encode!(%{"events" => [%{"markets" => [market]}]})
+     }}
   end
 
   def request(:get, "https://clob.polymarket.com/prices-history?" <> query, _opts) do

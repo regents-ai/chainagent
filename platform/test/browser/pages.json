@@ -35,7 +35,7 @@
     {"route": "/markets/:id", "purpose": "Read a market: its price by the hour, its large moves and the public chains tied to it.", "check": "#market-price", "spec": "markets.spec.ts"},
     {"route": "/markets/:id/:day", "purpose": "Read a market's large move on one day, beside its price that day.", "check": "#market-day", "spec": "markets.spec.ts"},
     {"route": "/app/chains", "purpose": "See your chains and start one.", "check": "#chain-new-form", "signed_in": true},
-    {"route": "/app/chains/:id/edit", "paths": ["/app/chains/{chain}/edit"], "purpose": "Edit a chain: its evidence, points, references, links and whether it is public.", "check": "#details-form", "signed_in": true},
+    {"route": "/app/chains/:id/edit", "paths": ["/app/chains/{chain}/edit"], "purpose": "Edit a chain in three views: Add finds events and markets by a lookup and keeps them, Edit holds its details, visibility and market, and Timeline opens each node to change it.", "check": "#lookup-form", "signed_in": true},
     {"route": "/notes", "purpose": "Write and pin notes.", "check": "#note-form", "signed_in": true},
     {"route": "/rooms/:room", "paths": ["/rooms/general", "/rooms/help"], "purpose": "Read and post in a room.", "check": "#room-messages", "signed_in": true},
     {"route": "/dms", "purpose": "See your direct messages.", "check": "#dms-start", "signed_in": true},
