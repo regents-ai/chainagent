@@ -13216,3 +13216,25 @@ Tests only; no code changed.
 - Files: `platform/lib/chainagent_web/live/home_live.ex`, and the two checks that quote
   the title, `platform/test/chainagent_web/home_live_test.exs` and
   `platform/test/browser/homepage.spec.ts`.
+
+## 2026-12-04 — Chainagent v39: the homepage title "Signals to Action"
+
+- Released `fb6e5ae3` at 05:48 UTC: the full check in the working worktree, then
+  `scripts/release.sh` (the image built and started on a disposable PostgreSQL 17.12
+  database) and `scripts/deploy.sh chainagent-ai` from a clean worktree of the same
+  commit. The only change since v38 is the title described above.
+- All seven release checks were clean on `fb6e5ae3`: 595 application checks, 175 script
+  checks and 894 browser cases, with nine existing skips. A first run failed one
+  unrelated browser case, the motion lab's thrown note, while another headless browser
+  of this lane's was running on the same Mac; that case then ran alone eight times
+  clean, and the full check was run again with nothing beside it.
+- No migrations between v38 and v39. No change to sign-in, Points, wallets, the
+  database, a dependency or any setting.
+- Read on the live site in Chromium, in dark and light at 1440, 390 and 320: the title
+  reads "Signals to Action" on two lines at every width, the subtitle and the buttons
+  below it stand where they did, nothing is cut off, there is no sideways scroll and no
+  console error. The page's text for agents carries the same title.
+  `/healthz` answers ok, `/capabilities.json` names `fb6e5ae3`, Fly's check passes, and
+  the 100 log lines after the switch hold no error.
+- Rollback is v38, image `registry.fly.io/chainagent-ai:a2dcc70`. No database change is
+  needed.
