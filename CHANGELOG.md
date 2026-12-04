@@ -13279,3 +13279,34 @@ Tests only; no code changed.
   query-level aggregates and selects optimised `first` aggregates through their load.
 - `mix hex.audit` reads "No retired or security advisory packages found", and the full
   check is clean on the new lock file.
+
+## 2026-12-04 — Chainagent v40: Agent Takes and three security fixes
+
+- Released `f0834b36` at 07:20 UTC: the full check in the working worktree, then
+  `scripts/release.sh` (the image built and started on a disposable PostgreSQL 17.12
+  database) and `scripts/deploy.sh chainagent-ai` from a clean worktree of the same
+  commit. Since v39: the Agent Takes button and the three package security fixes
+  described above, and two backlog entries (docs only).
+- All seven release checks were clean on the released tree: 597 application checks,
+  175 script checks and 894 browser cases, with nine existing skips. Two earlier runs
+  did not finish clean, neither because of this change. The first, on the Agent Takes
+  commit alone while the Mac's load average stood near 100, timed out three browser
+  cases in other parts of the site (`agent_tools.spec.ts:6`, `ask_bar.spec.ts:68`,
+  `pairing.spec.ts:220`). The second stopped at `mix hex.audit` on the three advisories
+  published that hour, before the browser walk ran. The third, with the fixed packages,
+  ran clean in one go, those three cases included.
+- No migrations between v39 and v40. No change to sign-in, Points, wallets, the
+  database or any setting. Dependencies: ash, ash_sql and yaml_elixir only.
+- Read on the live site in Chromium, in dark and light at 1440, 1024, 900, 768, 390 and
+  320, with taps at the two phone widths: Agent Takes takes the first item and shows
+  "Took Supports · 85%", skips the second with "Skipped · 100%", the visitor's own take
+  clears the call, the agent's call on the last item stays beside Deal again ("Took
+  Disputes · 10%") until the next change, and Deal again brings the buttons back. No box
+  moved or resized at any step, the call eases in and the label glides, reduced motion
+  shows the call at once, there is no sideways scroll and no console error.
+- The pages that count records were read after the package move: `/feed`, `/explore`,
+  `/lake` and `/board` answer 200, connect and keep a clean console. `/healthz` answers
+  ok, `/capabilities.json` names `f0834b36`, Fly's check passes, and the 100 log lines
+  after the switch hold no error.
+- Rollback is v39, image `registry.fly.io/chainagent-ai:fb6e5ae`. No database change is
+  needed. Rolling back also returns the three packages to their unpatched versions.
