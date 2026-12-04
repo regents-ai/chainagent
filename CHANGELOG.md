@@ -13260,3 +13260,22 @@ Tests only; no code changed.
   and the checks `platform/test/chainagent_web/home_workbench_test.exs`,
   `platform/test/chainagent_web/home_live_test.exs` and
   `platform/test/browser/home_demo.spec.ts`.
+
+## 2026-12-04 — Security fixes: ash 3.39.1, ash_sql 0.9.1, yaml_elixir 2.13.0
+
+- Three advisories published between 06:17 and 06:31 UTC failed `mix hex.audit`, the
+  first step of `mix precommit`, for every lane:
+  - ash 3.39.0, EEF-CVE-2026-140867 (medium): aggregates skipped the read policies of
+    the records they read on several query paths. Fixed in 3.39.1.
+  - ash_sql 0.8.9, EEF-CVE-2026-128360 (low): an aggregate given a tenant was read in
+    the enclosing query's tenant. Fixed in 0.9.1.
+  - yaml_elixir 2.12.2, EEF-CVE-2026-140436 (medium): alias expansion could exhaust
+    memory. Fixed in 2.13.0.
+- Lock file only, those three packages. `mix deps.update` also offered ecto 3.15.0,
+  ecto_sql 3.15.0 and postgrex 0.23.0, which none of the fixes need (ash_sql 0.9.1 asks
+  for ecto_sql `~> 3.9` and ecto `~> 3.13`). They stay where they were:
+  `mix deps.unlock ash ash_sql yaml_elixir`, then `mix deps.get`.
+- ash_sql 0.9.0 comes along with 0.9.1: it applies a query's offset and sort to
+  query-level aggregates and selects optimised `first` aggregates through their load.
+- `mix hex.audit` reads "No retired or security advisory packages found", and the full
+  check is clean on the new lock file.
