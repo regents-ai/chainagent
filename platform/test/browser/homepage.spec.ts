@@ -53,7 +53,7 @@ test("without scripts the page is whole: the line, its ways on, a chain and the 
   const page = await context.newPage()
   await page.goto("/")
 
-  await expect(page.getByRole("heading", {level: 1})).toHaveText("Agents Monitor the Situation")
+  await expect(page.getByRole("heading", {level: 1})).toHaveText("Signals to Action")
   const hero = page.locator(".home-hero")
   const github = "https://github.com/regents-ai/chainagent"
   const primaryAction = hero.getByRole("link").first()
@@ -163,7 +163,7 @@ test.describe("quickstart", () => {
 
   test("each mode copies the displayed command and keeps the hero inside the screen", async ({page}) => {
     await open(page)
-    expect(await page.locator("#home-title").textContent()).toBe("Agents Monitor the Situation")
+    expect(await page.locator("#home-title").textContent()).toBe("Signals to Action")
     const origin = new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).origin
     const modes = page.getByRole("group", {name: "Agent quickstart"})
     for (const [mode, command] of [

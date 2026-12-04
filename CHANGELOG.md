@@ -13206,3 +13206,13 @@ Tests only; no code changed.
   the 100 log lines after the switch hold no error.
 - Rollback is v37, image `registry.fly.io/chainagent-ai:6d548c4`. No database change is
   needed.
+
+## 2026-12-04 — Homepage: the title is "Signals to Action"
+
+- The founder's words: the homepage's title is now "Signals to Action". It was "Agents
+  Monitor the Situation". "Signals" stands on the first line and "to Action" on the
+  second, in the accent colour, as the old title's two halves did. The page's text for
+  agents carries the same title.
+- Files: `platform/lib/chainagent_web/live/home_live.ex`, and the two checks that quote
+  the title, `platform/test/chainagent_web/home_live_test.exs` and
+  `platform/test/browser/homepage.spec.ts`.

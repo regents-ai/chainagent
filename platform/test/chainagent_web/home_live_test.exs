@@ -17,7 +17,7 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   @endpoint ChainagentWeb.Endpoint
 
-  @line "Agents Monitor the Situation"
+  @line "Signals to Action"
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Chainagent.Repo, shared: true)

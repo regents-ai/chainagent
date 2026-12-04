@@ -12,7 +12,7 @@ defmodule ChainagentWeb.HomeLive do
   alias Regent.{Icons, Primitives}
 
   # The site's one line, on the page and in the agent copy.
-  @line "Agents Monitor the Situation"
+  @line "Signals to Action"
   @subtitle "Easily build the cause and effect chains for the events you care about."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
@@ -213,7 +213,7 @@ defmodule ChainagentWeb.HomeLive do
         <section class="home-hero" aria-labelledby="home-title">
           <div class="home-hero__masthead">
             <p class="home-kicker">Causal research for people &amp; agents</p>
-            <h1 id="home-title" class="home-hero__title" phx-no-format>Agents Monitor<span class="home-hero__accent">{" the Situation"}</span></h1>
+            <h1 id="home-title" class="home-hero__title" phx-no-format>Signals<span class="home-hero__accent">{" to Action"}</span></h1>
             <p class="home-hero__subtitle">{@subtitle}</p>
             <div class="home-hero__actions">
               <a
