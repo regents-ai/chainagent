@@ -807,14 +807,41 @@ a.home-intake__channel {
   transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 .home-incoming__take svg { width: 1rem; height: 1rem; }
-.home-incoming__take[data-side="supports"] { color: var(--color-positive-text); }
-.home-incoming__take[data-side="disputes"] { color: var(--color-negative-text); }
-.home-incoming__take[data-side="skip"] { color: var(--color-text-secondary); }
+.home-incoming__take[data-side="supports"],
+.home-incoming__last [data-side="supports"] { color: var(--color-positive-text); }
+.home-incoming__take[data-side="disputes"],
+.home-incoming__last [data-side="disputes"] { color: var(--color-negative-text); }
+.home-incoming__take[data-side="skip"],
+.home-incoming__last [data-side="skip"] { color: var(--color-text-secondary); }
 .home-incoming__take:active { transform: scale(var(--active-scale)); }
 @media (hover: hover) and (pointer: fine) {
   .home-incoming__take:hover { background: var(--color-surface-hover); }
 }
-@media (max-width: 40rem) {
+/* Agent Takes: its label, and under it the agent's last call. It is as wide as the
+ * widest call, "Took Disputes · 100%", and keeps the shared height with or without one. */
+.home-incoming__agent {
+  flex-direction: column;
+  gap: 0;
+  min-inline-size: 9.75rem;
+  padding-block: 0;
+  color: var(--color-accent-text);
+  line-height: 1.25;
+}
+.home-incoming__label { display: inline-flex; align-items: center; gap: .35rem; }
+.home-incoming__last {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .6875rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Once the agent has taken the last item, its call stays beside Deal again. */
+.home-incoming__actions > .home-incoming__last { place-self: center; }
+/* Stacked: the manual calls share one row and Agent Takes keeps its own width. With
+ * the queue empty, Deal again spans the manual calls and the agent's place holds its
+ * last call. */
+@media (max-width: 60rem) {
   .home-incoming { grid-template-columns: minmax(0, 1fr); block-size: 11.5rem; align-content: space-between; }
   .home-incoming__head { display: flex; justify-content: space-between; }
   .home-incoming__text {
@@ -824,7 +851,17 @@ a.home-intake__channel {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-  .home-incoming__actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+  .home-incoming__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 9.75rem; }
+  #home-deal { grid-column: 1 / 4; }
+  .home-incoming__actions > .home-incoming__last { grid-area: 1 / 4; }
+}
+/* On a phone, Agent Takes, or the agent's last call, has a row of its own. */
+@media (max-width: 40rem) {
+  .home-incoming { block-size: 14.625rem; }
+  .home-incoming__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, 2.75rem); }
+  .home-incoming__agent,
+  #home-deal { grid-column: 1 / -1; }
+  .home-incoming__actions > .home-incoming__last { grid-area: 2 / 1 / auto / -1; }
   .home-demo__controls { inline-size: 100%; }
   .home-demo__chains { flex: 1 1 100%; }
   .home-demo__chains button { flex: 1 1 0; justify-content: center; min-block-size: 2.75rem; padding-inline: .4rem; }

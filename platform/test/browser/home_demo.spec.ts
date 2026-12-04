@@ -43,24 +43,33 @@ for (const width of [0, 320]) {
     const start = await measure()
     expect(start.sideways).toBe(0)
 
-    const steps: [string, Locator][] = [
+    // Agent Takes plays each item's saved call (core: supports, skip, supports, then
+    // disputes; macro: skip first; drag: disputes first), and the call shows until the
+    // next change: under the button, or beside Deal again once the queue is empty.
+    const agent = page.locator("#home-agent-take")
+    const call = (side: string) => page.locator(`#home-agent-take .home-incoming__last [data-side="${side}"]`)
+    const steps: [string, Locator, Locator?][] = [
       ["detailed", view(page, "detailed")],
-      ["supports", page.locator("#home-take-supports")],
+      ["agent supports", agent, call("supports")],
+      ["agent skip", agent, call("skip")],
       ["disputes", page.locator("#home-take-disputes")],
-      ["skip", page.locator("#home-take-skip")],
-      ["last item", page.locator("#home-take-supports")],
+      ["agent last item", agent, page.locator('#home-agent-last [data-side="disputes"]')],
       ["switch", page.locator("#home-demo-chain-switch-eth-n1")],
       ["remove", page.locator("#home-demo-chain-remove-core-in-1")],
       ["simple", view(page, "simple")],
       ["cube", page.locator("#home-demo-chain-node-eth-n2")],
       ["macro", page.locator("#home-demo-tab-macro")],
+      ["macro skip", page.locator("#home-take-skip")],
       ["macro supports", page.locator("#home-take-supports")],
+      ["macro agent skip", agent, call("skip")],
       ["core", page.locator("#home-demo-tab-core")],
       ["drag cube", page.locator("#home-demo-chain-node-drag")],
+      ["drag agent disputes", agent, call("disputes")],
       ["reset", page.locator("#home-reset")],
     ]
-    for (const [name, target] of steps) {
+    for (const [name, target, shows] of steps) {
       await press(page, target, hasTouch)
+      if (shows) await expect(shows, `after ${name}`).toBeVisible()
       expect(await measure(), `after ${name}`).toEqual(start)
     }
     await expect(page.locator("#home-incoming-core-in-1")).toBeVisible()

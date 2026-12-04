@@ -11,7 +11,9 @@ defmodule ChainagentWeb.HomeWorkbench do
   prior included and the hype series switched off.
 
   Each chain has a short queue of incoming items. The visitor says which side the head
-  item takes; a taken item becomes an event dated today, like any other node. `history`
+  item takes; a taken item becomes an event dated today, like any other node. Each item
+  also carries an agent's saved call on it, `agent`: a side and how sure it was. The
+  page's "Agent Takes" plays that call as a take on its side. `history`
   holds the thesis' conviction after each step: the seed nodes added in time order, then
   every change the visitor makes. It keeps the latest 24; `steps` counts them all.
   """
@@ -270,24 +272,88 @@ defmodule ChainagentWeb.HomeWorkbench do
   }
 
   # Incoming items, head first, written like the seeds: one sourced headline each.
+  # `agent` is the Decision API's own answer for the item, its side and how sure it was,
+  # asked once and saved here (scripts/home_agent_calls.exs, ~typesafe/jev-latest,
+  # 4 Dec 2026). The "Agent Takes" button plays it; the site never asks. Ask again when
+  # an item's words change.
   @queues %{
     "core" => [
-      %{source: "Fund flows", tag: :fact, text: "ETH ETFs log a sixth straight day of inflows"},
-      %{source: "Social", tag: :hype, text: "Influencer calls for $10k ETH by Friday"},
-      %{source: "On-chain", tag: :signal, text: "Exchange ETH balances hit a five-year low"},
-      %{source: "Protocol", tag: :event, text: "Major L2 routes fee revenue to its own token"}
+      %{
+        source: "Fund flows",
+        tag: :fact,
+        text: "ETH ETFs log a sixth straight day of inflows",
+        agent: %{side: :supports, confidence: 0.85}
+      },
+      %{
+        source: "Social",
+        tag: :hype,
+        text: "Influencer calls for $10k ETH by Friday",
+        agent: %{side: :skip, confidence: 1.0}
+      },
+      %{
+        source: "On-chain",
+        tag: :signal,
+        text: "Exchange ETH balances hit a five-year low",
+        agent: %{side: :supports, confidence: 0.74}
+      },
+      %{
+        source: "Protocol",
+        tag: :event,
+        text: "Major L2 routes fee revenue to its own token",
+        agent: %{side: :disputes, confidence: 0.1}
+      }
     ],
     "macro" => [
-      %{source: "Rates", tag: :fact, text: "Fed minutes point to a slower pace of cuts"},
-      %{source: "Filings", tag: :fact, text: "Pension fund files to hold spot ETH ETF shares"},
-      %{source: "Markets", tag: :signal, text: "Dollar index climbs to a two-month high"},
-      %{source: "Social", tag: :hype, text: "Newsletter says ETF demand has peaked"}
+      %{
+        source: "Rates",
+        tag: :fact,
+        text: "Fed minutes point to a slower pace of cuts",
+        agent: %{side: :skip, confidence: 0.42}
+      },
+      %{
+        source: "Filings",
+        tag: :fact,
+        text: "Pension fund files to hold spot ETH ETF shares",
+        agent: %{side: :supports, confidence: 0.83}
+      },
+      %{
+        source: "Markets",
+        tag: :signal,
+        text: "Dollar index climbs to a two-month high",
+        agent: %{side: :skip, confidence: 0.42}
+      },
+      %{
+        source: "Social",
+        tag: :hype,
+        text: "Newsletter says ETF demand has peaked",
+        agent: %{side: :skip, confidence: 0.46}
+      }
     ],
     "drag" => [
-      %{source: "On-chain", tag: :signal, text: "Foundation moves 40K ETH to an exchange"},
-      %{source: "Protocol", tag: :event, text: "Token unlock delayed by six months"},
-      %{source: "Rates", tag: :fact, text: "Treasury auction draws weak demand"},
-      %{source: "Social", tag: :hype, text: "Forum post warns of a staking exit queue"}
+      %{
+        source: "On-chain",
+        tag: :signal,
+        text: "Foundation moves 40K ETH to an exchange",
+        agent: %{side: :disputes, confidence: 0.43}
+      },
+      %{
+        source: "Protocol",
+        tag: :event,
+        text: "Token unlock delayed by six months",
+        agent: %{side: :supports, confidence: 0.28}
+      },
+      %{
+        source: "Rates",
+        tag: :fact,
+        text: "Treasury auction draws weak demand",
+        agent: %{side: :skip, confidence: 0.74}
+      },
+      %{
+        source: "Social",
+        tag: :hype,
+        text: "Forum post warns of a staking exit queue",
+        agent: %{side: :skip, confidence: 0.53}
+      }
     ]
   }
 

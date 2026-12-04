@@ -156,6 +156,40 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert level?(view, 74)
   end
 
+  test "Agent Takes plays the agent's saved call on each item until the visitor's next change" do
+    {:ok, view, _html} = live(visitor(), "/")
+    call = "#home-agent-take .home-incoming__last"
+    refute has_element?(view, call)
+
+    # The core queue's saved calls: supports 85%, skip 100%, then disputes 10% last.
+    view |> element("#home-agent-take") |> render_click()
+    assert has_element?(view, "#home-demo-chain-lane-core-in-1[data-side=supports][data-latest]")
+    assert has_element?(view, "#{call} [data-side=supports]")
+    assert has_element?(view, call, "85%")
+
+    view |> element("#home-agent-take") |> render_click()
+    refute has_element?(view, "#home-demo-chain [data-node='core-in-2']")
+    assert has_element?(view, "#home-demo-chain-lane-core-in-1[data-latest]")
+    assert has_element?(view, "#{call} [data-side=skip]")
+    assert has_element?(view, call, "100%")
+
+    view |> element("#home-take-supports") |> render_click()
+    assert has_element?(view, "#home-demo-chain-lane-core-in-3[data-side=supports]")
+    refute has_element?(view, call)
+
+    view |> element("#home-agent-take") |> render_click()
+    assert has_element?(view, "#home-demo-chain-lane-core-in-4[data-side=disputes][data-latest]")
+    assert has_element?(view, "#home-incoming-empty")
+    refute has_element?(view, "#home-agent-take")
+    assert has_element?(view, "#home-agent-last [data-side=disputes]")
+    assert has_element?(view, "#home-agent-last", "10%")
+    assert has_element?(view, "#home-deal")
+
+    view |> element("#home-demo-chain-node-eth-n1") |> render_click()
+    refute has_element?(view, "#home-agent-last")
+    assert has_element?(view, "#home-deal")
+  end
+
   test "in the detailed view a node can be weighed, switched off and removed" do
     {:ok, view, _html} = live(visitor(), "/")
 

@@ -13238,3 +13238,25 @@ Tests only; no code changed.
   the 100 log lines after the switch hold no error.
 - Rollback is v38, image `registry.fly.io/chainagent-ai:a2dcc70`. No database change is
   needed.
+
+## 2026-12-04 — Homepage: Agent Takes
+
+- The "Your call" demo's Incoming card has a fourth button, "Agent Takes", after Skip.
+  Pressing it takes the incoming item on the side an agent already chose for it, its
+  saved answer from the Decision API, and shows that call under the button with how
+  sure the agent was, for example "Took Supports · 85%" or "Skipped · 100%". The page's
+  status line says the same, "Agent took Supports, 85% sure." The call shows until the
+  visitor's next change. When the agent takes the last item, its call stays beside Deal
+  again. The site asks no outside service: the answers are saved with each item.
+- No press moves or resizes anything: the card, the demo and the picture keep their
+  heights, and every button keeps its place and width, with or without a call. On a
+  phone, Agent Takes has a row of its own under Supports, Disputes and Skip. The light
+  runs round the card for an agent's skip as it does for a take, the call eases in, and
+  the button's label glides to make room for it and back when it clears.
+- Chapter 5 and the page's text for agents say an agent can take an item too.
+- Files: `platform/lib/chainagent_web/live/home_live.ex`,
+  `platform/lib/chainagent_web/home_workbench.ex` (its description),
+  `platform/assets/css/pages/home.css`, `platform/assets/js/hooks/home_workbench.ts`,
+  and the checks `platform/test/chainagent_web/home_workbench_test.exs`,
+  `platform/test/chainagent_web/home_live_test.exs` and
+  `platform/test/browser/home_demo.spec.ts`.

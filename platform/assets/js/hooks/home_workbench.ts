@@ -3,14 +3,16 @@
  * importance slider fills its track up to the visitor's proposed value while the
  * change travels. When the server answers, the picture shows what changed: a view
  * switch plays each cube or card from its counterpart's place, a take sends the
- * Incoming sentence into its new node, a skip slides the next item in, and switches,
- * weights and removals move only what they touch. Figures roll to their new value.
+ * Incoming sentence into its new node, a skip slides the next item in, the call Agent
+ * Takes played eases in, and switches, weights and removals move only what they
+ * touch. Figures roll to their new value.
  * While nothing changes, the simple view's river drifts and the detailed view walks
  * one node at a time through to the running Autotake.
  *
- * Light flows in, and what it reaches lights up: a take runs the light round the
- * Incoming card and on, as a comet, along the new node's wire to the thesis, where the
- * orb's arc moves to the new conviction. Arrivals stream along the Incoming card's top.
+ * Light flows in, and what it reaches lights up: a take, or any call the agent plays,
+ * runs the light round the Incoming card; a take runs on, as a comet, along the new
+ * node's wire to the thesis, where the orb's arc moves to the new conviction.
+ * Arrivals stream along the Incoming card's top.
  *
  * Every move starts from what the server drew and ends there, with no inline style
  * left behind, and anything still moving is put back before the next patch. A change
@@ -35,6 +37,7 @@ type Snapshot = {
   running: string
   level: string
   lit: string
+  label: number | null
 }
 
 type WorkbenchHook = {
@@ -99,7 +102,16 @@ function snapshot(demo: HTMLElement, picture: HTMLElement): Snapshot {
     running: runningId(picture),
     level: picture.style.getPropertyValue("--level").trim(),
     lit: litId(picture),
+    label: labelDrop(demo),
   }
+}
+
+// How far the Agent Takes label sits below its button's top. It rises when the agent's
+// call shows under it and settles back when the call clears.
+const agentLabel = (demo: HTMLElement) => demo.querySelector<HTMLElement>("#home-agent-take .home-incoming__label")
+const labelDrop = (demo: HTMLElement) => {
+  const label = agentLabel(demo)
+  return label ? label.getBoundingClientRect().top - label.parentElement!.getBoundingClientRect().top : null
 }
 
 const litId = (picture: HTMLElement) =>
@@ -247,6 +259,12 @@ export const HomeWorkbench = {
         const chain = demo.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.id ?? ""
         const item = demo.querySelector<HTMLElement>("#home-incoming .home-incoming__item")
 
+        // The Agent Takes label glides to its new place as a call shows or clears.
+        const drop = labelDrop(demo)
+        if (before.label !== null && drop !== null && Math.abs(before.label - drop) > 0.5) {
+          run(agentLabel(demo)!, {y: {from: before.label - drop}, duration: SLOW, ease: EASE_OUT})
+        }
+
         if (chain !== before.chain || by === "home-reset" || by === "home-deal") {
           // A new chain, or the demo dealt afresh: its pieces arrive one after another.
           run([...now.values()], {opacity: {from: 0}, y: {from: 8}, duration: SLOW, delay: stagger(30), ease: EASE_OUT})
@@ -308,6 +326,13 @@ export const HomeWorkbench = {
             }
             run(wiresOf(picture, taken), {...DRAW, duration: SLOW, delay: 570, ease: EASE_OUT})
             reaches = sendComet(after, laneComet(view, taken), 790, 520)
+          }
+          if (by === "home-agent-take") {
+            // The agent's call: the light runs round the Incoming card for a skip too,
+            // and the call it made eases in.
+            if (!taken) outline(demo.querySelector("#home-incoming"), 0, 700)
+            const call = demo.querySelector("#home-incoming .home-incoming__last")
+            if (call) run(call, {opacity: {from: 0}, y: {from: 4}, duration: SLOW, delay: FAST / 2, ease: EASE_OUT})
           }
           if (item && before.incoming && item.id !== before.incoming.id) {
             // The next item slides in; a skipped one slides away first, inside the card.

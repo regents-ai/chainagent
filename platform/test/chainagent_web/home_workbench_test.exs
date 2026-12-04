@@ -45,6 +45,25 @@ defmodule ChainagentWeb.HomeWorkbenchTest do
     assert {skipped.history, skipped.steps} == {state.history, state.steps}
   end
 
+  test "every incoming item carries the agent's saved call: a side and how sure it was" do
+    for chain <- ~w(core macro drag) do
+      items =
+        new()
+        |> Workbench.select_chain(chain)
+        |> Stream.iterate(&Workbench.take(&1, :skip))
+        |> Stream.map(&Workbench.incoming/1)
+        |> Enum.take_while(& &1)
+
+      assert length(items) == 4
+
+      for item <- items do
+        assert %{side: side, confidence: confidence} = item.agent
+        assert side in [:supports, :disputes, :skip]
+        assert is_float(confidence) and confidence >= 0 and confidence <= 1
+      end
+    end
+  end
+
   test "each chain deals its own queue, and an empty queue takes nothing" do
     state = new()
     macro = Workbench.select_chain(state, "macro")

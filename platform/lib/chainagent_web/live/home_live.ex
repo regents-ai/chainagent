@@ -45,7 +45,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Your call
 
-    Choose a chain, then say whether each incoming item supports or disputes it, or skip it. Switch any node off or on, weigh its importance, and watch the thesis' conviction and the running Autotake follow.
+    Choose a chain, then say whether each incoming item supports or disputes it, skip it, or press Agent Takes to play the call an agent made on that item, with how sure it was. Switch any node off or on, weigh its importance, and watch the thesis' conviction and the running Autotake follow.
 
     ## Why chains exist
 
@@ -86,6 +86,7 @@ defmodule ChainagentWeb.HomeLive do
        series_closes: %Read{},
        lake: %Read{},
        workbench: HomeWorkbench.new(Date.utc_today()),
+       agent_call: nil,
        view: "simple",
        chapters: chapters()
      )
@@ -102,17 +103,15 @@ defmodule ChainagentWeb.HomeLive do
   def handle_event("select_install_mode", _params, socket), do: {:noreply, socket}
 
   def handle_event("toggle_node", %{"id" => id}, socket) do
-    {:noreply,
-     assign(socket, :workbench, HomeWorkbench.toggle_node(socket.assigns.workbench, id))}
+    {:noreply, assign_demo(socket, HomeWorkbench.toggle_node(socket.assigns.workbench, id))}
   end
 
   def handle_event("select_chain", %{"id" => id}, socket) do
-    {:noreply,
-     assign(socket, :workbench, HomeWorkbench.select_chain(socket.assigns.workbench, id))}
+    {:noreply, assign_demo(socket, HomeWorkbench.select_chain(socket.assigns.workbench, id))}
   end
 
   def handle_event("reset_workbench", _params, socket) do
-    {:noreply, assign(socket, :workbench, HomeWorkbench.reset(socket.assigns.workbench))}
+    {:noreply, assign_demo(socket, HomeWorkbench.reset(socket.assigns.workbench))}
   end
 
   def handle_event("set_view", %{"value" => view}, socket) when view in @views,
@@ -120,22 +119,28 @@ defmodule ChainagentWeb.HomeLive do
 
   def handle_event("take", %{"side" => side}, socket) when is_map_key(@sides, side) do
     {:noreply,
-     assign(
-       socket,
-       :workbench,
-       HomeWorkbench.take(socket.assigns.workbench, Map.fetch!(@sides, side))
-     )}
+     assign_demo(socket, HomeWorkbench.take(socket.assigns.workbench, Map.fetch!(@sides, side)))}
+  end
+
+  # The agent's saved call on the head item, played as a take on its side.
+  def handle_event("agent_take", _params, socket) do
+    workbench = socket.assigns.workbench
+
+    case HomeWorkbench.incoming(workbench) do
+      nil ->
+        {:noreply, socket}
+
+      item ->
+        {:noreply,
+         assign_demo(socket, HomeWorkbench.take(workbench, item.agent.side), item.agent)}
+    end
   end
 
   def handle_event("set_importance", %{"id" => id, "importance" => raw}, socket) do
     case Integer.parse(raw) do
       {value, ""} ->
         {:noreply,
-         assign(
-           socket,
-           :workbench,
-           HomeWorkbench.set_importance(socket.assigns.workbench, id, value)
-         )}
+         assign_demo(socket, HomeWorkbench.set_importance(socket.assigns.workbench, id, value))}
 
       _other ->
         {:noreply, socket}
@@ -144,7 +149,7 @@ defmodule ChainagentWeb.HomeLive do
 
   def handle_event("remove_custom_node", %{"id" => id}, socket) do
     {:noreply,
-     assign(socket, :workbench, HomeWorkbench.remove_custom_node(socket.assigns.workbench, id))}
+     assign_demo(socket, HomeWorkbench.remove_custom_node(socket.assigns.workbench, id))}
   end
 
   # A read that fails shows here as such; the page has no bar of its own to tell.
@@ -386,12 +391,30 @@ defmodule ChainagentWeb.HomeLive do
                   >
                     <span>Skip</span>
                   </button>
+                  <button
+                    id="home-agent-take"
+                    type="button"
+                    class="home-incoming__take home-incoming__agent"
+                    data-side="agent"
+                    phx-click="agent_take"
+                    aria-label="Agent Takes"
+                  >
+                    <span class="home-incoming__label">
+                      <Icons.icon name="bot" /><span>Agent Takes</span>
+                    </span>
+                    <span :if={@agent_call} class="home-incoming__last">
+                      <.agent_note call={@agent_call} />
+                    </span>
+                  </button>
                 </div>
               <% else %>
                 <div id="home-incoming-empty" class="home-incoming__item">
                   <p class="home-incoming__text">Queue empty</p>
                 </div>
                 <div class="home-incoming__actions">
+                  <p :if={@agent_call} id="home-agent-last" class="home-incoming__last">
+                    <.agent_note call={@agent_call} />
+                  </p>
                   <button
                     id="home-deal"
                     type="button"
@@ -407,6 +430,7 @@ defmodule ChainagentWeb.HomeLive do
 
             <HomePicture.picture id="home-demo-chain" picture={@picture} view={@view} />
             <p class="visually-hidden" role="status" aria-atomic="true">
+              <span :if={@agent_call}>{call_sentence(@agent_call)}</span>
               Conviction {@picture.summary.conviction}%
             </p>
           </div>
@@ -756,13 +780,42 @@ defmodule ChainagentWeb.HomeLive do
         body:
           "An Autotake acts on the thesis by rule: a paper strategy with a receipt for every trade."
       },
-      %{n: 5, title: "Your call", body: "New information arrives. Say which side it takes."}
+      %{
+        n: 5,
+        title: "Your call",
+        body: "New information arrives. Say which side it takes, or let an agent take it."
+      }
     ]
   end
 
   # The journey's stage draws the demo's seed once; nothing on it changes.
   defp assign_journey(socket),
     do: assign(socket, :journey, HomePicture.build(socket.assigns.workbench))
+
+  # Every change to the demo goes through here. The agent's call shows only until
+  # the visitor's next change, so any change but the agent's own clears it.
+  defp assign_demo(socket, workbench, agent_call \\ nil),
+    do: assign(socket, workbench: workbench, agent_call: agent_call)
+
+  # The agent's call as the Incoming card words it: "Took Supports · 85%".
+  defp agent_note(assigns) do
+    ~H"""
+    {if @call.side != :skip, do: "Took "}<span data-side={@call.side}>{call_word(@call.side)}</span>
+    · {sure(@call)}%
+    """
+  end
+
+  defp call_word(:supports), do: "Supports"
+  defp call_word(:disputes), do: "Disputes"
+  defp call_word(:skip), do: "Skipped"
+
+  defp sure(call), do: round(call.confidence * 100)
+
+  # The same call for the page's status line: "Agent took Supports, 85% sure."
+  defp call_sentence(%{side: :skip} = call), do: "Agent skipped it, #{sure(call)}% sure."
+
+  defp call_sentence(call),
+    do: "Agent took #{call_word(call.side)}, #{sure(call)}% sure."
 
   # The chain's canvas as a still picture, each card opening the chain's page at
   # that node, each Series' line through its market's closes once read.
