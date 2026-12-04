@@ -13,7 +13,7 @@ defmodule ChainagentWeb.HomeLive do
 
   # The site's one line, on the page and in the agent copy.
   @line "Agents Monitor the Situation"
-  @subtitle "Easily build and save the cause and effect chains for the events you care about."
+  @subtitle "Easily build the cause and effect chains for the events you care about."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
   @install_modes ~w(MCP HTTP Skill)

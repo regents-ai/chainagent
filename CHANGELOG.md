@@ -13180,3 +13180,10 @@ Tests only; no code changed.
   the 100 log lines after the switch hold no error.
 - Rollback is v36, image `registry.fly.io/chainagent-ai:701fbd9`. No database change is
   needed.
+
+## 2026-12-04 — Homepage: a shorter subtitle
+
+- The founder's words: the homepage's subtitle is now "Easily build the cause and effect
+  chains for the events you care about." It was "Easily build and save the cause and
+  effect chains for the events you care about." The page's text for agents carries the
+  same line, since both read one definition in `platform/lib/chainagent_web/live/home_live.ex`.
