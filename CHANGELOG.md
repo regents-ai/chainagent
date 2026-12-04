@@ -13150,3 +13150,33 @@ Tests only; no code changed.
 - Files: `lib/chainagent_web/components/home_picture.ex`, `lib/chainagent_web/live/home_live.ex`,
   `assets/css/pages/home.css`, `assets/js/hooks/home_motion.ts`, `home_journey.ts` and
   `home_workbench.ts`, all under `platform/`.
+
+## 2026-12-04 — Chainagent v37: light flows in, and what it reaches lights up
+
+- Released `6d548c42` at 00:28 UTC: the full check in the working worktree, then
+  `scripts/release.sh` (the image built and started on a disposable PostgreSQL 17.12
+  database) and `scripts/deploy.sh chainagent-ai` from a clean worktree of the same
+  commit. The only change since v36 is the homepage's look described above.
+- All seven release checks were clean on `6d548c42`: 595 application checks, 175 script
+  checks and 894 browser cases, with nine existing skips. The application checks took
+  120 seconds.
+- No migrations between v36 and v37. No change to sign-in, Points, wallets, the
+  database, a dependency or any setting.
+- Read on the live site in Chromium, in dark and light at 1440, 390 and 320: five
+  chapters, the journey following the scroll down and back, Supports, Disputes,
+  Detailed and Reset moving the conviction 74, 75, 61, 62 and back to 74 with the lit
+  node following the newest switched-on one, and every choice leaving the demo and its
+  picture the same height (1099 and 738 at 1440; 1373 and 858 at 390; 1425 and 858 at
+  320). No sideways scroll, no console errors, and no notice after a walk through four
+  window sizes. With reduced motion nothing moves and a press still lands. With forced
+  colours the heights hold. The lowest text contrast is 5.96 to 1.
+- One pointer press of Supports, timed on the live site at 1440: the light runs round
+  the Incoming card from 0.15 to 0.7 seconds, the comet runs the new node's wire from
+  0.9 to 1.4 seconds, and the orb's arc moves from 74 to 75 between 1.3 and 1.5 seconds
+  with its flash whole. At 390 the lane wires are hidden, so no comet is drawn there;
+  the arc and its flash play at the same moment. A phone slowed four times held 241
+  frames in four seconds, the slowest 16.8 ms.
+- `/healthz` answers ok, `/capabilities.json` names `6d548c42`, Fly's check passes, and
+  the 100 log lines after the switch hold no error.
+- Rollback is v36, image `registry.fly.io/chainagent-ai:701fbd9`. No database change is
+  needed.
