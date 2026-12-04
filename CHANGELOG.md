@@ -13111,3 +13111,42 @@ Tests only; no code changed.
   ends the notice.
 - Rollback is v35, image `registry.fly.io/chainagent-ai:7ac7d74`. No database change is
   needed.
+
+## 2026-12-04 — Homepage: light flows in, and what it reaches lights up
+
+- Both Chain pictures on the homepage, the journey's and the demo's, share one look
+  with one idea: light flows in, and what it reaches lights up. The dark theme follows
+  the Halo video the founder supplied: thin spectrum rims and soft halos on a
+  near-black ground. The light theme is its counterpart on a pale ground, where the
+  same rims read as a prism's cast. The streams follow the Starfield page he named.
+- Streams are information in bulk. Each switched-on node's lane carries a field of
+  small marks in the spectrum (amber, pink, violet, blue, cyan) that runs into its
+  cube, and the Incoming card carries one along its top edge. A switched-off node has
+  none.
+- One comet is one piece of information: a single light with a short tail on one wire
+  at a time, from a cube to the thesis and from the thesis to the running Autotake.
+  It replaces the packets and the soft lights of v36.
+- A lit rim is where the light has arrived. The thesis, the running Autotake, the
+  newest switched-on node and the Incoming card stand lit at rest: a 1.5px spectrum
+  rim and a 12px halo outside it, heavier below than above. Everything else keeps its
+  plain hairline, so the lit things are the few that matter now.
+- The simple view's orb carries the conviction twice: the liquid's level, and an arc
+  round its rim as long as the conviction. In the detailed view the lit node's
+  sparkline and weight track take the spectrum, and the newest bar of the conviction
+  chart does.
+- A take plays in order: the figures roll to the server's answer at once, the light
+  runs once round the Incoming card, the new cube arrives lit, a comet runs its wire,
+  and the orb's arc moves to the new conviction when the comet reaches the thesis.
+  The picture's resting motion starts again only once that light has landed, so the
+  arc's flash at the thesis plays whole (it was cut off 1.2 seconds after the press).
+- Drawn in the page with colour gradients in oklch, masks, SVG stroke dash, transform
+  and opacity. No blur, no canvas, no new dependency, and no change to any height: the
+  demo's picture is 738px tall at 1440 and 858px at 390 and 320, as in v36. With Less
+  motion the picture is still. With forced colours the light is not drawn and the
+  words, figures and controls are.
+- Fixed: the journey rebuilds itself in the frame after a change of window size
+  (`assets/js/hooks/home_journey.ts`), which ends the "ResizeObserver loop completed
+  with undelivered notifications" notice found on v36.
+- Files: `lib/chainagent_web/components/home_picture.ex`, `lib/chainagent_web/live/home_live.ex`,
+  `assets/css/pages/home.css`, `assets/js/hooks/home_motion.ts`, `home_journey.ts` and
+  `home_workbench.ts`, all under `platform/`.

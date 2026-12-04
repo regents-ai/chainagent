@@ -50,6 +50,8 @@ const all = <E extends Element = HTMLElement>(root: ParentNode, selector: string
 const visible = (el: Element) => el.getClientRects().length > 0
 const centre = (r: DOMRect) => ({x: r.left + r.width / 2, y: r.top + r.height / 2})
 const DRAW = {strokeDasharray: ["100 100", "100 100"], strokeDashoffset: [100, 0]}
+// How long the orb's arc flashes when the light reaches the thesis.
+const FLASH = 900
 const opacityOf = (el: Element) => Number(getComputedStyle(el).opacity)
 
 // The node's piece in the view on show: its cube in the simple view, its card in the detailed one.
@@ -204,12 +206,14 @@ export const HomeWorkbench = {
         quiet = gate = null
       }
 
-      // Ambient motion starts once the picture has been still for a moment.
-      const settle = () => {
+      // Ambient motion starts once the picture has been still for a moment, and not
+      // before a press's light has landed: the loops move the same comets, flash and
+      // rims, and would take them over part-way.
+      const settle = (lands = 0) => {
         stopAmbient()
         if (calm) return
         quiet = createTimer({
-          duration: 1200,
+          duration: Math.max(1200, lands),
           onComplete: () => scope.execute(() => {
             gate = onScreen(picture, ambient(() => {
               const arrivals = demo.querySelector<HTMLElement>(".home-incoming__flow")
@@ -230,10 +234,12 @@ export const HomeWorkbench = {
         for (const split of [...splits]) join(split)
       })
 
+      // Plays what the page's answer changed, and returns when its light has landed.
       scope.add("moment", (before: Snapshot) => {
         const by = pressed
         pressed = ""
-        if (calm || !lastInputByPointer()) return
+        let lands = 0
+        if (calm || !lastInputByPointer()) return lands
         const now = pieces(picture)
         const ids = [...now.keys()]
         const added = ids.filter(id => !before.nodes.includes(id))
@@ -358,7 +364,7 @@ export const HomeWorkbench = {
             ]})
             for (const arc of all(view, ".chain-pic__arc:not(.chain-pic__arc--flash)").filter(visible)) run(arc, move())
             for (const flash of all(view, ".chain-pic__arc--flash").filter(visible)) {
-              run(flash, {...move(), opacity: [{from: 0, to: 0, duration: reaches + 1}, {to: 0.9, duration: 300}, {to: 0, duration: 600}]})
+              run(flash, {...move(), opacity: [{from: 0, to: 0, duration: reaches + 1}, {to: 0.9, duration: FLASH / 3}, {to: 0, duration: (FLASH * 2) / 3}]})
             }
           }
           const thesis = detailed ? view.querySelector(".chain-pic__policy > .chain-pic__lit") : null
@@ -366,6 +372,7 @@ export const HomeWorkbench = {
             const rest = opacityOf(thesis)
             run(thesis, {opacity: [rest, 1, rest], duration: 700, delay: reaches, ease: EASE_OUT})
           }
+          if (reaches) lands = reaches + FLASH
         }
 
         // The Autotake the thesis now runs comes up through the old one.
@@ -375,7 +382,7 @@ export const HomeWorkbench = {
 
         // Figures roll to their new value, the digits that changed only.
         const figures = all(picture, FIGURES)
-        if (figures.length !== before.figures.length) return
+        if (figures.length !== before.figures.length) return lands
         figures.forEach((figure, index) => {
           const was = (before.figures[index] ?? "").replace(/\s/g, "")
           const text = (figure.textContent ?? "").replace(/\s/g, "")
@@ -390,6 +397,7 @@ export const HomeWorkbench = {
           })
           moving.add(roll)
         })
+        return lands
       })
 
       settle()
@@ -417,8 +425,7 @@ export const HomeWorkbench = {
   updated(this: WorkbenchHook) {
     const before = this.before
     this.before = undefined
-    if (before) this.scope?.methods.moment?.(before)
-    this.scope?.methods.settle?.()
+    this.scope?.methods.settle?.(before ? this.scope.methods.moment?.(before) : 0)
   },
 
   destroyed(this: WorkbenchHook) {
