@@ -13187,3 +13187,22 @@ Tests only; no code changed.
   chains for the events you care about." It was "Easily build and save the cause and
   effect chains for the events you care about." The page's text for agents carries the
   same line, since both read one definition in `platform/lib/chainagent_web/live/home_live.ex`.
+
+## 2026-12-04 — Chainagent v38: the shorter homepage subtitle
+
+- Released `a2dcc709` at 05:13 UTC: the full check in the working worktree, then
+  `scripts/release.sh` (the image built and started on a disposable PostgreSQL 17.12
+  database) and `scripts/deploy.sh chainagent-ai` from a clean worktree of the same
+  commit. The only change since v37 is the subtitle described above.
+- All seven release checks were clean on `a2dcc709`: 595 application checks, 175 script
+  checks and 894 browser cases, with nine existing skips.
+- No migrations between v37 and v38. No change to sign-in, Points, wallets, the
+  database, a dependency or any setting.
+- Read on the live site in Chromium, in dark and light at 1440, 390 and 320: the
+  subtitle reads "Easily build the cause and effect chains for the events you care
+  about." on two lines at every width, nothing is cut off, there is no sideways scroll
+  and no console error. The page's text for agents carries the same line.
+  `/healthz` answers ok, `/capabilities.json` names `a2dcc709`, Fly's check passes, and
+  the 100 log lines after the switch hold no error.
+- Rollback is v37, image `registry.fly.io/chainagent-ai:6d548c4`. No database change is
+  needed.
