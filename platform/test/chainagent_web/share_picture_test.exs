@@ -36,5 +36,8 @@ defmodule ChainagentWeb.SharePictureTest do
     assert {width, height} == {1200, 630}
     assert html =~ ~s(<meta property="og:image:width" content="#{width}">)
     assert html =~ ~s(<meta property="og:image:height" content="#{height}">)
+    assert html =~ ~s(<meta property="og:image:alt" content="Chainagent: Signals to Action.)
+    assert html =~ ~s(<meta name="twitter:image:alt" content="Chainagent: Signals to Action.)
+    refute html =~ "built from sources"
   end
 end

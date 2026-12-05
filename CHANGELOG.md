@@ -13310,3 +13310,17 @@ Tests only; no code changed.
   after the switch hold no error.
 - Rollback is v39, image `registry.fly.io/chainagent-ai:fb6e5ae`. No database change is
   needed. Rolling back also returns the three packages to their unpatched versions.
+
+## 2026-12-05 — Redraw social share picture for the v40 homepage
+
+- Redrew `platform/priv/static/images/og-image.png` at `1200x630` in headless Chromium
+  from the live homepage's compiled CSS, `Geist-SemiBold` (`"Chainagent Display"`),
+  `mark-flat-dark-clear.svg`, and `HomePicture.picture/1` (`view="simple"`).
+- Replaces the previous pixel-font, cut-corner card ("Cause and effect, built from
+  sources.") with the current Graphite Teal dark hero grid, the `Chainagent` wordmark,
+  the `Signals to Action` headline, `chainagent.ai`, and a rounded still of the seven
+  evidence streams, translucent 3D glass cubes, 74% spectrum-rimmed thesis orb, and
+  three Autotakes with `Momentum` active.
+- Updated `image_alt` in `platform/lib/chainagent_web/components/layouts/root.html.heex`
+  to match the new share picture and asserted it in
+  `platform/test/chainagent_web/share_picture_test.exs`.
