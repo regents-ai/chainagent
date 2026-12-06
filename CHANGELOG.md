@@ -13374,3 +13374,31 @@ Tests only; no code changed.
 - Replaced `Enum.at/2` in `Autotake.Engine.aligned_timeline/2` with `Enum.zip_with/2`
   and replaced `Enum.take(timeline, idx + 1)` in `Engine.simulate/3` with a bounded
   reversed sliding window, reducing simulation history work from O(n^2) to O(n).
+
+## 2026-12-06 — Chainagent v42: Elixir and Ash review batch 1
+
+- Released `f3cad301` at 03:33 UTC (`fly status` v42, machine `8d99224b132448`, image
+  `registry.fly.io/chainagent-ai:f3cad30`, digest
+  `sha256:84b00642f3ce9e403e80f262d734a0c30616f48f0891ac94013b4f7d9f034e99`, 79 MB): full
+  `make check` in `wt/valim-batch1-1205`, then `scripts/release.sh` (built
+  `chainagent:f3cad301adfa` with `--no-cache` and smoke-checked migrations and startup on
+  throwaway PostgreSQL 17.12, then removed the local smoke image) and
+  `scripts/deploy.sh chainagent-ai`.
+- All seven release gates passed on `f3cad301`: `check-style` (6 s), `platform-precommit`
+  (148 s; Credo 0 issues across 439 files, Sobelow clean, `mix hex.audit` clean, 175
+  Vitest tests across 24 files, 894 browser cases passed with 9 existing skips),
+  `platform-test` (202 s; 599 passed), `check-required-fixes` (2 s), `check-cli` (1 s),
+  `check-siwa-latest` (2 s), and `check-contracts` (0 s).
+- No migrations between v41 and v42. No change to sign-in, Points, wallets, the database,
+  dependencies, or runtime settings.
+- Live read-back on `https://chainagent.ai/`: `/healthz` answers `ok`; `/capabilities.json`
+  names `f3cad301adfa2b13dda4e0b14fca978b91d6feb3` (`release: f3cad30`); public routes `/`,
+  `/board`, `/inventory`, `/explore`, `/lake`, `/feed`, `/api/v1/takes`, and
+  `/api/v1/takes?limit=5&category=crypto` answer 200. Zero app errors in Fly logs after
+  Bandit started at 03:33:17 UTC.
+- Sentinel read-only post-deploy check (`sentinel_read.mjs post-deploy chainagent-ai
+  --hours 1`): `error_lines_in_window: 0`, `recent_error_lines: []`, `crash_notices_7d: 0`,
+  `page_notices_7d: 0`.
+- Rollback is v41, image `registry.fly.io/chainagent-ai:9011879` (commit `9011879c`, digest
+  `sha256:db9838c0c8311857f5adee9696f1aacf00c1b176aa18f2f8fdd862f722463d1e`). No database
+  change is needed.
