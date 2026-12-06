@@ -61,6 +61,7 @@ defmodule Chainagent.Research.SourcePage do
           title: String.t() | nil,
           publisher: String.t() | nil,
           excerpt: String.t() | nil,
+          plain_text: String.t(),
           published_on: Date.t() | nil,
           date_source: date_source()
         }
@@ -134,6 +135,7 @@ defmodule Chainagent.Research.SourcePage do
        title: line(meta(html, ~s(meta[property="og:title"])) || first_text(html, "title"), 300),
        publisher: line(meta(html, ~s(meta[property="og:site_name"])), 200),
        excerpt: line(excerpt(html), @excerpt_length),
+       plain_text: plain_text(html),
        published_on: published_on,
        date_source: date_source
      }}
@@ -142,6 +144,8 @@ defmodule Chainagent.Research.SourcePage do
   end
 
   defp page("text/plain", body, urls, today) do
+    plain = text(body)
+
     {published_on, date_source} =
       case first_url_date(urls, today) do
         %Date{} = d -> {d, :url}
@@ -152,7 +156,8 @@ defmodule Chainagent.Research.SourcePage do
      %{
        title: nil,
        publisher: nil,
-       excerpt: line(text(body), @excerpt_length),
+       excerpt: line(plain, @excerpt_length),
+       plain_text: plain,
        published_on: published_on,
        date_source: date_source
      }}
@@ -275,6 +280,45 @@ defmodule Chainagent.Research.SourcePage do
     end
     |> Enum.map_join(" ", &LazyHTML.text/1)
   end
+
+  @skip_tags MapSet.new(~w(script style noscript template svg))
+  @block_tags MapSet.new(
+                ~w(p div section article main header footer nav aside blockquote pre li ul ol tr td th h1 h2 h3 h4 h5 h6 br hr title figcaption dd dt)
+              )
+
+  # Visible page text in memory only (never stored on Source), skipping script/style nodes.
+  defp plain_text(html) do
+    html
+    |> LazyHTML.to_tree()
+    |> collect_text([])
+    |> Enum.reverse()
+    |> IO.iodata_to_binary()
+  end
+
+  defp collect_text([], acc), do: acc
+
+  defp collect_text([node | rest], acc),
+    do: collect_text(rest, collect_node(node, acc))
+
+  defp collect_node(text, acc) when is_binary(text), do: [text | acc]
+
+  defp collect_node({tag, _attrs, children}, acc) when is_binary(tag) do
+    down = String.downcase(tag)
+
+    cond do
+      MapSet.member?(@skip_tags, down) ->
+        acc
+
+      MapSet.member?(@block_tags, down) ->
+        acc = collect_text(children, [" " | acc])
+        [" " | acc]
+
+      true ->
+        collect_text(children, acc)
+    end
+  end
+
+  defp collect_node(_other, acc), do: acc
 
   defp parse_rfc822(year, mon, day, today) do
     with month when is_integer(month) <- month_number(mon),

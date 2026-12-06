@@ -15,11 +15,12 @@ defmodule Chainagent.Research.Citation do
   use Ash.Resource,
     domain: Chainagent.Research,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [AshOban]
 
   alias Chainagent.Research.AgentChange
   alias Chainagent.Research.Changes.{RecordRevision, ReturnExisting, TakeTurn}
-  alias Chainagent.Research.Citation.{FindSource, KeepOne, OnEvidence}
+  alias Chainagent.Research.Citation.{FindSource, KeepOne, OnEvidence, PrepareQuote, VerifyQuote}
 
   # The words every agent tool gives the inputs it shares.
   @chain_input "The chain's id, as chains_list, chains_mine or chains_create gives it."
@@ -36,15 +37,38 @@ defmodule Chainagent.Research.Citation do
       reference(:source, index?: true)
     end
 
+    check_constraints do
+      check_constraint(:quote_status, "research_citations_quote_status",
+        check: """
+        (quote IS NULL AND quote_status IS NULL AND quote_checked_at IS NULL)
+        OR (quote IS NOT NULL AND quote_status IN ('pending', 'verified', 'unbacked')
+            AND ((quote_status = 'pending' AND quote_checked_at IS NULL)
+                 OR (quote_status IN ('verified', 'unbacked') AND quote_checked_at IS NOT NULL)))
+        """
+      )
+    end
+
     custom_indexes do
       # The Feed's slices: the placements made in an hour, a day or a week.
       index([:inserted_at])
+      # Pending quotes verified when a source is retrieved.
+      index([:source_id],
+        name: "research_citations_pending_quote_source_id_index",
+        where: "quote_status = 'pending'"
+      )
     end
   end
 
   attributes do
     uuid_primary_key :id
     attribute :first_hand, :boolean, allow_nil?: false, default: false, public?: true
+    attribute :quote, :string, public?: true, constraints: [max_length: 1000]
+
+    attribute :quote_status, :atom,
+      public?: true,
+      constraints: [one_of: [:pending, :verified, :unbacked]]
+
+    attribute :quote_checked_at, :utc_datetime_usec, public?: true
     create_timestamp :inserted_at, public?: true
   end
 
@@ -94,7 +118,7 @@ defmodule Chainagent.Research.Citation do
 
     create :add do
       primary? true
-      accept [:node_id, :first_hand]
+      accept [:node_id, :first_hand, :quote]
       argument :url, :string, allow_nil?: false
       argument :title, :string, allow_nil?: false
       argument :publisher, :string
@@ -102,33 +126,74 @@ defmodule Chainagent.Research.Citation do
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]
       argument :reason, :string, constraints: [max_length: 500]
 
+      validate match(:quote, RegentFormat.Text.pattern()),
+        message: "Use letters, numbers and marks you can see."
+
       validate match(:reason, RegentFormat.Text.pattern()),
         message: "Use letters, numbers and marks you can see."
 
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
+      change PrepareQuote
       change OnEvidence
       change FindSource
       change {ReturnExisting, fields: [:node_id, :source_id]}
       change TakeTurn
       change RecordRevision
       change {Chainagent.Research.LakeChange.Enter, from: :citation}
+      change run_oban_trigger(:verify_quote), where: [present(:quote)]
     end
 
     # One of a new evidence node's sources, written with the node and recorded in
     # its revision.
     create :for_new_node do
-      accept [:first_hand]
+      accept [:first_hand, :quote]
       argument :url, :string, allow_nil?: false
       argument :title, :string, allow_nil?: false
       argument :publisher, :string
       argument :published_on, :date
 
+      validate match(:quote, RegentFormat.Text.pattern()),
+        message: "Use letters, numbers and marks you can see."
+
       change set_attribute(:added_by_id, actor(:human_account_id))
       change set_attribute(:via_agent_id, actor(:acting_agent_id))
+      change PrepareQuote
       change FindSource
       change {Chainagent.Research.LakeChange.Enter, from: :citation}
+      change run_oban_trigger(:verify_quote), where: [present(:quote)]
+    end
+
+    read :pending_quotes_for_source do
+      argument :source_id, :uuid, allow_nil?: false
+
+      filter expr(
+               source_id == ^arg(:source_id) and not is_nil(quote) and quote_status == :pending
+             )
+    end
+
+    update :record_quote_check do
+      accept [:quote_status]
+      require_attributes [:quote_status]
+      require_atomic? false
+      validate one_of(:quote_status, [:verified, :unbacked])
+      change set_attribute(:quote_checked_at, &DateTime.utc_now/0)
+    end
+
+    update :verify_quote do
+      accept []
+      transaction? false
+      require_atomic? false
+      change VerifyQuote
+    end
+
+    update :verify_failed do
+      accept []
+      argument :error, :term
+      require_atomic? false
+      change set_attribute(:quote_status, :unbacked)
+      change set_attribute(:quote_checked_at, &DateTime.utc_now/0)
     end
 
     destroy :remove do
@@ -171,6 +236,11 @@ defmodule Chainagent.Research.Citation do
       argument :published_on, :date, description: "The day it was published (YYYY-MM-DD)."
       argument :first_hand, :boolean, description: "true when the source saw the event itself."
 
+      argument :quote, :string,
+        constraints: [max_length: 1000],
+        description:
+          "Exact passage from the source page that backs this node, up to 1,000 characters."
+
       argument :expected_revision, :integer,
         allow_nil?: false,
         constraints: [min: 0],
@@ -199,7 +269,32 @@ defmodule Chainagent.Research.Citation do
     end
   end
 
+  oban do
+    triggers do
+      trigger :verify_quote do
+        action :verify_quote
+        where expr(not is_nil(quote) and quote_status == :pending)
+        on_error :verify_failed
+        queue :source_reads
+        max_attempts 3
+        log_errors? false
+        log_final_error? false
+        lock_for_update? false
+        scheduler_cron false
+        worker_module_name Chainagent.Research.Citation.Workers.VerifyQuote
+      end
+    end
+  end
+
   policies do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    bypass action([:read, :pending_quotes_for_source, :record_quote_check]) do
+      authorize_if actor_attribute_equals(:role, :system)
+    end
+
     # Each reads and writes the chain under the rules below, as the agent.
     policy action([:agent_add_source, :agent_remove_source]) do
       authorize_if actor_attribute_equals(:role, :agent)

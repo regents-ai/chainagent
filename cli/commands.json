@@ -1869,6 +1869,11 @@
           "description": "The day it was published (YYYY-MM-DD)."
         },
         {
+          "field": "quote",
+          "type": "string",
+          "description": "Exact passage from the source page that backs this node, up to 1,000 characters."
+        },
+        {
           "field": "expected_revision",
           "type": "integer",
           "minimum": 0,

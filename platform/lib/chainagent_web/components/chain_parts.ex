@@ -683,7 +683,15 @@ defmodule ChainagentWeb.Components.ChainParts do
           <.source_state source={citation.source} />
           <.lake_label id={"#{@prefix}citation-#{citation.id}-label"} source={citation.source} />
           <Primitives.status :if={citation.first_hand} tone="info">First-hand</Primitives.status>
+          <.quote_status citation={citation} />
           {render_slot(@source_actions, citation)}
+          <blockquote
+            :if={Map.get(citation, :quote)}
+            class="chain-source__quote"
+            data-quote-status={Map.get(citation, :quote_status)}
+          >
+            “{citation.quote}”
+          </blockquote>
         </li>
       </ul>
     </div>
@@ -709,6 +717,30 @@ defmodule ChainagentWeb.Components.ChainParts do
     </Primitives.status>
     """
   end
+
+  attr :citation, :map, required: true
+
+  # Older citations with no quote stay neutral; only a supplied quote checked and
+  # not found on the source page reads "Unbacked".
+  defp quote_status(%{citation: %{quote: quote, quote_status: :unbacked}} = assigns)
+       when is_binary(quote) do
+    ~H"""
+    <Primitives.status class="chain-source__quote-status" tone="warning" data-quote-status="unbacked">
+      Unbacked
+    </Primitives.status>
+    """
+  end
+
+  defp quote_status(%{citation: %{quote: quote, quote_status: :pending}} = assigns)
+       when is_binary(quote) do
+    ~H"""
+    <Primitives.status class="chain-source__quote-status" tone="neutral" data-quote-status="pending">
+      Checking quote
+    </Primitives.status>
+    """
+  end
+
+  defp quote_status(assigns), do: ~H""
 
   attr :id, :string, required: true
   attr :source, :map, required: true, doc: "with its `label`, `label_reason` and `label_state`"
@@ -877,7 +909,14 @@ defmodule ChainagentWeb.Components.ChainParts do
           citations:
             for citation <- Map.get(cited, node["id"], []),
                 {:ok, source} <- [Map.fetch(sources, citation["source_id"])] do
-              %{id: citation["id"], first_hand: citation["first_hand"], source: source}
+              %{
+                id: citation["id"],
+                first_hand: citation["first_hand"],
+                quote: citation["quote"],
+                quote_status: nil,
+                quote_checked_at: nil,
+                source: source
+              }
             end
         }
       end)

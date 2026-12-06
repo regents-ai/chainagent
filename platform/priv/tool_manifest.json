@@ -1321,6 +1321,11 @@
                 "first_hand": {
                   "type": "boolean",
                   "description": "true when the source saw the event itself."
+                },
+                "quote": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "description": "Exact passage from the source page that backs this node, up to 1,000 characters."
                 }
               },
               "required": [
@@ -1818,6 +1823,11 @@
           "first_hand": {
             "type": "boolean",
             "description": "true when the source saw the event itself."
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Exact passage from the source page that backs this node, up to 1,000 characters."
           },
           "expected_revision": {
             "type": "integer",

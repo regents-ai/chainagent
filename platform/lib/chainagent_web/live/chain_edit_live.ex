@@ -759,6 +759,7 @@ defmodule ChainagentWeb.ChainEditLive do
             />
             <ChainParts.importance field={@forms.evidence[:importance]} id="evidence-importance" />
             <.comment_field form={@forms.evidence} id="evidence-comment" />
+            <.quote_field form={@forms.evidence} id="evidence-quote" />
             <.first_hand form={@forms.evidence} id="evidence-first-hand" />
             <.actions id="evidence" said={@said[:evidence]}>Add</.actions>
           </.form>
@@ -1062,6 +1063,7 @@ defmodule ChainagentWeb.ChainEditLive do
           type="url"
           errors={link_errors(@forms.source)}
         />
+        <.quote_field form={@forms.source} id={"node-#{@node.id}-source-quote"} />
         <.first_hand form={@forms.source} id={"node-#{@node.id}-source-first-hand"} />
         <.actions id={"node-#{@node.id}-source"} answer={false}>Add</.actions>
       </.form>
@@ -1180,6 +1182,31 @@ defmodule ChainagentWeb.ChainEditLive do
         aria-invalid={field.aria_invalid}
         aria-describedby={field.described_by}
       >{@form[:comment].value}</textarea>
+    </Primitives.field>
+    """
+  end
+
+  attr :form, :any, required: true
+  attr :id, :string, required: true
+
+  defp quote_field(assigns) do
+    ~H"""
+    <Primitives.field
+      :let={field}
+      id={@id}
+      label="Quote (optional)"
+      errors={FormErrors.messages(@form[:quote])}
+    >
+      <textarea
+        id={field.id}
+        name={@form[:quote].name}
+        rows="2"
+        maxlength="1000"
+        placeholder="Paste the exact passage from the source page"
+        phx-debounce="blur"
+        aria-invalid={field.aria_invalid}
+        aria-describedby={field.described_by}
+      >{@form[:quote].value}</textarea>
     </Primitives.field>
     """
   end
@@ -1798,12 +1825,15 @@ defmodule ChainagentWeb.ChainEditLive do
       warn_on_unhandled_errors?: false,
       prepare_params: fn params, _phase ->
         url = String.trim(params["url"] || "")
+        quote_text = String.trim(params["quote"] || "")
 
-        source = %{
-          "url" => url,
-          "title" => params["title"],
-          "first_hand" => params["first_hand"] == "true"
-        }
+        source =
+          %{
+            "url" => url,
+            "title" => params["title"],
+            "first_hand" => params["first_hand"] == "true"
+          }
+          |> then(&if(quote_text == "", do: &1, else: Map.put(&1, "quote", quote_text)))
 
         params = Map.put(params, "kind", "evidence")
 

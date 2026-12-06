@@ -305,7 +305,7 @@ defmodule Chainagent.Research.AgentChange do
   defp change(:add_source, chain, args, actor) do
     with {:ok, node} <-
            in_chain(Research.get_node(args.node, actor: actor), chain, "node_not_found") do
-      params = take(args, [:url, :title, :publisher, :published_on, :first_hand])
+      params = take(args, [:url, :title, :publisher, :published_on, :first_hand, :quote])
       Research.add_citation(node.id, params, actor: actor)
     end
   end

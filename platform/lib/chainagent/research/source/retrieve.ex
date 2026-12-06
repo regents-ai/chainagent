@@ -18,6 +18,7 @@ defmodule Chainagent.Research.Source.Retrieve do
 
   alias AshOban.Errors.SnoozeJob
   alias Chainagent.Limits
+  alias Chainagent.Research.Citation.VerifyForSource
   alias Chainagent.Research.Source.ReadAgain
   alias Chainagent.Research.SourcePage
 
@@ -56,6 +57,10 @@ defmodule Chainagent.Research.Source.Retrieve do
       published_on: published_on,
       date_source: date_source
     })
+    |> Ash.Changeset.after_action(fn _changeset, updated ->
+      VerifyForSource.verify(updated.id, page.plain_text)
+      {:ok, updated}
+    end)
   end
 
   defp record(changeset, {:again, reason}),
@@ -68,5 +73,9 @@ defmodule Chainagent.Research.Source.Retrieve do
       unavailable_reason: reason,
       read_at: DateTime.utc_now()
     })
+    |> Ash.Changeset.after_action(fn _changeset, updated ->
+      VerifyForSource.verify(updated.id, nil)
+      {:ok, updated}
+    end)
   end
 end

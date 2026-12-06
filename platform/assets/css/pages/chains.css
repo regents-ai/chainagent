@@ -435,6 +435,20 @@ a.chain-node__title {
   line-height: var(--type-caption-line);
 }
 
+.chain-source__quote {
+  flex: 1 0 100%;
+  margin: var(--space-0) 0 0;
+  padding: var(--space-0) 0 var(--space-0) var(--space-2);
+  border-inline-start: 2px solid var(--color-border-subtle);
+  color: var(--ash-quiet);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line);
+}
+
+.chain-source__quote[data-quote-status="unbacked"] {
+  border-inline-start-color: var(--color-warning);
+}
+
 .chain-links {
   display: grid;
   gap: var(--space-0);

@@ -218,7 +218,8 @@ defmodule Chainagent.Research.Node do
               title: [type: :string, allow_nil?: false],
               publisher: [type: :string],
               published_on: [type: :date],
-              first_hand: [type: :boolean]
+              first_hand: [type: :boolean],
+              quote: [type: :string]
             ]
           ]
         ]
@@ -356,6 +357,11 @@ defmodule Chainagent.Research.Node do
               first_hand: [
                 type: :boolean,
                 description: "true when the source saw the event itself."
+              ],
+              quote: [
+                type: :string,
+                description:
+                  "Exact passage from the source page that backs this node, up to 1,000 characters."
               ]
             ]
           ]

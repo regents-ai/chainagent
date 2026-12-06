@@ -641,6 +641,9 @@ defmodule Chainagent.Research.AgentRead do
     %{
       id: citation.id,
       first_hand: citation.first_hand,
+      quote: citation.quote,
+      quote_status: citation.quote_status,
+      quote_checked_at: citation.quote_checked_at,
       via_agent_id: citation.via_agent_id,
       inserted_at: citation.inserted_at,
       source: source(citation.source)

@@ -10855,6 +10855,11 @@
                         "first_hand": {
                           "type": "boolean",
                           "description": "true when the source saw the event itself."
+                        },
+                        "quote": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "Exact passage from the source page that backs this node, up to 1,000 characters."
                         }
                       },
                       "required": [
@@ -12136,6 +12141,11 @@
                   "first_hand": {
                     "type": "boolean",
                     "description": "true when the source saw the event itself."
+                  },
+                  "quote": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Exact passage from the source page that backs this node, up to 1,000 characters."
                   },
                   "expected_revision": {
                     "type": "integer",
@@ -19019,6 +19029,9 @@
         "required": [
           "id",
           "first_hand",
+          "quote",
+          "quote_status",
+          "quote_checked_at",
           "via_agent_id",
           "inserted_at",
           "source"
@@ -19030,6 +19043,31 @@
           },
           "first_hand": {
             "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quote_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "pending",
+              "verified",
+              "unbacked",
+              null
+            ]
+          },
+          "quote_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "via_agent_id": {
             "type": [

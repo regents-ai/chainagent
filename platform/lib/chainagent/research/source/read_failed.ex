@@ -8,6 +8,7 @@ defmodule Chainagent.Research.Source.ReadFailed do
 
   use Ash.Resource.Change
 
+  alias Chainagent.Research.Citation.VerifyForSource
   alias Chainagent.Research.Source.ReadAgain
 
   @impl true
@@ -22,9 +23,14 @@ defmodule Chainagent.Research.Source.ReadFailed do
         _other -> nil
       end)
 
-    Ash.Changeset.force_change_attributes(changeset, %{
+    changeset
+    |> Ash.Changeset.force_change_attributes(%{
       unavailable_reason: reason,
       read_at: DateTime.utc_now()
     })
+    |> Ash.Changeset.after_action(fn _changeset, updated ->
+      VerifyForSource.verify(updated.id, nil)
+      {:ok, updated}
+    end)
   end
 end

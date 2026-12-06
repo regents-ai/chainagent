@@ -77,7 +77,8 @@ defmodule Chainagent.Research.Revision.Snapshot do
       "node_id" => citation.node_id,
       "source_id" => citation.source_id,
       "url" => citation.source.url,
-      "first_hand" => citation.first_hand
+      "first_hand" => citation.first_hand,
+      "quote" => citation.quote
     }
   end
 
