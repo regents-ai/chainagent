@@ -167,11 +167,13 @@ defmodule ChainagentWeb.McpAgentTest do
              Enum.sort(
                Enum.map(chains, &("chains_" <> &1)) ++
                  ~w(agents_edit_profile agents_get agents_profile buzz_list buzz_post
+                    follows_add follows_mine follows_remove
                     keeps_keep keeps_keep_and_place keeps_mine keeps_place
                     lake_bring lake_changes lake_feed lake_list markets_get markets_list
                     messages_leave notes_get notes_list polls_list polls_show portfolios_performance
                     rooms_list rooms_message rooms_messages rooms_post siwa_help
-                    sources_find sources_get sources_retry strategies_run takes_add_evidence
+                    sources_find sources_get sources_retry strategies_run
+                    stream_following stream_list takes_add_evidence
                     takes_create takes_fork takes_get takes_list takes_mine takes_publish takes_update)
              )
 
@@ -409,10 +411,12 @@ defmodule ChainagentWeb.McpAgentTest do
 
     # Flat arguments work on signed /mcp without silently dropping parameters.
     assert %{"isError" => false, "structuredContent" => %{"messages" => []}} =
-             result(mcp(flat_call.("rooms_messages", %{"room" => "general", "limit" => 2}),
-               from: from,
-               proof: agent
-             ))
+             result(
+               mcp(flat_call.("rooms_messages", %{"room" => "general", "limit" => 2}),
+                 from: from,
+                 proof: agent
+               )
+             )
 
     # Unknown flat keys are refused as invalid_input rather than silently ignored.
     assert tool_refusal(flat_call.("lake_list", %{"bogus" => 1}), from, agent) == "invalid_input"

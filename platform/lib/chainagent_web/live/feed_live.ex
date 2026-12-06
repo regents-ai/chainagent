@@ -307,7 +307,7 @@ defmodule ChainagentWeb.FeedLive do
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:subtitle>
-          Newest-first stream of public Chains, Chain moves, published Takes, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
+          Live feed of published Takes, recent public Chains, Chain moves, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
         </:subtitle>
         <:tip>
           Follow people or public chains for a focused stream, place Lake items directly onto your chain with Your call, or browse Top cited sources.
@@ -956,23 +956,34 @@ defmodule ChainagentWeb.FeedLive do
 
     [
       showcase?: showcase? and not following?,
-      show_activity?: show_activity?(list?, following?, assigns.tab, has_activity?),
+      show_activity?:
+        show_activity?(list?, following?, assigns.tab, has_activity?, assigns.stream_filter),
       show_top_chrome?: not following?,
       show_unified?:
-        show_unified?(showcase?, following?, list?, has_activity?, assigns.stream_filter),
+        show_unified?(
+          showcase?,
+          following?,
+          assigns.tab,
+          list?,
+          has_activity?,
+          assigns.stream_filter
+        ),
       show_sources?: show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
     ]
   end
 
-  defp show_activity?(false, _following?, _tab, _has_activity?), do: false
-  defp show_activity?(true, true, _tab, _has_activity?), do: true
-  defp show_activity?(true, false, :everyone, has_activity?), do: has_activity?
-  defp show_activity?(_list?, _following?, _tab, _has_activity?), do: false
+  defp show_activity?(false, _following?, _tab, _has_activity?, _filter), do: false
+  defp show_activity?(true, true, _tab, _has_activity?, _filter), do: true
+  defp show_activity?(true, false, :everyone, has_activity?, "all"), do: has_activity?
+  defp show_activity?(_list?, _following?, _tab, _has_activity?, _filter), do: false
 
-  defp show_unified?(false, false, true, false, filter),
+  defp show_unified?(false, false, :everyone, true, false, filter),
     do: filter in ["all", "takes", "chains"]
 
-  defp show_unified?(_showcase?, _following?, _list?, _has_activity?, _filter), do: false
+  defp show_unified?(false, false, :everyone, true, true, filter),
+    do: filter in ["takes", "chains"]
+
+  defp show_unified?(_showcase?, _following?, _tab, _list?, _has_activity?, _filter), do: false
 
   defp show_sources?(true, _tab, _list?, _filter), do: false
   defp show_sources?(false, :top, _list?, _filter), do: true

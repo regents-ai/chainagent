@@ -29,7 +29,10 @@ defmodule ChainagentWeb.Components.AgentTools do
 
   @categories [
     {"all", length(@tools)}
-    | Enum.map(~w(chains takes lake keeps sources markets buzz), &{&1, Map.fetch!(counts, &1)})
+    | Enum.map(
+        ~w(chains takes stream follows lake keeps sources markets buzz),
+        &{&1, Map.fetch!(counts, &1)}
+      )
   ]
 
   @count "#{length(@tools)} WebMCP Tools"
