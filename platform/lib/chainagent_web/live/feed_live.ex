@@ -38,9 +38,18 @@ defmodule ChainagentWeb.FeedLive do
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{Portfolio, Strategy, Take}
   alias Chainagent.Research.{Lake, Slice}
-  alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts}
+  alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts, TelemetryViews}
   alias ChainagentWeb.Canvas.FeedPicture
-  alias ChainagentWeb.Components.{AutotakeParts, Canvas, ChainParts, Edition, River}
+
+  alias ChainagentWeb.Components.{
+    AutotakeParts,
+    Canvas,
+    ChainParts,
+    Edition,
+    River,
+    TelemetryStage
+  }
+
   alias Regent.{Icons, Primitives}
 
   @page 24
@@ -209,6 +218,12 @@ defmodule ChainagentWeb.FeedLive do
           <Edition.switch id="feed-switch" view={@view} myself={@myself} />
         </:actions>
       </.page_head>
+
+      <TelemetryStage.pipeline_stage
+        :if={@view == :list and @telemetry_pipeline}
+        id="feed-telemetry"
+        payload={@telemetry_pipeline}
+      />
 
       <div
         id="feed-stream-filter"
@@ -531,10 +546,19 @@ defmodule ChainagentWeb.FeedLive do
     showcase? = feed_showcase?(assigns, shown, takes, chains)
     {take_count, chain_count, source_count} = stream_counts(showcase?, takes, chains, shown)
 
+    telemetry_pipeline =
+      if assigns.view == :list do
+        TelemetryViews.pipeline_payload(shown, takes, chains, assigns.slice,
+          showcase?: showcase?,
+          time_zone: assigns.time_zone
+        )
+      end
+
     assign(assigns,
       shown: shown,
       more: more,
       showcase?: showcase?,
+      telemetry_pipeline: telemetry_pipeline,
       unified: unified_entries(takes, chains, assigns.stream_filter),
       show_unified?:
         !showcase? and assigns.view == :list and

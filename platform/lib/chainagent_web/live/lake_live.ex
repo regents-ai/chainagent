@@ -26,8 +26,18 @@ defmodule ChainagentWeb.LakeLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Lake, Slice, Source}
-  alias ChainagentWeb.{AgentShowcase, FormErrors, Motion, Read, ShowcaseParts, TimeZone}
-  alias ChainagentWeb.Components.ChainParts
+
+  alias ChainagentWeb.{
+    AgentShowcase,
+    FormErrors,
+    Motion,
+    Read,
+    ShowcaseParts,
+    TelemetryViews,
+    TimeZone
+  }
+
+  alias ChainagentWeb.Components.{ChainParts, TelemetryStage}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -181,12 +191,23 @@ defmodule ChainagentWeb.LakeLive do
         match?(%Read{state: :ready, value: %{arrived: 0}}, assigns.counts) and
         Slice.current?(assigns.slice)
 
+    streams_shown = assigns.stream_list.value || []
+
+    telemetry_lake =
+      TelemetryViews.lake_payload(shown, streams_shown, assigns.counts.value, assigns.slice,
+        showcase?: showcase?,
+        sample_stream: assigns.sample_stream,
+        label: assigns.label,
+        time_zone: assigns.time_zone
+      )
+
     assigns =
       assign(assigns,
         shown: shown,
         more: more,
         showcase?: showcase?,
-        streams_shown: assigns.stream_list.value || []
+        streams_shown: streams_shown,
+        telemetry_lake: telemetry_lake
       )
 
     ~H"""
@@ -204,6 +225,8 @@ defmodule ChainagentWeb.LakeLive do
           </.link>
         </:actions>
       </.page_head>
+
+      <TelemetryStage.lake_stage id="lake-telemetry" payload={@telemetry_lake} />
 
       <.form
         :if={@bring}

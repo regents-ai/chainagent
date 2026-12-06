@@ -13419,3 +13419,17 @@ Tests only; no code changed.
   - Moved all scene, lab, and WebGPU palette literals into `platform/assets/css/tokens/scenes.css` and added sub-step spacing tokens and `--font-family-display` in `platform/assets/css/tokens/root.css`, leaving zero hardcoded hex/rgb colors and zero ad-hoc spacing literals outside `tokens/`.
   - Consolidated duplicate full-bleed stage rules, `@font-face` declarations, visually-hidden rules, and split selectors across product stylesheets.
   - Fixed horizontal overflow at 200% text zoom across 320px and 1440px viewports in light and dark modes (72/72 headless Playwright checks at 0px overflow, `make check-style` 0 breaks).
+
+
+## 2026-12-06 — Dark telemetry instrument stages for Feed, Chain, and Public Lake
+
+- **Live telemetry payload builders (`ChainagentWeb.TelemetryViews`, `telemetry_views_test.exs`):**
+  - Added `pipeline_payload/5` (`PACKET.FLOW // data.pipeline`) modeling five live stages (`01 STREAMS` -> `02 INPUT LAKE` -> `03 JEV LABEL` -> `04 CURATION` -> `05 CHAINS & TAKES`), weighted lanes, per-node sparklines, flagged findings, and throughput pulse samples, with `AgentShowcase` sample mode labeled `SAMPLE` when a slice is empty.
+  - Added `chain_payload/5` (`CHAIN.RECON // causal.layered`) arranging the Claim root (`HOP 0`), causal nodes by topological/chronological hop (`HOP 1..N`), and counted Supporting/Disputing attached chains, respecting hidden relation toggles and `?node=` selection.
+  - Added `lake_payload/5` (`LIDAR.SCAN // lake.terrain`) generating a deterministic 18x18 point-cloud elevation grid, stream/publisher 3D wireframe tower clusters, a 14-bin `SIGNAL.HIST` distribution, live lock log lines, and an embedded `pipeline` view for instant switching on `/lake`.
+- **Obsidian telemetry UI & Canvas2D motion (`TelemetryStage`, `assets/js/telemetry/*`, `telemetry_stage.css`, `tokens/scenes.css`):**
+  - Added token-pure `--tele-*` palette tokens in `tokens/scenes.css` and responsive styles in `components/telemetry_stage.css` (`style-check.sh` 0 breaks, 0px horizontal overflow across desktop, phone, and 320px narrow viewports).
+  - Implemented `PACKET.FLOW` (L->R cubic Bezier and animated Radial hub-and-spoke layouts with flowing micro-particles, floating target reticles, and synchronized `FINDINGS` rail) on `/feed`.
+  - Implemented `CHAIN.RECON` (layered causal hop graph with concentric radar arcs, geometric node glyphs, directional luminous edge streaks, corner-bracket target lock, pan/zoom/fit, and 2-way `?node=` sync with `#chain-inspector` and the `DISCOVERED` rail) on `/chains/:id`.
+  - Implemented `LIDAR.SCAN` (isometric 3D point-cloud terrain, wireframe stream prisms with corner brackets and elbow callouts, sweeping horizontal amber threshold plane with tower intersection rings, drag-orbit, `SIGNAL.HIST`, and instant `LIDAR SCAN | FLOW BEZIER | RADIAL` switching) on `/lake`.
+  - Added Vitest unit tests (`assets/js/telemetry/telemetry.test.ts`) and headless Playwright coverage (`test/browser/telemetry.spec.ts`) alongside `prefers-reduced-motion` static framing and offscreen `IntersectionObserver` pausing.

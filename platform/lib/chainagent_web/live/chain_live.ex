@@ -81,9 +81,9 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Research.{Chain, Market, MarketPrice, Revision, Series}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
-  alias ChainagentWeb.Components.{Canvas, ChainParts}
+  alias ChainagentWeb.Components.{Canvas, ChainParts, TelemetryStage}
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.{Motion, Read, ShellLive}
+  alias ChainagentWeb.{Motion, Read, ShellLive, TelemetryViews}
   alias Regent.{Icons, Primitives}
 
   @load [
@@ -287,6 +287,13 @@ defmodule ChainagentWeb.ChainLive do
     {lake, lake_more?} = lake(assigns, on)
     closes = market_days(chain, assigns.closes)
 
+    telemetry_chain =
+      if chain.nodes != [] do
+        TelemetryViews.chain_payload(chain, attached, assigns.node_id, assigns.hidden,
+          to_path: &chain_path(assigns, &1)
+        )
+      end
+
     assigns =
       assign(assigns,
         to: &chain_path(assigns, &1),
@@ -295,7 +302,8 @@ defmodule ChainagentWeb.ChainLive do
         marked: for(plane <- chain.planes, plane.on, do: plane.on),
         picture: picture(assigns, list, lake, price(chain.market, closes)),
         layer_groups: layer_groups(list),
-        lake_more?: lake_more?
+        lake_more?: lake_more?,
+        telemetry_chain: telemetry_chain
       )
 
     ~H"""
@@ -413,6 +421,12 @@ defmodule ChainagentWeb.ChainLive do
           {name}
         </button>
       </div>
+
+      <TelemetryStage.chain_stage
+        :if={@telemetry_chain}
+        id="chain-telemetry"
+        payload={@telemetry_chain}
+      />
 
       <div class="chain-body">
         <div id="chain-views" class="chain-views">

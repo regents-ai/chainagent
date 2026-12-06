@@ -84,4 +84,20 @@
   --scene-wonder-caustic: #d8e6e1;
   --scene-wonder-ripples-bg: #1c6b7d;
   --scene-wonder-kaleidoscope-mask: #0f0f0f;
+
+  /* Telemetry instrument stage palette (PACKET.FLOW, CHAIN.RECON, LIDAR.SCAN) */
+  --tele-bg: #040608;
+  --tele-surface: #0a0d11;
+  --tele-surface-hover: #11161d;
+  --tele-border: #1d252e;
+  --tele-border-strong: #323f4d;
+  --tele-grid: #131a21;
+  --tele-ink: #eaf0f5;
+  --tele-ink-muted: #8493a1;
+  --tele-ink-dim: #4c5a67;
+  --tele-signal: #f0a442;
+  --tele-fact: #4cc2cf;
+  --tele-support: #5fd68d;
+  --tele-dispute: #ee6c65;
+  --tele-particle: #dceaf5;
 }
