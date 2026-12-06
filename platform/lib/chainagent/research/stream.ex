@@ -114,6 +114,11 @@ defmodule Chainagent.Research.Stream do
       accept [:name, :url, :kind]
       validate match(:name, RegentFormat.Name.pattern()), message: @shown_text
       change Chainagent.Research.Stream.FeedUrl
+
+      change after_action(fn _changeset, stream, _context ->
+               with :ok <- Chainagent.Research.FeedEntry.Record.stream_added(stream),
+                    do: {:ok, stream}
+             end)
     end
 
     update :pause do

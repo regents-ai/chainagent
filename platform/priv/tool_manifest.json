@@ -445,6 +445,201 @@
       "availability": "available"
     },
     {
+      "name": "stream_list",
+      "title": "Read the chronological feed stream",
+      "description": "Read the newest-first stream of public Chains, Chain moves, published Takes, and public Data feeds across everyone. Entries disappear immediately if their chain becomes private, take is archived, or data feed is made private. Public, read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chain",
+              "move",
+              "take",
+              "data_feed"
+            ],
+            "description": "Only entries of one kind: chain, move, take or data_feed."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Entries a page, 1 to 50; 24 when left out."
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The previous page's pagination.next_cursor, for older entries."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true
+      },
+      "route": "GET /api/v1/stream",
+      "scope": "site",
+      "operation_id": "readFeedStream",
+      "authentication": "public",
+      "availability": "available"
+    },
+    {
+      "name": "stream_following",
+      "title": "Read the Following feed stream",
+      "description": "Read the newest-first activity stream narrowed to people and public chains your person follows. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chain",
+              "move",
+              "take",
+              "data_feed"
+            ],
+            "description": "Only entries of one kind: chain, move, take or data_feed."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Entries a page, 1 to 50; 24 when left out."
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The previous page's pagination.next_cursor, for older entries."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true
+      },
+      "route": "POST /api/v1/stream/following",
+      "scope": "site",
+      "operation_id": "readFollowingStream",
+      "authentication": "siwa_per_request",
+      "availability": "available"
+    },
+    {
+      "name": "follows_mine",
+      "title": "List your person's follows",
+      "description": "List the people and public chains your person follows, newest first. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Follows a page, 1 to 50; 50 when left out."
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The previous page's pagination.next_cursor, for more."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "POST /api/v1/follows/mine",
+      "scope": "site",
+      "operation_id": "listMyFollows",
+      "authentication": "siwa_per_request",
+      "availability": "available"
+    },
+    {
+      "name": "follows_add",
+      "title": "Follow a person or public chain",
+      "description": "Follow another person (kind person with person_id) or a public chain (kind chain with chain_id) so their entries appear in your person's Following feed. Keep operation_id when retrying. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "chain"
+            ],
+            "description": "person or chain."
+          },
+          "person_id": {
+            "type": "integer",
+            "description": "The account id of the person to follow when kind is person."
+          },
+          "chain_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The public chain's id to follow when kind is chain."
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+          }
+        },
+        "required": [
+          "kind",
+          "operation_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": true
+      },
+      "route": "POST /api/v1/follows",
+      "scope": "site",
+      "operation_id": "followSubject",
+      "authentication": "siwa_per_request",
+      "availability": "available",
+      "operation_id_field": "operation_id"
+    },
+    {
+      "name": "follows_remove",
+      "title": "Unfollow a person or public chain",
+      "description": "Remove one of your person's follows by its id. Keep operation_id when retrying. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "follow": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The follow's id, as follows_mine or follows_add gives it."
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A UUID you make for this change. Keep it when retrying: a retry answers the first change and changes nothing, and a UUID already used for another change is refused."
+          }
+        },
+        "required": [
+          "follow",
+          "operation_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": true
+      },
+      "route": "POST /api/v1/follows/{follow}/remove",
+      "scope": "site",
+      "operation_id": "unfollowSubject",
+      "authentication": "siwa_per_request",
+      "availability": "available",
+      "operation_id_field": "operation_id"
+    },
+    {
       "name": "lake_changes",
       "title": "Sweep the change stream",
       "description": "List Input Lake arrivals, labels and the owner's keep changes, oldest first. Returns current item and keep states, including removals and changes of bearing, plus a cursor for the next 50. Chain claim edits are outside this stream. The owner sees the last sync time. Requires pairing. Requires an agent signature.",

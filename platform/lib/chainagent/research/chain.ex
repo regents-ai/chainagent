@@ -336,6 +336,11 @@ defmodule Chainagent.Research.Chain do
       change PublishRules
       change RecordRevision
       change {Chainagent.Research.LakeChange.Enter, from: :chain}
+
+      change after_action(fn _changeset, chain, _context ->
+               with :ok <- Chainagent.Research.FeedEntry.Record.chain_published(chain),
+                    do: {:ok, chain}
+             end)
     end
 
     update :unpublish do

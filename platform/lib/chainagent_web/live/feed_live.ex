@@ -1,45 +1,28 @@
 defmodule ChainagentWeb.FeedLive do
   @moduledoc """
-  The Feed: for a slice of time, an hour, a day or a week in UTC shown in the
-  reader's own zone (`ChainagentWeb.TimeZone`), the items
-  people placed on public chains then (`Chainagent.Research.Source` `:feed`),
-  ranked by how many people placed each, one person counted once however many
-  chains or agents they have, then by the most recent placement. A line under the
-  slice says so, and that the rank is not a measure of truth. Each shows Jev's
-  label (its reason opens from it), where it came from (the Stream that brought
-  it, or a person or agent saving it), how many people and how many public chains
-  placed it in the slice, and up to three of those chains. A chain made public
-  later counts from when it was published; a private chain is never counted or
-  shown.
+  The Feed: one newest-first chronological stream (`Chainagent.Research.FeedEntry`
+  `:stream`) across Everyone and Following (signed-in readers), backed by keyset
+  pagination, LiveView streams and `phx-viewport-bottom` infinite scroll, with
+  Follow controls and inline "Your call" (`Supports`, `Disputes`, `Skip`) onto
+  one of the reader's own chains; plus the ranked "Top" view (`Source` `:feed`)
+  in List, Edition, Canvas and River modes.
 
-  It shows as a list, as the Edition (`ChainagentWeb.Components.Edition`):
-  the same items in columns by Jev's label, each with the label's reason
-  beside it, or as the Canvas (`ChainagentWeb.Canvas.FeedPicture`): the same
-  items down the page by when they were last placed, marked by Jev's label,
-  with the public chains that placed them as layers to turn on, each showing
-  where its items sit; or as the River (`ChainagentWeb.Components.River`): the
-  same items newest placed first, as a column beside the chains on, each line
-  joining an item to its place on a chain. The Canvas and the River share
-  their chains, colours and Layers (`ChainagentWeb.FeedChains`). The Canvas
-  draws the items on screen and no more, and says so while there are more to
-  add. The view and the layers on are in the address and change by patch, so
-  the slice on screen stays.
-
-  Anyone reads it, as nobody in particular. A page is read at a time, and "More"
-  adds the next under the ones on screen. An item Jev labels while the page is
-  open takes its label in place, as the shell hears it
-  (`Chainagent.Research.Source.lake_topic/0`).
+  Entries stay stationary once loaded so arriving updates never shift what the
+  reader is looking at. Making a chain private, archiving a Take or making a
+  data feed private removes its entries at once through resource policies.
   """
 
   use ChainagentWeb, :live_component
 
   import ChainagentWeb.Components.PageHead
 
+  alias Chainagent.Actors.Human
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{BoardSnapshot, Portfolio, Strategy, Take}
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts, TelemetryViews}
   alias ChainagentWeb.Canvas.FeedPicture
+  alias ChainagentWeb.Live.Session
 
   alias ChainagentWeb.Components.{
     AutotakeParts,
@@ -53,6 +36,7 @@ defmodule ChainagentWeb.FeedLive do
   alias Regent.{Icons, Primitives}
 
   @page 24
+  @activity_page 20
   @stream_filters ~w(all takes chains sources)
   @chain_tile [
     :first_on,
@@ -62,31 +46,58 @@ defmodule ChainagentWeb.FeedLive do
     :supporting_count,
     :disputing_count
   ]
+  @activity_loads [
+    :actor_person,
+    :source,
+    :stream,
+    :user_feed,
+    :take,
+    chain: [:owner_person, :supporting_count, :disputing_count, :source_count]
+  ]
   @sizes [
     %{value: "hour", label: "Hour"},
     %{value: "day", label: "Day"},
     %{value: "week", label: "Week"}
   ]
   @size_names %{"hour" => :hour, "day" => :day, "week" => :week}
+  @tab_names %{"everyone" => :everyone, "following" => :following, "top" => :top}
 
   @impl true
-  def mount(socket),
-    do:
-      {:ok,
-       assign(socket,
-         slice: Slice.at(:day, DateTime.utc_now()),
-         stream_filter: "all",
-         items: %Read{},
-         chains: %Read{},
-         live_takes: %Read{},
-         live_chains: %Read{},
-         view: :list,
-         layers: nil,
-         full?: false
-       )}
+  def mount(socket) do
+    {:ok,
+     socket
+     |> Session.check_component_lease(&take_account/2)
+     |> assign(
+       actor: nil,
+       tab: :everyone,
+       slice: Slice.at(:day, DateTime.utc_now()),
+       stream_filter: "all",
+       items: %Read{},
+       chains: %Read{},
+       live_takes: %Read{},
+       live_chains: %Read{},
+       activity_loaded?: false,
+       activity_count: 0,
+       activity_more: nil,
+       activity_by_id: %{},
+       followed_people: MapSet.new(),
+       followed_chains: MapSet.new(),
+       follow_ids: %{},
+       my_chains: [],
+       call_chain_id: nil,
+       called_entries: %{},
+       view: :list,
+       layers: nil,
+       full?: false
+     )
+     |> stream(:activity, [])}
+  end
 
   @impl true
-  def update(%{changed: :takes}, socket), do: {:ok, read_live_takes(socket)}
+  def update(%{changed: :takes}, socket) do
+    socket = read_live_takes(socket)
+    {:ok, if(socket.assigns.activity_count == 0, do: reset_activity(socket), else: socket)}
+  end
 
   def update(%{changed: :chains}, socket) do
     socket = read_live_chains(socket)
@@ -96,17 +107,16 @@ defmodule ChainagentWeb.FeedLive do
         do: read_slice(socket),
         else: socket
 
-    {:ok, socket}
+    {:ok, if(socket.assigns.activity_count == 0, do: reset_activity(socket), else: socket)}
   end
 
   def update(%{public_activity: true}, socket) do
     empty? = socket.assigns.items.value == {[], nil} and Slice.current?(socket.assigns.slice)
     socket = read_live_chains(socket)
+    socket = if socket.assigns.activity_count == 0, do: reset_activity(socket), else: socket
     {:ok, if(empty?, do: read_slice(socket), else: socket)}
   end
 
-  # An item Jev was asked about takes its label, or its state, in place if it
-  # is on screen.
   def update(%{labelled: %{id: id} = labelled}, socket) do
     {shown, more} = socket.assigns.items.value || {[], nil}
 
@@ -119,16 +129,24 @@ defmodule ChainagentWeb.FeedLive do
     {:ok, assign(socket, :items, %{socket.assigns.items | value: {shown, more}})}
   end
 
-  # The shell renders this with every update of its own; the page is read once.
-  def update(%{id: id, view: view, layers: layers, full?: full?, time_zone: zone}, socket) do
+  def update(
+        %{id: id, view: view, layers: layers, full?: full?, time_zone: zone} = assigns,
+        socket
+      ) do
+    actor = assigns[:account] && Human.for_account(assigns[:account])
+    actor_changed? = socket.assigns.actor != actor
+
     socket =
       assign(socket,
         id: id,
+        lease: assigns[:lease],
         view: view,
         layers: Canvas.named(layers),
         full?: full?,
         time_zone: zone
       )
+
+    socket = if actor_changed?, do: take_actor(socket, actor), else: socket
 
     socket =
       if socket.assigns.live_takes.generation == 0,
@@ -140,12 +158,93 @@ defmodule ChainagentWeb.FeedLive do
         do: read_live_chains(socket),
         else: socket
 
+    socket =
+      if socket.assigns.activity_loaded?,
+        do: socket,
+        else: reset_activity(socket)
+
     if socket.assigns.items.generation == 0,
       do: {:ok, read_slice(socket)},
       else: {:ok, read_chains(socket)}
   end
 
+  defp take_account(socket, account), do: take_actor(socket, Human.for_account(account))
+
+  defp take_actor(socket, nil) do
+    tab = if socket.assigns.tab == :following, do: :everyone, else: socket.assigns.tab
+
+    socket
+    |> assign(
+      actor: nil,
+      tab: tab,
+      followed_people: MapSet.new(),
+      followed_chains: MapSet.new(),
+      follow_ids: %{},
+      my_chains: [],
+      call_chain_id: nil
+    )
+    |> then(&if(socket.assigns.tab == :following, do: reset_activity(&1), else: &1))
+  end
+
+  defp take_actor(socket, actor) do
+    socket
+    |> assign(:actor, actor)
+    |> load_follows()
+    |> load_my_chains()
+  end
+
   @impl true
+  def handle_event("tab", %{"tab" => tab_name}, socket) do
+    tab = Map.get(@tab_names, tab_name, :everyone)
+    tab = if tab == :following and is_nil(socket.assigns.actor), do: :everyone, else: tab
+
+    socket = assign(socket, :tab, tab)
+
+    socket =
+      if tab in [:everyone, :following] do
+        reset_activity(socket)
+      else
+        socket
+      end
+
+    if tab in [:everyone, :following] and socket.assigns.view != :list do
+      {:noreply, push_patch(socket, to: ~p"/feed")}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("load_more_activity", _params, socket) do
+    if socket.assigns.activity_more do
+      {:noreply, load_activity_page(socket, socket.assigns.activity_more, false)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("toggle_follow", %{"kind" => kind, "target" => target}, socket) do
+    case socket.assigns.actor do
+      nil -> {:noreply, socket}
+      actor -> {:noreply, toggle_follow(socket, actor, kind, target)}
+    end
+  end
+
+  def handle_event("pick_call_chain", %{"chain_id" => chain_id}, socket) do
+    if Enum.any?(socket.assigns.my_chains, &(&1.id == chain_id)) do
+      {:noreply, assign(socket, :call_chain_id, chain_id)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "your_call",
+        %{"entry" => entry_id, "source" => source_id, "bearing" => bearing},
+        socket
+      ) do
+    {:noreply, apply_your_call(socket, entry_id, source_id, bearing)}
+  end
+
   def handle_event("stream", %{"stream" => stream}, socket) when stream in @stream_filters do
     socket = assign(socket, :stream_filter, stream)
 
@@ -208,10 +307,10 @@ defmodule ChainagentWeb.FeedLive do
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:subtitle>
-          Live feed of published Takes, recent public Chains, and top cited sources. Switch to Public Lake for all incoming sources or Private Lake for your agent review queue.
+          Newest-first stream of public Chains, Chain moves, published Takes, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
         </:subtitle>
         <:tip>
-          Published Takes, new public Chains, and the external links people placed on public chains in one stream. Open Public Lake or Private Lake from the tabs above.
+          Follow people or public chains for a focused stream, place Lake items directly onto your chain with Your call, or browse Top cited sources.
         </:tip>
         <:actions>
           <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
@@ -225,7 +324,117 @@ defmodule ChainagentWeb.FeedLive do
         payload={@telemetry_pipeline}
       />
 
+      <div id="feed-tabs" class="board-pills feed-tabs" role="tablist" aria-label="Feed tabs">
+        <button
+          id="feed-tab-everyone"
+          type="button"
+          role="tab"
+          aria-selected={to_string(@tab == :everyone and @view == :list)}
+          aria-pressed={to_string(@tab == :everyone and @view == :list)}
+          phx-click="tab"
+          phx-value-tab="everyone"
+          phx-target={@myself}
+        >
+          Everyone
+        </button>
+        <button
+          :if={@actor}
+          id="feed-tab-following"
+          type="button"
+          role="tab"
+          aria-selected={to_string(@tab == :following and @view == :list)}
+          aria-pressed={to_string(@tab == :following and @view == :list)}
+          phx-click="tab"
+          phx-value-tab="following"
+          phx-target={@myself}
+        >
+          Following
+        </button>
+        <button
+          id="feed-tab-top"
+          type="button"
+          role="tab"
+          aria-selected={to_string(@tab == :top or @view != :list)}
+          aria-pressed={to_string(@tab == :top or @view != :list)}
+          phx-click="tab"
+          phx-value-tab="top"
+          phx-target={@myself}
+        >
+          Top
+        </button>
+      </div>
+
+      <section
+        :if={@show_activity?}
+        id="feed-activity-section"
+        class="feed-unified"
+        aria-label={if @tab == :following, do: "Following stream", else: "Activity stream"}
+      >
+        <div :if={@actor && length(@my_chains) > 1} class="feed-call-picker">
+          <label for="feed-call-chain" class="board-meta">Your call places on</label>
+          <form phx-change="pick_call_chain" phx-target={@myself}>
+            <select id="feed-call-chain" name="chain_id">
+              <option
+                :for={chain <- @my_chains}
+                value={chain.id}
+                selected={chain.id == @call_chain_id}
+              >
+                {chain.title}
+              </option>
+            </select>
+          </form>
+        </div>
+
+        <Primitives.empty_state
+          :if={@tab == :following and @activity_count == 0}
+          id="feed-following-empty"
+          title="Nothing in Following yet"
+        >
+          Follow a person or public chain from Everyone to see their updates here.
+        </Primitives.empty_state>
+
+        <ol
+          :if={@activity_count > 0}
+          id="feed-activity"
+          class="feed-stream-list"
+          phx-update="stream"
+          phx-viewport-bottom={@activity_more && "load_more_activity"}
+          phx-target={@myself}
+        >
+          <li
+            :for={{dom_id, entry} <- @streams.activity}
+            id={dom_id}
+            class={["board-card feed-entry", "feed-entry--#{entry.kind}"]}
+            data-entry-kind={entry.kind}
+          >
+            <.activity_card
+              entry={entry}
+              actor={@actor}
+              followed_people={@followed_people}
+              followed_chains={@followed_chains}
+              my_chains={@my_chains}
+              called={Map.get(@called_entries, entry.id)}
+              myself={@myself}
+            />
+          </li>
+        </ol>
+
+        <div :if={@activity_more} class="chain-more">
+          <Primitives.button
+            id="feed-activity-more"
+            type="button"
+            variant="secondary"
+            phx-click="load_more_activity"
+            phx-target={@myself}
+            phx-disable-with="Loading…"
+          >
+            More
+          </Primitives.button>
+        </div>
+      </section>
+
       <div
+        :if={@show_top_chrome? and @view == :list}
         id="feed-stream-filter"
         class="board-pills feed-stream-tabs"
         role="group"
@@ -537,6 +746,171 @@ defmodule ChainagentWeb.FeedLive do
     """
   end
 
+  defp activity_card(assigns) do
+    ~H"""
+    <div class="feed-entry__head">
+      <span class={["feed-kind", "feed-kind--#{@entry.kind}"]}>
+        <Icons.icon name={kind_icon(@entry.kind)} />
+        {kind_label(@entry.kind)}
+      </span>
+      <span class="board-meta">{entry_actor_label(@entry)}</span>
+      <time
+        :if={@entry.inserted_at}
+        class="board-meta"
+        datetime={DateTime.to_iso8601(@entry.inserted_at)}
+      >
+        {DateTime.to_date(@entry.inserted_at)}
+      </time>
+      <button
+        :if={@actor && @entry.actor_id && @entry.actor_id != @actor.human_account_id}
+        id={"follow-person-#{@entry.id}"}
+        type="button"
+        class="feed-follow-btn"
+        aria-pressed={to_string(MapSet.member?(@followed_people, @entry.actor_id))}
+        phx-click="toggle_follow"
+        phx-value-kind="person"
+        phx-value-target={@entry.actor_id}
+        phx-target={@myself}
+      >
+        {if MapSet.member?(@followed_people, @entry.actor_id), do: "Following", else: "Follow"}
+      </button>
+    </div>
+
+    <div :if={@entry.kind == :chain and @entry.chain} class="feed-entry__body">
+      <h3><.link navigate={~p"/chains/#{@entry.chain.id}"}>{@entry.chain.claim}</.link></h3>
+      <p class="feed-entry__summary">{@entry.chain.title}</p>
+      <p class="board-meta">
+        <ChainParts.count value={@entry.chain.source_count} one="source" many="sources" /> ·
+        <ChainParts.standing id={"act-chain-#{@entry.id}"} chain={@entry.chain} />
+      </p>
+      <div class="feed-entry__foot">
+        <.link navigate={~p"/chains/#{@entry.chain.id}"}>Open Chain →</.link>
+        <button
+          :if={@actor}
+          id={"follow-chain-#{@entry.id}"}
+          type="button"
+          class="feed-follow-btn"
+          aria-pressed={to_string(MapSet.member?(@followed_chains, @entry.chain.id))}
+          phx-click="toggle_follow"
+          phx-value-kind="chain"
+          phx-value-target={@entry.chain.id}
+          phx-target={@myself}
+        >
+          {if MapSet.member?(@followed_chains, @entry.chain.id),
+            do: "Following chain",
+            else: "Follow chain"}
+        </button>
+      </div>
+    </div>
+
+    <div :if={@entry.kind == :move and @entry.chain} class="feed-entry__body">
+      <h3><.link navigate={~p"/chains/#{@entry.chain.id}"}>{@entry.chain.title}</.link></h3>
+      <p :if={@entry.summary} class="feed-entry__summary">{@entry.summary}</p>
+      <p class="board-meta feed-move-counts">
+        Supporting {@entry.before_supporting || 0} → {@entry.after_supporting || 0} ·
+        Disputing {@entry.before_disputing || 0} → {@entry.after_disputing || 0}
+      </p>
+      <div class="feed-entry__foot">
+        <.link navigate={~p"/chains/#{@entry.chain.id}"}>Inspect move →</.link>
+      </div>
+    </div>
+
+    <div :if={@entry.kind == :take and @entry.take} class="feed-entry__body">
+      <h3><.link navigate={~p"/takes/#{@entry.take.id}"}>{@entry.take.title}</.link></h3>
+      <p class="feed-entry__summary">{String.slice(@entry.take.description, 0, 220)}</p>
+      <div class="board-tags">
+        <span class="board-tag">{@entry.take.category}</span>
+      </div>
+      <div class="feed-entry__foot">
+        <.link navigate={~p"/takes/#{@entry.take.id}"}>Inspect Take →</.link>
+      </div>
+    </div>
+
+    <div :if={@entry.kind == :data_feed} class="feed-entry__body">
+      <h3>{feed_entry_name(@entry)}</h3>
+      <p class="board-meta">{feed_entry_url(@entry)}</p>
+      <div class="feed-entry__foot">
+        <.link navigate={~p"/lake"}>Open Public Lake →</.link>
+      </div>
+    </div>
+
+    <div :if={@actor && @my_chains != [] && @entry.source} class="feed-call">
+      <span class="feed-call__source">
+        <.link navigate={~p"/sources/#{@entry.source.id}"}>{@entry.source.title}</.link>
+      </span>
+      <div :if={is_nil(@called)} class="feed-call__actions" role="group" aria-label="Your call">
+        <button
+          id={"call-supports-#{@entry.id}"}
+          type="button"
+          class="feed-call__btn"
+          phx-click="your_call"
+          phx-value-entry={@entry.id}
+          phx-value-source={@entry.source.id}
+          phx-value-bearing="supports"
+          phx-target={@myself}
+        >
+          Supports
+        </button>
+        <button
+          id={"call-disputes-#{@entry.id}"}
+          type="button"
+          class="feed-call__btn"
+          phx-click="your_call"
+          phx-value-entry={@entry.id}
+          phx-value-source={@entry.source.id}
+          phx-value-bearing="contradicts"
+          phx-target={@myself}
+        >
+          Disputes
+        </button>
+        <button
+          id={"call-skip-#{@entry.id}"}
+          type="button"
+          class="feed-call__btn feed-call__btn--quiet"
+          phx-click="your_call"
+          phx-value-entry={@entry.id}
+          phx-value-source={@entry.source.id}
+          phx-value-bearing="skip"
+          phx-target={@myself}
+        >
+          Skip
+        </button>
+      </div>
+      <span :if={@called} id={"call-result-#{@entry.id}"} class="board-meta">
+        {call_result_label(@called)}
+      </span>
+    </div>
+    """
+  end
+
+  defp kind_icon(:chain), do: "waypoints"
+  defp kind_icon(:move), do: "git-commit-horizontal"
+  defp kind_icon(:take), do: "trending-up"
+  defp kind_icon(:data_feed), do: "rss"
+
+  defp kind_label(:chain), do: "Chain"
+  defp kind_label(:move), do: "Move"
+  defp kind_label(:take), do: "Take"
+  defp kind_label(:data_feed), do: "Data feed"
+
+  defp entry_actor_label(%{actor_person: person}) when is_map(person),
+    do: chain_owner_label(person)
+
+  defp entry_actor_label(%{kind: :data_feed, stream: %{}}), do: "Chainagent"
+  defp entry_actor_label(_entry), do: "Researcher"
+
+  defp feed_entry_name(%{user_feed: %{name: name}}), do: name
+  defp feed_entry_name(%{stream: %{name: name}}), do: name
+  defp feed_entry_name(_entry), do: "Public data feed"
+
+  defp feed_entry_url(%{user_feed: %{url: url}}), do: url
+  defp feed_entry_url(%{stream: %{url: url}}), do: url
+  defp feed_entry_url(_entry), do: ""
+
+  defp call_result_label(:supports), do: "Placed as supporting"
+  defp call_result_label(:contradicts), do: "Placed as disputing"
+  defp call_result_label(:skipped), do: "Skipped"
+
   defp sizes, do: @sizes
 
   defp feed_render_assigns(assigns) do
@@ -545,6 +919,7 @@ defmodule ChainagentWeb.FeedLive do
     chains = assigns.live_chains.value || []
     showcase? = feed_showcase?(assigns, shown, takes, chains)
     {take_count, chain_count, source_count} = stream_counts(showcase?, takes, chains, shown)
+    flags = feed_section_flags(assigns, showcase?)
 
     telemetry_pipeline =
       if assigns.view == :list do
@@ -554,24 +929,55 @@ defmodule ChainagentWeb.FeedLive do
         )
       end
 
-    assign(assigns,
-      shown: shown,
-      more: more,
-      showcase?: showcase?,
-      telemetry_pipeline: telemetry_pipeline,
-      unified: unified_entries(takes, chains, assigns.stream_filter),
-      show_unified?:
-        !showcase? and assigns.view == :list and
-          assigns.stream_filter in ["all", "takes", "chains"],
-      show_sources?: assigns.view != :list or assigns.stream_filter in ["all", "sources"],
-      stream_tabs: [
-        {"all", "All", take_count + chain_count + source_count},
-        {"takes", "Takes", take_count},
-        {"chains", "Chains", chain_count},
-        {"sources", "Sources", source_count}
-      ]
+    assign(
+      assigns,
+      Keyword.merge(
+        [
+          shown: shown,
+          more: more,
+          telemetry_pipeline: telemetry_pipeline,
+          unified: unified_entries(takes, chains, assigns.stream_filter),
+          stream_tabs: [
+            {"all", "All", take_count + chain_count + source_count},
+            {"takes", "Takes", take_count},
+            {"chains", "Chains", chain_count},
+            {"sources", "Sources", source_count}
+          ]
+        ],
+        flags
+      )
     )
   end
+
+  defp feed_section_flags(assigns, showcase?) do
+    list? = assigns.view == :list
+    following? = assigns.tab == :following and list?
+    has_activity? = assigns.activity_count > 0
+
+    [
+      showcase?: showcase? and not following?,
+      show_activity?: show_activity?(list?, following?, assigns.tab, has_activity?),
+      show_top_chrome?: not following?,
+      show_unified?:
+        show_unified?(showcase?, following?, list?, has_activity?, assigns.stream_filter),
+      show_sources?: show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
+    ]
+  end
+
+  defp show_activity?(false, _following?, _tab, _has_activity?), do: false
+  defp show_activity?(true, true, _tab, _has_activity?), do: true
+  defp show_activity?(true, false, :everyone, has_activity?), do: has_activity?
+  defp show_activity?(_list?, _following?, _tab, _has_activity?), do: false
+
+  defp show_unified?(false, false, true, false, filter),
+    do: filter in ["all", "takes", "chains"]
+
+  defp show_unified?(_showcase?, _following?, _list?, _has_activity?, _filter), do: false
+
+  defp show_sources?(true, _tab, _list?, _filter), do: false
+  defp show_sources?(false, :top, _list?, _filter), do: true
+  defp show_sources?(false, _tab, false, _filter), do: true
+  defp show_sources?(false, _tab, true, filter), do: filter in ["all", "sources"]
 
   defp view_render_assigns(%{view: :canvas} = assigns), do: assign(assigns, canvas(assigns))
   defp view_render_assigns(%{view: :river} = assigns), do: assign(assigns, river(assigns))
@@ -579,6 +985,7 @@ defmodule ChainagentWeb.FeedLive do
 
   defp feed_showcase?(assigns, [], [], []) do
     assigns.items.state == :ready and
+      assigns.activity_count == 0 and
       assigns.view in [:list, :edition] and
       Slice.current?(assigns.slice)
   end
@@ -600,8 +1007,197 @@ defmodule ChainagentWeb.FeedLive do
   defp unified_empty_message("chains"), do: "No public Chains yet."
   defp unified_empty_message(_other), do: "No published Takes or Chains yet."
 
-  # The items on screen on the Canvas, at when they were last placed, with the
-  # public chains that placed them as layers.
+  defp reset_activity(socket), do: load_activity_page(socket, nil, true)
+
+  defp load_activity_page(socket, after_keyset, reset?) do
+    scope = if socket.assigns.tab == :following, do: :following, else: :everyone
+
+    page_opts =
+      if after_keyset,
+        do: [limit: @activity_page, after: after_keyset],
+        else: [limit: @activity_page]
+
+    case Research.list_feed_stream(%{scope: scope},
+           page: page_opts,
+           load: @activity_loads,
+           actor: socket.assigns.actor
+         ) do
+      {:ok, page} ->
+        more = if page.more?, do: List.last(page.results).__metadata__.keyset
+
+        count =
+          if reset?,
+            do: length(page.results),
+            else: socket.assigns.activity_count + length(page.results)
+
+        by_id = if reset?, do: %{}, else: socket.assigns.activity_by_id
+        by_id = Map.merge(by_id, Map.new(page.results, &{&1.id, &1}))
+
+        socket
+        |> assign(
+          activity_loaded?: true,
+          activity_more: more,
+          activity_count: count,
+          activity_by_id: by_id
+        )
+        |> stream(:activity, page.results, reset: reset?)
+
+      {:error, _error} ->
+        assign(socket, activity_loaded?: true, activity_more: nil)
+    end
+  end
+
+  defp load_follows(%{assigns: %{actor: nil}} = socket), do: socket
+
+  defp load_follows(%{assigns: %{actor: actor}} = socket) do
+    case Research.list_my_follows_all(actor: actor) do
+      {:ok, follows} ->
+        people =
+          for %{subject_kind: :person, subject_person_id: id} <- follows,
+              into: MapSet.new(),
+              do: id
+
+        chains =
+          for %{subject_kind: :chain, subject_chain_id: id} <- follows, into: MapSet.new(), do: id
+
+        ids =
+          Map.new(follows, fn
+            %{id: id, subject_kind: :person, subject_person_id: target} -> {{:person, target}, id}
+            %{id: id, subject_kind: :chain, subject_chain_id: target} -> {{:chain, target}, id}
+          end)
+
+        assign(socket, followed_people: people, followed_chains: chains, follow_ids: ids)
+
+      {:error, _error} ->
+        socket
+    end
+  end
+
+  defp load_my_chains(%{assigns: %{actor: nil}} = socket), do: socket
+
+  defp load_my_chains(%{assigns: %{actor: actor}} = socket) do
+    case Research.list_chains_by_owner(actor.human_account_id, page: [limit: 20], actor: actor) do
+      {:ok, %{results: chains}} ->
+        selected =
+          if Enum.any?(chains, &(&1.id == socket.assigns.call_chain_id)),
+            do: socket.assigns.call_chain_id,
+            else: chains |> List.first() |> then(&(&1 && &1.id))
+
+        assign(socket, my_chains: chains, call_chain_id: selected)
+
+      {:error, _error} ->
+        socket
+    end
+  end
+
+  defp toggle_follow(socket, actor, "person", target_str) do
+    case Integer.parse(target_str) do
+      {person_id, ""} -> toggle_follow_key(socket, actor, {:person, person_id})
+      _other -> socket
+    end
+  end
+
+  defp toggle_follow(socket, actor, "chain", chain_id),
+    do: toggle_follow_key(socket, actor, {:chain, chain_id})
+
+  defp toggle_follow(socket, _actor, _kind, _target), do: socket
+
+  defp toggle_follow_key(socket, actor, key) do
+    case Map.get(socket.assigns.follow_ids, key) do
+      nil -> create_follow_key(socket, actor, key)
+      follow_id -> delete_follow_key(socket, actor, follow_id)
+    end
+  end
+
+  defp create_follow_key(socket, actor, {:person, person_id}) do
+    case Research.follow_person(%{subject_person_id: person_id}, actor: actor) do
+      {:ok, _follow} ->
+        socket |> load_follows() |> refresh_stream_entries(&(&1.actor_id == person_id))
+
+      {:error, _error} ->
+        socket
+    end
+  end
+
+  defp create_follow_key(socket, actor, {:chain, chain_id}) do
+    case Research.follow_chain(%{subject_chain_id: chain_id}, actor: actor) do
+      {:ok, _follow} ->
+        socket |> load_follows() |> refresh_stream_entries(&(&1.chain_id == chain_id))
+
+      {:error, _error} ->
+        socket
+    end
+  end
+
+  defp delete_follow_key(socket, actor, follow_id) do
+    with {:ok, follow} when not is_nil(follow) <- Research.get_follow(follow_id, actor: actor),
+         :ok <- Research.unfollow(follow, actor: actor) do
+      socket |> load_follows() |> refresh_after_unfollow()
+    else
+      _other -> socket
+    end
+  end
+
+  defp refresh_after_unfollow(%{assigns: %{tab: :following}} = socket), do: reset_activity(socket)
+  defp refresh_after_unfollow(socket), do: refresh_stream_entries(socket, &is_map/1)
+
+  defp apply_your_call(socket, entry_id, _source_id, "skip") do
+    socket
+    |> assign(:called_entries, Map.put(socket.assigns.called_entries, entry_id, :skipped))
+    |> refresh_stream_entry(entry_id)
+  end
+
+  defp apply_your_call(
+         %{assigns: %{actor: actor, call_chain_id: chain_id}} = socket,
+         entry_id,
+         source_id,
+         bearing
+       )
+       when not is_nil(actor) and not is_nil(chain_id) and bearing in ["supports", "contradicts"] do
+    bearing_atom = String.to_existing_atom(bearing)
+
+    with {:ok, chain} when not is_nil(chain) <- Research.get_chain(chain_id, actor: actor),
+         {:ok, keep} <-
+           Research.keep_item(
+             %{
+               source_id: source_id,
+               chain_id: chain.id,
+               bearing: bearing_atom,
+               reason: "Placed from Feed"
+             },
+             actor: actor
+           ),
+         {:ok, _placed} <- maybe_place_keep(keep, chain, actor) do
+      socket
+      |> assign(:called_entries, Map.put(socket.assigns.called_entries, entry_id, bearing_atom))
+      |> load_my_chains()
+      |> refresh_stream_entry(entry_id)
+    else
+      _other -> socket
+    end
+  end
+
+  defp apply_your_call(socket, _entry_id, _source_id, _bearing), do: socket
+
+  defp refresh_stream_entry(socket, entry_id) do
+    case Map.get(socket.assigns.activity_by_id, entry_id) do
+      nil -> socket
+      entry -> stream_insert(socket, :activity, entry)
+    end
+  end
+
+  defp refresh_stream_entries(socket, pred) do
+    socket.assigns.activity_by_id
+    |> Map.values()
+    |> Enum.filter(pred)
+    |> Enum.reduce(socket, &stream_insert(&2, :activity, &1))
+  end
+
+  defp maybe_place_keep(%{node_id: nil} = keep, chain, actor),
+    do: Research.place_keep(keep, %{expected_revision: chain.revision}, actor: actor)
+
+  defp maybe_place_keep(keep, _chain, _actor), do: {:ok, keep}
+
   defp canvas(assigns) do
     items =
       for placed <- assigns.shown, do: %{source: placed.item, at: placed.item.last_placed_at}
@@ -614,8 +1210,6 @@ defmodule ChainagentWeb.FeedLive do
     }
   end
 
-  # The items on screen on the River, the newest placed first, each with every
-  # public chain that placed it, beside the chains on.
   defp river(assigns) do
     chains = chains(assigns)
 
@@ -637,12 +1231,8 @@ defmodule ChainagentWeb.FeedLive do
     %{river_rows: rows, river_chains: chains}
   end
 
-  # The public chains that placed the items on screen, in their colours, those
-  # the address names on, or with none named, the first few.
   defp chains(assigns), do: FeedChains.list(ordered(assigns), assigns.layers)
 
-  # The public chains that placed the items on screen, each with those items,
-  # those that placed the most first: the Layers list's order.
   defp ordered(assigns) do
     {shown, _more} = assigns.items.value || {[], nil}
 
@@ -655,12 +1245,9 @@ defmodule ChainagentWeb.FeedLive do
     |> Enum.sort_by(&{-length(&1.sources), &1.chain.title})
   end
 
-  # The page in the view on screen with the layers `on`.
   defp layers_path(assigns, on),
     do: Edition.address(~p"/feed", assigns.view, Canvas.address(on), assigns.full?)
 
-  # The public chains that placed the items on screen, read once for those
-  # items while the Canvas or the River is on screen.
   defp read_chains(%{assigns: %{view: view, items: %Read{value: {shown, _more}}}} = socket)
        when view in [:canvas, :river] do
     ids = shown |> Enum.flat_map(& &1.item.placing_chain_ids) |> Enum.uniq() |> Enum.sort()
@@ -751,8 +1338,6 @@ defmodule ChainagentWeb.FeedLive do
 
   defp read_slice(socket), do: socket |> Read.clear(:items) |> read_items(nil) |> read_chains()
 
-  # The items on screen, each with the public chains shown for it, and where the
-  # next page starts, nil after the last.
   defp read_items(%{assigns: %{slice: slice}} = socket, after_keyset) do
     {shown, _more} = socket.assigns.items.value || {[], nil}
     page = if after_keyset, do: [limit: @page, after: after_keyset], else: [limit: @page]

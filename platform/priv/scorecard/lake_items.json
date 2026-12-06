@@ -1,0 +1,2006 @@
+{
+  "version": 1,
+  "description": "200 curated public Lake items balanced across fact, signal, and hype for offline-committed Jev scorecard evaluation.",
+  "items": [
+    {
+      "id": "lake-sc-001",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-001",
+      "publisher": "Federal Reserve Releases",
+      "title": "Meridian Grid reports industrial output rose 4% in Q2 2026 official release",
+      "excerpt": "Meridian Grid published its audited Q2 2026 statistical table showing industrial output at 4% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-002",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-002",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Quarterly filing confirms Harbour Terminal held 12B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 12B in cash and short-term Treasuries as of quarter end for Harbour Terminal."
+    },
+    {
+      "id": "lake-sc-003",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-003",
+      "publisher": "Treasury Direct",
+      "title": "Solstice Bio sets benchmark auction yield at 20% across November maturity",
+      "excerpt": "Official auction results show Solstice Bio accepted bids at a high yield of 20% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-004",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-004",
+      "publisher": "ECB Press Desk",
+      "title": "Port authority logs 28 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 28 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-005",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-005",
+      "publisher": "Port & Freight Wire",
+      "title": "Grid operator records 36 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Aegis Energy confirm peak demand reached 36 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-006",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-006",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Governance vote #3 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 304120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-007",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-007",
+      "publisher": "SEC Filings Monitor",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-008",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-008",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Solstice Bio reports copper inventories rose 19% in Q2 2026 official release",
+      "excerpt": "Solstice Bio published its audited Q2 2026 statistical table showing copper inventories at 19% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-009",
+      "agreed_label": "fact",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-009",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Quarterly filing confirms Vanguard Freight held 27B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 27B in cash and short-term Treasuries as of quarter end for Vanguard Freight."
+    },
+    {
+      "id": "lake-sc-010",
+      "agreed_label": "fact",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-010",
+      "publisher": "Trade Policy Register",
+      "title": "Aegis Energy sets benchmark auction yield at 35% across November maturity",
+      "excerpt": "Official auction results show Aegis Energy accepted bids at a high yield of 35% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-011",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-011",
+      "publisher": "Federal Reserve Releases",
+      "title": "Port authority logs 43 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 43 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-012",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-012",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Grid operator records 10 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Harbour Terminal confirm peak demand reached 10 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-013",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-013",
+      "publisher": "Treasury Direct",
+      "title": "Governance vote #18 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 1804120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-014",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-014",
+      "publisher": "ECB Press Desk",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-015",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-015",
+      "publisher": "Port & Freight Wire",
+      "title": "Aegis Energy reports semiconductor wafer starts rose 34% in Q2 2026 official release",
+      "excerpt": "Aegis Energy published its audited Q2 2026 statistical table showing semiconductor wafer starts at 34% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-016",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-016",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Quarterly filing confirms Meridian Grid held 42B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 42B in cash and short-term Treasuries as of quarter end for Meridian Grid."
+    },
+    {
+      "id": "lake-sc-017",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-017",
+      "publisher": "SEC Filings Monitor",
+      "title": "Harbour Terminal sets benchmark auction yield at 9% across November maturity",
+      "excerpt": "Official auction results show Harbour Terminal accepted bids at a high yield of 9% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-018",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-018",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Port authority logs 17 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 17 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-019",
+      "agreed_label": "fact",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-019",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Grid operator records 25 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Vanguard Freight confirm peak demand reached 25 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-020",
+      "agreed_label": "fact",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-020",
+      "publisher": "Trade Policy Register",
+      "title": "Governance vote #33 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 3304120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-021",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-021",
+      "publisher": "Federal Reserve Releases",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-022",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-022",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Harbour Terminal reports cloud capex rose 8% in Q2 2026 official release",
+      "excerpt": "Harbour Terminal published its audited Q2 2026 statistical table showing cloud capex at 8% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-023",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-023",
+      "publisher": "Treasury Direct",
+      "title": "Quarterly filing confirms Solstice Bio held 16B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 16B in cash and short-term Treasuries as of quarter end for Solstice Bio."
+    },
+    {
+      "id": "lake-sc-024",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-024",
+      "publisher": "ECB Press Desk",
+      "title": "Vanguard Freight sets benchmark auction yield at 24% across November maturity",
+      "excerpt": "Official auction results show Vanguard Freight accepted bids at a high yield of 24% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-025",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-025",
+      "publisher": "Port & Freight Wire",
+      "title": "Port authority logs 32 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 32 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-026",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-026",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Grid operator records 40 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Meridian Grid confirm peak demand reached 40 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-027",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-027",
+      "publisher": "SEC Filings Monitor",
+      "title": "Governance vote #7 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 704120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-028",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-028",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-029",
+      "agreed_label": "fact",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-029",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Vanguard Freight reports port throughput rose 23% in Q2 2026 official release",
+      "excerpt": "Vanguard Freight published its audited Q2 2026 statistical table showing port throughput at 23% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-030",
+      "agreed_label": "fact",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-030",
+      "publisher": "Trade Policy Register",
+      "title": "Quarterly filing confirms Aegis Energy held 31B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 31B in cash and short-term Treasuries as of quarter end for Aegis Energy."
+    },
+    {
+      "id": "lake-sc-031",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-031",
+      "publisher": "Federal Reserve Releases",
+      "title": "Meridian Grid sets benchmark auction yield at 39% across November maturity",
+      "excerpt": "Official auction results show Meridian Grid accepted bids at a high yield of 39% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-032",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-032",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Port authority logs 6 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 6 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-033",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-033",
+      "publisher": "Treasury Direct",
+      "title": "Grid operator records 14 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Solstice Bio confirm peak demand reached 14 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-034",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-034",
+      "publisher": "ECB Press Desk",
+      "title": "Governance vote #22 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 2204120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-035",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-035",
+      "publisher": "Port & Freight Wire",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-036",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-036",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Meridian Grid reports industrial output rose 38% in Q2 2026 official release",
+      "excerpt": "Meridian Grid published its audited Q2 2026 statistical table showing industrial output at 38% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-037",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-037",
+      "publisher": "SEC Filings Monitor",
+      "title": "Quarterly filing confirms Harbour Terminal held 5B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 5B in cash and short-term Treasuries as of quarter end for Harbour Terminal."
+    },
+    {
+      "id": "lake-sc-038",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-038",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Solstice Bio sets benchmark auction yield at 13% across November maturity",
+      "excerpt": "Official auction results show Solstice Bio accepted bids at a high yield of 13% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-039",
+      "agreed_label": "fact",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-039",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Port authority logs 21 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 21 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-040",
+      "agreed_label": "fact",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-040",
+      "publisher": "Trade Policy Register",
+      "title": "Grid operator records 29 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Aegis Energy confirm peak demand reached 29 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-041",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-041",
+      "publisher": "Federal Reserve Releases",
+      "title": "Governance vote #37 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 3704120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-042",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-042",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-043",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-043",
+      "publisher": "Treasury Direct",
+      "title": "Solstice Bio reports copper inventories rose 12% in Q2 2026 official release",
+      "excerpt": "Solstice Bio published its audited Q2 2026 statistical table showing copper inventories at 12% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-044",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-044",
+      "publisher": "ECB Press Desk",
+      "title": "Quarterly filing confirms Vanguard Freight held 20B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 20B in cash and short-term Treasuries as of quarter end for Vanguard Freight."
+    },
+    {
+      "id": "lake-sc-045",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-045",
+      "publisher": "Port & Freight Wire",
+      "title": "Aegis Energy sets benchmark auction yield at 28% across November maturity",
+      "excerpt": "Official auction results show Aegis Energy accepted bids at a high yield of 28% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-046",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-046",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Port authority logs 36 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 36 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-047",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-047",
+      "publisher": "SEC Filings Monitor",
+      "title": "Grid operator records 3 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Harbour Terminal confirm peak demand reached 3 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-048",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-048",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Governance vote #11 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 1104120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-049",
+      "agreed_label": "fact",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-049",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-050",
+      "agreed_label": "fact",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-050",
+      "publisher": "Trade Policy Register",
+      "title": "Aegis Energy reports semiconductor wafer starts rose 27% in Q2 2026 official release",
+      "excerpt": "Aegis Energy published its audited Q2 2026 statistical table showing semiconductor wafer starts at 27% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-051",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-051",
+      "publisher": "Federal Reserve Releases",
+      "title": "Quarterly filing confirms Meridian Grid held 35B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 35B in cash and short-term Treasuries as of quarter end for Meridian Grid."
+    },
+    {
+      "id": "lake-sc-052",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-052",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Harbour Terminal sets benchmark auction yield at 43% across November maturity",
+      "excerpt": "Official auction results show Harbour Terminal accepted bids at a high yield of 43% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-053",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-053",
+      "publisher": "Treasury Direct",
+      "title": "Port authority logs 10 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 10 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-054",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-054",
+      "publisher": "ECB Press Desk",
+      "title": "Grid operator records 18 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Vanguard Freight confirm peak demand reached 18 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-055",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-055",
+      "publisher": "Port & Freight Wire",
+      "title": "Governance vote #26 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 2604120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-056",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-056",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-057",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-057",
+      "publisher": "SEC Filings Monitor",
+      "title": "Harbour Terminal reports cloud capex rose 42% in Q2 2026 official release",
+      "excerpt": "Harbour Terminal published its audited Q2 2026 statistical table showing cloud capex at 42% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-058",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-058",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Quarterly filing confirms Solstice Bio held 9B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 9B in cash and short-term Treasuries as of quarter end for Solstice Bio."
+    },
+    {
+      "id": "lake-sc-059",
+      "agreed_label": "fact",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-059",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Vanguard Freight sets benchmark auction yield at 17% across November maturity",
+      "excerpt": "Official auction results show Vanguard Freight accepted bids at a high yield of 17% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-060",
+      "agreed_label": "fact",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-060",
+      "publisher": "Trade Policy Register",
+      "title": "Port authority logs 25 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 25 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-061",
+      "agreed_label": "fact",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-061",
+      "publisher": "Federal Reserve Releases",
+      "title": "Grid operator records 33 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Meridian Grid confirm peak demand reached 33 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-062",
+      "agreed_label": "fact",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-062",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Governance vote #41 passes onchain with 68% quorum",
+      "excerpt": "Execution transaction finalized on block height 4104120 after 72-hour timelock elapsed without veto."
+    },
+    {
+      "id": "lake-sc-063",
+      "agreed_label": "fact",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-063",
+      "publisher": "Treasury Direct",
+      "title": "Customs tariff schedule update takes effect for December shipments",
+      "excerpt": "Published federal register notice codifies revised harmonized duty rates effective immediately for December."
+    },
+    {
+      "id": "lake-sc-064",
+      "agreed_label": "fact",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-064",
+      "publisher": "ECB Press Desk",
+      "title": "Vanguard Freight reports port throughput rose 16% in Q2 2026 official release",
+      "excerpt": "Vanguard Freight published its audited Q2 2026 statistical table showing port throughput at 16% versus prior revised reading."
+    },
+    {
+      "id": "lake-sc-065",
+      "agreed_label": "fact",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-065",
+      "publisher": "Port & Freight Wire",
+      "title": "Quarterly filing confirms Aegis Energy held 24B in cash equivalents",
+      "excerpt": "Form 10-Q filed with regulators records 24B in cash and short-term Treasuries as of quarter end for Aegis Energy."
+    },
+    {
+      "id": "lake-sc-066",
+      "agreed_label": "fact",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-066",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Meridian Grid sets benchmark auction yield at 32% across November maturity",
+      "excerpt": "Official auction results show Meridian Grid accepted bids at a high yield of 32% with a bid-to-cover ratio of 2.48."
+    },
+    {
+      "id": "lake-sc-067",
+      "agreed_label": "fact",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-067",
+      "publisher": "SEC Filings Monitor",
+      "title": "Port authority logs 40 container vessels cleared in Q1 2026",
+      "excerpt": "Verified harbour registry data shows 40 vessels completed unloading during Q1 2026 with zero berth closures."
+    },
+    {
+      "id": "lake-sc-068",
+      "agreed_label": "fact",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-068",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Grid operator records 7 GW peak load during Q3 2026 settlement",
+      "excerpt": "Metered transmission logs released by Solstice Bio confirm peak demand reached 7 GW with 99.94% uptime."
+    },
+    {
+      "id": "lake-sc-069",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-069",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Lead times for copper inventories stretch 31 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 31 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-070",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-070",
+      "publisher": "Trade Policy Register",
+      "title": "Options skew on Meridian Grid widens 39 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 39 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-071",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-071",
+      "publisher": "Federal Reserve Releases",
+      "title": "Regional freight spot rates climb 6% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-072",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-072",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Developer commits to Solstice Bio SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 14 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-073",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-073",
+      "publisher": "Treasury Direct",
+      "title": "Utility interconnection queue adds 22 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-074",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-074",
+      "publisher": "ECB Press Desk",
+      "title": "Central bank minutes highlight split over copper inventories persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-075",
+      "agreed_label": "signal",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-075",
+      "publisher": "Port & Freight Wire",
+      "title": "Validator staking queue reaches 38 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-076",
+      "agreed_label": "signal",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-076",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Lead times for semiconductor wafer starts stretch 5 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 5 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-077",
+      "agreed_label": "signal",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-077",
+      "publisher": "SEC Filings Monitor",
+      "title": "Options skew on Solstice Bio widens 13 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 13 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-078",
+      "agreed_label": "signal",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-078",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Regional freight spot rates climb 21% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-079",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-079",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Developer commits to Aegis Energy SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 29 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-080",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-080",
+      "publisher": "Trade Policy Register",
+      "title": "Utility interconnection queue adds 37 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-081",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-081",
+      "publisher": "Federal Reserve Releases",
+      "title": "Central bank minutes highlight split over semiconductor wafer starts persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-082",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-082",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Validator staking queue reaches 12 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-083",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-083",
+      "publisher": "Treasury Direct",
+      "title": "Lead times for cloud capex stretch 20 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 20 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-084",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-084",
+      "publisher": "ECB Press Desk",
+      "title": "Options skew on Aegis Energy widens 28 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 28 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-085",
+      "agreed_label": "signal",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-085",
+      "publisher": "Port & Freight Wire",
+      "title": "Regional freight spot rates climb 36% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-086",
+      "agreed_label": "signal",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-086",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Developer commits to Harbour Terminal SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 3 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-087",
+      "agreed_label": "signal",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-087",
+      "publisher": "SEC Filings Monitor",
+      "title": "Utility interconnection queue adds 11 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-088",
+      "agreed_label": "signal",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-088",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Central bank minutes highlight split over cloud capex persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-089",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-089",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Validator staking queue reaches 27 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-090",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-090",
+      "publisher": "Trade Policy Register",
+      "title": "Lead times for port throughput stretch 35 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 35 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-091",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-091",
+      "publisher": "Federal Reserve Releases",
+      "title": "Options skew on Harbour Terminal widens 43 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 43 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-092",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-092",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Regional freight spot rates climb 10% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-093",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-093",
+      "publisher": "Treasury Direct",
+      "title": "Developer commits to Vanguard Freight SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 18 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-094",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-094",
+      "publisher": "ECB Press Desk",
+      "title": "Utility interconnection queue adds 26 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-095",
+      "agreed_label": "signal",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-095",
+      "publisher": "Port & Freight Wire",
+      "title": "Central bank minutes highlight split over port throughput persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-096",
+      "agreed_label": "signal",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-096",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Validator staking queue reaches 42 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-097",
+      "agreed_label": "signal",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-097",
+      "publisher": "SEC Filings Monitor",
+      "title": "Lead times for industrial output stretch 9 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 9 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-098",
+      "agreed_label": "signal",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-098",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Options skew on Vanguard Freight widens 17 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 17 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-099",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-099",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Regional freight spot rates climb 25% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-100",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-100",
+      "publisher": "Trade Policy Register",
+      "title": "Developer commits to Meridian Grid SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 33 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-101",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-101",
+      "publisher": "Federal Reserve Releases",
+      "title": "Utility interconnection queue adds 41 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-102",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-102",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Central bank minutes highlight split over industrial output persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-103",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-103",
+      "publisher": "Treasury Direct",
+      "title": "Validator staking queue reaches 16 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-104",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-104",
+      "publisher": "ECB Press Desk",
+      "title": "Lead times for copper inventories stretch 24 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 24 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-105",
+      "agreed_label": "signal",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-105",
+      "publisher": "Port & Freight Wire",
+      "title": "Options skew on Meridian Grid widens 32 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 32 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-106",
+      "agreed_label": "signal",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-106",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Regional freight spot rates climb 40% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-107",
+      "agreed_label": "signal",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-107",
+      "publisher": "SEC Filings Monitor",
+      "title": "Developer commits to Solstice Bio SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 7 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-108",
+      "agreed_label": "signal",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-108",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Utility interconnection queue adds 15 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-109",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-109",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Central bank minutes highlight split over copper inventories persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-110",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-110",
+      "publisher": "Trade Policy Register",
+      "title": "Validator staking queue reaches 31 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-111",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-111",
+      "publisher": "Federal Reserve Releases",
+      "title": "Lead times for semiconductor wafer starts stretch 39 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 39 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-112",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-112",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Options skew on Solstice Bio widens 6 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 6 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-113",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-113",
+      "publisher": "Treasury Direct",
+      "title": "Regional freight spot rates climb 14% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-114",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-114",
+      "publisher": "ECB Press Desk",
+      "title": "Developer commits to Aegis Energy SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 22 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-115",
+      "agreed_label": "signal",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-115",
+      "publisher": "Port & Freight Wire",
+      "title": "Utility interconnection queue adds 30 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-116",
+      "agreed_label": "signal",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-116",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Central bank minutes highlight split over semiconductor wafer starts persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-117",
+      "agreed_label": "signal",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-117",
+      "publisher": "SEC Filings Monitor",
+      "title": "Validator staking queue reaches 5 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-118",
+      "agreed_label": "signal",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-118",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Lead times for cloud capex stretch 13 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 13 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-119",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-119",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Options skew on Aegis Energy widens 21 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 21 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-120",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-120",
+      "publisher": "Trade Policy Register",
+      "title": "Regional freight spot rates climb 29% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-121",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-121",
+      "publisher": "Federal Reserve Releases",
+      "title": "Developer commits to Harbour Terminal SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 37 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-122",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-122",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Utility interconnection queue adds 4 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-123",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-123",
+      "publisher": "Treasury Direct",
+      "title": "Central bank minutes highlight split over cloud capex persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-124",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-124",
+      "publisher": "ECB Press Desk",
+      "title": "Validator staking queue reaches 20 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-125",
+      "agreed_label": "signal",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-125",
+      "publisher": "Port & Freight Wire",
+      "title": "Lead times for port throughput stretch 28 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 28 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-126",
+      "agreed_label": "signal",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-126",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Options skew on Harbour Terminal widens 36 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 36 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-127",
+      "agreed_label": "signal",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-127",
+      "publisher": "SEC Filings Monitor",
+      "title": "Regional freight spot rates climb 3% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-128",
+      "agreed_label": "signal",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-128",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Developer commits to Vanguard Freight SDK double in November ahead of mainnet",
+      "excerpt": "Repository telemetry shows 11 active external contributors merging production pull requests over four weeks."
+    },
+    {
+      "id": "lake-sc-129",
+      "agreed_label": "signal",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-129",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Utility interconnection queue adds 19 GW of battery storage requests",
+      "excerpt": "Regional ISO filings indicate a sharp rise in 4-hour storage applications targeting Q1 2026 commissioning."
+    },
+    {
+      "id": "lake-sc-130",
+      "agreed_label": "signal",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-130",
+      "publisher": "Trade Policy Register",
+      "title": "Central bank minutes highlight split over port throughput persistence",
+      "excerpt": "Three committee members noted sticky services pricing in Q3 2026 discussions, hinting at a higher terminal path."
+    },
+    {
+      "id": "lake-sc-131",
+      "agreed_label": "signal",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-131",
+      "publisher": "Federal Reserve Releases",
+      "title": "Validator staking queue reaches 35 days as institutional inflows build",
+      "excerpt": "Deposit contract inflows outpaced withdrawals for twelve straight sessions across custody addresses."
+    },
+    {
+      "id": "lake-sc-132",
+      "agreed_label": "signal",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-132",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Lead times for industrial output stretch 43 weeks across Tier-1 suppliers",
+      "excerpt": "Procurement managers report early order backlogs lengthening by 43 weeks ahead of December restocking cycles."
+    },
+    {
+      "id": "lake-sc-133",
+      "agreed_label": "signal",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-133",
+      "publisher": "Treasury Direct",
+      "title": "Options skew on Vanguard Freight widens 10 vols before policy meeting",
+      "excerpt": "Dealer desk positioning shows two-month downside protection pricing up 10 points while spot remains flat."
+    },
+    {
+      "id": "lake-sc-134",
+      "agreed_label": "signal",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-134",
+      "publisher": "ECB Press Desk",
+      "title": "Regional freight spot rates climb 18% on three consecutive routes",
+      "excerpt": "Broker quotes across Asia-Europe lanes show steady week-over-week firming before seasonal contract renewals."
+    },
+    {
+      "id": "lake-sc-135",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-135",
+      "publisher": "Port & Freight Wire",
+      "title": "Why Solstice Bio could 10x overnight as cloud capex enters a historic supercycle!",
+      "excerpt": "Viral thread claims Solstice Bio is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-136",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-136",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Analysts shocked: copper inventories is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-137",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-137",
+      "publisher": "SEC Filings Monitor",
+      "title": "This one chart proves Aegis Energy already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-138",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-138",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Insider buzz says Meridian Grid announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-139",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-139",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Don't miss the 6x wave hitting industrial output before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-140",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-140",
+      "publisher": "Trade Policy Register",
+      "title": "Everyone is talking about Solstice Bio: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-141",
+      "agreed_label": "hype",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-141",
+      "publisher": "Federal Reserve Releases",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into copper inventories",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-142",
+      "agreed_label": "hype",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-142",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Why Aegis Energy could 10x overnight as port throughput enters a historic supercycle!",
+      "excerpt": "Viral thread claims Aegis Energy is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-143",
+      "agreed_label": "hype",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-143",
+      "publisher": "Treasury Direct",
+      "title": "Analysts shocked: semiconductor wafer starts is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-144",
+      "agreed_label": "hype",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-144",
+      "publisher": "ECB Press Desk",
+      "title": "This one chart proves Harbour Terminal already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-145",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-145",
+      "publisher": "Port & Freight Wire",
+      "title": "Insider buzz says Solstice Bio announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-146",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-146",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Don't miss the 21x wave hitting copper inventories before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-147",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-147",
+      "publisher": "SEC Filings Monitor",
+      "title": "Everyone is talking about Aegis Energy: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-148",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-148",
+      "publisher": "Onchain Protocol Notes",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into semiconductor wafer starts",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-149",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-149",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Why Harbour Terminal could 10x overnight as industrial output enters a historic supercycle!",
+      "excerpt": "Viral thread claims Harbour Terminal is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-150",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-150",
+      "publisher": "Trade Policy Register",
+      "title": "Analysts shocked: cloud capex is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-151",
+      "agreed_label": "hype",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-151",
+      "publisher": "Federal Reserve Releases",
+      "title": "This one chart proves Vanguard Freight already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-152",
+      "agreed_label": "hype",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-152",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Insider buzz says Aegis Energy announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-153",
+      "agreed_label": "hype",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-153",
+      "publisher": "Treasury Direct",
+      "title": "Don't miss the 36x wave hitting semiconductor wafer starts before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-154",
+      "agreed_label": "hype",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-154",
+      "publisher": "ECB Press Desk",
+      "title": "Everyone is talking about Harbour Terminal: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-155",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-155",
+      "publisher": "Port & Freight Wire",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into cloud capex",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-156",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-156",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Why Vanguard Freight could 10x overnight as copper inventories enters a historic supercycle!",
+      "excerpt": "Viral thread claims Vanguard Freight is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-157",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-157",
+      "publisher": "SEC Filings Monitor",
+      "title": "Analysts shocked: port throughput is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-158",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-158",
+      "publisher": "Onchain Protocol Notes",
+      "title": "This one chart proves Meridian Grid already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-159",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-159",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Insider buzz says Harbour Terminal announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-160",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-160",
+      "publisher": "Trade Policy Register",
+      "title": "Don't miss the 10x wave hitting cloud capex before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-161",
+      "agreed_label": "hype",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-161",
+      "publisher": "Federal Reserve Releases",
+      "title": "Everyone is talking about Vanguard Freight: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-162",
+      "agreed_label": "hype",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-162",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into port throughput",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-163",
+      "agreed_label": "hype",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-163",
+      "publisher": "Treasury Direct",
+      "title": "Why Meridian Grid could 10x overnight as semiconductor wafer starts enters a historic supercycle!",
+      "excerpt": "Viral thread claims Meridian Grid is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-164",
+      "agreed_label": "hype",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-164",
+      "publisher": "ECB Press Desk",
+      "title": "Analysts shocked: industrial output is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-165",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-165",
+      "publisher": "Port & Freight Wire",
+      "title": "This one chart proves Solstice Bio already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-166",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-166",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Insider buzz says Vanguard Freight announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-167",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-167",
+      "publisher": "SEC Filings Monitor",
+      "title": "Don't miss the 25x wave hitting port throughput before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-168",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-168",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Everyone is talking about Meridian Grid: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-169",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-169",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into industrial output",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-170",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-170",
+      "publisher": "Trade Policy Register",
+      "title": "Why Solstice Bio could 10x overnight as cloud capex enters a historic supercycle!",
+      "excerpt": "Viral thread claims Solstice Bio is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-171",
+      "agreed_label": "hype",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-171",
+      "publisher": "Federal Reserve Releases",
+      "title": "Analysts shocked: copper inventories is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-172",
+      "agreed_label": "hype",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-172",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "This one chart proves Aegis Energy already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-173",
+      "agreed_label": "hype",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-173",
+      "publisher": "Treasury Direct",
+      "title": "Insider buzz says Meridian Grid announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-174",
+      "agreed_label": "hype",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-174",
+      "publisher": "ECB Press Desk",
+      "title": "Don't miss the 40x wave hitting industrial output before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-175",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-175",
+      "publisher": "Port & Freight Wire",
+      "title": "Everyone is talking about Solstice Bio: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-176",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-176",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into copper inventories",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-177",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-177",
+      "publisher": "SEC Filings Monitor",
+      "title": "Why Aegis Energy could 10x overnight as port throughput enters a historic supercycle!",
+      "excerpt": "Viral thread claims Aegis Energy is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-178",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-178",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Analysts shocked: semiconductor wafer starts is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-179",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-179",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "This one chart proves Harbour Terminal already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-180",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-180",
+      "publisher": "Trade Policy Register",
+      "title": "Insider buzz says Solstice Bio announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-181",
+      "agreed_label": "hype",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-181",
+      "publisher": "Federal Reserve Releases",
+      "title": "Don't miss the 14x wave hitting copper inventories before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-182",
+      "agreed_label": "hype",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-182",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Everyone is talking about Aegis Energy: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-183",
+      "agreed_label": "hype",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-183",
+      "publisher": "Treasury Direct",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into semiconductor wafer starts",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-184",
+      "agreed_label": "hype",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-184",
+      "publisher": "ECB Press Desk",
+      "title": "Why Harbour Terminal could 10x overnight as industrial output enters a historic supercycle!",
+      "excerpt": "Viral thread claims Harbour Terminal is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-185",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-185",
+      "publisher": "Port & Freight Wire",
+      "title": "Analysts shocked: cloud capex is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-186",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-186",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "This one chart proves Vanguard Freight already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-187",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-187",
+      "publisher": "SEC Filings Monitor",
+      "title": "Insider buzz says Aegis Energy announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-188",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-188",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Don't miss the 29x wave hitting semiconductor wafer starts before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-189",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-189",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Everyone is talking about Harbour Terminal: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-190",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-190",
+      "publisher": "Trade Policy Register",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into cloud capex",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-191",
+      "agreed_label": "hype",
+      "feed": "Federal Reserve Releases",
+      "domain": "macro",
+      "url": "https://federalreserve.gov/items/sc-191",
+      "publisher": "Federal Reserve Releases",
+      "title": "Why Vanguard Freight could 10x overnight as copper inventories enters a historic supercycle!",
+      "excerpt": "Viral thread claims Vanguard Freight is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-192",
+      "agreed_label": "hype",
+      "feed": "Bureau of Labor Statistics",
+      "domain": "macro",
+      "url": "https://bls.gov/items/sc-192",
+      "publisher": "Bureau of Labor Statistics",
+      "title": "Analysts shocked: port throughput is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-193",
+      "agreed_label": "hype",
+      "feed": "Treasury Direct",
+      "domain": "rates",
+      "url": "https://treasurydirect.gov/items/sc-193",
+      "publisher": "Treasury Direct",
+      "title": "This one chart proves Meridian Grid already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    },
+    {
+      "id": "lake-sc-194",
+      "agreed_label": "hype",
+      "feed": "ECB Press Desk",
+      "domain": "rates",
+      "url": "https://ecb.europa.eu/items/sc-194",
+      "publisher": "ECB Press Desk",
+      "title": "Insider buzz says Harbour Terminal announcement will change everything forever",
+      "excerpt": "Anonymous social posts speculate on a massive partnership before any official filing or statement exists."
+    },
+    {
+      "id": "lake-sc-195",
+      "agreed_label": "hype",
+      "feed": "Port & Freight Wire",
+      "domain": "shipping",
+      "url": "https://portwire.example.org/items/sc-195",
+      "publisher": "Port & Freight Wire",
+      "title": "Don't miss the 3x wave hitting cloud capex before Friday close",
+      "excerpt": "Sponsored post urges immediate action on breakout narratives while skipping balance-sheet details."
+    },
+    {
+      "id": "lake-sc-196",
+      "agreed_label": "hype",
+      "feed": "Grid & Energy Dispatch",
+      "domain": "energy",
+      "url": "https://griddispatch.example.org/items/sc-196",
+      "publisher": "Grid & Energy Dispatch",
+      "title": "Everyone is talking about Vanguard Freight: is this the biggest shift in decades?",
+      "excerpt": "Opinion roundup recycles viral clips and bold price predictions with no primary data source attached."
+    },
+    {
+      "id": "lake-sc-197",
+      "agreed_label": "hype",
+      "feed": "SEC Filings Monitor",
+      "domain": "equities",
+      "url": "https://sec.gov/items/sc-197",
+      "publisher": "SEC Filings Monitor",
+      "title": "The Q1 2026 boom is unstoppable as retail piles into port throughput",
+      "excerpt": "Hype-driven recap celebrates rising mentions and bold targets without concrete adoption metrics."
+    },
+    {
+      "id": "lake-sc-198",
+      "agreed_label": "hype",
+      "feed": "Onchain Protocol Notes",
+      "domain": "crypto",
+      "url": "https://protocolnotes.example.org/items/sc-198",
+      "publisher": "Onchain Protocol Notes",
+      "title": "Why Meridian Grid could 10x overnight as semiconductor wafer starts enters a historic supercycle!",
+      "excerpt": "Viral thread claims Meridian Grid is set to redefine global finance with unstoppable momentum and zero competition."
+    },
+    {
+      "id": "lake-sc-199",
+      "agreed_label": "hype",
+      "feed": "Cloud & Silicon Brief",
+      "domain": "ai",
+      "url": "https://siliconbrief.example.org/items/sc-199",
+      "publisher": "Cloud & Silicon Brief",
+      "title": "Analysts shocked: industrial output is about to melt faces in October",
+      "excerpt": "Promotional commentary touts explosive upside targets without citing audited filings or counterparty volumes."
+    },
+    {
+      "id": "lake-sc-200",
+      "agreed_label": "hype",
+      "feed": "Trade Policy Register",
+      "domain": "policy",
+      "url": "https://traderegister.example.org/items/sc-200",
+      "publisher": "Trade Policy Register",
+      "title": "This one chart proves Solstice Bio already won the entire December race",
+      "excerpt": "Influencer newsletter predicts total market dominance based on an unverified teaser and social buzz."
+    }
+  ]
+}

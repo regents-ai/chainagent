@@ -255,6 +255,11 @@ defmodule Chainagent.Autotake.Take do
       change transition_state(:published), always_atomic?: true
       change atomic_update(:published_at, expr(now()))
       change atomic_update(:version, expr(version + 1))
+
+      change after_action(fn _changeset, take, _context ->
+               with :ok <- Chainagent.Research.FeedEntry.Record.take_published(take),
+                    do: {:ok, take}
+             end)
     end
 
     update :archive do

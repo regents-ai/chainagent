@@ -2,6 +2,13 @@
 
 Changes to Chainagent, newest first.
 
+## 6 December 2026 (v44)
+
+- **Chronological Feed, Follows, and Your call.** `/feed` now opens with a scrollable, newest-first activity stream covering published Chains, Chain moves (showing before and after supporting and disputing counts), published Takes, and public Data feeds across **Everyone** and **Following** tabs alongside the ranked **Top** view. Signed-in readers can follow people or public chains and place Lake sources straight onto their own chain with inline **Supports**, **Disputes**, or **Skip** controls. Making a chain private, archiving a Take, or making a data feed private removes its entries at once across web, HTTP, MCP, WebMCP, and CLI.
+- **Citation Quotes.** Citations can now pin an exact passage from their source page across the web editor, HTTP, MCP, WebMCP, and CLI. Each supplied quote is verified asynchronously against the page text without storing the page body, keeping older unquoted citations neutral and marking non-matching supplied quotes as **Unbacked**.
+- **Public Lake search.** Search the Input Lake and ranked Feed by words matching title, publisher, excerpt, or summary, backed by PostgreSQL trigram GIN indexes across web, HTTP, MCP, WebMCP, and CLI.
+- **Telemetry and platform polish.** Added a sample `CHAIN.RECON` preview on Explore when no public chains exist, tightened `LIDAR.SCAN` mobile HUD layout at 320px, centered `PACKET.FLOW` in-flight reticles in column gaps, and shipped Elixir/Ash architecture refinements (shared feed collector, parallel market reads, explicit system actor policies, and PubSub-invalidated public board snapshots).
+
 ## 6 December 2026 (v43)
 
 - **Telemetry instrument views.** The Feed now opens with **PACKET.FLOW**, a five-stage flow from Streams through the Input Lake, Jev's labels, and Curation into published Chains and Takes, with `L->R Bezier` and `Radial` layouts, per-node activity bars, and a synchronized Findings rail. Each Chain page adds **CHAIN.RECON**, a layered causal graph from the Claim (`HOP 0`) through evidence, points, series, and attached Supporting or Disputing chains, synced with the node inspector and Discovered rail. The Public Lake adds **LIDAR.SCAN**, an isometric 3D point-cloud terrain of stream clusters with a sweeping signal plane, signal histogram, and instant switching to Flow Bezier or Radial views.

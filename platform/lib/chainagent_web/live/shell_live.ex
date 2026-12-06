@@ -680,6 +680,8 @@ defmodule ChainagentWeb.ShellLive do
           :if={@route_spec.route_id == :feed}
           module={FeedLive}
           id="feed"
+          lease={@session_lease}
+          account={current_account(@access_context)}
           view={@view}
           layers={@layers}
           full?={@full?}

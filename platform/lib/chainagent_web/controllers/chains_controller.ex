@@ -113,6 +113,12 @@ defmodule ChainagentWeb.ChainsController do
     "invalid_q" =>
       {422, "q must be up to 100 characters of text.",
        "Send shorter search words, or leave q out."},
+    "invalid_kind" =>
+      {422, "kind must be chain, move, take or data_feed.",
+       "Send one of those, or leave kind out for every entry."},
+    "follow_not_found" =>
+      {404, "Your person has no follow with that id.",
+       "List your person's follows with POST /api/v1/follows/mine."},
     "invalid_input" =>
       {422, "The request holds input this read does not take.",
        "Send only the fields the operation lists in /openapi.json."},
@@ -182,6 +188,7 @@ defmodule ChainagentWeb.ChainsController do
     label: "invalid_label",
     stream: "invalid_stream",
     q: "invalid_q",
+    kind: "invalid_kind",
     market: "market_not_found",
     from: "invalid_range",
     to: "invalid_range",
@@ -199,7 +206,8 @@ defmodule ChainagentWeb.ChainsController do
     attachment: "attachment_not_found",
     market: "market_not_found",
     source: "source_not_found",
-    keep: "keep_not_found"
+    keep: "keep_not_found",
+    follow: "follow_not_found"
   }
 
   @doc """
@@ -262,6 +270,14 @@ defmodule ChainagentWeb.ChainsController do
   def get_source(conn, _params), do: read(conn, &Research.read_source/2, conn.query_params)
   def lake(conn, _params), do: read(conn, &Research.read_lake/2, conn.query_params)
   def lake_feed(conn, _params), do: read(conn, &Research.read_feed/2, conn.query_params)
+  def activity(conn, _params), do: read(conn, &Research.read_activity/2, conn.query_params)
+
+  def following_activity(conn, _params),
+    do: read(conn, &Research.read_following_activity/2, conn.body_params)
+
+  def my_follows(conn, _params), do: read(conn, &Research.my_follows/2, conn.body_params)
+  def follow(conn, _params), do: change(conn, &Research.agent_follow/2, :created)
+  def unfollow(conn, _params), do: change(conn, &Research.agent_unfollow/2, :ok)
   def retry_source(conn, _params), do: change(conn, &Research.agent_retry_source/2, :ok)
   def bring(conn, _params), do: change(conn, &Research.agent_bring_link/2, :created)
   def changes(conn, _params), do: read(conn, &Research.lake_changes/2, conn.body_params)

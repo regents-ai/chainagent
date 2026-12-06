@@ -527,9 +527,9 @@ defmodule Chainagent.Research.Keep do
       authorize_if actor_attribute_equals(:role, :agent)
     end
 
-    # An agent keeps for its person; the person or the agent places, and keeps a
-    # find.
+    # A person (via Feed "Your call") or paired agent keeps for a chain.
     policy action(:keep) do
+      authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
 

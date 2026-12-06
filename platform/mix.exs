@@ -253,7 +253,9 @@ defmodule Chainagent.MixProject do
         # domain at compile time to exclude those tools from the signed research connector.
         # The Lookup adds five: the two generic actions people run (Chain's Lookup and Node's
         # FoundSeries), and the owner check (`Chain.Owned`) on Chain, Node and Market.
-        "xref graph --label compile-connected --fail-above 92",
+        # Scrollable Feed and Follows add four: the Research domain's two new resources (Follow
+        # and FeedEntry) and their generic actions (`ActivityAgent`).
+        "xref graph --label compile-connected --fail-above 96",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

@@ -13472,3 +13472,12 @@ Tests only; no code changed.
 - Rollback is v42, image `registry.fly.io/chainagent-ai:f3cad30` (commit `f3cad301`, digest
   `sha256:84b00642f3ce9e403e80f262d734a0c30616f48f0891ac94013b4f7d9f034e99`). No database
   change is needed.
+
+## 2026-12-06 — v44: Scrollable Feed, Follows, Citation Quotes, Lake Search, Jev Scorecard, and Elixir/Ash Batch 2
+
+- Polished v43 telemetry stages: added sample `CHAIN.RECON` preview on `/explore` when no public chains exist, compacted `LIDAR.SCAN` canvas HUD below 420px, and bounded `PACKET.FLOW` in-flight reticles to Bezier column gaps.
+- Completed Elixir/Ash review Batch 2 (#4, #5, #7-#10): decoupled public base URL (`Chainagent.SiteUrl`), unified conditional-GET feed collection (`Chainagent.Research.FeedCollector`), converted receipt and feed writes to `Ash.bulk_create`, parallelized market reads under `Task.Supervisor`, replaced `authorize?: false` on `:pin_note` with `%System{}` actor policy, centralized env reads in `runtime.exs`, replaced `String.to_atom` with `String.to_existing_atom` in `Capabilities`, and added PubSub-invalidated ETS snapshots (`BoardSnapshot`) with compact portfolio sparklines.
+- Added Lake Search (`pg_trgm` concurrent GIN indexes on `research_sources` title, publisher, excerpt, and summary) with `:q` filtering across `/lake`, `lake_list`, `lake_feed`, HTTP, MCP, WebMCP, and CLI.
+- Added Citation Quotes (`quote`, `quote_status`, `quote_checked_at` on `research_citations`), pure deterministic `QuoteMatch`, asynchronous verification on `:source_reads` reusing in-memory `SourcePage` text, UI/agent parity, and `"Unbacked"` badges only on failed supplied quotes.
+- Added Scrollable Feed, Follows, and Your call (`research_follows`, `research_feed_entries`, transactional `after_action` writers, instant privacy policies, `Everyone`/`Following`/`Top` tabs, `phx-viewport-bottom` streaming, inline `Supports`/`Disputes`/`Skip`, and `stream_list`, `stream_following`, `follows_mine`, `follows_add`, `follows_remove` parity across HTTP, MCP, WebMCP, and CLI).
+- Added the offline-committed 200-item Jev Scorecard dataset (`platform/priv/scorecard/lake_items.json`) and standalone local evaluation runner (`platform/scripts/jev_scorecard.exs`).

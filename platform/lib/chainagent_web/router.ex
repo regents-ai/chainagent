@@ -370,6 +370,7 @@ defmodule ChainagentWeb.Router do
     get "/sources/:source", ChainsController, :get_source
     get "/lake", ChainsController, :lake
     get "/lake/feed", ChainsController, :lake_feed
+    get "/stream", ChainsController, :activity
     get "/markets", ChainsController, :markets
     get "/markets/:market", ChainsController, :market
     get "/chains/:chain/attachments", ChainsController, :attachments
@@ -428,6 +429,10 @@ defmodule ChainagentWeb.Router do
     pipe_through :agent_api
     post "/chains", ChainsController, :create
     post "/chains/mine", ChainsController, :mine
+    post "/stream/following", ChainsController, :following_activity
+    post "/follows/mine", ChainsController, :my_follows
+    post "/follows", ChainsController, :follow
+    post "/follows/:follow/remove", ChainsController, :unfollow
     post "/chains/attachments/mine", ChainsController, :my_attachments
     get "/chains/:chain", ChainsController, :show
     post "/chains/:chain/bearings", ChainsController, :bearings

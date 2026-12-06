@@ -12,7 +12,8 @@ defmodule Chainagent.Research.Changes.RecordRevision do
 
   use Ash.Resource.Change
 
-  alias Chainagent.Research.{Changes, Revision}
+  alias Chainagent.Actors.System
+  alias Chainagent.Research.{Chain, Changes, FeedEntry, Revision}
 
   @impl true
   def change(changeset, _opts, context) do
@@ -30,11 +31,26 @@ defmodule Chainagent.Research.Changes.RecordRevision do
 
     reason = Ash.Changeset.get_argument(changeset, :reason)
 
-    with {:ok, _revision} <-
+    with {:ok, revision} <-
            Ash.create(Revision, %{chain_id: chain_id, reason: reason},
              action: :record,
              scope: context
            ),
+         :ok <- maybe_record_move(chain_id, revision, changeset, result),
          do: {:ok, result}
+  end
+
+  defp maybe_record_move(_chain_id, _revision, %{action: %{name: name}}, _result)
+       when name in [:create, :publish, :unpublish],
+       do: :ok
+
+  defp maybe_record_move(chain_id, revision, changeset, result) do
+    case Ash.get(Chain, chain_id, actor: %System{}) do
+      {:ok, %Chain{visibility: :public} = chain} ->
+        FeedEntry.Record.chain_move(chain, revision, changeset, result)
+
+      _other ->
+        :ok
+    end
   end
 end

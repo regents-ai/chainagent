@@ -130,6 +130,29 @@ defmodule Chainagent.Research.UserFeed do
       validate match(:name, RegentFormat.Name.pattern()), message: @shown_text
       change Chainagent.Research.Stream.FeedUrl
       change set_attribute(:owner_id, actor(:human_account_id))
+
+      change after_action(fn _changeset, feed, _context ->
+               with :ok <- Chainagent.Research.FeedEntry.Record.user_feed_published(feed),
+                    do: {:ok, feed}
+             end)
+    end
+
+    update :set_visibility do
+      accept [:visibility]
+      require_attributes [:visibility]
+      require_atomic? false
+
+      change after_action(fn changeset, feed, _context ->
+               became_public? =
+                 changeset.data.visibility != :public and feed.visibility == :public
+
+               if became_public? do
+                 with :ok <- Chainagent.Research.FeedEntry.Record.user_feed_published(feed),
+                      do: {:ok, feed}
+               else
+                 {:ok, feed}
+               end
+             end)
     end
 
     update :pause do
@@ -192,7 +215,12 @@ defmodule Chainagent.Research.UserFeed do
       authorize_if always()
     end
 
-    policy action([:read, :mine]) do
+    policy action(:read) do
+      authorize_if expr(visibility == :public)
+      authorize_if expr(owner_id == ^actor(:human_account_id))
+    end
+
+    policy action(:mine) do
       authorize_if expr(owner_id == ^actor(:human_account_id))
     end
 
@@ -200,7 +228,7 @@ defmodule Chainagent.Research.UserFeed do
       authorize_if actor_attribute_equals(:role, :human)
     end
 
-    policy action([:pause, :resume, :remove, :collect]) do
+    policy action([:set_visibility, :pause, :resume, :remove, :collect]) do
       authorize_if expr(owner_id == ^actor(:human_account_id))
     end
   end

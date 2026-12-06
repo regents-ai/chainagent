@@ -67,6 +67,8 @@ defmodule Chainagent.Research do
     Attachment,
     Chain,
     Citation,
+    FeedEntry,
+    Follow,
     Keep,
     LabelAnswer,
     LakeChange,
@@ -156,6 +158,7 @@ defmodule Chainagent.Research do
       define :list_my_user_feeds, action: :mine
       define :get_user_feed, action: :read, get_by: [:id], not_found_error?: false
       define :add_user_feed, action: :add
+      define :set_user_feed_visibility, action: :set_visibility, args: [:visibility]
       define :pause_user_feed, action: :pause
       define :resume_user_feed, action: :resume
       define :remove_user_feed, action: :remove
@@ -285,6 +288,24 @@ defmodule Chainagent.Research do
       define :get_revision, action: :read, get_by: [:chain_id, :number], not_found_error?: false
       define :chain_revisions, action: :chain_revisions
     end
+
+    resource Follow do
+      define :list_my_follows, action: :mine
+      define :list_my_follows_all, action: :mine_all
+      define :get_follow, action: :read, get_by: [:id], not_found_error?: false
+      define :follow_person, action: :follow_person
+      define :follow_chain, action: :follow_chain
+      define :unfollow, action: :unfollow
+      define :my_follows, action: :my_follows
+      define :agent_follow, action: :agent_follow
+      define :agent_unfollow, action: :agent_unfollow
+    end
+
+    resource FeedEntry do
+      define :list_feed_stream, action: :stream
+      define :read_activity, action: :read_activity
+      define :read_following_activity, action: :read_following_activity
+    end
   end
 
   mcp_resources do
@@ -326,6 +347,11 @@ defmodule Chainagent.Research do
           {:chains_revisions, Revision, :chain_revisions},
           {:lake_list, Source, :read_lake},
           {:lake_feed, Source, :read_feed},
+          {:stream_list, FeedEntry, :read_activity},
+          {:stream_following, FeedEntry, :read_following_activity},
+          {:follows_mine, Follow, :my_follows},
+          {:follows_add, Follow, :agent_follow},
+          {:follows_remove, Follow, :agent_unfollow},
           {:lake_changes, LakeChange, :changes},
           {:lake_bring, Source, :agent_bring},
           {:sources_find, Source, :find_by_link},
