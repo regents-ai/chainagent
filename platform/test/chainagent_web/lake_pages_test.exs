@@ -120,6 +120,30 @@ defmodule ChainagentWeb.LakePagesTest do
     refute has_element?(view, "#lake-more")
   end
 
+  test "the Lake searches by words and shows a dedicated empty state when nothing matches" do
+    harbour = Ash.Seed.seed!(Stream, %{name: "Harbour", url: "https://harbour.example.com/feed"})
+    grain = Ash.Seed.seed!(Stream, %{name: "Grain", url: "https://grain.example.com/feed"})
+
+    strike = item!(harbour, "strike", :signal)
+    wheat = item!(grain, "wheat", :fact)
+
+    {:ok, view, _html} = live(visitor(), "/lake")
+    assert shown(view) == [wheat.id, strike.id]
+
+    filter(view, %{"q" => "wheat"})
+    assert shown(view) == [wheat.id]
+    assert counts(view).arrived == "1"
+
+    filter(view, %{"q" => "unmatched-query-needle"})
+    assert shown(view) == []
+    assert has_element?(view, "#lake-empty")
+    assert render(view) =~ "No matches"
+    refute has_element?(view, "#lake-showcase")
+
+    view |> element("#lake-clear-search") |> render_click()
+    assert shown(view) == [wheat.id, strike.id]
+  end
+
   test "the first public citation replaces previews on pages already open" do
     {owner, _account} = person()
     item = source(%{title: "A dispatch record"})

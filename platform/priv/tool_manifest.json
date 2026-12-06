@@ -363,6 +363,11 @@
             "format": "uuid",
             "description": "Only the items this Stream brought, by the id an item's stream gives."
           },
+          "q": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Words to match in each item's title, publisher, excerpt or summary."
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -408,6 +413,11 @@
             "type": "string",
             "format": "date-time",
             "description": "ISO 8601 instant. Defaults to now. For the prior slice, use one second before starts_at."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Words to match in each item's title, publisher, excerpt or summary."
           },
           "limit": {
             "type": "integer",

@@ -161,6 +161,32 @@ defmodule Chainagent.Research.Source do
       index([:market_id, :inserted_at], where: "market_id IS NOT NULL")
       # GitHub package release heads by canonical release key.
       index([:release_key, :inserted_at], where: "release_key IS NOT NULL")
+
+      # Search by words across title, publisher, excerpt and summary (`:lake`, `:feed`).
+      # pg_trgm lives in public, beside ash_required, so its operator class is named there.
+      index(["title public.gin_trgm_ops"],
+        name: "research_sources_title_trgm_index",
+        using: "GIN",
+        concurrently: true
+      )
+
+      index(["publisher public.gin_trgm_ops"],
+        name: "research_sources_publisher_trgm_index",
+        using: "GIN",
+        concurrently: true
+      )
+
+      index(["excerpt public.gin_trgm_ops"],
+        name: "research_sources_excerpt_trgm_index",
+        using: "GIN",
+        concurrently: true
+      )
+
+      index(["summary public.gin_trgm_ops"],
+        name: "research_sources_summary_trgm_index",
+        using: "GIN",
+        concurrently: true
+      )
     end
   end
 
@@ -398,18 +424,20 @@ defmodule Chainagent.Research.Source do
       filter expr(id in ^arg(:ids))
     end
 
-    # The items that arrived from `since` to `until`, newest first, of one label
-    # or one Stream when given.
+    # The items that arrived from `since` to `until`, newest first, of one label,
+    # one Stream or matching words when given.
     read :lake do
       argument :since, :utc_datetime_usec, allow_nil?: false
       argument :until, :utc_datetime_usec, allow_nil?: false
       argument :label, :atom, constraints: [one_of: [:hype, :fact, :signal]]
       argument :stream_id, :uuid
+      argument :q, :string, constraints: [max_length: 100]
 
       filter expr(inserted_at >= ^arg(:since) and inserted_at < ^arg(:until))
       filter expr(is_nil(^arg(:label)) or label == ^arg(:label))
       filter expr(is_nil(^arg(:stream_id)) or stream_id == ^arg(:stream_id))
 
+      prepare Chainagent.Research.Source.SearchFilter
       prepare build(sort: [inserted_at: :desc, id: :desc])
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
@@ -435,10 +463,12 @@ defmodule Chainagent.Research.Source do
     end
 
     # The items placed on public chains from `since` to `until`, the ones the
-    # most people placed first (`people_count`), then the most recently placed.
+    # most people placed first (`people_count`), then the most recently placed,
+    # optionally narrowed to matching words.
     read :feed do
       argument :since, :utc_datetime_usec, allow_nil?: false
       argument :until, :utc_datetime_usec, allow_nil?: false
+      argument :q, :string, constraints: [max_length: 100]
 
       filter expr(
                exists(
@@ -448,6 +478,7 @@ defmodule Chainagent.Research.Source do
                )
              )
 
+      prepare Chainagent.Research.Source.SearchFilter
       prepare Chainagent.Research.Source.MostPlaced
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
@@ -717,6 +748,10 @@ defmodule Chainagent.Research.Source do
       argument :stream, :uuid,
         description: "Only the items this Stream brought, by the id an item's stream gives."
 
+      argument :q, :string,
+        constraints: [max_length: 100],
+        description: "Words to match in each item's title, publisher, excerpt or summary."
+
       argument :limit, :integer,
         constraints: [min: 1, max: 50],
         description: "Items a page, 1 to 50; 50 when left out."
@@ -738,6 +773,10 @@ defmodule Chainagent.Research.Source do
       argument :at, :utc_datetime,
         description:
           "A moment in the slice, as an ISO 8601 date-time; now when left out. Send the previous slice's starts_at less a second to step back."
+
+      argument :q, :string,
+        constraints: [max_length: 100],
+        description: "Words to match in each item's title, publisher, excerpt or summary."
 
       argument :limit, :integer,
         constraints: [min: 1, max: 50],

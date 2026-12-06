@@ -23,25 +23,27 @@ defmodule Chainagent.Research.Lake do
           signal: non_neg_integer()
         }
 
-  @doc "How many items arrived in `slice`, of the Stream `stream_id` when given, and of each label."
-  @spec counts(Slice.t(), Ecto.UUID.t() | nil) :: {:ok, counts()} | {:error, term()}
-  def counts(%Slice{} = slice, stream_id) do
+  @doc "How many items arrived in `slice`, of the Stream `stream_id` and search words `q` when given, and of each label."
+  @spec counts(Slice.t(), Ecto.UUID.t() | nil, String.t() | nil) ::
+          {:ok, counts()} | {:error, term()}
+  def counts(%Slice{} = slice, stream_id, q \\ nil) do
     Enum.reduce_while([arrived: nil, hype: :hype, fact: :fact, signal: :signal], {:ok, %{}}, fn
       {name, label}, {:ok, counts} ->
-        case count(slice, stream_id, label) do
+        case count(slice, stream_id, label, q) do
           {:ok, count} -> {:cont, {:ok, Map.put(counts, name, count)}}
           {:error, error} -> {:halt, {:error, error}}
         end
     end)
   end
 
-  defp count(slice, stream_id, label) do
+  defp count(slice, stream_id, label, q) do
     Source
     |> Ash.Query.for_read(:lake, %{
       since: slice.starts_at,
       until: slice.ends_at,
       stream_id: stream_id,
-      label: label
+      label: label,
+      q: q
     })
     |> Ash.count()
   end

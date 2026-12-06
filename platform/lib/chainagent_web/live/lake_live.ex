@@ -59,6 +59,7 @@ defmodule ChainagentWeb.LakeLive do
        label: nil,
        route_label: nil,
        stream_id: nil,
+       query: "",
        sample_stream: nil,
        stream_list: %Read{},
        counts: %Read{},
@@ -134,6 +135,7 @@ defmodule ChainagentWeb.LakeLive do
     size = Map.get(@size_names, params["size"], socket.assigns.slice.size)
     label = Map.get(@label_names, params["label"], socket.assigns.label)
     stream_id = stream_id(params["stream"], socket.assigns.stream_list.value || [])
+    query = params |> Map.get("q", socket.assigns.query) |> String.slice(0, 100)
 
     slice =
       if size == socket.assigns.slice.size,
@@ -144,9 +146,18 @@ defmodule ChainagentWeb.LakeLive do
 
     {:noreply,
      socket
-     |> assign(slice: slice, label: label, stream_id: stream_id, sample_stream: sample_stream)
+     |> assign(
+       slice: slice,
+       label: label,
+       stream_id: stream_id,
+       query: query,
+       sample_stream: sample_stream
+     )
      |> read_slice()}
   end
+
+  def handle_event("clear_search", _params, socket),
+    do: {:noreply, socket |> assign(:query, "") |> read_slice()}
 
   def handle_event("earlier", _params, socket),
     do: {:noreply, socket |> assign(:slice, Slice.previous(socket.assigns.slice)) |> read_slice()}
@@ -186,8 +197,11 @@ defmodule ChainagentWeb.LakeLive do
   def render(assigns) do
     {shown, more} = assigns.items.value || {[], nil}
 
+    trimmed_query = String.trim(assigns.query)
+
     showcase? =
       shown == [] and assigns.items.state == :ready and assigns.stream_id == nil and
+        trimmed_query == "" and
         match?(%Read{state: :ready, value: %{arrived: 0}}, assigns.counts) and
         Slice.current?(assigns.slice)
 
@@ -206,6 +220,7 @@ defmodule ChainagentWeb.LakeLive do
         shown: shown,
         more: more,
         showcase?: showcase?,
+        trimmed_query: trimmed_query,
         streams_shown: streams_shown,
         telemetry_lake: telemetry_lake
       )
@@ -269,7 +284,13 @@ defmodule ChainagentWeb.LakeLive do
           else: "was already in the Input Lake."}
       </Primitives.notice>
 
-      <form id="lake-filters" class="lake-filters" phx-change="filter" phx-target={@myself}>
+      <form
+        id="lake-filters"
+        class="lake-filters"
+        phx-change="filter"
+        phx-submit="filter"
+        phx-target={@myself}
+      >
         <Primitives.segmented
           id="lake-size"
           label="Slice"
@@ -308,6 +329,19 @@ defmodule ChainagentWeb.LakeLive do
               </option>
             </optgroup>
           </select>
+        </Primitives.field>
+        <Primitives.field :let={field} id="lake-search" label="Search">
+          <input
+            id={field.id}
+            type="search"
+            name="q"
+            value={@query}
+            maxlength="100"
+            placeholder="Title, publisher, or excerpt"
+            autocomplete="off"
+            phx-debounce="250"
+            aria-describedby={field.described_by}
+          />
         </Primitives.field>
       </form>
 
@@ -356,9 +390,25 @@ defmodule ChainagentWeb.LakeLive do
       <Primitives.empty_state
         :if={!@showcase? and @items.state in [:ready, :empty] and @shown == []}
         id="lake-empty"
-        title="No items"
+        title={if @trimmed_query != "", do: "No matches", else: "No items"}
       >
-        Nothing arrived in this {slice_word(@slice.size)}.
+        <p :if={@trimmed_query != ""}>
+          Nothing in this {slice_word(@slice.size)} matches “{@trimmed_query}”.
+        </p>
+        <p :if={@trimmed_query == ""}>
+          Nothing arrived in this {slice_word(@slice.size)}.
+        </p>
+        <div :if={@trimmed_query != ""} class="chain-more">
+          <Primitives.button
+            id="lake-clear-search"
+            type="button"
+            variant="secondary"
+            phx-click="clear_search"
+            phx-target={@myself}
+          >
+            Clear search
+          </Primitives.button>
+        </div>
       </Primitives.empty_state>
 
       <ol
@@ -476,14 +526,16 @@ defmodule ChainagentWeb.LakeLive do
   defp read_streams(socket),
     do: Read.now(socket, :stream_list, :everyone, fn -> Research.list_streams() end)
 
-  defp read_counts(%{assigns: %{slice: slice, stream_id: stream_id}} = socket),
-    do: Read.now(socket, :counts, {slice, stream_id}, fn -> Lake.counts(slice, stream_id) end)
+  defp read_counts(%{assigns: %{slice: slice, stream_id: stream_id, query: query}} = socket) do
+    q = blank_to_nil(query)
+    Read.now(socket, :counts, {slice, stream_id, q}, fn -> Lake.counts(slice, stream_id, q) end)
+  end
 
   # The items on screen and where the next page starts, nil after the last.
   defp read_items(%{assigns: assigns} = socket, after_keyset) do
     {shown, _more} = assigns.items.value || {[], nil}
     page = if after_keyset, do: [limit: @page, after: after_keyset], else: [limit: @page]
-    only = %{label: assigns.label, stream_id: assigns.stream_id}
+    only = %{label: assigns.label, stream_id: assigns.stream_id, q: blank_to_nil(assigns.query)}
 
     Read.now(socket, :items, {assigns.slice, only}, fn ->
       with {:ok, page} <-
@@ -496,4 +548,13 @@ defmodule ChainagentWeb.LakeLive do
       end
     end)
   end
+
+  defp blank_to_nil(query) when is_binary(query) do
+    case String.trim(query) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp blank_to_nil(_query), do: nil
 end

@@ -110,6 +110,9 @@ defmodule ChainagentWeb.ChainsController do
     "invalid_stream" =>
       {422, "stream must be a Stream's id.",
        "Send the id an item's stream gives, or none for every Stream."},
+    "invalid_q" =>
+      {422, "q must be up to 100 characters of text.",
+       "Send shorter search words, or leave q out."},
     "invalid_input" =>
       {422, "The request holds input this read does not take.",
        "Send only the fields the operation lists in /openapi.json."},
@@ -178,6 +181,7 @@ defmodule ChainagentWeb.ChainsController do
     at: "invalid_at",
     label: "invalid_label",
     stream: "invalid_stream",
+    q: "invalid_q",
     market: "market_not_found",
     from: "invalid_range",
     to: "invalid_range",

@@ -343,9 +343,9 @@ defmodule Chainagent.Research.AgentRead do
 
   defp read(:lake, args, _context) do
     slice = Slice.at(args[:slice] || :hour, args[:at] || DateTime.utc_now())
-    only = %{label: args[:label], stream_id: args[:stream]}
+    only = %{label: args[:label], stream_id: args[:stream], q: args[:q]}
 
-    with {:ok, counts} <- Lake.counts(slice, args[:stream]),
+    with {:ok, counts} <- Lake.counts(slice, args[:stream], args[:q]),
          {:ok, page} <-
            page(
              args,
@@ -366,11 +366,12 @@ defmodule Chainagent.Research.AgentRead do
 
   defp read(:feed, args, _context) do
     slice = Slice.at(args[:slice] || :day, args[:at] || DateTime.utc_now())
+    only = %{q: args[:q]}
 
     with {:ok, page} <-
            page(
              args,
-             &Research.list_feed(slice.starts_at, slice.ends_at,
+             &Research.list_feed(slice.starts_at, slice.ends_at, only,
                page: &1,
                load: [:public_chain_count, :stream]
              )

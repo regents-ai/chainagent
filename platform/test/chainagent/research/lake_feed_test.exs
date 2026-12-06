@@ -191,6 +191,78 @@ defmodule Chainagent.Research.LakeFeedTest do
     assert source.summary == "What the feed says of labelled."
   end
 
+  test "Lake and Feed search match title, publisher, excerpt and summary via trigram indexes" do
+    harbour = stream!("Harbour")
+    grain = stream!("Grain")
+
+    strike = item!("strike", harbour, :fact)
+    wheat = item!("wheat", grain, :signal)
+    arrived(strike, 1)
+    arrived(wheat, 2)
+
+    Repo.query!(
+      "UPDATE chainagent_app.research_sources SET excerpt = $2, publisher = $3 WHERE id = $1",
+      [Ecto.UUID.dump!(wheat.id), "Export volumes cleared the canal overnight.", "Grain Desk"]
+    )
+
+    # Matches title, publisher, summary and excerpt case-insensitively.
+    assert {:ok, %{items: by_title, counts: %{arrived: 1, fact: 1}}} =
+             Research.read_lake(%{q: "STRIKE"})
+
+    assert ids(by_title) == [strike.id]
+
+    assert {:ok, %{items: by_publisher}} = Research.read_lake(%{q: "grain desk"})
+    assert ids(by_publisher) == [wheat.id]
+
+    assert {:ok, %{items: by_excerpt}} = Research.read_lake(%{q: "canal overnight"})
+    assert ids(by_excerpt) == [wheat.id]
+
+    assert {:ok, %{items: by_summary}} = Research.read_lake(%{q: "says of strike"})
+    assert ids(by_summary) == [strike.id]
+
+    assert {:ok, %{items: [], counts: %{arrived: 0}}} =
+             Research.read_lake(%{q: "nonexistent-needle-xyz"})
+
+    # Blank search returns the full slice.
+    assert {:ok, %{items: all_items}} = Research.read_lake(%{q: "   "})
+    assert ids(all_items) == [wheat.id, strike.id]
+
+    # Feed search narrows placed items as well.
+    {alice, _account} = person()
+
+    public_chain!(alice, [
+      %{url: strike.url, title: strike.title},
+      %{url: wheat.url, title: wheat.title}
+    ])
+
+    assert {:ok, %{items: [placed_wheat]}} = Research.read_feed(%{q: "canal"})
+    assert placed_wheat.item.id == wheat.id
+    assert {:ok, %{items: []}} = Research.read_feed(%{q: "nonexistent-needle-xyz"})
+
+    # Postgres query plan uses the trigram GIN indexes when scanning research_sources.
+    {:ok, plan_text} =
+      Repo.transaction(fn ->
+        Repo.query!("SET LOCAL enable_seqscan = off")
+
+        %{rows: rows} =
+          Repo.query!(
+            """
+            EXPLAIN
+            SELECT id FROM chainagent_app.research_sources
+            WHERE title ILIKE $1 OR publisher ILIKE $1 OR excerpt ILIKE $1 OR summary ILIKE $1
+            """,
+            ["%canal%"]
+          )
+
+        Enum.map_join(rows, "\n", fn [line] -> line end)
+      end)
+
+    assert plan_text =~ "research_sources_title_trgm_index"
+    assert plan_text =~ "research_sources_publisher_trgm_index"
+    assert plan_text =~ "research_sources_excerpt_trgm_index"
+    assert plan_text =~ "research_sources_summary_trgm_index"
+  end
+
   defp stream!(name) do
     Ash.Seed.seed!(Chainagent.Research.Stream, %{
       name: name,

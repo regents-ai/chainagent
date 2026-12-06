@@ -8463,6 +8463,16 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words to match in each item's title, publisher, excerpt or summary.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -8566,6 +8576,16 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words to match in each item's title, publisher, excerpt or summary.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
             }
           },
           {

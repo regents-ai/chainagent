@@ -383,6 +383,13 @@
           "description": "Only the items this Stream brought, by the id an item's stream gives."
         },
         {
+          "name": "q",
+          "type": "string",
+          "in": "query",
+          "field": "q",
+          "description": "Words to match in each item's title, publisher, excerpt or summary."
+        },
+        {
           "name": "limit",
           "type": "integer",
           "in": "query",
@@ -433,6 +440,13 @@
           "in": "query",
           "field": "at",
           "description": "A moment in the slice, as an ISO 8601 date-time; now when left out. Send the previous slice's starts_at less a second to step back."
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "in": "query",
+          "field": "q",
+          "description": "Words to match in each item's title, publisher, excerpt or summary."
         },
         {
           "name": "limit",
