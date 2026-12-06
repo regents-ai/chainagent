@@ -98,7 +98,7 @@ defmodule Chainagent.Research.OutsideRead do
 
   defp headers({accept, :site, conditional}),
     do:
-      [{"accept", accept}, {"user-agent", "Chainagent (+#{ChainagentWeb.Endpoint.url()})"}] ++
+      [{"accept", accept}, {"user-agent", "Chainagent (+#{Chainagent.SiteUrl.base()})"}] ++
         conditional_headers(conditional)
 
   defp headers({accept, :unnamed, conditional}),

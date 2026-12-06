@@ -50,6 +50,7 @@ defmodule Chainagent.Feed do
   def open(%Agent{} = actor) do
     query =
       RoomMessage
+      |> Ash.Query.for_read(:read, %{}, actor: actor)
       |> Ash.Query.filter(agent_id == ^actor.agent_id or via_agent_id == ^actor.agent_id)
       |> Ash.Query.distinct(:room)
       |> Ash.Query.select([:room])
@@ -70,7 +71,12 @@ defmodule Chainagent.Feed do
   @doc "The events one notice on the feed's topics makes, and the feed after it."
   @spec heard(t(), notice()) :: {:ok, [event()], t()} | {:error, term()}
   def heard(feed, %{topic: "dms:" <> _, event: "send", payload: %{message_id: id}}) do
-    with {:ok, events} <- dms(feed.actor, Ash.Query.filter(Dms.Message, id == ^id)),
+    query =
+      Dms.Message
+      |> Ash.Query.for_read(:read, %{}, actor: feed.actor)
+      |> Ash.Query.filter(id == ^id)
+
+    with {:ok, events} <- dms(feed.actor, query),
          do: {:ok, events, feed}
   end
 
@@ -91,7 +97,14 @@ defmodule Chainagent.Feed do
   @spec missed(t(), DateTime.t()) :: {:ok, [event()]} | :resync | {:error, term()}
   def missed(feed, since) do
     reads = [
-      fn -> dms(feed.actor, Ash.Query.filter(Dms.Message, inserted_at > ^since)) end,
+      fn ->
+        query =
+          Dms.Message
+          |> Ash.Query.for_read(:read, %{}, actor: feed.actor)
+          |> Ash.Query.filter(inserted_at > ^since)
+
+        dms(feed.actor, query)
+      end,
       fn -> room_posts(feed, since) end
     ]
 
@@ -137,6 +150,7 @@ defmodule Chainagent.Feed do
     me = actor.agent_id
 
     RoomMessage
+    |> Ash.Query.for_read(:read, %{}, actor: actor)
     |> Ash.Query.filter(
       room in ^rooms and inserted_at > ^since and
         (is_nil(agent_id) or agent_id != ^me) and

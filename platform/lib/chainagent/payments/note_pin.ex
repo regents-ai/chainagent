@@ -11,7 +11,7 @@ defmodule Chainagent.Payments.NotePin do
 
   @behaviour RegentPayments.Offer
 
-  alias Chainagent.Actors.Agent
+  alias Chainagent.Actors.{Agent, System}
   alias Chainagent.Notes
   alias RegentPayments.AgentAuthority
 
@@ -64,7 +64,8 @@ defmodule Chainagent.Payments.NotePin do
   @impl true
   def carry_out(intent, _receipt, actor, _context) do
     if AgentAuthority.completion_for?(actor, intent, kind()) do
-      with {:ok, _pinned} <- Notes.pin_note(intent.target_id), do: {:ok, :complete}
+      with {:ok, _pinned} <- Notes.pin_note(intent.target_id, actor: %System{}),
+           do: {:ok, :complete}
     else
       {:error, :not_this_payment}
     end

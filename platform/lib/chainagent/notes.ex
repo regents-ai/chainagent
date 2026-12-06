@@ -27,12 +27,11 @@ defmodule Chainagent.Notes do
         action: :update,
         default_options: [load: [:label_decision, :changed_by_agent]]
 
-      # Only `Chainagent.Payments.NotePin` calls this, once the payment for the
-      # pin has settled and been checked; nobody is asked to authorize it.
+      # Only `Chainagent.Payments.NotePin` calls this, as `%System{}`, once the
+      # payment for the pin has settled and been checked.
       define :pin_note,
         action: :pin,
-        get_by: [:id],
-        default_options: [authorize?: false]
+        get_by: [:id]
 
       define :unpin_note,
         action: :unpin,

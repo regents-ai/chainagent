@@ -790,7 +790,7 @@ defmodule Chainagent.SignedToolsTest do
     human = Chainagent.Actors.Human.for_account(account)
     older = Chainagent.Notes.create_note!(%{title: "Older"}, actor: human)
     newer = Chainagent.Notes.create_note!(%{title: "Newer"}, actor: human)
-    Chainagent.Notes.pin_note!(newer.id)
+    Chainagent.Notes.pin_note!(newer.id, actor: %Chainagent.Actors.System{})
     order = fn -> Enum.map(Chainagent.Notes.list_my_notes!(actor: human).results, & &1.id) end
     assert order.() == [newer.id, older.id]
 

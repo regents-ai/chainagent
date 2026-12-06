@@ -48,7 +48,7 @@ defmodule Chainagent.Research.Market.Move do
   @doc "The address of the market's page on this site for `day`: each day's move's own link."
   @spec url(Market.t(), Date.t()) :: String.t()
   def url(%Market{id: id}, %Date{} = day),
-    do: "#{ChainagentWeb.Endpoint.url()}/markets/#{id}/#{Date.to_iso8601(day)}"
+    do: "#{Chainagent.SiteUrl.base()}/markets/#{id}/#{Date.to_iso8601(day)}"
 
   defp as_of(market, at),
     do: Research.market_price_as_of(market.id, DateTime.truncate(at, :second), actor: %System{})

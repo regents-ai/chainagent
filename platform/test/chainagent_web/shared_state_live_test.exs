@@ -189,7 +189,7 @@ defmodule ChainagentWeb.SharedStateLiveTest do
     pinned =
       Notes.create_note!(%{title: "Pinned Important Note", body: "Always first"}, actor: owner)
 
-    {:ok, _pinned} = Notes.pin_note(pinned.id)
+    {:ok, _pinned} = Notes.pin_note(pinned.id, actor: %Chainagent.Actors.System{})
 
     {:ok, view, _html} = live(signed_in(account), "/notes")
     assert render(view) =~ "Pinned Important Note"

@@ -270,6 +270,15 @@ defmodule Chainagent.Notes.Note do
       authorize_if actor_attribute_equals(:role, :system)
     end
 
+    # Only a settled payment pins, as `%System{}` (`Chainagent.Payments.NotePin`).
+    bypass action(:pin) do
+      authorize_if actor_attribute_equals(:role, :system)
+    end
+
+    policy action(:pin) do
+      forbid_if always()
+    end
+
     policy action_type(:create) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
@@ -282,12 +291,6 @@ defmodule Chainagent.Notes.Note do
 
     policy action_type([:read, :update, :destroy]) do
       authorize_if expr(human_account_id == ^actor(:human_account_id))
-    end
-
-    # Only a settled payment pins, and its offer checks the payment
-    # (`Chainagent.Payments.NotePin.carry_out/4`) before running it unauthorized.
-    policy action(:pin) do
-      forbid_if always()
     end
   end
 

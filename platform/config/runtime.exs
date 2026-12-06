@@ -91,6 +91,17 @@ if config_env() != :test do
   config :chainagent,
          :chain_nodes,
          Map.merge(Application.fetch_env!(:chainagent, :chain_nodes), node_overrides)
+
+  for {key, env_var} <- [
+        {:coinbase_mcp_url, "COINBASE_MCP_URL"},
+        {:coinbase_mcp_bearer_token, "COINBASE_MCP_BEARER_TOKEN"},
+        {:base_read_rpc_url, "BASE_READ_RPC_URL"},
+        {:robinhood_read_rpc_url, "ROBINHOOD_READ_RPC_URL"}
+      ],
+      val = System.get_env(env_var),
+      val not in [nil, ""] do
+    config :chainagent, key, val
+  end
 end
 
 # The Privy accounts that run this site, comma separated (config/config.exs).

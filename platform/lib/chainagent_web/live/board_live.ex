@@ -6,7 +6,7 @@ defmodule ChainagentWeb.BoardLive do
   import ChainagentWeb.Components.PageHead
 
   alias Chainagent.{Autotake, Research}
-  alias Chainagent.Autotake.{Operations, Portfolio, Strategy, Take}
+  alias Chainagent.Autotake.{BoardSnapshot, Operations, Portfolio, Strategy, Take}
   alias ChainagentWeb.{AgentShowcase, Motion, PublicDocuments, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads}
 
@@ -76,7 +76,9 @@ defmodule ChainagentWeb.BoardLive do
 
   defp read_posts(socket) do
     Read.now(socket, :posts, :public, fn ->
-      Autotake.list_buzz_posts(actor: nil, load: [take: Ash.Query.select(Take, [:title])])
+      BoardSnapshot.fetch(:board_posts, fn ->
+        Autotake.list_buzz_posts(actor: nil, load: [take: Ash.Query.select(Take, [:title])])
+      end)
     end)
   end
 
@@ -89,27 +91,55 @@ defmodule ChainagentWeb.BoardLive do
 
   defp read_takes(socket) do
     Read.now(socket, :takes, :public, fn ->
-      paper = Ash.Query.filter_input(Portfolio, %{mode: :paper})
-
-      query =
-        Take
-        |> Ash.Query.aggregate(:paper_count, :count, :portfolios, query: paper)
-        |> Ash.Query.aggregate(:evidence_count, :count, :evidence)
-
-      portfolio =
-        Portfolio
-        |> Ash.Query.filter_input(%{valuations: %{not_eq: []}})
-        |> Ash.Query.select([:mode, :total_return_pct, :max_drawdown_pct, :valuations])
-        |> Ash.Query.limit(1)
-
-      strategies = Ash.Query.select(Strategy, [:strategy_type])
-
-      Autotake.list_published_takes(
-        actor: nil,
-        query: query,
-        load: [portfolios: portfolio, strategies: strategies]
-      )
+      BoardSnapshot.fetch(:board_takes, &load_board_takes/0)
     end)
+  end
+
+  defp load_board_takes do
+    paper = Ash.Query.filter_input(Portfolio, %{mode: :paper})
+
+    query =
+      Take
+      |> Ash.Query.aggregate(:paper_count, :count, :portfolios, query: paper)
+      |> Ash.Query.aggregate(:evidence_count, :count, :evidence)
+
+    portfolio =
+      Portfolio
+      |> Ash.Query.filter_input(%{valuations: %{not_eq: []}})
+      |> Ash.Query.select([:mode, :total_return_pct, :max_drawdown_pct, :valuations])
+      |> Ash.Query.limit(1)
+
+    strategies = Ash.Query.select(Strategy, [:strategy_type])
+
+    with {:ok, takes} <-
+           Autotake.list_published_takes(
+             actor: nil,
+             query: query,
+             load: [portfolios: portfolio, strategies: strategies]
+           ) do
+      {:ok, Enum.map(takes, &compact_take_valuations/1)}
+    end
+  end
+
+  defp compact_take_valuations(%{portfolios: portfolios} = take) when is_list(portfolios) do
+    %{take | portfolios: Enum.map(portfolios, &compact_portfolio_valuations/1)}
+  end
+
+  defp compact_take_valuations(take), do: take
+
+  defp compact_portfolio_valuations(%{valuations: vals} = portfolio) when is_list(vals) do
+    points = for %{"equity_usd" => v} <- vals, is_number(v), do: %{"equity_usd" => v}
+    %{portfolio | valuations: downsample_points(points, 40)}
+  end
+
+  defp compact_portfolio_valuations(portfolio), do: portfolio
+
+  defp downsample_points(points, max) when length(points) <= max, do: points
+
+  defp downsample_points(points, max) do
+    stride = max(div(length(points), max), 1)
+    sampled = points |> Enum.take_every(stride) |> Enum.take(max - 1)
+    sampled ++ [List.last(points)]
   end
 
   def agent_markdown do

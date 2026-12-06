@@ -151,62 +151,64 @@ defmodule Chainagent.Autotake.Runner do
       portfolio.last_execution_id == sim.execution_id and
         length(existing) == length(sim.receipts)
 
-    receipts =
-      if replayed? do
-        existing
-      else
-        persist_receipts(sim.receipts, portfolio, strategy, sim.execution_id, actor)
-      end
-
     now = DateTime.utc_now()
 
-    {:ok, updated_portfolio} =
-      Autotake.apply_simulation(
-        portfolio,
-        %{
-          strategy_id: strategy.id,
-          cash_usd: sim.cash_usd,
-          equity_usd: sim.equity_usd,
-          holdings: sim.holdings,
-          valuations: sim.valuations,
-          total_return_pct: sim.total_return_pct,
-          max_drawdown_pct: sim.max_drawdown_pct,
-          benchmark_return_pct: sim.benchmark_return_pct,
-          last_execution_id: sim.execution_id,
-          last_update_at: now
-        },
-        actor: actor
-      )
-
-    {:ok, _updated_strategy} =
-      Autotake.record_strategy_run(
-        strategy,
-        %{last_run_at: now, last_execution_hash: sim.execution_id},
-        actor: actor
-      )
-
-    {:ok,
-     %{
-       portfolio: updated_portfolio,
-       execution_id: sim.execution_id,
-       replayed?: replayed?,
-       receipts: receipts,
-       summary: %{
+    with {:ok, receipts} <-
+           maybe_persist_receipts(replayed?, existing, sim, portfolio, strategy, actor),
+         {:ok, updated_portfolio} <-
+           Autotake.apply_simulation(
+             portfolio,
+             %{
+               strategy_id: strategy.id,
+               cash_usd: sim.cash_usd,
+               equity_usd: sim.equity_usd,
+               holdings: sim.holdings,
+               valuations: sim.valuations,
+               total_return_pct: sim.total_return_pct,
+               max_drawdown_pct: sim.max_drawdown_pct,
+               benchmark_return_pct: sim.benchmark_return_pct,
+               last_execution_id: sim.execution_id,
+               last_update_at: now
+             },
+             actor: actor
+           ),
+         {:ok, _updated_strategy} <-
+           Autotake.record_strategy_run(
+             strategy,
+             %{last_run_at: now, last_execution_hash: sim.execution_id},
+             actor: actor
+           ) do
+      {:ok,
+       %{
+         portfolio: updated_portfolio,
          execution_id: sim.execution_id,
-         strategy_type: strategy.strategy_type,
-         universe: strategy.universe,
-         starting_cash_usd: Decimal.to_float(sim.starting_cash_usd),
-         equity_usd: Decimal.to_float(sim.equity_usd),
-         cash_usd: Decimal.to_float(sim.cash_usd),
-         total_return_pct: Decimal.to_float(sim.total_return_pct),
-         benchmark_return_pct: Decimal.to_float(sim.benchmark_return_pct),
-         max_drawdown_pct: Decimal.to_float(sim.max_drawdown_pct),
-         trade_count: length(receipts),
-         replayed: replayed?,
-         mode: updated_portfolio.mode
-       }
-     }}
+         replayed?: replayed?,
+         receipts: receipts,
+         summary: %{
+           execution_id: sim.execution_id,
+           strategy_type: strategy.strategy_type,
+           universe: strategy.universe,
+           starting_cash_usd: Decimal.to_float(sim.starting_cash_usd),
+           equity_usd: Decimal.to_float(sim.equity_usd),
+           cash_usd: Decimal.to_float(sim.cash_usd),
+           total_return_pct: Decimal.to_float(sim.total_return_pct),
+           benchmark_return_pct: Decimal.to_float(sim.benchmark_return_pct),
+           max_drawdown_pct: Decimal.to_float(sim.max_drawdown_pct),
+           trade_count: length(receipts),
+           replayed: replayed?,
+           mode: updated_portfolio.mode
+         }
+       }}
+    else
+      {:error, reason} -> {:error, {:runner, :persist_failed, reason}}
+    end
   end
+
+  defp maybe_persist_receipts(true, existing, _sim, _portfolio, _strategy, _actor),
+    do: {:ok, existing}
+
+  defp maybe_persist_receipts(false, _existing, sim, portfolio, strategy, actor),
+    do: persist_receipts(sim.receipts, portfolio, strategy, sim.execution_id, actor)
 
   defp verify_take_owner(nil, _actor), do: :ok
 
@@ -300,9 +302,11 @@ defmodule Chainagent.Autotake.Runner do
     end
   end
 
+  defp persist_receipts([], _portfolio, _strategy, _execution_id, _actor), do: {:ok, []}
+
   defp persist_receipts(receipts, portfolio, strategy, execution_id, actor) do
-    Enum.map(receipts, fn item ->
-      Autotake.record_trade_receipt!(
+    rows =
+      Enum.map(receipts, fn item ->
         %{
           portfolio_id: portfolio.id,
           strategy_id: strategy.id,
@@ -321,10 +325,21 @@ defmodule Chainagent.Autotake.Runner do
           data_source: item.data_source,
           content_hash: item.content_hash,
           agent_signature: item.agent_signature
-        },
-        actor: actor
-      )
-    end)
+        }
+      end)
+
+    case Ash.bulk_create(rows, Chainagent.Autotake.TradeReceipt, :record,
+           actor: actor,
+           return_records?: true,
+           return_errors?: true,
+           stop_on_error?: true
+         ) do
+      %Ash.BulkResult{status: :success, records: records} ->
+        {:ok, List.wrap(records)}
+
+      %Ash.BulkResult{errors: errors} ->
+        {:error, errors}
+    end
   end
 
   defp maybe_put_operation_id(attrs, nil), do: attrs

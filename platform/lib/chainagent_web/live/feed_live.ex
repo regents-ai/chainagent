@@ -36,7 +36,7 @@ defmodule ChainagentWeb.FeedLive do
   import ChainagentWeb.Components.PageHead
 
   alias Chainagent.{Autotake, Research}
-  alias Chainagent.Autotake.{Portfolio, Strategy, Take}
+  alias Chainagent.Autotake.{BoardSnapshot, Portfolio, Strategy, Take}
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts, TelemetryViews}
   alias ChainagentWeb.Canvas.FeedPicture
@@ -677,19 +677,21 @@ defmodule ChainagentWeb.FeedLive do
 
   defp read_live_takes(socket) do
     Read.now(socket, :live_takes, :public, fn ->
-      portfolio =
-        Portfolio
-        |> Ash.Query.filter_input(%{valuations: %{not_eq: []}})
-        |> Ash.Query.select([:mode, :total_return_pct, :max_drawdown_pct])
-        |> Ash.Query.limit(1)
+      BoardSnapshot.fetch(:feed_takes, fn ->
+        portfolio =
+          Portfolio
+          |> Ash.Query.filter_input(%{valuations: %{not_eq: []}})
+          |> Ash.Query.select([:mode, :total_return_pct, :max_drawdown_pct])
+          |> Ash.Query.limit(1)
 
-      strategies = Ash.Query.select(Strategy, [:strategy_type])
+        strategies = Ash.Query.select(Strategy, [:strategy_type])
 
-      Autotake.list_published_takes(
-        actor: nil,
-        query: Ash.Query.limit(Take, 12),
-        load: [portfolios: portfolio, strategies: strategies]
-      )
+        Autotake.list_published_takes(
+          actor: nil,
+          query: Ash.Query.limit(Take, 12),
+          load: [portfolios: portfolio, strategies: strategies]
+        )
+      end)
     end)
   end
 

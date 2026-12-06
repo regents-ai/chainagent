@@ -45,12 +45,15 @@ defmodule Chainagent.Application do
         Chainagent.Agents.HostedAddress,
         # Each agent's reading for an open account menu, unlinked from the page.
         {Task.Supervisor, name: Chainagent.Agents.Reads},
+        # Parallel market price series fetches for multi-asset Autotake strategies.
+        {Task.Supervisor, name: Chainagent.Autotake.MarketReads},
         # The chain is read, rooms counted and the Points board read only where
         # pages are served, so a task or a test never calls a node or reads the
         # database before it asks to.
         if(serving?, do: Chainagent.ChainHead.children()),
         if(serving?, do: Chainagent.Rooms.Activity),
         if(serving?, do: Chainagent.Points.Board),
+        if(serving?, do: Chainagent.Autotake.BoardSnapshot),
         # After PubSub: a pairing made or ended on any Regent site reaches the
         # pages showing it.
         Chainagent.SharedChanges,

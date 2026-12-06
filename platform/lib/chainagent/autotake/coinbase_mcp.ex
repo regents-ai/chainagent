@@ -301,14 +301,9 @@ defmodule Chainagent.Autotake.CoinbaseMcp do
 
   defp maybe_put_auth_header(headers, _token), do: headers
 
-  defp mcp_url do
-    Application.get_env(:chainagent, :coinbase_mcp_url) || System.get_env("COINBASE_MCP_URL")
-  end
+  defp mcp_url, do: Application.get_env(:chainagent, :coinbase_mcp_url)
 
-  defp mcp_bearer_token do
-    Application.get_env(:chainagent, :coinbase_mcp_bearer_token) ||
-      System.get_env("COINBASE_MCP_BEARER_TOKEN")
-  end
+  defp mcp_bearer_token, do: Application.get_env(:chainagent, :coinbase_mcp_bearer_token)
 
   defp advanced_trade_url do
     Application.get_env(:chainagent, :coinbase_advanced_api_url, @default_advanced_trade_url)

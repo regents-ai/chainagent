@@ -284,7 +284,7 @@ defmodule ChainagentWeb.Capabilities do
   @hosted for row <- @operations,
               name = row.interfaces.hosted_mcp,
               name not in @guide_tools,
-              do: String.to_atom(name)
+              do: String.to_existing_atom(name)
 
   @doc "The hosted MCP server's tools, by the name AshAi gives each."
   @spec hosted_tools() :: [atom()]

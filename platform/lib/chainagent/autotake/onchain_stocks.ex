@@ -794,14 +794,7 @@ defmodule Chainagent.Autotake.OnchainStocks do
     |> String.replace(~r/-(usd|usdc|usdg)$/, "")
   end
 
-  defp chain_rpc_url("base") do
-    Application.get_env(:chainagent, :base_read_rpc_url) || System.get_env("BASE_READ_RPC_URL")
-  end
-
-  defp chain_rpc_url("robinhood") do
-    Application.get_env(:chainagent, :robinhood_read_rpc_url) ||
-      System.get_env("ROBINHOOD_READ_RPC_URL")
-  end
-
+  defp chain_rpc_url("base"), do: Application.get_env(:chainagent, :base_read_rpc_url)
+  defp chain_rpc_url("robinhood"), do: Application.get_env(:chainagent, :robinhood_read_rpc_url)
   defp chain_rpc_url(_other), do: nil
 end

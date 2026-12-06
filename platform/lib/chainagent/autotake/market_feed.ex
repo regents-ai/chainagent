@@ -128,6 +128,39 @@ defmodule Chainagent.Autotake.MarketFeed do
   end
 
   defp load_universe_bars(universe, override, mcp_candles, days, opts) do
+    if match?([_, _ | _], universe) and Process.whereis(Chainagent.Autotake.MarketReads) do
+      load_universe_parallel(universe, override, mcp_candles, days, opts)
+    else
+      load_universe_sequential(universe, override, mcp_candles, days, opts)
+    end
+  end
+
+  defp load_universe_parallel(universe, override, mcp_candles, days, opts) do
+    Chainagent.Autotake.MarketReads
+    |> Task.Supervisor.async_stream_nolink(
+      universe,
+      fn asset -> {asset, resolve_asset_bars(asset, override, mcp_candles, days, opts)} end,
+      max_concurrency: 5,
+      timeout: 6_000,
+      on_timeout: :kill_task,
+      ordered: true
+    )
+    |> Enum.reduce_while({:ok, %{}}, &collect_parallel_bars/2)
+  end
+
+  defp collect_parallel_bars({:ok, {asset, {:ok, bars}}}, {:ok, acc}),
+    do: {:cont, {:ok, Map.put(acc, asset, bars)}}
+
+  defp collect_parallel_bars({:ok, {_asset, {:error, _code, _msg} = err}}, _acc),
+    do: {:halt, err}
+
+  defp collect_parallel_bars({:exit, reason}, _acc),
+    do:
+      {:halt,
+       {:error, :market_data_unavailable,
+        "Market data request did not complete (#{inspect(reason)})."}}
+
+  defp load_universe_sequential(universe, override, mcp_candles, days, opts) do
     Enum.reduce_while(universe, {:ok, %{}}, fn asset, {:ok, acc} ->
       case resolve_asset_bars(asset, override, mcp_candles, days, opts) do
         {:ok, bars} -> {:cont, {:ok, Map.put(acc, asset, bars)}}
