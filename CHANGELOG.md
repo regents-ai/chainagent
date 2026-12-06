@@ -13433,3 +13433,42 @@ Tests only; no code changed.
   - Implemented `CHAIN.RECON` (layered causal hop graph with concentric radar arcs, geometric node glyphs, directional luminous edge streaks, corner-bracket target lock, pan/zoom/fit, and 2-way `?node=` sync with `#chain-inspector` and the `DISCOVERED` rail) on `/chains/:id`.
   - Implemented `LIDAR.SCAN` (isometric 3D point-cloud terrain, wireframe stream prisms with corner brackets and elbow callouts, sweeping horizontal amber threshold plane with tower intersection rings, drag-orbit, `SIGNAL.HIST`, and instant `LIDAR SCAN | FLOW BEZIER | RADIAL` switching) on `/lake`.
   - Added Vitest unit tests (`assets/js/telemetry/telemetry.test.ts`) and headless Playwright coverage (`test/browser/telemetry.spec.ts`) alongside `prefers-reduced-motion` static framing and offscreen `IntersectionObserver` pausing.
+
+## 2026-12-06 — Chainagent v43: Blind-agent parity, design token purity, telemetry stages, and public changelog backfill
+
+- Released `07fe97bc` at 14:55 UTC (`fly status` v43, machine `8d99224b132448`, image
+  `registry.fly.io/chainagent-ai:07fe97b`, digest
+  `sha256:34ecb6f7dbcd27cb6c11c56f3629c70052e1289a26f2481620ef1b0067e5c3b5`, 79 MB): merged
+  `wt/wave-parity-tokens-1205` (`bf870a22`), `wt/telemetry-ui-1205` (`df9fd063`), and the
+  public `/changelog` backfill for v40 through v43 (`07fe97bc`), ran full 7-gate `make check`,
+  built and smoke-checked `chainagent:07fe97bc81d1` via `scripts/release.sh` on throwaway
+  PostgreSQL 17.12 (then removed the local smoke image), fast-forwarded `origin/main`, and
+  deployed with `scripts/deploy.sh chainagent-ai`.
+- All seven release gates passed on `07fe97bc`: `check-style` (5 s; 0 breaks),
+  `platform-precommit` (143 s; Credo 0 issues across 441 files / 5,509 mods/funs, Sobelow
+  clean, `mix hex.audit` clean, TypeScript strict clean, 182 Vitest tests across 25 files,
+  900 Playwright browser tests passed), `platform-test` (176 s; 605 passed: 2 doctests, 17
+  properties, 586 tests), `check-required-fixes` (2 s), `check-cli` (0 s),
+  `check-siwa-latest` (1 s), and `check-contracts` (0 s).
+- No migrations between v42 and v43. No change to sign-in, Points, wallets, the database,
+  dependencies, or runtime settings.
+- Live E2E read-back on `https://chainagent.ai/`:
+  - `/healthz` answered `ok`; `/capabilities.json` `build` names `07fe97bc81d10515bdad7c60765bfd5622aa12ba`
+    (`release: 07fe97b`); `/`, `/board`, `/inventory`, `/explore`, `/lake`, `/feed`, `/changelog`,
+    and `/api/v1/takes` all answered HTTP 200.
+  - Headless Chromium checks across `1440px` and `320px` in light and dark modes verified zero
+    console errors, zero horizontal overflow, `/changelog` rendering v40 through v43 entries,
+    `/feed` rendering `PACKET.FLOW` (`L->R Bezier` and `Radial`), and `/lake` rendering
+    `LIDAR.SCAN` 3D point-cloud terrain with instant `Flow Bezier` switching (screenshots
+    visually inspected; production currently has 0 public chains, with `CHAIN.RECON` and
+    `#chain-inspector` sync verified across all 6 Playwright cases in `telemetry.spec.ts`).
+  - Read-only MCP and `/llms.txt` smoke check verified `/llms.txt` lists direct SIWA routes
+    without `agents_whoami`, `/mcp/research` accepts both flat and wrapped `chains_list`
+    inputs and rejects unknown fields with `invalid_input`, `/mcp/docs` accepts flat
+    `chainagent_docs_search` without `limit`, and `/mcp` answers 401 when unauthenticated.
+- Sentinel read-only post-deploy check (`sentinel_read.mjs post-deploy chainagent-ai
+  --hours 1`): `error_lines_in_window: 0`, `recent_error_lines: []`, `crash_notices_7d: 0`,
+  `page_notices_7d: 0`.
+- Rollback is v42, image `registry.fly.io/chainagent-ai:f3cad30` (commit `f3cad301`, digest
+  `sha256:84b00642f3ce9e403e80f262d734a0c30616f48f0891ac94013b4f7d9f034e99`). No database
+  change is needed.
