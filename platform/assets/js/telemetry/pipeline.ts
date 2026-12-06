@@ -537,7 +537,8 @@ export function createPipelineRenderer(
       const pts = edgeControlPoints(edge, boxes)
       if (!pts) return
       const focused = finding.id === focusFindingId
-      const t = (0.26 + idx * 0.36 + simTime * 0.08) % 0.72 + 0.14
+      // Keep floating reticles centered in the open Bezier gap between columns
+      const t = ((0.18 + idx * 0.19 + simTime * 0.065) % 0.36) + 0.18
       const pos = cubicPoint(pts[0], pts[1], pts[2], pts[3], t)
       const col = toneColor(palette, finding.tone)
       const alpha = highlight.active && !focused ? 0.35 : 0.96
@@ -553,11 +554,13 @@ export function createPipelineRenderer(
 
       if (!compact || focused) {
         c.save()
-        const tx = clamp(pos.x + 14, 10, width - 138)
-        const ty = clamp(pos.y - 16, 44, height - 56)
-        // Subtle dark backing plate so callout stays razor-legible over crossing lanes
-        c.fillStyle = rgba(palette.bg, 0.82)
-        c.fillRect(tx - 3, ty - 2, 128, 24)
+        const boxW = 122
+        const placeAbove = true
+        const tx = clamp(pos.x - boxW * 0.5, 10, width - boxW - 10)
+        const ty = placeAbove ? clamp(pos.y - 36, 42, height - 60) : clamp(pos.y + 14, 42, height - 56)
+        // Dark backing plate so callout stays razor-legible over crossing lanes
+        c.fillStyle = rgba(palette.bg, 0.88)
+        c.fillRect(tx - 4, ty - 2, boxW, 24)
         c.font = `600 8.5px ${palette.monoFont}`
         c.textAlign = "left"
         c.textBaseline = "top"

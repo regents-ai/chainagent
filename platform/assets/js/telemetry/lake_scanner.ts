@@ -527,22 +527,26 @@ export function createLakeScannerRenderer(
   const drawHudOverlays = (c: CanvasRenderingContext2D, planeY: number) => {
     const compact = width < 540
     c.save()
-    // Top-left technical readout inside canvas
+    // Top-left technical readout inside canvas (compacted on narrow phones to prevent overlap)
     c.font = `400 8.5px ${palette.monoFont}`
     c.fillStyle = rgba(palette.inkDim, 0.92)
     c.textAlign = "left"
     c.textBaseline = "top"
-    c.fillText(
-      `PTS ${payload.summary.points}  CLUSTERS ${String(payload.summary.objects).padStart(2, "0")}  MODE H-PLANE`,
-      14,
-      12,
-    )
+    const leftHud =
+      width < 420
+        ? `PTS ${payload.summary.points}  N ${String(payload.summary.objects).padStart(2, "0")}`
+        : `PTS ${payload.summary.points}  CLUSTERS ${String(payload.summary.objects).padStart(2, "0")}  MODE H-PLANE`
+    c.fillText(leftHud, 14, 12)
 
     // Top-right sweep readout
     const sweepPct = Math.round((planeY / 0.92) * 100)
     c.textAlign = "right"
     c.fillStyle = rgba(palette.signal, 0.9)
-    c.fillText(`SWEEP 0.18HZ  THRESH +${String(sweepPct).padStart(3, "0")}%`, width - 14, 12)
+    const rightHud =
+      width < 420
+        ? `THRESH +${String(sweepPct).padStart(3, "0")}%`
+        : `SWEEP 0.18HZ  THRESH +${String(sweepPct).padStart(3, "0")}%`
+    c.fillText(rightHud, width - 14, 12)
 
     // Bottom-left mini lock log (hidden on narrow phone screens or when a lock card is active)
     if (!compact && !lockedTowerId && !hoverTowerId) {

@@ -180,6 +180,7 @@ defmodule ChainagentWeb.Components.TelemetryStage do
           <span class="tele-stage__mark" aria-hidden="true"></span>
           <p class="tele-stage__name">{@payload.title}</p>
           <span class="tele-stage__sub">{@payload.root_label}</span>
+          <span :if={@payload.sample} class="tele-stage__sample">Sample</span>
         </div>
 
         <div class="tele-stage__controls">

@@ -160,6 +160,18 @@ defmodule ChainagentWeb.TelemetryViewsTest do
       assert payload.summary.supporting == 1
       assert payload.summary.disputing == 0
     end
+
+    test "builds a sample CHAIN.RECON preview payload from AgentShowcase" do
+      payload = TelemetryViews.sample_chain_payload("newest")
+
+      assert payload.kind == "chain"
+      assert payload.sample == true
+      assert payload.hops >= 3
+      assert Enum.any?(payload.nodes, &(&1.kind == "claim" and &1.hop == 0))
+      assert Enum.any?(payload.nodes, &(&1.kind == "supports"))
+      assert Enum.any?(payload.nodes, &(&1.kind == "disputes"))
+      assert payload.discovered != []
+    end
   end
 
   describe "lake_payload/5" do

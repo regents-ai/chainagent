@@ -21,8 +21,8 @@ defmodule ChainagentWeb.ExploreLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Node, Source, SourceUrl}
-  alias ChainagentWeb.Components.ChainParts
-  alias ChainagentWeb.{Motion, Read, ShowcaseParts}
+  alias ChainagentWeb.Components.{ChainParts, TelemetryStage}
+  alias ChainagentWeb.{Motion, Read, ShowcaseParts, TelemetryViews}
   alias Regent.Primitives
 
   @page 24
@@ -105,6 +105,8 @@ defmodule ChainagentWeb.ExploreLive do
 
     visible = if assigns.link, do: found, else: shown
 
+    showcase? = !assigns.link and assigns.chains.state == :ready and shown == []
+
     assigns =
       assign(assigns,
         stats: [
@@ -116,7 +118,10 @@ defmodule ChainagentWeb.ExploreLive do
         more: more,
         source: source,
         found_shown: found,
-        more_found: more_found
+        more_found: more_found,
+        showcase?: showcase?,
+        telemetry_sample_chain:
+          if(showcase?, do: TelemetryViews.sample_chain_payload(assigns.sort), else: nil)
       )
 
     ~H"""
@@ -192,7 +197,13 @@ defmodule ChainagentWeb.ExploreLive do
         </form>
       </div>
 
-      <ShowcaseParts.explore :if={!@link and @chains.state == :ready and @shown == []} sort={@sort} />
+      <TelemetryStage.chain_stage
+        :if={@showcase? and @telemetry_sample_chain}
+        id="explore-telemetry"
+        payload={@telemetry_sample_chain}
+      />
+
+      <ShowcaseParts.explore :if={@showcase?} sort={@sort} />
 
       <.live_component module={ChainagentWeb.WatchReactLive} id="explore-watch" />
 

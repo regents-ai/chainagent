@@ -48,6 +48,95 @@ defmodule ChainagentWeb.TelemetryViews do
   end
 
   @doc """
+  Builds a sample `CHAIN.RECON` causal graph payload from `AgentShowcase` for
+  `/explore` when no public chains exist yet (`sample: true`).
+  """
+  def sample_chain_payload(order \\ "newest") do
+    chains = AgentShowcase.research_chains(order)
+    chain = List.first(chains)
+    by_key = Map.new(chains, &{&1.key, &1})
+
+    evidence_nodes = sample_evidence_nodes(chain)
+    point_node = sample_point_node(chain)
+
+    links =
+      Enum.map(evidence_nodes, fn ev ->
+        %{from_node_id: ev.id, to_node_id: point_node.id, relation: :supports}
+      end)
+
+    attached =
+      sample_attached_chains(chain.supports, :supports, by_key) ++
+        sample_attached_chains(chain.disputes, :disputes, by_key)
+
+    synthetic = %{
+      id: "sample-#{chain.key}",
+      title: chain.title,
+      claim: chain.claim,
+      first_on: chain.first_on,
+      nodes: evidence_nodes ++ [point_node],
+      links: links
+    }
+
+    synthetic
+    |> chain_payload(attached, point_node.id, [])
+    |> Map.put(:sample, true)
+    |> Map.update!(:nodes, &Enum.map(&1, fn n -> rewrite_sample_href(n) end))
+    |> Map.update!(:discovered, &Enum.map(&1, fn d -> rewrite_sample_href(d) end))
+  end
+
+  defp sample_evidence_nodes(chain) do
+    (chain.sources || [])
+    |> Enum.with_index(1)
+    |> Enum.map(fn {src, idx} ->
+      %{
+        id: "sample-ev-#{src.id}",
+        kind: :evidence,
+        title: src.title,
+        event_on: chain.first_on,
+        importance: if(idx == 1, do: 5, else: 4),
+        citations: [
+          %{source: %{label: src.label, publisher: src.publisher, published_on: chain.first_on}}
+        ]
+      }
+    end)
+  end
+
+  defp sample_point_node(chain) do
+    %{
+      id: "sample-pt-#{chain.key}",
+      kind: :point,
+      title: chain.title,
+      event_on: chain.last_on,
+      importance: 5,
+      citations: []
+    }
+  end
+
+  defp sample_attached_chains(keys, stance, by_key) do
+    prefix = if stance == :supports, do: "sup", else: "dis"
+
+    Enum.map(keys || [], fn key ->
+      target = Map.get(by_key, key)
+
+      %{
+        id: "#{prefix}-#{key}",
+        stance: stance,
+        counted: true,
+        hidden: false,
+        attached_chain: target && Map.put(target, :id, "sample-#{key}")
+      }
+    end)
+  end
+
+  defp rewrite_sample_href(%{id: "att-sup-" <> key} = item),
+    do: %{item | href: "/explore#sample-chain-#{key}"}
+
+  defp rewrite_sample_href(%{id: "att-dis-" <> key} = item),
+    do: %{item | href: "/explore#sample-chain-#{key}"}
+
+  defp rewrite_sample_href(item), do: item
+
+  @doc """
   Builds the layered `CHAIN.RECON` causal graph payload for `/chains/:id`.
   """
   def chain_payload(chain, attached, selected_id, hidden_relations, opts \\ []) do
