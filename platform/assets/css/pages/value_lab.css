@@ -33,15 +33,6 @@
   }
 }
 
-.value-lab__stage,
-.value-lab__stage canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
 .value-lab__stage {
   opacity: 0;
   pointer-events: none;
@@ -57,7 +48,8 @@
   gap: var(--space-2);
 }
 
-.value-lab__title {
+.value-lab__title,
+.value-card__label {
   margin: 0;
   color: var(--color-fg-muted);
   font-size: var(--type-label-size);
@@ -84,14 +76,6 @@
 .value-lab[data-value-ready="true"] .value-card {
   border-color: transparent;
   background: transparent;
-}
-
-.value-card__label {
-  margin: 0;
-  color: var(--color-fg-muted);
-  font-size: var(--type-label-size);
-  font-weight: 400;
-  line-height: var(--type-label-line);
 }
 
 .value-card__figure {

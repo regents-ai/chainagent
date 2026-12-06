@@ -16,15 +16,6 @@
   border-radius: var(--radius-lg);
 }
 
-.grain-lab__stage,
-.grain-lab__stage canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
 .grain-lab__stage {
   opacity: 0;
   pointer-events: none;

@@ -29,8 +29,9 @@ defmodule ChainagentWeb.ToolErrors do
   (`RegentMCPAgents.pairing_input_refusal/0`), and another identity tool's
   `identity_request_refused`.
   A room read's input that is not an object, or names an input the read has
-  not, is `invalid_input`. As AshAi reads it, a call without `input` sends none,
-  which is how a tool listed with no inputs is called.
+  not, is `invalid_input`. Hosted MCP tools accept both AshAi's wrapped
+  `{"input": {...}}` shape and flat WebMCP-style arguments `{...}`; an empty
+  object `{}` calls a tool with no required inputs.
   """
 
   alias ChainagentWeb.{ChainsController, FormErrors, MessagesController, RoomsController}
@@ -87,23 +88,32 @@ defmodule ChainagentWeb.ToolErrors do
   ]
 
   @doc """
-  Casts a hosted tool's `input` as its action takes it. Input it takes goes on to
-  AshAi unchanged; any other is refused as `{:error, text}` with the HTTP code.
+  Casts a hosted tool's `input` as its action takes it. Accepts both AshAi's
+  wrapped `{"input": {...}}` shape and flat WebMCP-style arguments `{...}`
+  matching `/capabilities.json`, normalizing valid calls into `%{"input" => input}`
+  for AshAi execution. Unknown keys, stray sibling keys beside `"input"`, and
+  non-object inputs are refused as `{:error, text}` with the HTTP code.
   """
   @spec check_input(AshAi.Tool.t(), term(), map()) :: {:ok, term()} | {:error, String.t()}
   def check_input(%AshAi.Tool{resource: resource, action: %{name: action}}, arguments, _context) do
-    with %{} <- arguments,
-         %{} = input <- arguments["input"] || %{},
+    with {:ok, input} <- unwrap_input(arguments),
          %{valid?: true} <- Ash.ActionInput.for_action(resource, action, input) do
-      {:ok, arguments}
+      {:ok, %{"input" => input}}
     else
       %Ash.ActionInput{errors: errors} ->
         {:error, refused(action, Ash.Error.Invalid.exception(errors: errors))}
 
-      _not_an_object ->
+      :invalid ->
         {:error, refused(action, Ash.Error.Invalid.exception(errors: []))}
     end
   end
+
+  defp unwrap_input(%{"input" => %{} = input} = arguments) when map_size(arguments) == 1,
+    do: {:ok, input}
+
+  defp unwrap_input(%{"input" => _invalid}), do: :invalid
+  defp unwrap_input(%{} = arguments), do: {:ok, arguments}
+  defp unwrap_input(_not_an_object), do: :invalid
 
   defp refused(:room_messages, error), do: room(RoomsController.page_refusal(error))
 
@@ -127,6 +137,20 @@ defmodule ChainagentWeb.ToolErrors do
   defp refused(action, error)
        when action in ~w(agents_get agents_profile agents_edit_profile rooms_list rooms_message polls_list polls_show notes_list notes_get siwa_help)a do
     Chainagent.Agents.DiscoveryRunner.input_refusal(action, error)
+  end
+
+  defp refused(action, error) when action in [:search, :read_guide] do
+    details = FormErrors.details(error)
+
+    body = %{
+      code: "invalid_input",
+      message: "The guide request holds input this tool does not take.",
+      hint:
+        "Pass query (1..160 characters) and optional limit (1..20) to chainagent_docs_search, or an exact published path to chainagent_docs_read."
+    }
+
+    body = if details == %{}, do: body, else: Map.put(body, :details, details)
+    Jason.encode!(%{error: body})
   end
 
   defp refused(:pair_identity, _error),

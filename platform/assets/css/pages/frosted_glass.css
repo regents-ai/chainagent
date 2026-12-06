@@ -43,18 +43,9 @@
   overflow: hidden;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  background: #050a06;
+  background: var(--scene-forest-night);
   /* A sideways stroke wipes the fogged glass; up and down still scrolls the page. */
   touch-action: pan-y;
-}
-
-.frosted-glass__still,
-.frosted-glass__canvas,
-.frosted-glass canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .frosted-glass__still {

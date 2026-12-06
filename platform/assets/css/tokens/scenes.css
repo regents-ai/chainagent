@@ -1,0 +1,87 @@
+/* Named scene, lab, and instrument stage tokens.
+   Keeps WebGPU stages, motion labs, and showcase art out of raw hex/rgb literals
+   in page and component stylesheets while preserving exact scene colours. */
+:root {
+  --scene-black: #000000;
+  --scene-obsidian: #0b0b0b;
+  --scene-cube-night: #07080c;
+  --scene-datascape-night: #020307;
+  --scene-forest-night: #050a06;
+  --scene-mint: #7ed8a9;
+  --scene-coral: #ff9b8f;
+
+  /* Value cards instrument palette */
+  --scene-value-panel: #08080a;
+  --scene-value-ground: #0b0b0c;
+  --scene-value-ink: #f4f2ea;
+
+  /* Keyfleet lab blueprint palette */
+  --scene-blueprint-paper: light-dark(#f2f5f7, #12264d);
+  --scene-blueprint-ink: light-dark(#1f4d9e, #a8d6ff);
+
+  /* Swarm city sky backdrops and themed grounds */
+  --scene-swarm-default: #030208;
+  --scene-swarm-blueprint: #06194a;
+  --scene-swarm-porcelain: #e6e3dc;
+  --scene-swarm-lamplight: #120d0f;
+  --scene-swarm-sunset: #2a0636;
+  --scene-swarm-hologram: #000306;
+  --scene-swarm-showroom: #05060b;
+  --scene-swarm-opal: #e4e5ec;
+  --scene-swarm-obsidian: #030306;
+  --scene-regents-light: #f6f4ea;
+  --scene-autolaunch-dark: #0e0e0e;
+  --scene-patchbay-light: #eaedf4;
+  --scene-patchbay-dark: #111726;
+
+  /* Code cube face screen palettes */
+  --scene-code-0-top: #1f0d00;
+  --scene-code-0-foot: #070200;
+  --scene-code-0-ink: #ff9a1f;
+  --scene-code-1-top: #1c0029;
+  --scene-code-1-foot: #05000d;
+  --scene-code-1-ink: #ff3fa4;
+  --scene-code-2-top: #001619;
+  --scene-code-2-foot: #00030f;
+  --scene-code-2-ink: #1fd8dd;
+  --scene-code-3-top: #091233;
+  --scene-code-3-foot: #000106;
+  --scene-code-3-ink: #f4b63a;
+  --scene-code-4-top: #001b08;
+  --scene-code-4-foot: #000502;
+  --scene-code-4-ink: #2ff07a;
+  --scene-code-5-top: #070b16;
+  --scene-code-5-foot: #141f36;
+  --scene-code-5-ink: #9cc4ff;
+
+  /* Wonders painted still backdrops and glow stops */
+  --scene-wonder-stage: #08090c;
+  --scene-wonder-horizon-bg: #050508;
+  --scene-wonder-peach: #ffc896;
+  --scene-wonder-amber: #ff8c46;
+  --scene-wonder-ember: #ff8c4c;
+  --scene-wonder-violet: #3c285a;
+  --scene-wonder-starlight: #d2dceb;
+  --scene-wonder-warp-inner: #0b1020;
+  --scene-wonder-warp-outer: #030407;
+  --scene-wonder-fractal-top: #09090b;
+  --scene-wonder-fractal-bottom: #17120f;
+  --scene-wonder-tesseract-top: #08080b;
+  --scene-wonder-tesseract-bottom: #121110;
+  --scene-wonder-coral-top: #0d1419;
+  --scene-wonder-coral-bottom: #14242b;
+  --scene-wonder-ink-top: #121314;
+  --scene-wonder-ink-bottom: #1f2224;
+  --scene-wonder-flame: #ff9e4d;
+  --scene-wonder-slate-1: #a0b8c2;
+  --scene-wonder-slate-2: #8298a2;
+  --scene-wonder-slate-3: #aac0c8;
+  --scene-wonder-aurora-horizon: #020305;
+  --scene-wonder-aurora-green: #4dff8c;
+  --scene-wonder-aurora-violet: #785af0;
+  --scene-wonder-aurora-top: #03050d;
+  --scene-wonder-aurora-bottom: #0a1420;
+  --scene-wonder-caustic: #d8e6e1;
+  --scene-wonder-ripples-bg: #1c6b7d;
+  --scene-wonder-kaleidoscope-mask: #0f0f0f;
+}

@@ -8,60 +8,60 @@
   overflow: hidden;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  background: #030208;
+  background: var(--scene-swarm-default);
 }
 
 .swarm-city[data-swarm-look="blueprint"] {
-  background: #06194a;
+  background: var(--scene-swarm-blueprint);
 }
 
 .swarm-city[data-swarm-look="porcelain"] {
-  background: #e6e3dc;
+  background: var(--scene-swarm-porcelain);
 }
 
 .swarm-city[data-swarm-look="lamplight"] {
-  background: #120d0f;
+  background: var(--scene-swarm-lamplight);
 }
 
 .swarm-city[data-swarm-look="sunset"] {
-  background: #2a0636;
+  background: var(--scene-swarm-sunset);
 }
 
 .swarm-city[data-swarm-look="hologram"] {
-  background: #000306;
+  background: var(--scene-swarm-hologram);
 }
 
 .swarm-city[data-swarm-look="showroom"] {
-  background: #05060b;
+  background: var(--scene-swarm-showroom);
 }
 
 .swarm-city[data-swarm-look="opal"] {
-  background: #e4e5ec;
+  background: var(--scene-swarm-opal);
 }
 
 .swarm-city[data-swarm-look="obsidian"] {
-  background: #030306;
+  background: var(--scene-swarm-obsidian);
 }
 
 /* A look that follows the page's theme names its ground in each. */
 .swarm-city[data-swarm-look="regents-neon"] {
-  --swarm-light: #f6f4ea;
-  --swarm-dark: #0b0b0b;
+  --swarm-light: var(--scene-regents-light);
+  --swarm-dark: var(--scene-obsidian);
 }
 
 .swarm-city[data-swarm-look="techtree-neon"] {
-  --swarm-light: #f6f4ea;
-  --swarm-dark: #161616;
+  --swarm-light: var(--scene-regents-light);
+  --swarm-dark: var(--palette-charcoal);
 }
 
 .swarm-city[data-swarm-look="autolaunch-neon"] {
-  --swarm-light: #e5e3d2;
-  --swarm-dark: #0e0e0e;
+  --swarm-light: var(--palette-platinum);
+  --swarm-dark: var(--scene-autolaunch-dark);
 }
 
 .swarm-city[data-swarm-look="patchbay-neon"] {
-  --swarm-light: #eaedf4;
-  --swarm-dark: #111726;
+  --swarm-light: var(--scene-patchbay-light);
+  --swarm-dark: var(--scene-patchbay-dark);
 }
 
 .swarm-city[data-swarm-themed] {
@@ -82,15 +82,6 @@
   .swarm-city {
     aspect-ratio: 5 / 4;
   }
-}
-
-.swarm-city__stage,
-.swarm-city canvas,
-.swarm-city__still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 /* A drag across the city turns it; a drag up or down still scrolls the page. */

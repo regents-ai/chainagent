@@ -41,7 +41,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-
   /* Each card's face covers the lines that pass behind it. */
   & .river-card__link {
     position: relative;
@@ -197,7 +196,7 @@
   gap: var(--space-1);
   min-width: 0;
   margin: 0;
-  padding-inline-start: calc(1rem + var(--space-1));
+  padding-inline-start: calc(var(--space-2) + var(--space-1));
   color: var(--ash-quiet);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
@@ -266,7 +265,7 @@
   inset-block-start: calc(var(--river-line) - 3px);
   inset-inline-end: 0;
   display: flex;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
 .river-row__end {
@@ -483,7 +482,7 @@
 
   .river-row__chips {
     grid-column: 1 / -1;
-    padding-inline-start: calc(1rem + var(--space-1));
+    padding-inline-start: calc(var(--space-2) + var(--space-1));
     display: flex;
     flex-wrap: wrap;
     gap: calc(var(--space-1) / 2);

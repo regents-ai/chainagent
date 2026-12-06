@@ -127,7 +127,7 @@
 }
 
 .verified-connections__notice {
-  padding: 0.75rem var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
   border-radius: var(--radius-md);
   background: var(--color-info-tint);
 }
@@ -177,16 +177,25 @@
    (/pair), whose box keeps the window's width and whose start page wraps rather
    than running off a narrow screen. Unlayered, like the shared pairing box. The
    heading keeps clear of the window's close button. */
-.shell-pairing-dialog {
-  --rg-dialog-size: 30rem;
-}
-
 .shell-pairing-dialog h2 {
   margin: 0 0 var(--space-2);
   padding-inline-end: var(--space-6);
   font-family: var(--font-family-title);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
+}
+
+/* Keep shared Regent account cards and action rows inside the viewport at 200% text zoom. */
+.account-page .rg-account__actions {
+  flex-wrap: wrap;
+}
+.account-page .rg-account__row,
+.account-page .rg-account__meta,
+.account-page .rg-account__meta > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .pair-page .rg-account__pair {

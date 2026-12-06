@@ -3,7 +3,7 @@
    `--harbour-haze`, the page's own ground in each theme; the harbour reads it
    as a hex colour. */
 .harbour {
-  --harbour-haze: #161616;
+  --harbour-haze: var(--palette-charcoal);
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -14,12 +14,12 @@
 }
 
 :root[data-theme="light"] .harbour {
-  --harbour-haze: #e5e3d2;
+  --harbour-haze: var(--palette-platinum);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .harbour {
-    --harbour-haze: #e5e3d2;
+    --harbour-haze: var(--palette-platinum);
   }
 }
 
@@ -27,15 +27,6 @@
   .harbour {
     aspect-ratio: 5 / 4;
   }
-}
-
-.harbour__stage,
-.harbour canvas,
-.harbour__still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .harbour canvas {
@@ -82,9 +73,9 @@
   top: 0;
   left: 0;
   display: flex;
-  gap: 0.4em;
+  gap: var(--space-sm);
   align-items: center;
-  padding: 0.25rem 0.5rem;
+  padding: var(--space-xs) var(--space-1);
   transform: translate(-50%, calc(-100% - 0.2rem));
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
@@ -109,8 +100,8 @@
   top: 0;
   left: 0;
   display: grid;
-  gap: 0.15rem;
-  padding: 0.45rem 0.7rem 0.5rem;
+  gap: var(--space-2xs);
+  padding: var(--space-1) var(--space-1-5);
   transform: translate(-50%, calc(-100% - 0.2rem));
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
@@ -194,7 +185,7 @@
 
 .harbour__legend a {
   display: inline-flex;
-  gap: 0.4em;
+  gap: var(--space-sm);
   align-items: center;
   min-width: 2.75rem;
   min-height: 2.75rem;

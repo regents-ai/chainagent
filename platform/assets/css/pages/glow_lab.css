@@ -14,15 +14,6 @@
   max-inline-size: 40rem;
 }
 
-.glow-lab__stage,
-.glow-lab__stage canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
 .glow-lab__stage {
   opacity: 0;
   pointer-events: none;

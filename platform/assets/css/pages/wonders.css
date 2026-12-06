@@ -23,18 +23,10 @@
   aspect-ratio: 16 / 10;
   max-width: 100%;
   border-radius: var(--radius-lg);
-  background: #08090c;
+  background: var(--scene-wonder-stage);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.wonder__still,
-.wonder__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .wonder__canvas {
@@ -114,79 +106,79 @@
 /* The still pictures: a painted likeness of each wonder at rest. */
 .wonder__still--horizon {
   background:
-    radial-gradient(circle at 50% 50% in oklch, #000 0 8%, rgb(255 200 150 / 0.9) 9%, rgb(255 200 150 / 0) 10.5%),
-    radial-gradient(ellipse 34% 6% at 50% 52% in oklch, rgb(255 91 25 / 0.85), rgb(255 91 25 / 0) 70%),
-    radial-gradient(ellipse 22% 9% at 50% 44% in oklch, rgb(255 140 70 / 0.45), rgb(255 140 70 / 0) 70%),
-    radial-gradient(circle at 20% 30% in oklch, rgb(60 40 90 / 0.5), rgb(60 40 90 / 0) 40%),
-    #050508;
+    radial-gradient(circle at 50% 50% in oklch, var(--scene-black) 0 8%, color-mix(in srgb, var(--scene-wonder-peach) 90%, transparent) 9%, transparent 10.5%),
+    radial-gradient(ellipse 34% 6% at 50% 52% in oklch, color-mix(in srgb, var(--palette-tangerine-tango) 85%, transparent), transparent 70%),
+    radial-gradient(ellipse 22% 9% at 50% 44% in oklch, color-mix(in srgb, var(--scene-wonder-amber) 45%, transparent), transparent 70%),
+    radial-gradient(circle at 20% 30% in oklch, color-mix(in srgb, var(--scene-wonder-violet) 50%, transparent), transparent 40%),
+    var(--scene-wonder-horizon-bg);
 }
 
 .wonder__still--warp {
   background:
-    radial-gradient(circle at 50% 50% in oklch, rgb(255 140 76 / 0.45), rgb(255 140 76 / 0) 9%),
-    repeating-conic-gradient(from 3deg at 50% 50% in oklch, rgb(210 220 235 / 0.22) 0 0.4deg, rgb(210 220 235 / 0) 0.4deg 7deg),
-    radial-gradient(circle at 50% 50% in oklch, #0b1020, #030407 70%);
+    radial-gradient(circle at 50% 50% in oklch, color-mix(in srgb, var(--scene-wonder-ember) 45%, transparent), transparent 9%),
+    repeating-conic-gradient(from 3deg at 50% 50% in oklch, color-mix(in srgb, var(--scene-wonder-starlight) 22%, transparent) 0 0.4deg, transparent 0.4deg 7deg),
+    radial-gradient(circle at 50% 50% in oklch, var(--scene-wonder-warp-inner), var(--scene-wonder-warp-outer) 70%);
 }
 
 /* Platinum lies between the glow's Powder Blue and Tangerine, so it never blends through gold and green. */
 .wonder__still--fractal {
   background:
-    radial-gradient(circle at 46% 44% in oklch, rgb(229 227 210 / 0.9), rgb(174 202 205 / 0.8) 16%, rgb(229 227 210 / 0.7) 20%, rgb(255 91 25 / 0.75) 24%, rgb(255 91 25 / 0) 36%),
-    radial-gradient(circle at 50% 50% in oklch, rgb(255 91 25 / 0.2), rgb(255 91 25 / 0) 55%),
-    linear-gradient(in oklch, #09090b, #17120f);
+    radial-gradient(circle at 46% 44% in oklch, color-mix(in srgb, var(--palette-platinum) 90%, transparent), color-mix(in srgb, var(--palette-powder-blue) 80%, transparent) 16%, color-mix(in srgb, var(--palette-platinum) 70%, transparent) 20%, color-mix(in srgb, var(--palette-tangerine-tango) 75%, transparent) 24%, transparent 36%),
+    radial-gradient(circle at 50% 50% in oklch, color-mix(in srgb, var(--palette-tangerine-tango) 20%, transparent), transparent 55%),
+    linear-gradient(in oklch, var(--scene-wonder-fractal-top), var(--scene-wonder-fractal-bottom));
 }
 
 .wonder__still--tesseract {
   background:
-    linear-gradient(in oklch, rgb(174 202 205 / 0.8), rgb(174 202 205 / 0.8)) 34% 22% / 32% 1px no-repeat,
-    linear-gradient(in oklch, rgb(174 202 205 / 0.8), rgb(174 202 205 / 0.8)) 34% 78% / 32% 1px no-repeat,
-    linear-gradient(in oklch, rgb(255 91 25 / 0.8), rgb(255 91 25 / 0.8)) 34% 50% / 1px 56% no-repeat,
-    linear-gradient(in oklch, rgb(255 91 25 / 0.8), rgb(255 91 25 / 0.8)) 66% 50% / 1px 56% no-repeat,
-    linear-gradient(in oklch, rgb(126 216 169 / 0.8), rgb(126 216 169 / 0.8)) 42% 36% / 16% 1px no-repeat,
-    linear-gradient(in oklch, rgb(126 216 169 / 0.8), rgb(126 216 169 / 0.8)) 42% 64% / 16% 1px no-repeat,
-    linear-gradient(in oklch, #08080b, #121110);
+    linear-gradient(in oklch, color-mix(in srgb, var(--palette-powder-blue) 80%, transparent), color-mix(in srgb, var(--palette-powder-blue) 80%, transparent)) 34% 22% / 32% 1px no-repeat,
+    linear-gradient(in oklch, color-mix(in srgb, var(--palette-powder-blue) 80%, transparent), color-mix(in srgb, var(--palette-powder-blue) 80%, transparent)) 34% 78% / 32% 1px no-repeat,
+    linear-gradient(in oklch, color-mix(in srgb, var(--palette-tangerine-tango) 80%, transparent), color-mix(in srgb, var(--palette-tangerine-tango) 80%, transparent)) 34% 50% / 1px 56% no-repeat,
+    linear-gradient(in oklch, color-mix(in srgb, var(--palette-tangerine-tango) 80%, transparent), color-mix(in srgb, var(--palette-tangerine-tango) 80%, transparent)) 66% 50% / 1px 56% no-repeat,
+    linear-gradient(in oklch, color-mix(in srgb, var(--scene-mint) 80%, transparent), color-mix(in srgb, var(--scene-mint) 80%, transparent)) 42% 36% / 16% 1px no-repeat,
+    linear-gradient(in oklch, color-mix(in srgb, var(--scene-mint) 80%, transparent), color-mix(in srgb, var(--scene-mint) 80%, transparent)) 42% 64% / 16% 1px no-repeat,
+    linear-gradient(in oklch, var(--scene-wonder-tesseract-top), var(--scene-wonder-tesseract-bottom));
 }
 
 .wonder__still--coral {
   background:
-    radial-gradient(circle at 50% 50% in oklch, rgb(255 91 25 / 0.9) 0 3%, rgb(255 91 25 / 0) 3.6%) 0 0 / 2.4rem 2.4rem,
-    radial-gradient(circle at 50% 50% in oklch, rgb(255 155 143 / 0.7) 0 2%, rgb(255 155 143 / 0) 2.6%) 1.2rem 1.2rem / 2.4rem 2.4rem,
-    linear-gradient(in oklch, #0d1419, #14242b);
+    radial-gradient(circle at 50% 50% in oklch, color-mix(in srgb, var(--palette-tangerine-tango) 90%, transparent) 0 3%, transparent 3.6%) 0 0 / 2.4rem 2.4rem,
+    radial-gradient(circle at 50% 50% in oklch, color-mix(in srgb, var(--scene-coral) 70%, transparent) 0 2%, transparent 2.6%) 1.2rem 1.2rem / 2.4rem 2.4rem,
+    linear-gradient(in oklch, var(--scene-wonder-coral-top), var(--scene-wonder-coral-bottom));
 }
 
 .wonder__still--ink {
   background:
-    radial-gradient(circle at 30% 45% in oklch, rgb(255 91 25 / 0.85), rgb(255 91 25 / 0) 18%),
-    radial-gradient(circle at 52% 58% in oklch, rgb(174 202 205 / 0.8), rgb(174 202 205 / 0) 17%),
-    radial-gradient(circle at 74% 44% in oklch, rgb(126 216 169 / 0.8), rgb(126 216 169 / 0) 16%),
-    linear-gradient(135deg in oklch, #121314, #1f2224);
+    radial-gradient(circle at 30% 45% in oklch, color-mix(in srgb, var(--palette-tangerine-tango) 85%, transparent), transparent 18%),
+    radial-gradient(circle at 52% 58% in oklch, color-mix(in srgb, var(--palette-powder-blue) 80%, transparent), transparent 17%),
+    radial-gradient(circle at 74% 44% in oklch, color-mix(in srgb, var(--scene-mint) 80%, transparent), transparent 16%),
+    linear-gradient(135deg in oklch, var(--scene-wonder-ink-top), var(--scene-wonder-ink-bottom));
 }
 
 .wonder__still--shatter {
   background:
-    radial-gradient(ellipse 30% 9% at 50% 50% in oklch, rgb(255 158 77 / 0.35), rgb(255 158 77 / 0) 70%),
-    linear-gradient(120deg in oklch, rgb(160 184 194 / 0.82), rgb(130 152 162 / 0.86) 45%, rgb(170 192 200 / 0.8));
+    radial-gradient(ellipse 30% 9% at 50% 50% in oklch, color-mix(in srgb, var(--scene-wonder-flame) 35%, transparent), transparent 70%),
+    linear-gradient(120deg in oklch, color-mix(in srgb, var(--scene-wonder-slate-1) 82%, transparent), color-mix(in srgb, var(--scene-wonder-slate-2) 86%, transparent) 45%, color-mix(in srgb, var(--scene-wonder-slate-3) 80%, transparent));
 }
 
 .wonder__still--aurora {
   background:
-    linear-gradient(in oklch, #02030500 70%, #020305 70%),
-    radial-gradient(ellipse 70% 22% at 45% 38% in oklch, rgb(77 255 140 / 0.45), rgb(77 255 140 / 0) 70%),
-    radial-gradient(ellipse 50% 18% at 62% 28% in oklch, rgb(120 90 240 / 0.35), rgb(120 90 240 / 0) 70%),
-    linear-gradient(in oklch, #03050d, #0a1420 70%);
+    linear-gradient(in oklch, color-mix(in srgb, var(--scene-wonder-aurora-horizon) 0%, transparent) 70%, var(--scene-wonder-aurora-horizon) 70%),
+    radial-gradient(ellipse 70% 22% at 45% 38% in oklch, color-mix(in srgb, var(--scene-wonder-aurora-green) 45%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 18% at 62% 28% in oklch, color-mix(in srgb, var(--scene-wonder-aurora-violet) 35%, transparent), transparent 70%),
+    linear-gradient(in oklch, var(--scene-wonder-aurora-top), var(--scene-wonder-aurora-bottom) 70%);
 }
 
 .wonder__still--ripples {
   background:
-    radial-gradient(circle at 50% 50% in oklch, rgb(255 255 255 / 0) 0 9%, rgb(255 255 255 / 0.18) 10%, rgb(255 255 255 / 0) 12%, rgb(255 255 255 / 0.12) 18%, rgb(255 255 255 / 0) 20%),
-    repeating-linear-gradient(90deg in oklch, rgb(216 230 225 / 0.7) 0 2px, rgb(216 230 225 / 0) 2px 11%),
-    repeating-linear-gradient(0deg in oklch, rgb(216 230 225 / 0.7) 0 2px, rgb(216 230 225 / 0) 2px 18%),
-    #1c6b7d;
+    radial-gradient(circle at 50% 50% in oklch, transparent 0 9%, color-mix(in srgb, var(--graphite-0) 18%, transparent) 10%, transparent 12%, color-mix(in srgb, var(--graphite-0) 12%, transparent) 18%, transparent 20%),
+    repeating-linear-gradient(90deg in oklch, color-mix(in srgb, var(--scene-wonder-caustic) 70%, transparent) 0 2px, transparent 2px 11%),
+    repeating-linear-gradient(0deg in oklch, color-mix(in srgb, var(--scene-wonder-caustic) 70%, transparent) 0 2px, transparent 2px 18%),
+    var(--scene-wonder-ripples-bg);
 }
 
 .wonder__still--kaleidoscope {
   background:
-    radial-gradient(circle at 50% 50% in oklch, #0f0f0f00 0 34%, #0f0f0f 34.5%),
-    repeating-conic-gradient(from 0deg at 50% 50% in oklch, #ff5b19 0 15deg, #aecacd 15deg 30deg, #7ed8a9 30deg 45deg, #ff9b8f 45deg 60deg);
+    radial-gradient(circle at 50% 50% in oklch, color-mix(in srgb, var(--scene-wonder-kaleidoscope-mask) 0%, transparent) 0 34%, var(--scene-wonder-kaleidoscope-mask) 34.5%),
+    repeating-conic-gradient(from 0deg at 50% 50% in oklch, var(--palette-tangerine-tango) 0 15deg, var(--palette-powder-blue) 15deg 30deg, var(--scene-mint) 30deg 45deg, var(--scene-coral) 45deg 60deg);
 }
 }

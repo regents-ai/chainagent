@@ -47,7 +47,25 @@
   }
 }
 
+@font-face {
+  font-family: "Chainagent Display";
+  src: url("/fonts/home/Geist-SemiBold.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
+  --font-family-display: "Chainagent Display", system-ui, sans-serif;
+
+  /* Sub-step spacing tokens derived from the 8px scale for compact controls and chips. */
+  --space-2xs: calc(var(--space-1) / 4);
+  --space-xs: calc(var(--space-1) / 2);
+  --space-sm: calc(var(--space-1) * 3 / 4);
+  --space-1-25: calc(var(--space-1) * 5 / 4);
+  --space-1-5: calc(var(--space-1) * 3 / 2);
+  --space-1-75: calc(var(--space-1) * 7 / 4);
+  --space-2-5: calc(var(--space-2) + var(--space-1) / 2);
+
   /* Graphite Teal swatches, from light to dark. */
   --graphite-0: #ffffff;
   --graphite-10: #fdfefe;
@@ -126,27 +144,13 @@
   --ash-ink: var(--color-text-primary);
   --ash-quiet: var(--color-text-secondary);
   --ash-signal: var(--color-accent-solid);
-}
 
-@media (prefers-contrast: more) {
-  :root {
-    --color-text-primary: light-dark(var(--graphite-975), var(--graphite-0));
-    --color-text-secondary: light-dark(var(--graphite-720), var(--graphite-100));
-    --color-border-subtle: light-dark(var(--graphite-500), var(--graphite-400));
-    --color-border-default: light-dark(var(--graphite-610), var(--graphite-300));
-    --color-border-strong: light-dark(var(--graphite-720), var(--graphite-100));
-    --color-accent-text: light-dark(var(--teal-800), var(--teal-150));
-    --color-accent-border: light-dark(var(--teal-650), var(--teal-300));
-  }
-}
-
-/* Chain colours: the canvas gives each chain in its Layers list one of eight,
-   by its place in the list, wrapping after eight; the chain a page is about
-   keeps ink. Each has a tint (its cards' fill), a text (its words) and a line
-   (its spine, links, card edge and switch). Measured on ground and on its own
-   tint, light then dark: text clears 6.1:1 on its tint and 6.6:1 on ground,
-   line clears 3.6:1 on its tint and 3.9:1 on ground, in both. */
-:root {
+  /* Chain colours: the canvas gives each chain in its Layers list one of eight,
+     by its place in the list, wrapping after eight; the chain a page is about
+     keeps ink. Each has a tint (its cards' fill), a text (its words) and a line
+     (its spine, links, card edge and switch). Measured on ground and on its own
+     tint, light then dark: text clears 6.1:1 on its tint and 6.6:1 on ground,
+     line clears 3.6:1 on its tint and 3.9:1 on ground, in both. */
   --chain-1-tint: light-dark(oklch(0.935 0.031 258), oklch(0.26 0.05 258));
   --chain-1-text: light-dark(oklch(0.44 0.13 258), oklch(0.86 0.068 258));
   --chain-1-line: light-dark(oklch(0.56 0.15 258), oklch(0.7 0.13 258));
@@ -171,6 +175,18 @@
   --chain-8-tint: light-dark(oklch(0.935 0.045 115), oklch(0.26 0.05 115));
   --chain-8-text: light-dark(oklch(0.44 0.1 115), oklch(0.86 0.09 115));
   --chain-8-line: light-dark(oklch(0.56 0.126 115), oklch(0.7 0.13 115));
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-text-primary: light-dark(var(--graphite-975), var(--graphite-0));
+    --color-text-secondary: light-dark(var(--graphite-720), var(--graphite-100));
+    --color-border-subtle: light-dark(var(--graphite-500), var(--graphite-400));
+    --color-border-default: light-dark(var(--graphite-610), var(--graphite-300));
+    --color-border-strong: light-dark(var(--graphite-720), var(--graphite-100));
+    --color-accent-text: light-dark(var(--teal-800), var(--teal-150));
+    --color-accent-border: light-dark(var(--teal-650), var(--teal-300));
+  }
 }
 
 /* The page colour covers the whole page, past the first screen: the design system

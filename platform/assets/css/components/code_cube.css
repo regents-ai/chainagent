@@ -7,7 +7,7 @@
    wherever it cannot be drawn. Once it is drawn (`data-code-ready`), they step
    aside but stay in reach of the keyboard, and one with focus shows at the foot. */
 .code-cube {
-  --code-cube-ink: #e5e3d2;
+  --code-cube-ink: var(--palette-platinum);
   /* How large the cube is drawn, against the most its stage fits. */
   --code-cube-size: 1;
   position: relative;
@@ -17,7 +17,7 @@
   padding: var(--space-3);
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: #07080c;
+  background: var(--scene-cube-night);
   color: var(--code-cube-ink);
 }
 
@@ -78,14 +78,15 @@
   padding: 0;
   font: 0.875rem/1.3 var(--font-family-ui);
   list-style: none;
+  transition: opacity 320ms ease-out;
 }
 
 /* Each face's button in the colours of its code: a rounded screen of its own,
    edged and lettered in its ink. */
 .code-cube__face {
-  --code-face-top: #001b08;
-  --code-face-foot: #000502;
-  --code-face-ink: #2ff07a;
+  --code-face-top: var(--scene-code-4-top);
+  --code-face-foot: var(--scene-code-4-foot);
+  --code-face-ink: var(--scene-code-4-ink);
   color: var(--code-face-ink);
   border: 1px solid color-mix(in srgb, var(--code-face-ink) 45%, transparent);
   border-radius: var(--radius-md);
@@ -107,33 +108,33 @@
 }
 
 .code-cube__face[data-code-face="0"] {
-  --code-face-top: #1f0d00;
-  --code-face-foot: #070200;
-  --code-face-ink: #ff9a1f;
+  --code-face-top: var(--scene-code-0-top);
+  --code-face-foot: var(--scene-code-0-foot);
+  --code-face-ink: var(--scene-code-0-ink);
 }
 
 .code-cube__face[data-code-face="1"] {
-  --code-face-top: #1c0029;
-  --code-face-foot: #05000d;
-  --code-face-ink: #ff3fa4;
+  --code-face-top: var(--scene-code-1-top);
+  --code-face-foot: var(--scene-code-1-foot);
+  --code-face-ink: var(--scene-code-1-ink);
 }
 
 .code-cube__face[data-code-face="2"] {
-  --code-face-top: #001619;
-  --code-face-foot: #00030f;
-  --code-face-ink: #1fd8dd;
+  --code-face-top: var(--scene-code-2-top);
+  --code-face-foot: var(--scene-code-2-foot);
+  --code-face-ink: var(--scene-code-2-ink);
 }
 
 .code-cube__face[data-code-face="3"] {
-  --code-face-top: #091233;
-  --code-face-foot: #000106;
-  --code-face-ink: #f4b63a;
+  --code-face-top: var(--scene-code-3-top);
+  --code-face-foot: var(--scene-code-3-foot);
+  --code-face-ink: var(--scene-code-3-ink);
 }
 
 .code-cube__face[data-code-face="5"] {
-  --code-face-top: #070b16;
-  --code-face-foot: #141f36;
-  --code-face-ink: #9cc4ff;
+  --code-face-top: var(--scene-code-5-top);
+  --code-face-foot: var(--scene-code-5-foot);
+  --code-face-ink: var(--scene-code-5-ink);
 }
 
 .code-cube__face:focus-visible {
@@ -145,10 +146,6 @@
    Where the cube cannot draw (`data-code-ready="false"`) they fade in. Without
    scripts, or for a visitor who asked for less motion, the cube is never
    drawn, so the buttons show from the start. */
-.code-cube__faces {
-  transition: opacity 320ms ease-out;
-}
-
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .code-cube:not([data-code-ready]) .code-cube__faces {
     opacity: 0;
@@ -209,27 +206,27 @@
 }
 
 .code-card[data-face="0"] {
-  --code-card-accent: #ff9a1f;
+  --code-card-accent: var(--scene-code-0-ink);
 }
 
 .code-card[data-face="1"] {
-  --code-card-accent: #ff3fa4;
+  --code-card-accent: var(--scene-code-1-ink);
 }
 
 .code-card[data-face="2"] {
-  --code-card-accent: #1fd8dd;
+  --code-card-accent: var(--scene-code-2-ink);
 }
 
 .code-card[data-face="3"] {
-  --code-card-accent: #f4b63a;
+  --code-card-accent: var(--scene-code-3-ink);
 }
 
 .code-card[data-face="4"] {
-  --code-card-accent: #2ff07a;
+  --code-card-accent: var(--scene-code-4-ink);
 }
 
 .code-card[data-face="5"] {
-  --code-card-accent: #9cc4ff;
+  --code-card-accent: var(--scene-code-5-ink);
 }
 
 /* The guide link and the close button hold the top right corner. On a phone the
@@ -265,10 +262,10 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-sm);
   min-height: 2.75rem;
   margin-inline-start: auto;
-  padding: 0 0.75rem;
+  padding: 0 var(--space-1-5);
   border: 1px solid color-mix(in srgb, var(--code-card-accent) 45%, transparent);
   border-radius: var(--radius-md);
   color: var(--code-card-ink);
@@ -345,9 +342,9 @@
 
 .code-card__tool {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-xs);
   min-width: 0;
-  padding: 0.75rem 0.875rem;
+  padding: var(--space-1-5) var(--space-1-75);
   border: 1px solid color-mix(in srgb, var(--code-card-accent) 24%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--code-card-ink) 5%, transparent);
@@ -379,10 +376,10 @@
 }
 
 .code-card__tool pre {
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-1) var(--space-1-5);
   overflow-x: auto;
   border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 0.4);
+  background: color-mix(in srgb, var(--scene-black) 40%, transparent);
 }
 
 .code-card__tool pre code {

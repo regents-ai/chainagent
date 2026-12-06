@@ -55,8 +55,8 @@
 }
 
 .cells-lab__holder label { grid-area: name; }
-.cells-lab__holder input { grid-area: size; min-block-size: 2.75rem; }
-.cells-lab__holder .rg-figure { grid-area: figure; }
+.cells-lab__holder input { grid-area: size; min-block-size: 2.75rem; min-inline-size: 0; margin: 0; accent-color: var(--color-fg); }
+.cells-lab__holder .rg-figure { grid-area: figure; text-align: end; }
 .cells-lab__holder .rg-button { grid-area: remove; }
 
 @media (min-width: 40rem) {
@@ -64,16 +64,6 @@
     grid-template-columns: 6rem minmax(0, 1fr) 3rem auto;
     grid-template-areas: "name size figure remove";
   }
-}
-
-.cells-lab__holder input {
-  min-inline-size: 0;
-  margin: 0;
-  accent-color: var(--color-fg);
-}
-
-.cells-lab__holder .rg-figure {
-  text-align: end;
 }
 }
 @media (forced-colors: active) {

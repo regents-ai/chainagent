@@ -32,7 +32,7 @@
 .account-auth-status .account-auth-retry {
   display: block;
   width: 100%;
-  margin-top: 0.5rem;
+  margin-top: var(--space-1);
   min-height: 2.75rem;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--hairline-strong);

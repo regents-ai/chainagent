@@ -34,12 +34,13 @@ defmodule Chainagent.Guides.Guide do
 
       argument :limit, :integer,
         default: 10,
-        allow_nil?: false,
+        allow_nil?: true,
         constraints: [min: 1, max: 20],
         description: "Maximum matches to return, from 1 to 20. Defaults to 10."
 
       run fn input, _ ->
-        {:ok, %{results: PublicGuideSearch.search(input.arguments.query, input.arguments.limit)}}
+        {:ok,
+         %{results: PublicGuideSearch.search(input.arguments.query, input.arguments.limit || 10)}}
       end
     end
 

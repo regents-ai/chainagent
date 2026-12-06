@@ -4,6 +4,7 @@
 @import "../vendor/regent_ui/design_system_tokens.css";
 @import "../vendor/regent_ui/primitives.css";
 @import "./tokens/root.css";
+@import "./tokens/scenes.css";
 @import "./components/shell.css";
 @import "./components/theme_switch.css";
 @import "./components/page_head.css";
@@ -149,7 +150,7 @@ a {
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]),
   select,
   textarea {
-    padding: 10px 12px;
+    padding: var(--space-1-25) var(--space-1-5);
   }
 
   :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea):focus-visible {
@@ -185,8 +186,39 @@ input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [typ
   outline-offset: 2px;
 }
 
+/* Shared full-bleed canvas/still stages across WebGPU and motion-lab surfaces. */
+@layer regents-product {
+  :is(
+    .datascape__stage, .datascape canvas, .datascape__still,
+    .flair-gradient-still, .flair-gradient-island canvas,
+    .frosted-glass__still, .frosted-glass__canvas, .frosted-glass canvas,
+    .harbour__stage, .harbour canvas, .harbour__still,
+    .swarm-city__stage, .swarm-city canvas, .swarm-city__still,
+    .wonder__still, .wonder__canvas
+  ) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  :is(
+    .glow-lab__stage, .glow-lab__stage canvas,
+    .grain-lab__stage, .grain-lab__stage canvas,
+    .value-lab__stage, .value-lab__stage canvas
+  ) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+}
+
 /* Carries the exact figure behind a shortened one, for assistive technology. */
-.visually-hidden {
+.visually-hidden,
+.sb-sr,
+.rooms-message[data-continued] .rooms-message__meta {
   position: absolute;
   width: 1px;
   height: 1px;

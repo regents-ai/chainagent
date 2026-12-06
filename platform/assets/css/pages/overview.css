@@ -36,7 +36,7 @@
 }
 
 .overview-places .overview-place__title {
-  font: 400 1.125rem/1.2 "Geist Display", sans-serif;
+  font: 400 1.125rem/1.2 var(--font-family-display);
 }
 
 @media (hover: hover) and (pointer: fine) {

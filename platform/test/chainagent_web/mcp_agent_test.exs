@@ -394,6 +394,88 @@ defmodule ChainagentWeb.McpAgentTest do
     assert posts() == []
   end
 
+  test "hosted and public MCP tools accept flat WebMCP-style arguments and reject unknown or stray keys",
+       %{from: from} do
+    agent = wallet()
+
+    flat_call = fn name, args ->
+      %{
+        "jsonrpc" => "2.0",
+        "id" => 1,
+        "method" => "tools/call",
+        "params" => %{"name" => name, "arguments" => args}
+      }
+    end
+
+    # Flat arguments work on signed /mcp without silently dropping parameters.
+    assert %{"isError" => false, "structuredContent" => %{"messages" => []}} =
+             result(mcp(flat_call.("rooms_messages", %{"room" => "general", "limit" => 2}),
+               from: from,
+               proof: agent
+             ))
+
+    # Unknown flat keys are refused as invalid_input rather than silently ignored.
+    assert tool_refusal(flat_call.("lake_list", %{"bogus" => 1}), from, agent) == "invalid_input"
+
+    # Stray sibling keys alongside "input" are refused as invalid_input.
+    assert tool_refusal(
+             flat_call.("rooms_messages", %{
+               "input" => %{"room" => "general"},
+               "extra" => true
+             }),
+             from,
+             agent
+           ) == "invalid_input"
+
+    # Public /mcp/research also normalizes flat arguments and rejects invalid/unknown ones.
+    research_ok =
+      conn(:post, "/mcp/research", Jason.encode!(flat_call.("lake_list", %{"limit" => 2})))
+      |> Map.put(:remote_ip, from)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("accept", "application/json, text/event-stream")
+      |> @endpoint.call([])
+
+    assert %{"isError" => false, "structuredContent" => %{"items" => _}} = result(research_ok)
+
+    research_bad =
+      conn(:post, "/mcp/research", Jason.encode!(flat_call.("lake_list", %{"bogus" => 1})))
+      |> Map.put(:remote_ip, from)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("accept", "application/json, text/event-stream")
+      |> @endpoint.call([])
+
+    assert %{"isError" => true, "content" => [%{"text" => bad_text}]} = result(research_bad)
+    assert Jason.decode!(bad_text)["error"]["code"] == "invalid_input"
+
+    # Public /mcp/docs accepts flat arguments and refuses unknown keys in site error shape.
+    docs_ok =
+      conn(
+        :post,
+        "/mcp/docs",
+        Jason.encode!(flat_call.("chainagent_docs_search", %{"query" => "pairing", "limit" => 2}))
+      )
+      |> Map.put(:remote_ip, from)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("accept", "application/json, text/event-stream")
+      |> @endpoint.call([])
+
+    assert %{"isError" => false, "structuredContent" => %{"results" => [_ | _]}} = result(docs_ok)
+
+    docs_bad =
+      conn(
+        :post,
+        "/mcp/docs",
+        Jason.encode!(flat_call.("chainagent_docs_search", %{"bogus" => 1}))
+      )
+      |> Map.put(:remote_ip, from)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("accept", "application/json, text/event-stream")
+      |> @endpoint.call([])
+
+    assert %{"isError" => true, "content" => [%{"text" => docs_bad_text}]} = result(docs_bad)
+    assert Jason.decode!(docs_bad_text)["error"]["code"] == "invalid_input"
+  end
+
   test "a post past the allowance says too many requests and the seconds to wait", %{
     from: from
   } do

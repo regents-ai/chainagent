@@ -6,7 +6,7 @@
   --site-muted: var(--color-text-secondary);
   --site-mint: var(--color-accent-text);
   --site-rule: var(--color-border-default);
-  --site-gutter: max(clamp(1rem, 3vw, 3rem), calc((100% - 92rem) / 2));
+  --site-gutter: max(clamp(var(--space-2), 3vw, var(--space-6)), calc((100% - 92rem) / 2));
 }
 
 .site-shell, body:has(> .site-footer) {
@@ -28,9 +28,11 @@ body > .site-footer { margin-block-start: auto; }
   inset-block-start: 0;
   z-index: var(--rg-layer-header);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: clamp(.5rem, 1.4vw, 1.5rem);
-  block-size: 4.25rem;
+  gap: clamp(var(--space-1), 1.4vw, var(--space-3));
+  min-block-size: 4.25rem;
+  max-width: 100%;
   flex-shrink: 0;
   border-block-end: 1px solid var(--site-rule);
   background: var(--site-bg);
@@ -42,7 +44,7 @@ body > .site-footer { margin-block-start: auto; }
 }
 /* The brand is a padded rounded press, its mark still in line with the gutter. */
 .shell-brand {
-  gap: .5rem;
+  gap: var(--space-1);
   min-block-size: 2.75rem;
   margin-inline-start: calc(-1 * var(--space-1));
   padding-inline: var(--space-1);
@@ -53,13 +55,13 @@ body > .site-footer { margin-block-start: auto; }
     transform var(--duration-fast) var(--ease-out);
 }
 .shell-brand__name, .site-footer__brand > a {
-  font-family: "Chainagent Display", system-ui, sans-serif;
+  font-family: var(--font-family-display);
   font-size: 1.12rem;
   letter-spacing: -.035em;
 }
 /* Every section is a padded rounded press; the current one is a pill on the
    design system's tint. */
-.site-primary { gap: calc(var(--space-1) / 2); height: 100%; }
+.site-primary { flex-wrap: wrap; min-width: 0; max-width: 100%; gap: var(--space-xs); }
 .site-primary a, .site-nav-sheet nav a {
   display: inline-flex;
   align-items: center;
@@ -82,7 +84,7 @@ body > .site-footer { margin-block-start: auto; }
     color: var(--site-mint);
   }
 }
-.site-toolbar { min-width: 0; margin-inline-start: auto; gap: .25rem; }
+.site-toolbar { flex-wrap: wrap; min-width: 0; max-width: 100%; margin-inline-start: auto; gap: var(--space-xs); }
 .site-toolbar .agent-tools-button {
   border-color: var(--site-rule);
   color: var(--site-mint);
@@ -102,7 +104,7 @@ body > .site-footer { margin-block-start: auto; }
   max-width: 100%;
   max-height: 85svh;
   margin: 0;
-  padding: .75rem 1rem 1.25rem;
+  padding: var(--space-1-5) var(--space-2) var(--space-2-5);
   color: var(--site-ink);
   background: var(--color-surface-elevated);
   border: 0;
@@ -113,21 +115,21 @@ body > .site-footer { margin-block-start: auto; }
 }
 .site-nav-sheet::backdrop { background: var(--color-scrim); }
 .site-nav-sheet form { display: flex; justify-content: end; }
-.site-nav-sheet nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.site-nav-sheet nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-2); }
 .site-nav-sheet nav a { min-height: 2.75rem; }
 
 .site-footer {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: start;
-  gap: 1rem;
-  padding-block: clamp(1.65rem, 3vw, 3rem);
+  gap: var(--space-2);
+  padding-block: clamp(var(--space-3), 3vw, var(--space-6));
   background: var(--site-depth);
   border-block-start: 1px solid var(--site-rule);
 }
-.site-footer__brand { flex-wrap: wrap; gap: .5rem 1rem; }
+.site-footer__brand { flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
 .site-footer__details { text-align: end; color: var(--site-muted); }
-.site-footer nav { flex-wrap: wrap; justify-content: end; gap: 0 1rem; }
+.site-footer nav { flex-wrap: wrap; justify-content: end; gap: 0 var(--space-2); }
 .site-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .site-footer nav a { font-size: .85rem; }
 .site-footer small { font: .72rem var(--font-family-mono); }
@@ -138,17 +140,17 @@ body > .site-footer { margin-block-start: auto; }
 .page-links, .page-subnav, .page-subnav__list {
   display: flex;
   align-items: center;
-  gap: .4rem;
+  gap: var(--space-sm);
   min-width: 0;
 }
-.page-links, .page-subnav { position: relative; overflow-x: auto; padding: .35rem 0; }
+.page-links, .page-subnav { position: relative; overflow-x: auto; padding: var(--space-sm) 0; }
 .page-links { padding-inline: var(--site-gutter); }
 .page-subnav__list { list-style: none; margin: 0; padding: 0; }
 .page-subnav__list li, .page-subnav > *, .page-links a { flex: 0 0 auto; }
 /* Each link is a pill; the current one sits on the design system's tint. */
 .page-links a, .page-subnav a, .page-subnav button {
   display: inline-flex; align-items: center; min-height: 2.75rem;
-  max-width: 20rem; padding: .3rem .8rem;
+  max-width: 20rem; padding: var(--space-xs) var(--space-1-5);
   border: 1px solid transparent; border-radius: var(--radius-full);
   background: transparent; color: inherit;
   font-size: .875rem; text-decoration: none;
@@ -248,7 +250,7 @@ body > .site-footer { margin-block-start: auto; }
   align-self: center;
   min-width: 0;
   min-height: 2.5rem;
-  padding: 0 var(--space-1) 0 12px;
+  padding: 0 var(--space-1) 0 var(--space-1-5);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -283,8 +285,10 @@ body > .site-footer { margin-block-start: auto; }
 
 .shell-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0;
+  max-width: 100%;
   margin-inline-end: var(--space-1);
 }
 
@@ -353,23 +357,33 @@ body > .site-footer { margin-block-start: auto; }
   box-shadow: var(--rg-layer-tip-shadow);
   white-space: nowrap;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
   transform: translateX(-50%);
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
+#shell-apps-button > .shell-tool__tip {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  transform: none;
+}
+
 .shell-tool:focus-visible > .shell-tool__tip {
+  visibility: visible;
   opacity: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .shell-tool:hover > .shell-tool__tip {
+    visibility: visible;
     opacity: 1;
   }
 }
 
 /* The apps menu names itself once open, so its button's name steps aside. */
 #app-shell:has(#shell-apps:popover-open) #shell-apps-button > .shell-tool__tip {
+  visibility: hidden;
   opacity: 0;
 }
 
@@ -392,6 +406,8 @@ body > .site-footer { margin-block-start: auto; }
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Signed in, the account's picture and name sit in one row: in the secondary
@@ -399,17 +415,20 @@ body > .site-footer { margin-block-start: auto; }
    workshop pages), in the chip itself. */
 .account-chip {
   min-width: 0;
+  max-width: 100%;
 }
 
 .account-chip .rg-button__label {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* A long name ends in an ellipsis on one line; Account shows it in full. */
 .account-chip .account-name {
-  max-width: clamp(5rem, 8vw, 12rem);
+  max-width: min(clamp(5rem, 8vw, 12rem), calc(100vw - 6rem));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -571,6 +590,7 @@ body > .site-footer { margin-block-start: auto; }
    here, outside the product layer, so it wins over the shared button's padding.
    The pad is the shared window frame's own. */
 .shell-pairing-dialog {
+  --rg-dialog-size: 30rem;
   --shell-dialog-pad: clamp(var(--space-2), 4vw, var(--space-4));
   --shell-dialog-close-inset: calc(var(--space-1) - var(--shell-dialog-pad));
 }
@@ -638,7 +658,7 @@ body > .site-footer { margin-block-start: auto; }
   width: min(100%, 96rem);
   min-width: 0;
   margin-inline: auto;
-  padding: clamp(1rem, 3vw, 3rem);
+  padding: clamp(var(--space-2), 3vw, var(--space-6));
 }
 
 #route-content > * {
@@ -701,7 +721,7 @@ body > .site-footer { margin-block-start: auto; }
 
 .shell-search__glass {
   position: absolute;
-  inset-inline-start: calc(var(--space-2) + 12px);
+  inset-inline-start: calc(var(--space-2) + var(--space-1-5));
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
@@ -712,7 +732,7 @@ body > .site-footer { margin-block-start: auto; }
 #shell-search-input {
   flex: 1;
   min-width: 0;
-  padding-inline-start: calc(12px + 1.25rem + var(--space-1));
+  padding-inline-start: calc(var(--space-1-5) + 1.25rem + var(--space-1));
   appearance: none;
 }
 
@@ -928,19 +948,19 @@ body > .site-footer { margin-block-start: auto; }
 }
 
 @media (max-width: 47.99rem) {
-  .site-top-bar { gap: 0; padding-inline: .5rem; }
+  .site-top-bar { gap: 0; padding-inline: var(--space-1); }
   .site-toolbar { gap: 0; }
   .shell-search-button__keys, .shell-search-button__label,
   .shell-tool__tip, .shell-tools:empty { display: none; }
   :is(.site-shell, .home) .shell-brand { min-width: 2.75rem; justify-content: center; margin-inline-start: 0; }
   #app-shell .shell-search-button { width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0; border: 0; background: transparent; box-shadow: none; }
   .shell-tools, .account-control > .rg-button { margin: 0; }
-  .account-control > .rg-button { min-width: 2.75rem; padding-inline: .4rem; }
-  .shell-apps { inset: anchor(bottom) .5rem auto; width: auto; }
+  .account-control > .rg-button { min-width: 2.75rem; padding-inline: var(--space-sm); }
+  .shell-apps { inset: anchor(bottom) var(--space-1) auto; width: auto; }
   .shell-tabs { padding-inline: var(--space-2); }
   .site-footer { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
   :is(.site-shell, .home) .agent-tools-button__unit { display: none; }
-  :is(.site-shell, .home) .agent-tools-button { gap: .2rem; padding-inline: .2rem; }
+  :is(.site-shell, .home) .agent-tools-button { gap: var(--space-xs); padding-inline: var(--space-xs); }
   :is(.site-shell, .home) .agent-tools-button__icon { display: inline-block; width: 1em; }
   .site-toolbar .agent-tools-button { min-width: 2.75rem; justify-content: center; }
 }

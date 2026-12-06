@@ -1,9 +1,10 @@
 /* Study 02: each site's main button today beside the template's motion, in that
    site's own colours. Page layout lives in the product layer. */
 @layer regents-product {
-.sb { display: grid; gap: 3rem; min-width: 0; }
-.sb-index { color: var(--color-fg-muted); font: .6875rem/1.4 var(--font-family-ui); letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
-.sb-notes { max-width: 52rem; padding-top: 1.5rem; border-top: 1px solid var(--hairline); color: var(--color-fg-muted); font-size: .875rem; }
+.sb { display: grid; gap: var(--space-6); min-width: 0; }
+.sb-index,
+.sb-spec-name { color: var(--color-fg-muted); font: .6875rem/1.4 var(--font-family-ui); letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
+.sb-notes { max-width: 52rem; padding-top: var(--space-3); border-top: 1px solid var(--hairline); color: var(--color-fg-muted); font-size: .875rem; }
 .sb-notes strong { color: var(--color-fg); }
 
 /* Each site's colours are its own theme from the design system, which the page's script
@@ -11,20 +12,20 @@
    button is the brand's accent. */
 .sb-site {
   --sb-light: var(--brand-accent);
-  display: grid; gap: 1.5rem; min-width: 0; padding: clamp(1rem, 3vw, 2rem);
+  display: grid; gap: var(--space-3); min-width: 0; padding: clamp(var(--space-2), 3vw, var(--space-4));
   border: 1px solid var(--hairline); border-radius: var(--radius-lg);
   background: var(--color-bg); box-shadow: var(--shadow-sm); color: var(--color-fg);
 }
-.sb-site-head { display: grid; gap: .5rem; }
+.sb-site-head { display: grid; gap: var(--space-1); }
 .sb-site-head h3 { font-size: 1.375rem; line-height: 1.2; }
 .sb-site-head p, .sb-col h4 { color: var(--color-fg-muted); font-size: .875rem; }
 .sb-col h4 { font: .6875rem/1.4 var(--font-family-ui); letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
-.sb-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-.sb-col { display: grid; align-content: start; gap: .75rem; min-width: 0; }
+.sb-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.sb-col { display: grid; align-content: start; gap: var(--space-1-5); min-width: 0; }
 
 .sb-stage {
   position: relative; isolation: isolate; display: grid; place-items: center; min-height: 13rem;
-  padding: clamp(1rem, 4vw, 2.5rem); border: 1px solid var(--hairline); border-radius: var(--radius-md);
+  padding: clamp(var(--space-2), 4vw, var(--space-5)); border: 1px solid var(--hairline); border-radius: var(--radius-md);
   background: var(--color-bg); overflow: hidden;
 }
 /* The light comes first in the stage, so the context after it stands over it. */
@@ -37,27 +38,25 @@
 .sb-light-island[data-light-ready="true"] canvas { opacity: 1; }
 
 .sb-context {
-  position: relative; display: grid; gap: .75rem; width: min(100%, 26rem); min-width: 0;
-  padding: 1rem 1.25rem; border: 1px solid var(--hairline); border-radius: var(--radius-md);
+  position: relative; display: grid; gap: var(--space-1-5); width: min(100%, 26rem); min-width: 0;
+  padding: var(--space-2) var(--space-2-5); border: 1px solid var(--hairline); border-radius: var(--radius-md);
   background: var(--color-surface); box-shadow: var(--shadow-sm);
 }
 .sb-context p { color: var(--color-fg-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .sb-context--form .sb-button { width: 100%; }
 .sb-context--panel p { color: var(--rg-panel-ink); font-family: var(--font-family-ui); }
-.sb-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.sb-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1-5); }
 .sb-panel-label { font-size: .75rem; letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
 .sb-context--header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .sb-preview-post { color: var(--color-fg) !important; font-size: 1rem !important; }
 .sb-context--preview .sb-button { justify-self: start; }
 
-.sb-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.sb-specs > li { display: grid; align-content: start; gap: .625rem; min-width: 0; padding: .875rem; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface); }
-.sb-spec-name { color: var(--color-fg-muted); font: .6875rem/1.4 var(--font-family-ui); letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
-.sb-spec-body { display: grid; justify-items: start; gap: .375rem; min-width: 0; }
+.sb-specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.sb-specs > li { display: grid; align-content: start; gap: var(--space-1-25); min-width: 0; padding: var(--space-1-75); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--color-surface); }
+.sb-spec-body { display: grid; justify-items: start; gap: var(--space-sm); min-width: 0; }
 .sb-site:is([data-site="regents"], [data-site="autolaunch"]) .sb-spec-body { justify-items: stretch; }
 .sb-reason, .sb-spec-note { font-size: .8125rem; overflow-wrap: anywhere; }
 .sb-spec-note { color: var(--color-fg-muted); font-style: italic; }
-.sb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 60rem) {
   .sb-compare { grid-template-columns: minmax(0, 1fr); }

@@ -12,6 +12,7 @@ defmodule ChainagentWeb.Plugs.PublicResearchMcp do
       instructions:
         "Browse published chains with chains_list and public evidence with lake_list. Use sources_get for a source ID or sources_find for a URL to read the stored source and its published citing chains. For private work or writes, follow /auth.md.",
       tool_definition_transformer: &Chainagent.ToolDescriptions.describe_public_input/3,
+      tool_argument_transformer: &ChainagentWeb.ToolErrors.check_input/3,
       allowed_origins: &(&1 == ChainagentWeb.Endpoint.url())
     )
   end

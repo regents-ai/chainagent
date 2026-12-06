@@ -68,7 +68,7 @@
 /* A name as long as the site takes stays on one line, cut short. */
 .chain-owner {
   min-inline-size: 0;
-  max-inline-size: 16rem;
+  max-inline-size: min(16rem, calc(100vw - 4rem));
 }
 
 .chain-owner bdi {
@@ -115,9 +115,6 @@
    between cards. */
 .chain-page {
   --chain-faint: color-mix(in srgb, var(--ash-quiet), var(--ash-ground) 50%);
-}
-
-.chain-page {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
@@ -820,9 +817,9 @@ a.chain-node__title {
 .lookup__bar {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-xs);
   min-width: 0;
-  padding: 0.25rem;
+  padding: var(--space-xs);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-full);
   background: var(--color-surface);
@@ -928,11 +925,10 @@ a.chain-node__title {
   display: grid;
   block-size: clamp(17rem, calc(100dvh - 32rem), 30rem);
   border-radius: var(--radius-xl);
-
   & > * {
     grid-area: 1 / 1;
     min-width: 0;
-    margin-block-end: 1.5rem;
+    margin-block-end: var(--space-3);
   }
 
   & > .lookup-card[data-depth="0"] { z-index: 3; }
@@ -1642,7 +1638,7 @@ a.chain-node__title {
 .chain-source__out {
   display: inline-flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: var(--space-2xs);
   text-decoration: none;
 }
 
@@ -1782,9 +1778,10 @@ a.chain-node__title {
 /* The slice on screen between its steps; its name never wraps under them. */
 .lake-slice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  max-width: 36rem;
+  max-width: min(36rem, 100%);
 }
 
 .lake-slice__name {
@@ -1988,7 +1985,7 @@ a.chain-node__title {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: 1rem;
+  gap: var(--space-2);
   max-width: 48rem;
   padding: clamp(var(--space-2), 3vw, var(--space-4));
   border: 1px solid var(--hairline);
@@ -2099,7 +2096,9 @@ a.chain-node__title {
 /* The keep's bearing on its chain's claim, one press to change. */
 .yours-item__bearing {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
+  max-width: 100%;
 }
 
 /* Moving to another chain: its bearing there, asked in one row before it moves. */
@@ -2289,7 +2288,7 @@ a.chain-node__title {
   align-items: center;
   max-width: 100%;
   min-height: 1.75rem;
-  padding: 0 0.625rem;
+  padding: 0 var(--space-1-25);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-full);
   color: var(--ash-ink);
@@ -2354,7 +2353,7 @@ a.chain-node__title {
   display: flex;
   gap: var(--space-2);
   margin: 0;
-  padding: 2px 2px var(--space-1);
+  padding: var(--space-2xs) var(--space-2xs) var(--space-1);
   overflow-x: auto;
   list-style: none;
   overscroll-behavior-inline: contain;
@@ -2626,7 +2625,7 @@ a.chain-node__title {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 0.125rem;
+  gap: var(--space-2xs);
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
@@ -2690,7 +2689,7 @@ a.chain-node__title {
   align-items: center;
   box-sizing: border-box;
   min-block-size: 2.75rem;
-  padding-block: 10px;
+  padding-block: var(--space-1-25);
   border-block: 1px solid transparent;
 }
 
@@ -2948,7 +2947,7 @@ a.chain-node__title {
   .chain-workflow li:first-child { background: var(--color-accent-tint); }
   .chain-workflow h2 { margin: 0; font-size: var(--type-label-size); line-height: var(--type-label-line); }
   .chain-workflow p, .draft-preview__note {
-    margin-block-start: .3rem;
+    margin-block-start: var(--space-xs);
     color: var(--ash-quiet);
     font-size: var(--type-caption-size);
     line-height: 1.5;
@@ -2959,7 +2958,7 @@ a.chain-node__title {
   .chain-studio h2 { font-size: var(--type-headline-size); line-height: var(--type-headline-line); }
   .chain-studio__templates { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; border: 0; }
   .chain-studio__templates legend, .chain-studio__evidence h3 {
-    margin: 0 0 .4rem; padding: 0; color: var(--ash-quiet); font: inherit; font-size: var(--type-label-size);
+    margin: 0 0 var(--space-sm); padding: 0; color: var(--ash-quiet); font: inherit; font-size: var(--type-label-size);
   }
   /* The starter templates: quiet words, the chosen one on a tinted pill. */
   .chain-studio__templates button {
@@ -2980,7 +2979,7 @@ a.chain-node__title {
   .chain-studio__nodes li + li { border-block-start: 1px solid var(--hairline); }
   .chain-studio__nodes button {
     display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) 1rem; align-items: baseline;
-    gap: .4rem; width: 100%; min-height: 2.4rem; padding: .5rem; border: 0; border-radius: var(--radius-md);
+    gap: var(--space-sm); width: 100%; min-height: 2.4rem; padding: var(--space-1); border: 0; border-radius: var(--radius-md);
     background: transparent; color: var(--ash-ink); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer;
   }
   @media (hover: hover) and (pointer: fine) {

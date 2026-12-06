@@ -33,7 +33,7 @@
   flex: 1;
   inline-size: 0;
   min-inline-size: 0;
-  padding: 10px 0;
+  padding: var(--space-1-25) 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -51,7 +51,7 @@
 /* The "/" shortcut only means something with a keyboard to press it on. */
 .ask-bar__key {
   display: none;
-  padding-inline: 0.375rem;
+  padding-inline: var(--space-sm);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-xs);
   background: var(--color-surface-sunken);

@@ -18735,12 +18735,15 @@
           "title",
           "publisher",
           "published_on",
+          "date_source",
           "fetch_state",
           "read_at",
           "unavailable_reason",
           "excerpt",
           "summary",
           "published_at",
+          "release_key",
+          "release_version",
           "label",
           "label_reason",
           "label_version",
@@ -18748,6 +18751,10 @@
           "label_model",
           "labelled_at",
           "label_state",
+          "hype_score",
+          "fact_score",
+          "signal_score",
+          "suspect_combo",
           "market_id"
         ],
         "properties": {
@@ -18777,6 +18784,23 @@
             ],
             "format": "date",
             "description": "The day it was published: as the first person to cite it gave it, or else as the page states it."
+          },
+          "date_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "supplied",
+              "feed",
+              "meta",
+              "jsonld",
+              "time",
+              "url",
+              "unknown",
+              null
+            ],
+            "description": "Where published_on came from: supplied, feed, meta, jsonld, time, url, unknown, or null until read."
           },
           "fetch_state": {
             "type": "string",
@@ -18837,6 +18861,20 @@
             ],
             "format": "date-time",
             "description": "When the Stream's feed says it was published; null otherwise."
+          },
+          "release_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Canonical GitHub package release key (github:owner/repo:prefix) for semver release URLs; null for ordinary links."
+          },
+          "release_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Parsed semver version for GitHub release URLs; null for ordinary links."
           },
           "label": {
             "type": [
@@ -18914,6 +18952,37 @@
               "private"
             ],
             "description": "labelled; waiting for an item in the Input Lake Jev has not labelled yet, also while it is being asked, while Jev cannot be reached and while the day's questions are spent; unlabelled when Jev answered with no label, asked again on a later day; private for an item outside the Input Lake, which Jev is never asked about. Never a fourth label."
+          },
+          "hype_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Jev's 0..100 hype score (label_version >= 2); null for unlabelled or v1 items."
+          },
+          "fact_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Jev's 0..100 primary-source verifiability score (label_version >= 2); null for unlabelled or v1 items."
+          },
+          "signal_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Jev's 0..100 actionability score (label_version >= 2); null for unlabelled or v1 items."
+          },
+          "suspect_combo": {
+            "type": "boolean",
+            "description": "true when hype_score >= 50 and signal_score >= 50 while fact_score < 50 (exciting and actionable-looking, but lacking primary-source facts)."
           },
           "market_id": {
             "type": [

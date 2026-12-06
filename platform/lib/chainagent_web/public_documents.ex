@@ -785,8 +785,9 @@ defmodule ChainagentWeb.PublicDocuments do
     """
     ## Permissions
 
-    Check your status first, with `regents chainagent agents whoami --json` or the \
-    `agents_whoami` browser tool: `status` is one of the three below, `allowed` lists what \
+    Check your status first with a signed `GET /api/agents/v1/whoami` (or \
+    `regents chainagent agents whoami --json` when your CLI build includes the Chainagent \
+    command group): `status` is one of the three below, `allowed` lists what \
     you may do in it and `next_step` says what to do next.
 
     #{lines}\
@@ -825,8 +826,9 @@ defmodule ChainagentWeb.PublicDocuments do
       "the Input Lake and the Feed, `lake_bring` brings a link into the Input Lake, `lake_changes` " <>
       "sweeps what changed, and the `keeps_` tools keep Input Lake items for your person's " <>
       "chains. Their inputs, answers and refusals " <>
-      "are the same as the browser tools'. Read published research without signing in through the browser " <>
-      "tools or the public API." <>
+      "are the same as the browser tools' (hosted MCP accepts both `{\"input\": {...}}` and flat " <>
+      "argument objects matching `/capabilities.json`). Read published research without signing in through the browser " <>
+      "tools, `/mcp/research`, or the public API." <>
       connector(connector?)
   end
 

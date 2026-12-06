@@ -7,8 +7,8 @@
    looks. The stage is night in either theme, so its colours are its own. */
 
 .world-cube {
-  --world-cube-ink: #e5e3d2;
-  --world-cube-night: #07080c;
+  --world-cube-ink: var(--palette-platinum);
+  --world-cube-night: var(--scene-cube-night);
   /* Where across the stage the cube is drawn, as a fraction of its width. */
   --world-cube-centre: 0.5;
   /* How large the cube is drawn at rest, against the most its part of the stage fits. */
@@ -74,6 +74,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  transition: opacity 320ms ease-out;
 }
 
 /* On a narrow screen each world is one short row, its link beside its name, so
@@ -83,9 +84,9 @@
   --world-cube-line: 0.875rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.25rem var(--space-2);
+  gap: var(--space-xs) var(--space-2);
   align-items: center;
-  padding: 0.75rem;
+  padding: var(--space-1-5);
   border: 1px solid color-mix(in srgb, var(--world-cube-ink) 26%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--world-cube-ink) 9%, transparent);
@@ -168,10 +169,6 @@
    never drawn, so the list shows from the start. The unseen list stays in the
    keyboard order, since the cube only starts once it is on screen, and shows
    as soon as a keyboard reaches one of its links. */
-.world-cube__worlds {
-  transition: opacity 320ms ease-out;
-}
-
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .world-cube:not([data-world-ready]) .world-cube__worlds {
     opacity: 0;
@@ -260,7 +257,7 @@
   align-content: safe center;
   margin: 0;
   /* Clear of the leave button above and the room's own card below. */
-  padding: 5rem var(--space-3) 7.5rem;
+  padding: calc(var(--space-8) + var(--space-2)) var(--space-3) calc(var(--space-8) + var(--space-7));
   list-style: none;
   perspective: 60rem;
   perspective-origin: 50% 40%;
@@ -280,10 +277,10 @@
   grid-area: 1 / 1;
   position: relative;
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-sm);
   align-content: start;
   justify-items: start;
-  padding: 0.75rem 0.875rem;
+  padding: var(--space-1-5) var(--space-1-75);
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--world-cube-ink) 32%, transparent);
   border-radius: var(--radius-lg);
@@ -298,9 +295,9 @@
     color-mix(in srgb, var(--world-cube-night) 38%, transparent);
   backdrop-filter: blur(22px) saturate(1.5) brightness(0.78); /* style-check: allow glass — Sean 12 Nov 2026 */
   box-shadow: /* style-check: allow shadow — Sean 12 Nov 2026 */
-    0 1.5rem 3rem -1.25rem rgb(0 0 0 / 0.7),
+    0 1.5rem 3rem -1.25rem color-mix(in srgb, var(--scene-black) 70%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--world-cube-ink) 38%, transparent),
-    inset 0 -1px 0 rgb(0 0 0 / 0.3);
+    inset 0 -1px 0 color-mix(in srgb, var(--scene-black) 30%, transparent);
   opacity: var(--world-glass);
   transform: translate3d(
       calc(
@@ -462,7 +459,7 @@
   .world-cube[data-world-ready="true"] .world-cube__world {
     inset: auto auto var(--space-5) var(--space-5);
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.35rem var(--space-4);
+    gap: var(--space-sm) var(--space-4);
     align-items: center;
     width: min(38rem, calc(100% - 2 * var(--space-5)));
     padding: var(--space-3) var(--space-4);
@@ -477,12 +474,12 @@
     grid-template-columns: repeat(3, minmax(0, 20rem));
     gap: var(--space-3);
     justify-content: center;
-    padding: 4.5rem var(--space-5) 10.5rem;
+    padding: calc(var(--space-8) + var(--space-1)) var(--space-5) calc(var(--space-8) * 2 + var(--space-5));
   }
 
   .world-cube__glass {
     grid-area: auto;
-    gap: 0.5rem;
+    gap: var(--space-1);
     padding: var(--space-3);
   }
 

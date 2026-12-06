@@ -22,9 +22,8 @@ defmodule ChainagentWeb.Plugs.AgentWallet do
   alias Chainagent.{Accounts, Agents}
   alias Chainagent.Accounts.VerifiedSession
   alias Chainagent.Actors.{Agent, System}
+  alias ChainagentWeb.PublicDocuments
   alias RegentHttp.UnexpectedFailure
-
-  @hint "Sign in with regents auth login --site chainagent (how: https://chainagent.ai/agents.md), then send the request again."
 
   # What an agent that is not acting as its person is told, the same at every door.
   @not_person %{
@@ -43,17 +42,14 @@ defmodule ChainagentWeb.Plugs.AgentWallet do
 
   # Refusals made here or by the shared plug, before or after the sign-in service
   # answered.
-  @refusals %{
-    duplicate_proof: {401, "A signature header was sent more than once.", @hint},
-    unsupported_query: {401, "A signed request here takes no query string.", @hint},
-    missing_signed_body:
-      {401, "Send the body as JSON, signed with the rest of the request.", @hint},
-    unsupported_principal: {401, "Only a wallet signed in to this site can do this.", @hint},
-    siwa_request_failed:
-      {503, "The sign-in service could not be reached.", "Try again in a moment."},
-    agent_unavailable:
-      {503, "The agent could not be signed in right now.", "Try again in a moment."}
-  }
+  @refusal_reasons [
+    :duplicate_proof,
+    :unsupported_query,
+    :missing_signed_body,
+    :unsupported_principal,
+    :siwa_request_failed,
+    :agent_unavailable
+  ]
 
   @impl Plug
   def init(opts), do: opts
@@ -235,8 +231,8 @@ defmodule ChainagentWeb.Plugs.AgentWallet do
   defp failure_kinds(error), do: [error.__struct__]
 
   @impl Siwa.AgentAuthPlug.Hooks
-  def deny(conn, %{reason: reason}) when is_map_key(@refusals, reason) do
-    {status, message, hint} = Map.fetch!(@refusals, reason)
+  def deny(conn, %{reason: reason}) when reason in @refusal_reasons do
+    {status, message, hint} = refusal_words(reason)
     refuse(conn, status, %{code: to_string(reason), message: message, hint: hint})
   end
 
@@ -245,10 +241,32 @@ defmodule ChainagentWeb.Plugs.AgentWallet do
     body = %{
       code: failure[:siwa_code] || "sign_in_refused",
       message: failure[:siwa_message] || "The request's wallet signature was not accepted.",
-      hint: failure[:siwa_hint] || @hint
+      hint: failure[:siwa_hint] || hint()
     }
 
     refuse(conn, status, body)
+  end
+
+  defp refusal_words(:duplicate_proof),
+    do: {401, "A signature header was sent more than once.", hint()}
+
+  defp refusal_words(:unsupported_query),
+    do: {401, "A signed request here takes no query string.", hint()}
+
+  defp refusal_words(:missing_signed_body),
+    do: {401, "Send the body as JSON, signed with the rest of the request.", hint()}
+
+  defp refusal_words(:unsupported_principal),
+    do: {401, "Only a wallet signed in to this site can do this.", hint()}
+
+  defp refusal_words(:siwa_request_failed),
+    do: {503, "The sign-in service could not be reached.", "Try again in a moment."}
+
+  defp refusal_words(:agent_unavailable),
+    do: {503, "The agent could not be signed in right now.", "Try again in a moment."}
+
+  defp hint do
+    "Sign each request with your SIWA agent signer (see #{PublicDocuments.url("/agents.md")} or #{PublicDocuments.url("/api/v1/siwa/help")}), then send the request again."
   end
 
   defp refuse(conn, status, body) do

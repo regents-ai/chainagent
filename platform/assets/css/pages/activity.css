@@ -19,7 +19,7 @@
    hover fill keeps the words in line with the heading above. */
 .activity-list {
   display: grid;
-  gap: 2px;
+  gap: var(--space-2xs);
   margin: 0 calc(-1 * var(--space-2));
   padding: 0;
   list-style: none;

@@ -13402,3 +13402,20 @@ Tests only; no code changed.
 - Rollback is v41, image `registry.fly.io/chainagent-ai:9011879` (commit `9011879c`, digest
   `sha256:db9838c0c8311857f5adee9696f1aacf00c1b176aa18f2f8fdd862f722463d1e`). No database
   change is needed.
+
+## 2026-12-06 — Blind-agent parity and design token purity
+
+- **Hosted and public MCP input parity (`ToolErrors.check_input/3`, `PublicResearchMcp`, `GuideMcp`):**
+  - Normalized both AshAi wrapped `{"input": {...}}` payloads and flat WebMCP-style argument maps `{...}` matching `/capabilities.json` into `%{"input" => input}` after validating every field via `Ash.ActionInput.for_action/3`.
+  - Rejected unknown keys, non-object `"input"` values, and stray sibling keys alongside `"input"` with `invalid_input` instead of silently dropping flat parameters or raising misleading `chain_not_found` errors.
+  - Wired `ToolErrors.check_input/3` onto `/mcp/research` and `/mcp/docs`, made `chainagent_docs_search`'s `limit` optional in its schema (`default: 10`), and added ExUnit coverage across `/mcp`, `/mcp/research`, and `/mcp/docs`.
+- **Agent discovery, OpenAPI schema sync, and refusal clarity:**
+  - Updated `/llms.txt`, `/agents.md`, `/skill.md`, and `PublicDocuments` to document direct SIWA HTTP agent endpoints (`GET /api/agents/v1/whoami`, `POST /api/agents/v1/pair`, `GET /api/agents/v1/me`, `GET /api/v1/siwa/help`) and remove references to the nonexistent `agents_whoami` browser tool.
+  - Updated `AgentWallet` auth hints to resolve the active site origin dynamically via `PublicDocuments.url/1`.
+  - Fixed `Capabilities.proof_words/1` so `/docs/operations.md` accurately marks `/mcp/docs` and `/mcp/research` as public MCP endpoints.
+  - Synced `ChainSource` in `platform/priv/public/openapi.json` with `api-contract.openapiv3.yaml` (`date_source`, `release_key`, `release_version`, `hype_score`, `fact_score`, `signal_score`, `suspect_combo`).
+  - Refined `ChainsController`'s `revision_conflict` hint to name both `GET /api/v1/chains/{chain}` and `chains_get` and clarify that failed conflicts do not spend `operation_id`.
+- **Design token purity and 200% text-zoom reflow (`platform/assets/css/**`):**
+  - Moved all scene, lab, and WebGPU palette literals into `platform/assets/css/tokens/scenes.css` and added sub-step spacing tokens and `--font-family-display` in `platform/assets/css/tokens/root.css`, leaving zero hardcoded hex/rgb colors and zero ad-hoc spacing literals outside `tokens/`.
+  - Consolidated duplicate full-bleed stage rules, `@font-face` declarations, visually-hidden rules, and split selectors across product stylesheets.
+  - Fixed horizontal overflow at 200% text zoom across 320px and 1440px viewports in light and dark modes (72/72 headless Playwright checks at 0px overflow, `make check-style` 0 breaks).

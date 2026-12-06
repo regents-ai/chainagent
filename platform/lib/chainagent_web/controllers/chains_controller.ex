@@ -34,7 +34,7 @@ defmodule ChainagentWeb.ChainsController do
   alias ChainagentWeb.Plugs.AgentWallet
   alias RegentHttp.UnexpectedFailure
 
-  @read_hint "Read the chain again with GET /api/v1/chains/{chain}, then send your change on top of it."
+  @read_hint "Read the chain again with GET /api/v1/chains/{chain} (or chains_get on MCP), then resend your change with the new expected_revision (the failed call did not spend your operation_id)."
   @rule_hint "Read the chain with GET /api/v1/chains/{chain}; ids names the nodes or chains the rule concerns."
 
   @errors %{

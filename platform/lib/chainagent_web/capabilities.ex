@@ -280,6 +280,7 @@ defmodule ChainagentWeb.Capabilities do
            )
 
   @guide_tools Enum.map(AshAi.Info.tools(Chainagent.Guides), &Atom.to_string(&1.name))
+  @public_research_tools ~w(chains_list lake_list sources_find sources_get)
   @hosted for row <- @operations,
               name = row.interfaces.hosted_mcp,
               name not in @guide_tools,
@@ -389,10 +390,19 @@ defmodule ChainagentWeb.Capabilities do
       else: "A new signature on every request"
   end
 
-  # Every call at /mcp carries a credential, so a read anyone may make elsewhere
-  # needs one there.
+  # Guide tools live on the public /mcp/docs endpoint and public research reads
+  # live on the public /mcp/research endpoint; /mcp itself always carries a
+  # credential.
+  defp proof_words(%{auth_modes: [], interfaces: %{hosted_mcp: name}})
+       when name in @guide_tools,
+       do: "None (public MCP at /mcp/docs)"
+
+  defp proof_words(%{auth_modes: [], interfaces: %{hosted_mcp: name}})
+       when name in @public_research_tools,
+       do: "None (public MCP at /mcp/research; /mcp requires a signature or connected app)"
+
   defp proof_words(%{auth_modes: [], surfaces: %{"hosted_mcp" => true}}),
-    do: "None, except at MCP: your agent's signature or connected app"
+    do: "None, except at /mcp: your agent's signature or connected app"
 
   defp proof_words(%{auth_modes: []}), do: "None"
   defp proof_words(_row), do: "Its person's sign-in"

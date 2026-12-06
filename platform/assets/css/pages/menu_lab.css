@@ -25,7 +25,7 @@
   display: grid;
   min-inline-size: 12rem;
   max-inline-size: calc(100vw - 2 * var(--rg-page-gutter));
-  padding: .375rem;
+  padding: var(--space-sm);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -38,7 +38,7 @@
 
 .menu-lab__items button {
   min-block-size: 44px;
-  padding: var(--space-1) .625rem;
+  padding: var(--space-1) var(--space-1-25);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;

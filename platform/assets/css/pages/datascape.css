@@ -14,16 +14,7 @@
   overflow: hidden;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  background: #020307;
-}
-
-.datascape__stage,
-.datascape canvas,
-.datascape__still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  background: var(--scene-datascape-night);
 }
 
 /* A finger held on the picture steers it, so it does not scroll the page from there. */

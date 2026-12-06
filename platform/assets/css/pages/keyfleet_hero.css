@@ -10,7 +10,7 @@
     --kf-field-line: var(--color-fg);
     --kf-field-deep: light-dark(
       color-mix(in oklab, var(--color-bg) 78%, var(--palette-charcoal)),
-      color-mix(in oklab, var(--palette-charcoal) 45%, #000)
+      color-mix(in oklab, var(--palette-charcoal) 45%, var(--scene-black))
     );
     --kf-field-light: var(--ash-signal);
     --kf-ease: cubic-bezier(.23, 1, .32, 1);
@@ -23,19 +23,19 @@
      on near white in light and pale blue lines on navy in dark, for the whole
      page and the hex field on it. */
   .kf-lab[data-palette="blueprint"] {
-    --kf-blueprint-paper: light-dark(#f2f5f7, #12264d);
-    --kf-blueprint-ink: light-dark(#1f4d9e, #a8d6ff);
+    --kf-blueprint-paper: var(--scene-blueprint-paper);
+    --kf-blueprint-ink: var(--scene-blueprint-ink);
     --color-bg: var(--kf-blueprint-paper);
     --color-fg: var(--kf-blueprint-ink);
     --color-fg-muted: color-mix(in oklab, var(--kf-blueprint-ink) 72%, var(--kf-blueprint-paper));
     --hairline: color-mix(in oklab, var(--kf-blueprint-ink) 28%, var(--kf-blueprint-paper));
     --hairline-strong: color-mix(in oklab, var(--kf-blueprint-ink) 45%, var(--kf-blueprint-paper));
-    --color-surface: light-dark(#fff, color-mix(in oklab, var(--kf-blueprint-paper) 90%, var(--kf-blueprint-ink)));
+    --color-surface: light-dark(var(--graphite-0), color-mix(in oklab, var(--kf-blueprint-paper) 90%, var(--kf-blueprint-ink)));
     --kf-field-line: var(--kf-blueprint-ink);
     --kf-field-light: var(--kf-blueprint-ink);
     --kf-field-deep: light-dark(
       color-mix(in oklab, var(--kf-blueprint-paper) 84%, var(--kf-blueprint-ink)),
-      color-mix(in oklab, var(--kf-blueprint-paper) 62%, #000)
+      color-mix(in oklab, var(--kf-blueprint-paper) 62%, var(--scene-black))
     );
   }
 
@@ -68,7 +68,7 @@
     position: relative; isolation: isolate; overflow: hidden;
     display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "buy" "give";
     gap: var(--space-5) var(--space-6);
-    padding: clamp(2rem, 6svh, 4.5rem) var(--rg-panel-padding);
+    padding: clamp(var(--space-4), 6svh, calc(var(--space-8) + var(--space-1))) var(--rg-panel-padding);
     & > .kf-field { z-index: -1; }
   }
   .kf-hero__head { grid-area: head; display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
@@ -89,16 +89,16 @@
   .kf-buy__tilt { position: absolute; inset: 0; }
   .kf-buy__tilt img {
     display: block; inline-size: 100%; block-size: 100%;
-    filter: drop-shadow(0 .75rem 1rem rgb(0 0 0 / .32));
+    filter: drop-shadow(0 .75rem 1rem color-mix(in srgb, var(--scene-black) 32%, transparent));
   }
   /* The price on the card itself, beside the crown in the pass's lower corner:
      on the 714 × 913 picture the crown ends 196 across and 54 above the bottom.
      The pass is dark in both themes, so the chip keeps light ink on charcoal in both. */
   .kf-buy__tag {
     position: absolute; inset-inline-start: calc(100% * 214 / 714); inset-block-end: calc(100% * 54 / 913);
-    padding: .25rem .5rem; background: rgb(22 22 22 / .82); color: var(--palette-platinum);
+    padding: var(--space-xs) var(--space-1); background: color-mix(in srgb, var(--palette-charcoal) 82%, transparent); color: var(--palette-platinum);
     font-family: var(--font-family-ui); font-size: .75rem; font-variant-numeric: tabular-nums;
-    border: 1px solid rgb(229 227 210 / .18); border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--palette-platinum) 18%, transparent); border-radius: var(--radius-sm);
     transition: transform 200ms var(--kf-ease), opacity 200ms var(--kf-ease);
   }
   /* Under a mouse the card waits a step back, with its price hidden. Pointing
@@ -140,7 +140,7 @@
       radial-gradient(
         ellipse calc(var(--kf-fade-width) * 100%) calc(var(--kf-fade-height) * 100%)
           at calc(var(--kf-fade-x) * 100%) calc(var(--kf-fade-y) * 100%) in oklch,
-        #000 calc(var(--kf-fade-from) * 100%), #00000000 calc(var(--kf-fade-to) * 100%)
+        var(--scene-black) calc(var(--kf-fade-from) * 100%), transparent calc(var(--kf-fade-to) * 100%)
       );
     mask-composite: intersect;
     transition: opacity 240ms ease;
@@ -191,7 +191,7 @@
   /* How a fleet runs itself, in a box of its own. */
   .kf-charter { padding: var(--rg-panel-padding); }
   .kf-charter__box {
-    padding: clamp(1.5rem, 4vw, 3rem);
+    padding: clamp(var(--space-3), 4vw, var(--space-6));
     border: 1px solid var(--hairline); border-radius: var(--radius-lg);
     background: var(--color-surface); box-shadow: var(--shadow-sm);
   }
@@ -223,7 +223,7 @@
   .kf-club__copy > h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; letter-spacing: -.03em; }
   .kf-club__line { color: var(--color-fg-muted); }
   .kf-club__who {
-    justify-self: start; padding: .125rem .625rem; border-radius: var(--radius-full);
+    justify-self: start; padding: var(--space-2xs) var(--space-1-25); border-radius: var(--radius-full);
     background: var(--color-surface-sunken); color: var(--color-fg-muted); font-size: .8125rem;
   }
   @media (min-width: 64rem) {

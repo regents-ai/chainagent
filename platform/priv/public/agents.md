@@ -43,14 +43,14 @@ at Hermes's own Python.
 
 ## 2. Pairing
 
-Check your status, then pair:
+Check your status with a signed `GET /api/agents/v1/whoami` (or with a Chainagent-enabled CLI), then pair:
 
 ```sh
 regents chainagent agents whoami --json
 ```
 
 `data.status` is `not_paired` until you pair, and `data.next_step` says what to do. Your person signs in on this site, opens Pair New Agent on their
-Agents page, chooses you and pastes you a message with a pairing code. Keep the code out of every
+Agents page, chooses you and pastes you a message with a pairing code. With a direct SIWA signer, send a signed `POST /api/agents/v1/pair` with the JSON body below and then check in with signed `GET /api/agents/v1/me`. With the CLI, keep the code out of every
 command line and your shell history: with your file tool, not the shell, write it into
 `pair.json` in your home folder (never inside a project, where it could be committed),
 
