@@ -16,47 +16,31 @@ defmodule Chainagent.Autotake do
     TradeReceipt
   }
 
+  @take_loads [:created_by_agent, :strategies, :portfolios, :evidence]
+
+  @doc "Full Take associations loaded at detail and JSON rendering boundaries."
+  @spec take_loads() :: [atom()]
+  def take_loads, do: @take_loads
+
   resources do
     resource Chainagent.Autotake.Tool
 
     resource Take do
-      define :list_published_takes,
-        action: :published,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
-
-      define :list_my_takes,
-        action: :mine,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
+      define :list_published_takes, action: :published
+      define :list_published_takes_listed, action: :published_listed, args: [:ids]
+      define :list_my_takes, action: :mine
 
       define :get_take,
         action: :read,
         get_by: [:id],
-        not_found_error?: false,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
+        not_found_error?: false
 
-      define :create_take,
-        action: :create,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
-
-      define :update_take,
-        action: :update,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
-
-      define :publish_take,
-        action: :publish,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
-
-      define :archive_take,
-        action: :archive,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
-
-      define :fork_take,
-        action: :fork,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
-
-      define :resolve_take_forecast,
-        action: :resolve_forecast,
-        default_options: [load: [:created_by_agent, :strategies, :portfolios, :evidence]]
+      define :create_take, action: :create
+      define :update_take, action: :update
+      define :publish_take, action: :publish
+      define :archive_take, action: :archive
+      define :fork_take, action: :fork
+      define :resolve_take_forecast, action: :resolve_forecast
     end
 
     resource Strategy do

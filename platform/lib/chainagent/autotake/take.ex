@@ -124,13 +124,26 @@ defmodule Chainagent.Autotake.Take do
     defaults [:read]
 
     read :published do
+      argument :category, :string
+      argument :q, :string
+      argument :limit, :integer, default: 50, constraints: [min: 1, max: 100]
+
       filter expr(status == :published)
-      prepare build(sort: [published_at: :desc, inserted_at: :desc], limit: 50)
+      prepare build(sort: [published_at: :desc, inserted_at: :desc])
+      prepare Chainagent.Autotake.Take.ApplyListFilters
+    end
+
+    read :published_listed do
+      argument :ids, {:array, :uuid}, allow_nil?: false
+      filter expr(status == :published and id in ^arg(:ids))
     end
 
     read :mine do
+      argument :limit, :integer, default: 50, constraints: [min: 1, max: 100]
+
       filter expr(human_account_id == ^actor(:human_account_id))
-      prepare build(sort: [updated_at: :desc, inserted_at: :desc], limit: 50)
+      prepare build(sort: [updated_at: :desc, inserted_at: :desc])
+      prepare Chainagent.Autotake.Take.ApplyListFilters
     end
 
     create :create do
@@ -269,7 +282,7 @@ defmodule Chainagent.Autotake.Take do
     end
 
     # Public Board reads published takes without authentication.
-    policy action(:published) do
+    policy action([:published, :published_listed]) do
       authorize_if always()
     end
 

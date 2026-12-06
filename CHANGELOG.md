@@ -13356,3 +13356,21 @@ Tests only; no code changed.
   `regents_prod`).
 - Rollback is v40, image `registry.fly.io/chainagent-ai:f0834b3`. No database change is
   needed.
+
+## 2026-12-06 — Elixir and Ash review batch 1: async InventoryLive, SQL Take filters, lean Take loads, and O(n) Engine
+
+- Moved `InventoryLive`'s `"discover_private"` and `"pull_feed"` external HTTP fetches
+  onto LiveComponent `start_async/3` and `handle_async/3` with per-request generation
+  tracking (`discover_round`) and per-feed `pulling_ids` state so slow hosts never block
+  the `ShellLive` mailbox.
+- Added `Chainagent.Autotake.Take.ApplyListFilters` so `:published` and `:mine` apply
+  optional SQL `:category`, case-insensitive `:q` substring search, and `:limit` (up to
+  100) in PostgreSQL instead of truncating at 50 rows before filtering in Elixir.
+- Removed eager 4-association `default_options` from `Autotake`'s `Take` code interfaces
+  (exposed explicitly via `Autotake.take_loads/0` at JSON and `TakeLive` rendering
+  boundaries) and replaced N+1 `verify_referenced_takes/2` and
+  `verify_referenced_chains/1` loops in `Autotake.Operations` with single batch queries
+  (`list_published_takes_listed/2` and `list_public_chains_listed/2`).
+- Replaced `Enum.at/2` in `Autotake.Engine.aligned_timeline/2` with `Enum.zip_with/2`
+  and replaced `Enum.take(timeline, idx + 1)` in `Engine.simulate/3` with a bounded
+  reversed sliding window, reducing simulation history work from O(n^2) to O(n).

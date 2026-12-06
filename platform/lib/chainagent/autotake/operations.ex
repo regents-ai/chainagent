@@ -7,7 +7,6 @@ defmodule Chainagent.Autotake.Operations do
   alias Chainagent.Autotake
   alias Chainagent.Autotake.{BuzzPost, Portfolio, Runner, Take}
   alias Chainagent.Research
-  alias Chainagent.Research.Chain
   alias ChainagentWeb.{AutotakeJSON, FormErrors, WriteLimit}
 
   @errors %{
@@ -73,12 +72,19 @@ defmodule Chainagent.Autotake.Operations do
   # GET /api/v1/takes — Public published takes for the Board (supports ?category=, ?q=, ?limit=).
   defp takes_list(params, _actor) do
     with {:ok, limit} <- parse_limit(params["limit"]),
-         {:ok, takes} <- Autotake.list_published_takes(actor: nil) do
-      filtered = filter_takes(takes, params["category"], params["q"], limit)
-
+         {:ok, takes} <-
+           Autotake.list_published_takes(
+             %{
+               category: filter_string(params["category"]),
+               q: filter_string(params["q"]),
+               limit: limit
+             },
+             actor: nil,
+             load: Autotake.take_loads()
+           ) do
       success(%{
-        takes: Enum.map(filtered, &AutotakeJSON.take/1),
-        count: length(filtered),
+        takes: Enum.map(takes, &AutotakeJSON.take/1),
+        count: length(takes),
         paper_only: true
       })
     else
@@ -93,12 +99,11 @@ defmodule Chainagent.Autotake.Operations do
   # POST /api/v1/takes/mine — Signed list of caller's own takes (drafts, published, archived).
   defp takes_mine(body, actor) do
     with {:ok, limit} <- parse_limit(body["limit"]),
-         {:ok, takes} <- Autotake.list_my_takes(actor: actor) do
-      sliced = Enum.take(takes, limit)
-
+         {:ok, takes} <-
+           Autotake.list_my_takes(%{limit: limit}, actor: actor, load: Autotake.take_loads()) do
       success(%{
-        takes: Enum.map(sliced, &AutotakeJSON.take/1),
-        count: length(sliced),
+        takes: Enum.map(takes, &AutotakeJSON.take/1),
+        count: length(takes),
         paper_only: true
       })
     else
@@ -112,7 +117,7 @@ defmodule Chainagent.Autotake.Operations do
 
   # GET /api/v1/takes/:id — Public for published takes; owner/paired agent may also read drafts.
   defp takes_get(%{"id" => id}, actor) do
-    case Autotake.get_take(id, actor: actor) do
+    case Autotake.get_take(id, actor: actor, load: Autotake.take_loads()) do
       {:ok, %Take{} = take} ->
         success(%{
           take: AutotakeJSON.take(take),
@@ -158,11 +163,11 @@ defmodule Chainagent.Autotake.Operations do
     attrs = take_create_attrs(body)
 
     with {:ok, nil} <- earlier_take(attrs.operation_id, actor),
-         {:ok, take} <- Autotake.create_take(attrs, actor: actor) do
+         {:ok, take} <- Autotake.create_take(attrs, actor: actor, load: Autotake.take_loads()) do
       created(%{take: AutotakeJSON.take(take)})
     else
       {:ok, %Take{} = existing} ->
-        reply_take_idempotency(existing, attrs)
+        reply_take_idempotency(existing, attrs, actor)
 
       {:error, error} ->
         reconcile_take_create(error, attrs, actor)
@@ -172,7 +177,7 @@ defmodule Chainagent.Autotake.Operations do
   defp reconcile_take_create(error, attrs, actor) do
     with true <- Operation.pk_conflict?(error),
          {:ok, %Take{} = existing} <- earlier_take(attrs.operation_id, actor) do
-      reply_take_idempotency(existing, attrs)
+      reply_take_idempotency(existing, attrs, actor)
     else
       _other -> refuse_change(error, "invalid_take")
     end
@@ -181,7 +186,11 @@ defmodule Chainagent.Autotake.Operations do
   # PATCH /api/v1/takes/:id — Update own Take (strict owner isolation).
   defp takes_update(%{"id" => id} = body, actor) do
     with {:ok, %Take{} = take} <- load_owned_take(id, actor),
-         {:ok, updated} <- Autotake.update_take(take, take_update_attrs(body), actor: actor) do
+         {:ok, updated} <-
+           Autotake.update_take(take, take_update_attrs(body),
+             actor: actor,
+             load: Autotake.take_loads()
+           ) do
       success(%{take: AutotakeJSON.take(updated)})
     else
       {:error, :not_found} -> refuse("take_not_found")
@@ -201,7 +210,7 @@ defmodule Chainagent.Autotake.Operations do
   end
 
   defp do_publish_take(take, actor) do
-    case Autotake.publish_take(take, %{}, actor: actor) do
+    case Autotake.publish_take(take, %{}, actor: actor, load: Autotake.take_loads()) do
       {:ok, published} ->
         maybe_announce_publish(published, actor)
         success(%{take: AutotakeJSON.take(published)})
@@ -226,7 +235,7 @@ defmodule Chainagent.Autotake.Operations do
       create_forked_take(parent, body, actor)
     else
       {:earlier, {:ok, %Take{} = existing}} ->
-        reply_fork_idempotency(existing, id, body)
+        reply_fork_idempotency(existing, id, body, actor)
 
       {:parent, {:error, error}} ->
         refuse_change(error, "invalid_take")
@@ -237,7 +246,10 @@ defmodule Chainagent.Autotake.Operations do
   end
 
   defp create_forked_take(parent, body, actor) do
-    case Autotake.fork_take(fork_take_attrs(parent, body), actor: actor) do
+    case Autotake.fork_take(fork_take_attrs(parent, body),
+           actor: actor,
+           load: Autotake.take_loads()
+         ) do
       {:ok, forked} ->
         created(%{take: AutotakeJSON.take(forked)})
 
@@ -249,7 +261,7 @@ defmodule Chainagent.Autotake.Operations do
   defp reconcile_fork_create(error, parent_id, body, actor) do
     with true <- Operation.pk_conflict?(error),
          {:ok, %Take{} = existing} <- earlier_take(body["operation_id"], actor) do
-      reply_fork_idempotency(existing, parent_id, body)
+      reply_fork_idempotency(existing, parent_id, body, actor)
     else
       _other -> refuse_change(error, "invalid_take")
     end
@@ -489,31 +501,37 @@ defmodule Chainagent.Autotake.Operations do
 
   defp verify_referenced_takes(ids, primary_take_id) do
     extras = ids |> Enum.reject(&(&1 == primary_take_id)) |> Enum.take(10)
-
-    if Enum.all?(extras, &public_take?/1),
-      do: {:ok, extras},
-      else: {:error, :not_found}
+    verify_all_exist(extras, &Autotake.list_published_takes_listed(&1, actor: nil))
   end
 
   defp verify_referenced_chains(ids) do
     chains = Enum.take(ids, 10)
-
-    if Enum.all?(chains, &public_chain?/1),
-      do: {:ok, chains},
-      else: {:error, :not_found}
+    verify_all_exist(chains, &Research.list_public_chains_listed(&1, actor: nil))
   end
 
-  defp public_take?(id) do
-    case Autotake.get_take(id, actor: nil) do
-      {:ok, %Take{status: :published}} -> true
-      _other -> false
+  defp verify_all_exist([], _list_fn), do: {:ok, []}
+
+  defp verify_all_exist(ids, list_fn) do
+    with {:ok, uuids} <- cast_uuids(ids),
+         {:ok, found} <- list_fn.(uuids),
+         true <- length(found) == length(uuids) do
+      {:ok, uuids}
+    else
+      _missing -> {:error, :not_found}
     end
   end
 
-  defp public_chain?(id) do
-    case Research.get_chain(id, actor: nil) do
-      {:ok, %Chain{visibility: :public}} -> true
-      _other -> false
+  defp cast_uuids(ids) do
+    ids
+    |> Enum.reduce_while({:ok, []}, fn id, {:ok, acc} ->
+      case Ecto.UUID.cast(id) do
+        {:ok, uuid} -> {:cont, {:ok, [uuid | acc]}}
+        :error -> {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, uuids} -> {:ok, uuids |> Enum.reverse() |> Enum.uniq()}
+      :error -> :error
     end
   end
 
@@ -527,7 +545,7 @@ defmodule Chainagent.Autotake.Operations do
 
   defp parse_uuid_list(_other), do: []
 
-  defp reply_take_idempotency(%Take{} = existing, attrs) do
+  defp reply_take_idempotency(%Take{} = existing, attrs, actor) do
     # Cast the retry as the resource did on write, comparing any supplied optional
     # forecast fields while tolerating retries that omit optional fields.
     compared =
@@ -540,18 +558,20 @@ defmodule Chainagent.Autotake.Operations do
     retry = Ash.Changeset.change_attributes(Ash.Changeset.new(existing), compared)
 
     if is_nil(existing.parent_take_id) and retry.valid? and retry.attributes == %{} do
-      success(%{take: AutotakeJSON.take(existing), duplicate: true})
+      loaded = Ash.load!(existing, Autotake.take_loads(), actor: actor)
+      success(%{take: AutotakeJSON.take(loaded), duplicate: true})
     else
       refuse("idempotency_conflict")
     end
   end
 
-  defp reply_fork_idempotency(%Take{} = existing, parent_id, body) do
+  defp reply_fork_idempotency(%Take{} = existing, parent_id, body, actor) do
     same_parent? = existing.parent_take_id == parent_id
     same_title? = is_nil(body["title"]) or existing.title == body["title"]
 
     if same_parent? and same_title? do
-      success(%{take: AutotakeJSON.take(existing), duplicate: true})
+      loaded = Ash.load!(existing, Autotake.take_loads(), actor: actor)
+      success(%{take: AutotakeJSON.take(loaded), duplicate: true})
     else
       refuse("idempotency_conflict")
     end
@@ -580,36 +600,14 @@ defmodule Chainagent.Autotake.Operations do
 
   defp parse_limit(_other), do: {:error, :invalid_limit}
 
-  defp filter_takes(takes, category, query, limit) do
-    takes
-    |> filter_takes_category(category)
-    |> filter_takes_query(query)
-    |> Enum.take(limit)
+  defp filter_string(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
   end
 
-  defp filter_takes_category(takes, cat) when is_binary(cat) and cat != "" do
-    needle = cat |> String.trim() |> String.downcase()
-    Enum.filter(takes, &(String.downcase(&1.category || "") == needle))
-  end
-
-  defp filter_takes_category(takes, _other), do: takes
-
-  defp filter_takes_query(takes, q) when is_binary(q) and q != "" do
-    needle = q |> String.trim() |> String.downcase()
-    Enum.filter(takes, &take_matches_query?(&1, needle))
-  end
-
-  defp filter_takes_query(takes, _other), do: takes
-
-  defp take_matches_query?(take, needle) do
-    haystack =
-      [take.title, take.description, take.forecast_value, take.author_display_name]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join(" ")
-      |> String.downcase()
-
-    String.contains?(haystack, needle)
-  end
+  defp filter_string(_other), do: nil
 
   defp load_owned_take(id, actor) do
     case Autotake.get_take(id, actor: actor) do

@@ -974,7 +974,7 @@ defmodule ChainagentWeb.ShellLive do
   defp source_in(_action, _params, _actor), do: nil
 
   defp take_in(:take, %{"id" => id}, actor) do
-    case Chainagent.Autotake.get_take(id, actor: actor) do
+    case Chainagent.Autotake.get_take(id, actor: actor, load: Chainagent.Autotake.take_loads()) do
       {:ok, nil} ->
         raise NotFoundError
 

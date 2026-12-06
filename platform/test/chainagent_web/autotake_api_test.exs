@@ -559,6 +559,63 @@ defmodule ChainagentWeb.AutotakeApiTest do
     assert Enum.any?(payload["receipts"], &(&1["asset"] == "NVDAc-USD"))
   end
 
+  test "published takes filter and limit in SQL past 50 rows, and get_take skips eager loads by default",
+       %{from: from} do
+    {author_one, _acc1} = person()
+    {author_two, _acc2} = person()
+
+    # Create and publish an older macro take that falls past the top 50 newest published takes.
+    older =
+      Chainagent.Autotake.create_take!(
+        %{
+          title: "Older macro liquidity thesis",
+          description: "Distinct OlderUniqueNeedle thesis outside the newest fifty rows.",
+          category: "macro",
+          forecast_value: "3.25%"
+        },
+        actor: author_one
+      )
+      |> Chainagent.Autotake.publish_take!(%{}, actor: author_one)
+
+    for idx <- 1..51 do
+      writer = if idx <= 25, do: author_one, else: author_two
+
+      Chainagent.Autotake.create_take!(
+        %{
+          title: "Recent crypto take #{idx}",
+          description: "Recent crypto thesis number #{idx} pushed ahead of older rows.",
+          category: "crypto"
+        },
+        actor: writer
+      )
+      |> Chainagent.Autotake.publish_take!(%{}, actor: writer)
+    end
+
+    # ?limit=60 returns more than 50 rows (previously truncated by hardcoded limit: 50).
+    all_board = json(public(from, "/api/v1/takes?limit=60"))
+    assert all_board["count"] == 52
+
+    # Category and case-insensitive search execute in SQL, finding the oldest take past row 50.
+    macro_board = json(public(from, "/api/v1/takes?category=MACRO"))
+    assert Enum.map(macro_board["takes"], & &1["id"]) == [older.id]
+
+    q_board = json(public(from, "/api/v1/takes?q=olderuniqueneedle"))
+    assert Enum.map(q_board["takes"], & &1["id"]) == [older.id]
+
+    # Default get_take skips heavy eager loads; explicit load: Autotake.take_loads() loads them.
+    {:ok, lean} = Chainagent.Autotake.get_take(older.id, actor: nil)
+    assert %Ash.NotLoaded{} = lean.portfolios
+    assert %Ash.NotLoaded{} = lean.strategies
+    assert %Ash.NotLoaded{} = lean.evidence
+
+    {:ok, full} =
+      Chainagent.Autotake.get_take(older.id, actor: nil, load: Chainagent.Autotake.take_loads())
+
+    assert is_list(full.portfolios)
+    assert is_list(full.strategies)
+    assert is_list(full.evidence)
+  end
+
   defp signed(from, agent, method, path, body \\ nil) do
     conn(method, path, body && Jason.encode!(body))
     |> Map.put(:remote_ip, from)

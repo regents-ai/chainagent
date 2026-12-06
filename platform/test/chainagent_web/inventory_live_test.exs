@@ -94,10 +94,19 @@ defmodule ChainagentWeb.InventoryLiveTest do
     view |> element("#inventory-discover") |> render_click()
     assert has_element?(view, "#inventory-discover-notice", "Paste an https:// feed or site URL")
 
+    # Discovering a private-network address runs asynchronously via start_async/handle_async
+    view
+    |> form("#inventory-private-form", %{"url" => "https://127.0.0.1/feed.xml"})
+    |> render_change()
+
+    view |> element("#inventory-discover") |> render_click()
+    assert render_async(view) =~ "private network"
+    assert has_element?(view, "#inventory-discover-notice", "private network")
+
     view
     |> form("#inventory-private-form", %{
       "name" => "Desk Alpha Wire",
-      "url" => "https://private-desk.example.com/feed.xml",
+      "url" => "https://127.0.0.1/feed.xml",
       "kind" => "feed",
       "category" => "private"
     })
@@ -108,6 +117,11 @@ defmodule ChainagentWeb.InventoryLiveTest do
     [private_feed] =
       Research.list_my_user_feeds!(actor: alice)
       |> Enum.filter(&(&1.visibility == :private))
+
+    # Pull now runs asynchronously via start_async/handle_async without blocking LiveView events
+    view |> element("#private-pull-#{private_feed.id}") |> render_click()
+    assert render_async(view) =~ "private network"
+    assert has_element?(view, "#inventory-action-notice", "Desk Alpha Wire")
 
     # Reject non-https private feed URLs cleanly
     view

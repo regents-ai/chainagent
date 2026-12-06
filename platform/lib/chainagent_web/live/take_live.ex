@@ -54,7 +54,7 @@ defmodule ChainagentWeb.TakeLive do
 
   defp get_take(id, actor) do
     case Ecto.UUID.cast(id) do
-      {:ok, uuid} -> Autotake.get_take(uuid, actor: actor)
+      {:ok, uuid} -> Autotake.get_take(uuid, actor: actor, load: Autotake.take_loads())
       :error -> {:ok, nil}
     end
   end

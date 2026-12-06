@@ -85,6 +85,9 @@ defmodule ChainagentWeb.InventoryLive do
        private_url: "",
        private_kind: "feed",
        private_category: "private",
+       discovering?: false,
+       discover_round: 0,
+       pulling_ids: MapSet.new(),
        discover_notice: nil,
        form_notice: nil,
        action_notice: nil
@@ -105,7 +108,14 @@ defmodule ChainagentWeb.InventoryLive do
     else
       {:ok,
        socket
-       |> assign(shown_actor: actor, action_notice: nil, form_notice: nil)
+       |> assign(
+         shown_actor: actor,
+         discovering?: false,
+         discover_round: socket.assigns.discover_round + 1,
+         pulling_ids: MapSet.new(),
+         action_notice: nil,
+         form_notice: nil
+       )
        |> read_inventory(actor)}
     end
   end
@@ -146,10 +156,13 @@ defmodule ChainagentWeb.InventoryLive do
     do: {:noreply, assign(socket, :query, String.slice(q, 0, 120))}
 
   def handle_event("private_draft", params, socket) do
+    new_url = String.slice(params["url"] || socket.assigns.private_url, 0, 2048)
+    url_changed? = new_url != socket.assigns.private_url
+
     {:noreply,
      assign(socket,
        private_name: String.slice(params["name"] || socket.assigns.private_name, 0, 80),
-       private_url: String.slice(params["url"] || socket.assigns.private_url, 0, 2048),
+       private_url: new_url,
        private_kind:
          if(Map.has_key?(@kind_atoms, params["kind"]),
            do: params["kind"],
@@ -157,6 +170,12 @@ defmodule ChainagentWeb.InventoryLive do
          ),
        private_category:
          String.slice(params["category"] || socket.assigns.private_category, 0, 40),
+       discovering?: if(url_changed?, do: false, else: socket.assigns.discovering?),
+       discover_round:
+         if(url_changed?,
+           do: socket.assigns.discover_round + 1,
+           else: socket.assigns.discover_round
+         ),
        discover_notice: nil
      )}
   end
@@ -176,20 +195,12 @@ defmodule ChainagentWeb.InventoryLive do
          "Paste an https:// feed or site URL first, then click Discover."
        )}
     else
-      case Discover.discover(url) do
-        {:ok, found} ->
-          {:noreply,
-           assign(socket,
-             private_name: found.name,
-             private_url: found.url,
-             private_kind: Atom.to_string(found.kind),
-             discover_notice:
-               "Found #{kind_label(found.kind)} (#{found.entries} items). Click Add private feed to start pulling."
-           )}
+      round = socket.assigns.discover_round + 1
 
-        {:error, reason} ->
-          {:noreply, assign(socket, :discover_notice, failure_label(reason))}
-      end
+      {:noreply,
+       socket
+       |> assign(discovering?: true, discover_round: round, discover_notice: nil)
+       |> start_async({:discover_private, round}, fn -> Discover.discover(url) end)}
     end
   end
 
@@ -360,16 +371,68 @@ defmodule ChainagentWeb.InventoryLive do
   end
 
   defp apply_feed_action(socket, "pull_feed", feed, actor) do
-    case Research.collect_user_feed(feed, actor: actor) do
-      {:ok, updated} ->
-        socket
-        |> assign(:action_notice, pull_summary(updated))
-        |> read_inventory(actor)
+    if MapSet.member?(socket.assigns.pulling_ids, feed.id) do
+      socket
+    else
+      socket
+      |> assign(
+        pulling_ids: MapSet.put(socket.assigns.pulling_ids, feed.id),
+        action_notice: nil
+      )
+      |> start_async({:pull_feed, feed.id, feed.name, actor}, fn ->
+        Research.collect_user_feed(feed, actor: actor)
+      end)
+    end
+  end
 
-      {:error, _err} ->
-        socket
-        |> assign(:action_notice, "Pull failed for \"#{feed.name}\".")
-        |> read_inventory(actor)
+  @impl true
+  def handle_async(
+        {:discover_private, round},
+        {:ok, {:ok, found}},
+        %{assigns: %{discover_round: round}} = socket
+      ) do
+    {:noreply,
+     assign(socket,
+       discovering?: false,
+       private_name: found.name,
+       private_url: found.url,
+       private_kind: Atom.to_string(found.kind),
+       discover_notice:
+         "Found #{kind_label(found.kind)} (#{found.entries} items). Click Add private feed to start pulling."
+     )}
+  end
+
+  def handle_async(
+        {:discover_private, round},
+        {:ok, {:error, reason}},
+        %{assigns: %{discover_round: round}} = socket
+      ) do
+    {:noreply, assign(socket, discovering?: false, discover_notice: failure_label(reason))}
+  end
+
+  def handle_async(
+        {:discover_private, round},
+        {:exit, _reason},
+        %{assigns: %{discover_round: round}} = socket
+      ) do
+    {:noreply, assign(socket, discovering?: false, discover_notice: failure_label(:unreadable))}
+  end
+
+  def handle_async({:discover_private, _stale}, _result, socket), do: {:noreply, socket}
+
+  def handle_async({:pull_feed, feed_id, feed_name, actor}, result, socket) do
+    socket = assign(socket, :pulling_ids, MapSet.delete(socket.assigns.pulling_ids, feed_id))
+
+    if socket.assigns.actor == actor do
+      notice =
+        case result do
+          {:ok, {:ok, updated}} -> pull_summary(updated)
+          _failed -> "Pull failed for \"#{feed_name}\"."
+        end
+
+      {:noreply, socket |> assign(:action_notice, notice) |> read_inventory(actor)}
+    else
+      {:noreply, socket}
     end
   end
 
@@ -474,9 +537,10 @@ defmodule ChainagentWeb.InventoryLive do
               class="inventory-discover-btn"
               phx-click="discover_private"
               phx-target={@myself}
-              phx-disable-with="Checking…"
+              disabled={@discovering?}
+              aria-busy={to_string(@discovering?)}
             >
-              Discover
+              {if @discovering?, do: "Checking…", else: "Discover"}
             </button>
           </div>
           <div class="board-form__row">
@@ -678,6 +742,12 @@ defmodule ChainagentWeb.InventoryLive do
             entry={entry}
             saved={Map.get(@saved_by_key, entry.key)}
             selected?={MapSet.member?(@selected_keys, entry.key)}
+            pulling?={
+              case Map.get(@saved_by_key, entry.key) do
+                %{id: id} -> MapSet.member?(@pulling_ids, id)
+                _none -> false
+              end
+            }
             myself={@myself}
           />
         </div>
@@ -733,6 +803,7 @@ defmodule ChainagentWeb.InventoryLive do
                 </Primitives.status>
               </div>
               <div class="inventory-card__actions">
+                <% pulling? = MapSet.member?(@pulling_ids, feed.id) %>
                 <button
                   id={"private-pull-#{feed.id}"}
                   type="button"
@@ -740,9 +811,10 @@ defmodule ChainagentWeb.InventoryLive do
                   phx-click="pull_feed"
                   phx-value-id={feed.id}
                   phx-target={@myself}
-                  phx-disable-with="Pulling…"
+                  disabled={pulling?}
+                  aria-busy={to_string(pulling?)}
                 >
-                  <Icons.icon name="rotate-ccw" />Pull now
+                  <Icons.icon name="rotate-ccw" />{if pulling?, do: "Pulling…", else: "Pull now"}
                 </button>
                 <button
                   :if={feed.state == :active}
@@ -904,9 +976,10 @@ defmodule ChainagentWeb.InventoryLive do
             phx-click="pull_feed"
             phx-value-id={@saved.id}
             phx-target={@myself}
-            phx-disable-with="Pulling…"
+            disabled={@pulling?}
+            aria-busy={to_string(@pulling?)}
           >
-            <Icons.icon name="rotate-ccw" />Pull now
+            <Icons.icon name="rotate-ccw" />{if @pulling?, do: "Pulling…", else: "Pull now"}
           </button>
           <button
             id={"catalog-toggle-#{@entry.key}"}

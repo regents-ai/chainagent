@@ -683,9 +683,9 @@ defmodule Chainagent.Autotake.Demo do
   end
 
   defp ensure_take(id, actor, create_fn) do
-    case Autotake.get_take(id, actor: actor) do
+    case Autotake.get_take(id, actor: actor, load: [:evidence, :portfolios]) do
       {:ok, %Take{} = existing} -> existing
-      _other -> create_fn.()
+      _other -> create_fn.() |> Ash.load!([:evidence, :portfolios], actor: actor)
     end
   end
 

@@ -194,6 +194,31 @@ defmodule Chainagent.Autotake.EngineTest do
       assert Enum.map(windows, & &1.window) == [1, 2, 3]
       assert Enum.all?(windows, &is_float(&1.total_return_pct))
     end
+
+    test "long multi-asset histories with mismatched lengths run deterministically with bounded windowing" do
+      eth = for i <- 0..364, do: 100.0 + 18.0 * :math.sin(i / 9.0) + i * 0.15
+      btc = for i <- 0..359, do: 200.0 + 25.0 * :math.cos(i / 11.0) + i * 0.1
+
+      series = %{
+        "ETH-USD" => make_series("ETH-USD", eth),
+        "BTC-USD" => make_series("BTC-USD", btc)
+      }
+
+      for cfg <- [
+            %{"type" => "momentum", "universe" => ["ETH-USD", "BTC-USD"], "params" => %{"lookback_days" => 14}},
+            %{"type" => "volatility_target", "universe" => ["ETH-USD", "BTC-USD"], "params" => %{"lookback_days" => 14, "target_vol" => 0.3}},
+            %{"type" => "event_driven", "universe" => ["ETH-USD", "BTC-USD"], "params" => %{"impulse_pct" => 1.5}}
+          ] do
+        {:ok, dsl} = DSL.parse(cfg)
+        first = Engine.simulate(dsl, series, starting_cash_usd: 10_000.0)
+        second = Engine.simulate(dsl, series, starting_cash_usd: 10_000.0)
+
+        assert length(first.valuations) == 360
+        assert first.execution_id == second.execution_id
+        assert first.equity_usd == second.equity_usd
+        assert Enum.map(first.receipts, & &1.content_hash) == Enum.map(second.receipts, & &1.content_hash)
+      end
+    end
   end
 
   describe "MarketFeed.verify_freshness/3" do

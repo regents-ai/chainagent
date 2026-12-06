@@ -73,20 +73,24 @@ defmodule Chainagent.Autotake.Engine do
     }
 
     opening_prices = List.first(timeline)
+    window_size = required_history_window(dsl)
 
-    final =
+    {final, _recent_rev, last_step} =
       timeline
       |> Enum.with_index()
-      |> Enum.reduce(initial_state, fn {step, idx}, state ->
-        history_slice = Enum.take(timeline, idx + 1)
-        target_weights = compute_target_weights(dsl, state, step, idx, history_slice)
+      |> Enum.reduce({initial_state, [], opening_prices}, fn {step, idx},
+                                                             {state, recent_rev, _} ->
+        recent_rev = push_window(recent_rev, step, window_size)
+        target_weights = compute_target_weights(dsl, state, step, idx, recent_rev)
         state = apply_target_weights(state, step, target_weights, dsl, exec_cfg)
         benchmark = benchmark_return(dsl.universe, opening_prices, step)
-        record_valuation(state, step, starting_cash, dsl.risk_limits, benchmark)
+
+        {record_valuation(state, step, starting_cash, dsl.risk_limits, benchmark), recent_rev,
+         step}
       end)
 
-    benchmark_return_pct = benchmark_return(dsl.universe, opening_prices, List.last(timeline))
-    final_equity = portfolio_equity(final.cash, final.holdings, List.last(timeline))
+    benchmark_return_pct = benchmark_return(dsl.universe, opening_prices, last_step)
+    final_equity = portfolio_equity(final.cash, final.holdings, last_step)
 
     total_return_pct =
       if starting_cash > 0, do: (final_equity - starting_cash) / starting_cash * 100.0, else: 0.0
@@ -145,30 +149,36 @@ defmodule Chainagent.Autotake.Engine do
     }
   end
 
+  defp aligned_timeline([], _series_by_asset), do: []
+
   defp aligned_timeline(universe, series_by_asset) do
-    min_len =
-      universe
-      |> Enum.map(&length(Map.get(series_by_asset, &1, [])))
-      |> Enum.min(fn -> 0 end)
+    universe
+    |> Enum.map(&Map.get(series_by_asset, &1, []))
+    |> Enum.zip_with(fn bars_at_step ->
+      [first_bar | _] = bars_at_step
 
-    if min_len == 0 do
-      []
-    else
-      Enum.map(0..(min_len - 1), &build_timeline_step(universe, series_by_asset, &1))
-    end
+      prices =
+        universe
+        |> Enum.zip(bars_at_step)
+        |> Map.new(fn {asset, bar} ->
+          {asset, %{close: bar.close, timestamp: bar.timestamp, source: bar.source}}
+        end)
+
+      %{date: first_bar.date, timestamp: first_bar.timestamp, prices: prices}
+    end)
   end
 
-  defp build_timeline_step(universe, series_by_asset, idx) do
-    first_bar = series_by_asset |> Map.fetch!(hd(universe)) |> Enum.at(idx)
+  defp required_history_window(%{strategy_type: :momentum, params: p}),
+    do: max(3, trunc(num(p["lookback_days"], 14))) + 1
 
-    prices =
-      Map.new(universe, fn asset ->
-        bar = series_by_asset |> Map.fetch!(asset) |> Enum.at(idx)
-        {asset, %{close: bar.close, timestamp: bar.timestamp, source: bar.source}}
-      end)
+  defp required_history_window(%{strategy_type: :volatility_target, params: p}),
+    do: max(5, trunc(num(p["lookback_days"], 14))) + 1
 
-    %{date: first_bar.date, timestamp: first_bar.timestamp, prices: prices}
-  end
+  defp required_history_window(%{strategy_type: :event_driven}), do: 2
+  defp required_history_window(_dsl), do: 0
+
+  defp push_window(_recent_rev, _step, 0), do: []
+  defp push_window(recent_rev, step, limit), do: Enum.take([step | recent_rev], limit)
 
   defp compute_target_weights(_dsl, %{stopped_out?: true}, _step, _idx, _history), do: %{}
 
@@ -342,10 +352,7 @@ defmodule Chainagent.Autotake.Engine do
     end)
   end
 
-  defp event_driven_weights(universe, history, impulse_pct) do
-    prev_step = Enum.at(history, -2)
-    curr_step = List.last(history)
-
+  defp event_driven_weights(universe, [curr_step, prev_step | _], impulse_pct) do
     triggered =
       Enum.filter(universe, fn asset ->
         prev = prev_step.prices[asset].close
@@ -361,9 +368,10 @@ defmodule Chainagent.Autotake.Engine do
     end
   end
 
-  defp recent_closes(history, asset, count) do
-    history
-    |> Enum.take(-count)
+  defp recent_closes(recent_rev, asset, count) do
+    recent_rev
+    |> Enum.take(count)
+    |> Enum.reverse()
     |> Enum.map(& &1.prices[asset].close)
   end
 
