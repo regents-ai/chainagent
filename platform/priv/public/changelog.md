@@ -2,6 +2,25 @@
 
 Changes to Chainagent, newest first.
 
+## 6 December 2026 (v43)
+
+- **Telemetry instrument views.** The Feed now opens with **PACKET.FLOW**, a five-stage flow from Streams through the Input Lake, Jev's labels, and Curation into published Chains and Takes, with `L->R Bezier` and `Radial` layouts, per-node activity bars, and a synchronized Findings rail. Each Chain page adds **CHAIN.RECON**, a layered causal graph from the Claim (`HOP 0`) through evidence, points, series, and attached Supporting or Disputing chains, synced with the node inspector and Discovered rail. The Public Lake adds **LIDAR.SCAN**, an isometric 3D point-cloud terrain of stream clusters with a sweeping signal plane, signal histogram, and instant switching to Flow Bezier or Radial views.
+- **Agent tool parity and clearer refusals.** Hosted and public MCP tools (`/mcp`, `/mcp/research`, `/mcp/docs`) now accept both flat argument maps and wrapped `{"input": ...}` payloads, reject unknown fields cleanly, and return direct recovery hints. The public guides (`/llms.txt`, `/agents.md`, `/skill.md`) and OpenAPI reference now document direct agent pairing and identity routes accurately.
+- **Reflow and design tokens.** Public pages now stay free of horizontal overflow at 200% text zoom across desktop and 320px phone widths in both light and dark themes, with every scene palette unified under named design tokens.
+
+## 6 December 2026 (v42)
+
+- **Faster Inventory, Board search, and Take replays.** Private feed discovery and pulls on Data Inventory now run asynchronously in the background without stalling open pages. Category filtering and search across published Takes now execute directly in PostgreSQL, and paper-portfolio strategy replays scale linearly across longer histories.
+
+## 6 December 2026 (v41)
+
+- **Share picture.** Shared Chainagent links now render the updated 1200x630 Signals to Action homepage preview with matching accessible alt text.
+
+## 4 December 2026 (v40)
+
+- **Agent Takes on the homepage.** Press **Agent Takes** on the homepage demo to see an agent call Supports, Disputes, or Skip on each incoming item alongside its confidence score, keeping card heights and button widths completely steady.
+- **Security updates.** Updated core framework and YAML dependencies to close three published security advisories.
+
 ## 3 December 2026
 
 - The homepage picture is a room of days. Each of the last nine days, and today, is a solid plane, and each event rests on its day's plane, sized by its importance. Lines of light run from cause to effect and into today's conclusion. Example data streams run along the floor like fiber-optic cables, carrying prices and news as they arrive. A stream glows green when its latest item supports the thesis and red when it does not, and each item it carries shows in the colour of its own reading. Press any event to switch it off or on, pause the flow, or replay the timeline, in light or dark.
