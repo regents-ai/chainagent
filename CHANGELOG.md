@@ -13324,3 +13324,35 @@ Tests only; no code changed.
 - Updated `image_alt` in `platform/lib/chainagent_web/components/layouts/root.html.heex`
   to match the new share picture and asserted it in
   `platform/test/chainagent_web/share_picture_test.exs`.
+
+## 2026-12-06 — Chainagent v41: Redrawn social share picture
+
+- Released `9011879c` at 02:18 UTC (`fly status` v41, machine `8d99224b132448`, image
+  `registry.fly.io/chainagent-ai:9011879`, 79 MB): full `make check` in
+  `wt/og-image-1205`, then `scripts/release.sh` (built `chainagent:9011879c8f59` with
+  `--no-cache` and smoke-checked migrations and startup on throwaway PostgreSQL 17.12)
+  and `scripts/deploy.sh chainagent-ai` from clean detached worktree `release-1205-v41`.
+- All seven release gates passed on `9011879c`: `check-style` (6 s), `platform-precommit`
+  (390 s; Credo 0 issues across 438 files, Sobelow clean, `mix hex.audit` clean, 175
+  Vitest tests across 24 files, 894 browser cases passed with 9 existing skips),
+  `platform-test` (178 s; 597 passed: 2 doctests, 17 properties, 578 tests),
+  `check-required-fixes` (3 s), `check-cli` (1 s), `check-siwa-latest` (2 s), and
+  `check-contracts` (0 s).
+- No migrations between v40 and v41. No change to sign-in, Points, wallets, the database,
+  dependencies, or runtime settings.
+- Live read-back on `https://chainagent.ai/`: `/healthz` answers `ok`; `/capabilities.json`
+  names `9011879c8f5972a35e0ec180ac0303da69d30421`; `<meta property="og:image">` and
+  `<meta name="twitter:image">` point to
+  `https://chainagent.ai/images/og-image-2cc3ae6a8d6797b483fd8aae715146b2.png?vsn=d`
+  (HTTP 200, `image/png`, `1200x630` IHDR verified, 150,513 bytes, visually inspected)
+  with the updated `"Chainagent: Signals to Action..."` alt text. Public routes `/`,
+  `/feed`, `/explore`, `/lake`, `/board`, and `/inventory` answer 200. Zero app errors in
+  Fly logs after Bandit started at 02:19:01 UTC.
+- Sentinel read-only post-deploy check (`sentinel_read.mjs post-deploy chainagent-ai
+  --hours 1`): zero crashes, zero page notices, zero new app errors from v41 (four Fly
+  proxy errors at 02:18:49 to 02:18:54 UTC occurred during the machine swap before health
+  passed at 02:19:02 UTC). Open for more than an hour: 1 pre-existing item from
+  2026-12-03T18:07:00Z (`:gen_statem #PID<0.7797.0> terminating`, Postgrex handshake on
+  `regents_prod`).
+- Rollback is v40, image `registry.fly.io/chainagent-ai:f0834b3`. No database change is
+  needed.
