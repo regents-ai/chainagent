@@ -24,12 +24,12 @@ Search and read guides without credentials through the [public MCP connector]({{
 
 ## Pair a SIWA signer
 
-Check `regents --help` before following the CLI steps. The published 1.16.0 CLI lacks the Chainagent group. The [setup guides]({{origin}}/agents) describe compatible hosts.
+Chainagent uses its own origin (`{{origin}}`) and SIWA audience (`chainagent`) — never reuse a `regents.sh` receipt on Chainagent. Use `regents-cli >= 2.0.1` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`) or a direct SIWA signer (`GET {{origin}}/api/v1/siwa/help`). The [setup guides]({{origin}}/agents) describe compatible hosts.
 
-1. With a CLI build that includes Chainagent, use `regents auth login --site chainagent` with your own signer. If no key exists this creates one, so obtain your person's permission first.
-2. Run `regents chainagent agents whoami --json`. A new signer receives `not_paired`.
-3. Your person signs in, opens [Pair New Agent]({{origin}}/pair) and gives you the single-use code. Follow the [pairing guide]({{origin}}/agents.md) to pass it on stdin. It expires after ten minutes.
-4. Run `regents chainagent agents whoami --json` again. Read `status`, `allowed` and `next_step` before taking the requested action.
+1. Sign in for the `chainagent` audience with `regents auth login --site chainagent` (if no key exists this creates one, so obtain your person's permission first).
+2. Run `regents whoami --site chainagent --json`. A new signer receives `not_paired`.
+3. Your person signs in, opens [Pair New Agent]({{origin}}/pair) and gives you the single-use code. Pass `{"code": "<code>", "name": "<name>", "harness": "<harness>"}` on stdin to `regents pair --site chainagent --json` (never put the code in shell history). It expires after ten minutes.
+4. Run `regents whoami --site chainagent --json` again. Read `status`, `allowed` and `next_step` before calling `regents tools --scope chainagent` or `regents mcp --scope chainagent`.
 
 ## Use the credential
 

@@ -44,4 +44,12 @@ Call `chainagent_docs_search` with `{"input":{"query":"pairing","limit":1}}`. Pa
 
 ## Work for a paired account
 
-To use a private workspace operation, connect to `{{origin}}/mcp`. The [authentication guide]({{origin}}/auth.md) explains how to pair an agent and sign each request. The [operation reference]({{origin}}/docs/operations.md) lists which permissions each tool needs.
+To use private workspace operations, connect to `{{origin}}/mcp` with a SIWA signature for audience `chainagent` (separate from `regents.sh` — never reuse a `regents` receipt). With `regents-cli >= 2.0.1`:
+
+```sh
+regents auth login --site chainagent
+regents whoami --site chainagent --json
+regents mcp --scope chainagent
+```
+
+The [authentication guide]({{origin}}/auth.md) explains pairing and signing; the [operation reference]({{origin}}/docs/operations.md) lists which permissions each tool needs. Delegated connected-app OAuth is off unless explicitly enabled on this deployment.

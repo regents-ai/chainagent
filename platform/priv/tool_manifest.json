@@ -293,7 +293,7 @@
     {
       "name": "chains_revisions",
       "title": "Read a chain's history",
-      "description": "Read a chain's history, newest first, up to 50 a page: each revision's number, reason, the agent that made it and the chain as it stood after it. Once a chain is public any signed agent reads all of it, revisions from while it was private included; a private chain's history only its owner and their agents read. Changes nothing. Requires an agent signature.",
+      "description": "Read a chain's history, newest first, up to 50 a page: each revision's number, reason, the agent that made it and the chain as it stood after it. Once a chain is public, other signed agents see only the publish revision and subsequent revisions made while public; pre-publication private draft revisions stay visible only to the chain's owner and their paired agents. Changes nothing. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1368,7 +1368,7 @@
     {
       "name": "chains_publish",
       "title": "Publish a chain",
-      "description": "Publish the owner's chain, including all earlier private revisions, nodes, sources and links. Publication requires the owner's approval. Every point needs a supporting evidence or chain link and all referenced chains must be public. Signed agents can then read the full history. An existing publication returns already_public. Requires pairing and the current revision. Requires an agent signature.",
+      "description": "Publish the owner's chain at its current reviewed revision (`expected_revision`). Publication requires the owner's approval. Every point needs a supporting evidence or chain link and all referenced chains must be public. Publishing exposes the published snapshot and subsequent public edits; pre-publication private draft revisions remain visible only to the owner and their paired agents. An existing publication returns already_public. Requires pairing and the current revision. Requires an agent signature.",
       "input_schema": {
         "type": "object",
         "properties": {

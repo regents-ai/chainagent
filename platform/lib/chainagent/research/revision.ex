@@ -8,7 +8,9 @@ defmodule Chainagent.Research.Revision do
   Each is written in the transaction of the change it records
   (`Chainagent.Research.Changes.RecordRevision`), never afterwards, and the
   database holds one per chain and number. Revisions are never changed or
-  removed. They are read under their chain's rules.
+  removed. A chain's owner and their paired agents read every revision; other
+  readers of a public chain see only revisions whose snapshot was public, so
+  pre-publication private draft history stays private.
   """
 
   use Ash.Resource,
@@ -94,12 +96,20 @@ defmodule Chainagent.Research.Revision do
     end
 
     policy [action_type(:read), actor_attribute_equals(:role, :agent)] do
-      authorize_if expr(chain.visibility == :public)
+      authorize_if expr(
+                     chain.visibility == :public and
+                       fragment("(? -> 'chain' ->> 'visibility') = 'public'", snapshot)
+                   )
+
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
 
     policy action_type(:read) do
-      authorize_if expr(chain.visibility == :public)
+      authorize_if expr(
+                     chain.visibility == :public and
+                       fragment("(? -> 'chain' ->> 'visibility') = 'public'", snapshot)
+                   )
+
       authorize_if expr(chain.owner_id == ^actor(:human_account_id))
     end
 

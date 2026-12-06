@@ -653,6 +653,24 @@ defmodule ChainagentWeb.ChainsApiTest do
 
     assert %{"chains" => []} = read!(from, stranger, :post, "/api/v1/chains/mine", %{})
 
+    # Stranger reading a published chain's revisions over HTTP or MCP sees ONLY public-snapshot
+    # revisions and never pre-publication private draft revisions.
+    %{"revisions" => stranger_http_revs} =
+      read!(from, stranger, :post, "/api/v1/chains/#{public_chain.id}/revisions", %{})
+
+    assert stranger_http_revs != []
+    assert Enum.all?(stranger_http_revs, &(&1["snapshot"]["chain"]["visibility"] == "public"))
+
+    assert %{"isError" => false, "structuredContent" => %{"revisions" => stranger_mcp_revs}} =
+             mcp(from, stranger, "chains_revisions", %{chain: public_chain.id})
+
+    assert stranger_mcp_revs != []
+
+    assert Enum.all?(
+             stranger_mcp_revs,
+             &(&1["snapshot"]["chain"]["visibility"] == "public")
+           )
+
     changes = [
       {"/api/v1/chains/#{private.id}/points", "chain_not_found", 404},
       {"/api/v1/chains/#{public_chain.id}/points", "not_chain_owner", 403}

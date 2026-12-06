@@ -264,7 +264,7 @@ Need help? [About]({{origin}}/about).
 
 The public HTTP routes use the `/api/v1` prefix. Read `info.version` in the [OpenAPI specification]({{origin}}/openapi.json) for the contract version. New endpoints, fields and optional inputs can appear at any time. Clients should accept unknown response fields.
 
-**Deprecation policy.** The notice period for a breaking change is zero days. The change takes effect in place on the publication date in the history below and increments the major contract version. The service does not send `Deprecation` or `Sunset` response headers. Before upgrading an integration, compare the contract major and review the dated changes.
+**Deprecation policy.** Additive changes (new endpoints, optional inputs, and new response fields) ship without breaking existing clients. Planned breaking changes carry at least **30 days** of advance notice in the changelog and the dated history below, preserve compatibility aliases during the migration window where feasible, emit `Deprecation` and `Sunset` response headers on retiring routes, and increment the major `info.version` when the retirement completes. Urgent security fixes are the only exception to the 30-day window and are documented immediately on release. Before upgrading an integration, compare `info.version` and review the dated changes below.
 
 ### Breaking changes
 

@@ -209,6 +209,77 @@ defmodule Chainagent.Research.RevisionsTest do
     assert revision(chain.id) == 2
   end
 
+  test "publishing a chain keeps pre-publication private draft revisions hidden from non-owners",
+       %{owner: owner} do
+    {stranger, _stranger_account} = person()
+
+    chain =
+      chain!(owner, %{
+        title: "Secret draft title",
+        claim: "Draft claim before publication"
+      })
+
+    point = point!(chain.id, owner, %{title: "Draft point"})
+
+    evidence =
+      evidence!(chain.id, owner, %{
+        title: "Published evidence",
+        sources: [source(%{url: "https://news.example.com/public-report"})]
+      })
+
+    _link = link!(chain.id, owner, evidence, point, :supports)
+
+    stored = Research.get_chain!(chain.id, actor: owner)
+
+    stored =
+      Research.edit_chain!(
+        stored,
+        %{
+          title: "Final public title",
+          claim: "Final public claim",
+          expected_revision: stored.revision,
+          reason: "Private draft cleanup before publish"
+        },
+        actor: owner
+      )
+
+    # Revision 5 is the publish snapshot (visibility becomes "public").
+    published =
+      Research.publish_chain!(
+        stored,
+        %{expected_revision: stored.revision, reason: "Ready to publish"},
+        actor: owner
+      )
+
+    # Revision 6 is an edit made while public.
+    _updated =
+      Research.edit_chain!(
+        published,
+        %{
+          title: "Final public title (clarified)",
+          expected_revision: published.revision,
+          reason: "Clarify wording after publication"
+        },
+        actor: owner
+      )
+
+    # Owner still sees complete history (0..6).
+    owner_revisions = all_revisions(chain.id, owner)
+    assert Enum.map(owner_revisions, & &1.number) == Enum.to_list(6..0//-1)
+
+    # Non-owners (another signed-in human and anonymous reader) see ONLY public revisions (6, 5)
+    # and never see pre-publication draft revisions (0..4).
+    for non_owner <- [stranger, nil] do
+      visible = all_revisions(chain.id, non_owner)
+      assert Enum.map(visible, & &1.number) == [6, 5]
+
+      refute Enum.any?(visible, fn rev ->
+               rev.snapshot["chain"]["title"] == "Secret draft title" or
+                 rev.reason == "Private draft cleanup before publish"
+             end)
+    end
+  end
+
   defp snapshot(chain_id, number),
     do: Research.get_revision!(chain_id, number, authorize?: false).snapshot
 
