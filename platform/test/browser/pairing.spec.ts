@@ -188,7 +188,11 @@ test("a press during the list's move always counts", async ({page}) => {
   await page.clock.runFor(170)
   await expect(agents(page)).not.toHaveAttribute("data-leaving")
   await expect(agents(page)).toBeHidden()
+  const reopened = dropdown(page).evaluate(
+    el => new Promise<void>(resolve => el.addEventListener("toggle", () => resolve(), {once: true})),
+  )
   await dropdown(page).locator("summary").click()
+  await reopened
   await page.clock.runFor(200)
   await expect(dropdown(page)).toHaveAttribute("data-settled", "")
   await expect(agents(page)).not.toHaveAttribute("style")
