@@ -154,7 +154,7 @@ defmodule ChainagentWeb.MyChainsLive do
                socket.assigns.excluded_steps
              ) do
           {:ok, chain} ->
-            {:noreply, push_patch(socket, to: ~p"/app/chains/#{chain.id}/edit")}
+            {:noreply, push_navigate(socket, to: ~p"/chains/#{chain.id}")}
 
           {:error, _reason} ->
             {:noreply,

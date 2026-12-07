@@ -398,6 +398,20 @@ a.canvas__lane-name:focus-visible {
   text-decoration: none;
 }
 
+button.canvas-card__link {
+  inline-size: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+button.canvas-card__link:active {
+  transform: scale(var(--active-scale));
+}
+
 .canvas-card[data-tone="ink"] .canvas-card__link {
   border-color: var(--hairline-strong);
   background: var(--ash-ground);

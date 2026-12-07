@@ -320,6 +320,22 @@ defmodule ChainagentWeb.Components.Canvas do
     ~H|<.link navigate={@to} class={@class}>{render_slot(@inner_block)}</.link>|
   end
 
+  defp card_link(%{link: {:click, event, id, target}} = assigns) do
+    assigns = assign(assigns, event: event, id: id, target: target)
+
+    ~H"""
+    <button
+      type="button"
+      class={@class}
+      phx-click={@event}
+      phx-value-id={@id}
+      phx-target={@target}
+    >
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
   attr :id, :string, required: true
   attr :dot, :map, required: true
 

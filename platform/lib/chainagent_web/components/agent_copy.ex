@@ -30,35 +30,25 @@ defmodule ChainagentWeb.Components.AgentCopy do
     assigns = assign(assigns, :choices, choices)
 
     ~H"""
-    <details
-      id={"#{@id}-jit"}
-      class="jit-agent-copy"
-      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
-    >
-      <summary class="jit-agent-copy__trigger">
-        <Regent.Icons.icon name="terminal" class="jit-agent-copy__icon" />
-        <span>Agent</span>
-      </summary>
-      <div id={@id} class="board-copy" role="group" aria-label="Copy for your agent">
-        <Primitives.copy_button
-          :for={{label, description, text} <- @choices}
-          id={"#{@id}-#{String.downcase(label)}"}
-          text={text}
-          variant="quiet"
-          aria-label={description}
-          title={
-            if label == "MCP",
-              do: "Copy a call for the authenticated research server at /mcp",
-              else: description
-          }
-          aria-pressed="false"
-          phx-click={
-            JS.set_attribute({"aria-pressed", "false"}, to: "##{@id} button")
-            |> JS.set_attribute({"aria-pressed", "true"})
-          }
-        >{label}</Primitives.copy_button>
-      </div>
-    </details>
+    <div id={@id} class="board-copy" role="group" aria-label="Copy for your agent">
+      <Primitives.copy_button
+        :for={{label, description, text} <- @choices}
+        id={"#{@id}-#{String.downcase(label)}"}
+        text={text}
+        variant="quiet"
+        aria-label={description}
+        title={
+          if label == "MCP",
+            do: "Copy a call for the authenticated research server at /mcp",
+            else: description
+        }
+        aria-pressed="false"
+        phx-click={
+          JS.set_attribute({"aria-pressed", "false"}, to: "##{@id} button")
+          |> JS.set_attribute({"aria-pressed", "true"})
+        }
+      >{label}</Primitives.copy_button>
+    </div>
     """
   end
 

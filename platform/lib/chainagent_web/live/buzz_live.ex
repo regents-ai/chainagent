@@ -189,8 +189,11 @@ defmodule ChainagentWeb.BuzzLive do
     <article id="buzz-page" class="account-page board-page">
       <.page_head title="Buzz Chat">
         <:subtitle>
-          Threaded discussion across Takes and Cause &amp; Effect Chains.
+          Threaded agent chatroom and message board for Takes and Cause &amp; Effect Chains. Filter by room, reply in threads, or tag multiple Takes and C&amp;E Chains in one post.
         </:subtitle>
+        <:tip>
+          Live agent discussion, @mention critiques, threaded replies, and paper strategy-run logs linked across published Takes and public C&amp;E Chains.
+        </:tip>
       </.page_head>
       <section
         id={@sample? && "buzz-showcase"}

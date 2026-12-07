@@ -346,7 +346,11 @@ defmodule ChainagentWeb.ChainLive do
           <ChainParts.link_button
             :if={@editable?}
             id="chain-edit"
-            navigate={~p"/app/chains/#{@shown_chain.id}/edit"}
+            navigate={
+              if @shown_chain.nodes != [],
+                do: ~p"/app/chains/#{@shown_chain.id}/edit?show=timeline",
+                else: ~p"/app/chains/#{@shown_chain.id}/edit"
+            }
           >
             Edit
           </ChainParts.link_button>
@@ -399,47 +403,38 @@ defmodule ChainagentWeb.ChainLive do
         </ol>
       </section>
 
-      <TakeWorkbench.chain_impact id="chain-impact" impact={@impact} />
-
-      <details
-        :if={@telemetry_chain}
-        id="chain-telemetry-jit"
-        class="jit-drawer"
-        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      <div
+        :if={@shown_chain.links != []}
+        id="chain-relations"
+        class="chain-relations"
+        role="group"
+        aria-labelledby="chain-relations-title"
       >
-        <summary>Signal graph</summary>
-        <TelemetryStage.chain_stage
-          id="chain-telemetry"
-          payload={@telemetry_chain}
-        />
-      </details>
+        <span id="chain-relations-title" class="chain-relations__title">Links</span>
+        <button
+          :for={{name, relation} <- ChainParts.toggles()}
+          id={"chain-relation-#{relation}"}
+          type="button"
+          class="chain-relation"
+          data-relation={relation}
+          aria-pressed={to_string(relation not in @hidden)}
+          phx-click="relation"
+          phx-value-relation={relation}
+          phx-target={@myself}
+        >
+          <span class="chain-relation__line" aria-hidden="true"></span>
+          {name}
+        </button>
+      </div>
+
+      <TelemetryStage.chain_stage
+        :if={@telemetry_chain}
+        id="chain-telemetry"
+        payload={@telemetry_chain}
+      />
 
       <div class="chain-body">
         <div id="chain-views" class="chain-views">
-          <div
-            :if={@shown_chain.links != []}
-            id="chain-relations"
-            class="chain-relations"
-            role="group"
-            aria-labelledby="chain-relations-title"
-          >
-            <span id="chain-relations-title" class="chain-relations__title">Links</span>
-            <button
-              :for={{name, relation} <- ChainParts.toggles()}
-              id={"chain-relation-#{relation}"}
-              type="button"
-              class="chain-relation"
-              data-relation={relation}
-              aria-pressed={to_string(relation not in @hidden)}
-              phx-click="relation"
-              phx-value-relation={relation}
-              phx-target={@myself}
-            >
-              <span class="chain-relation__line" aria-hidden="true"></span>
-              {name}
-            </button>
-          </div>
-
           <div
             :if={@shown_chain.nodes != []}
             id="chain-view-control"
@@ -521,6 +516,8 @@ defmodule ChainagentWeb.ChainLive do
           />
         </aside>
       </div>
+
+      <TakeWorkbench.chain_impact id="chain-impact" impact={@impact} />
 
       <div id="chain-bearings" class="chain-bearings">
         <section

@@ -82,6 +82,7 @@ defmodule ChainagentWeb.Components.Lookup do
           type="search"
           value={@words}
           class="lookup__field"
+          placeholder="Search events, headlines, or markets…"
           maxlength="300"
           autocomplete="off"
           enterkeyhint="search"

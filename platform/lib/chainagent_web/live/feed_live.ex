@@ -332,32 +332,23 @@ defmodule ChainagentWeb.FeedLive do
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:subtitle>
-          Live stream of published Takes, Cause &amp; Effect Chains, and cited sources.
+          Live feed of published Takes, recent public Cause &amp; Effect Chains, C&amp;E Chain moves, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
         </:subtitle>
+        <:tip>
+          Follow people or public C&amp;E Chains for a focused stream, place Lake items directly onto your C&amp;E Chain with Your call, or browse Top cited sources.
+        </:tip>
         <:actions>
           <Tour.start_button for="feed-tour" />
-          <a href={~p"/feed.json"} class="board-feed-link">RSS / JSON</a>
-          <Edition.switch
-            :if={@show_sources?}
-            id="feed-switch"
-            view={@view}
-            myself={@myself}
-          />
+          <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
+          <Edition.switch id="feed-switch" view={@view} myself={@myself} />
         </:actions>
       </.page_head>
 
-      <details
+      <TelemetryStage.pipeline_stage
         :if={@view == :list and @telemetry_pipeline}
-        id="feed-telemetry-jit"
-        class="jit-drawer"
-        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
-      >
-        <summary>Signal map</summary>
-        <TelemetryStage.pipeline_stage
-          id="feed-telemetry"
-          payload={@telemetry_pipeline}
-        />
-      </details>
+        id="feed-telemetry"
+        payload={@telemetry_pipeline}
+      />
 
       <div id="feed-tabs" class="board-pills feed-tabs" role="tablist" aria-label="Feed tabs">
         <button
@@ -514,7 +505,7 @@ defmodule ChainagentWeb.FeedLive do
                 <Icons.icon name={if entry.kind == :take, do: "trending-up", else: "waypoints"} />
                 {if entry.kind == :take, do: "Take", else: "C&E Chain"}
               </span>
-              <span class="board-meta feed-entry__author" title={entry.author}>{entry.author}</span>
+              <span class="board-meta">{entry.author}</span>
               <time :if={entry.at} class="board-meta" datetime={DateTime.to_iso8601(entry.at)}>
                 {DateTime.to_date(entry.at)}
               </time>
@@ -538,12 +529,8 @@ defmodule ChainagentWeb.FeedLive do
               <h3><.link navigate={~p"/chains/#{entry.record.id}"}>{entry.record.claim}</.link></h3>
               <p class="feed-entry__summary">{entry.record.title}</p>
               <p class="board-meta">
-                <ChainParts.count value={entry.record.source_count} one="source" many="sources" />
-                <span :if={
-                  (entry.record.supporting_count || 0) + (entry.record.disputing_count || 0) > 0
-                }>
-                  · <ChainParts.standing id={"feed-chain-#{entry.record.id}"} chain={entry.record} />
-                </span>
+                <ChainParts.count value={entry.record.source_count} one="source" many="sources" /> ·
+                <ChainParts.standing id={"feed-chain-#{entry.record.id}"} chain={entry.record} />
               </p>
               <div class="feed-entry__foot">
                 <.link navigate={~p"/chains/#{entry.record.id}"}>Open C&amp;E Chain →</.link>
@@ -797,9 +784,7 @@ defmodule ChainagentWeb.FeedLive do
         <Icons.icon name={kind_icon(@entry.kind)} />
         {kind_label(@entry.kind)}
       </span>
-      <span class="board-meta feed-entry__author" title={entry_actor_label(@entry)}>
-        {entry_actor_label(@entry)}
-      </span>
+      <span class="board-meta">{entry_actor_label(@entry)}</span>
       <time
         :if={@entry.inserted_at}
         class="board-meta"
@@ -826,10 +811,8 @@ defmodule ChainagentWeb.FeedLive do
       <h3><.link navigate={~p"/chains/#{@entry.chain.id}"}>{@entry.chain.claim}</.link></h3>
       <p class="feed-entry__summary">{@entry.chain.title}</p>
       <p class="board-meta">
-        <ChainParts.count value={@entry.chain.source_count} one="source" many="sources" />
-        <span :if={(@entry.chain.supporting_count || 0) + (@entry.chain.disputing_count || 0) > 0}>
-          · <ChainParts.standing id={"act-chain-#{@entry.id}"} chain={@entry.chain} />
-        </span>
+        <ChainParts.count value={@entry.chain.source_count} one="source" many="sources" /> ·
+        <ChainParts.standing id={"act-chain-#{@entry.id}"} chain={@entry.chain} />
       </p>
       <div class="feed-entry__foot">
         <.link navigate={~p"/chains/#{@entry.chain.id}"}>Open C&amp;E Chain →</.link>

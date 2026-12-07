@@ -8,17 +8,16 @@
   .rl-root [id] { scroll-margin-block-start: 2rem; }
   .rl-hero { min-width: 0; }
   .rl-hero-copy { width: fit-content; max-width: 100%; align-self: start; padding: var(--space-2) 0 var(--space-4); }
-  .rl-hero-copy h1 { font-size: clamp(2.25rem, 11cqi, 4.5rem); line-height: 1.05; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+  .rl-hero-copy h1 { font-size: clamp(2.25rem, 11cqi, 4.5rem); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; }
   .rl-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: var(--space-3); }
-  .rl-overline { font-family: var(--font-family-ui); font-size: 0.6875rem; letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
+  .rl-overline { font-family: var(--font-family-ui); font-size: .6875rem; letter-spacing: var(--tracking-microlabel); text-transform: uppercase; }
 }
 
-/* Apple-minimal Chainagent marketing homepage: three serene sections,
-   generous breathing room, zero gridlines, zero gradients, zero card shadows. */
 .home {
   --home-display: var(--font-family-display);
   --font-family-title: var(--home-display);
   --home-mono: var(--font-family-mono);
+  --home-grid: color-mix(in srgb, var(--color-border-subtle) 45%, transparent);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -46,142 +45,285 @@
   min-width: 0;
 }
 
-.home-hero__inner,
-.home-section__inner {
-  width: 100%;
-  max-width: 68rem;
-  min-width: 0;
-  margin-inline: auto;
-}
-
-/* Section 1: Hero + live plain-English Take composer */
+/* Masthead and observatory share the same ruled sheet. */
 .home-hero {
-  padding: clamp(var(--space-4), 6vw, 4.75rem) var(--site-gutter) clamp(var(--space-5), 7vw, 5.5rem);
-  border-block-end: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-page);
-}
-
-.home-hero__inner {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  align-items: center;
+  padding: clamp(var(--space-3), 2.4vw, 2.5rem) var(--site-gutter);
+  gap: clamp(var(--space-2-5), 2vw, var(--space-4));
+  border-block-end: 1px solid var(--color-border-default);
+  background-color: var(--color-bg-page);
+  background-image: linear-gradient(in oklch 90deg, var(--home-grid) 1px, transparent 1px),
+    linear-gradient(in oklch, var(--home-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
-
-.home-hero__title {
-  max-inline-size: 18ch;
+.home-hero__masthead {
+  display: grid;
+  align-content: center;
+  align-items: start;
+  justify-items: start;
+  min-width: 0;
+}
+.home-kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
   margin: 0;
+  color: var(--color-accent-text);
+  font-family: var(--home-mono);
+  font-size: .78rem;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-microlabel);
+  text-transform: uppercase;
+}
+.home-hero__accent { display: block; color: var(--color-accent-text); }
+.home-hero__title {
+  margin: var(--space-1-75) 0 0;
   color: var(--color-text-primary);
-  font-size: clamp(2.15rem, 5.2vw, 3.75rem);
-  line-height: 1.04;
-  letter-spacing: -0.04em;
+  font-family: var(--home-display);
+  font-size: clamp(min(2.85rem, 15vw), 4.9vw, 4.45rem);
+  font-weight: 400;
+  line-height: .99;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
-
 .home-hero__subtitle {
-  max-inline-size: 56ch;
-  margin: calc(-1 * var(--space-1)) 0 0;
+  max-inline-size: min(36ch, 100%);
+  margin: var(--space-2-5) 0 0;
   color: var(--color-text-secondary);
-  font-size: clamp(1rem, 1.5vw, 1.1875rem);
+  font-size: 1.18rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-block-start: var(--space-3);
+}
+a.home-cta,
+a.home-hero__agents {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 2.75rem;
+  color: var(--color-text-primary);
+  text-decoration: none;
+  font-size: .95rem;
+}
+a.home-cta {
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  padding-inline: var(--space-1-75);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.home-cta__icon { width: 1rem; height: 1rem; }
+@media (hover: hover) and (pointer: fine) {
+  a.home-cta:hover { background: var(--color-surface-hover); }
+}
+a.home-cta:active { transform: scale(var(--active-scale)); }
+a.home-cta--main {
+  background: var(--color-accent-solid);
+  color: var(--color-text-on-accent);
+  border-color: var(--color-accent-solid);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.home-cta--main:hover {
+    background: var(--color-accent-solid-hover);
+    border-color: var(--color-accent-solid-hover);
+  }
+}
+a.home-hero__agents {
+  margin-inline-start: var(--space-xs);
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+@media (hover: hover) and (pointer: fine) {
+  a.home-hero__agents:hover { color: var(--color-text-primary); }
+}
+.home-install {
+  width: min(100%, 34rem);
+  min-width: 0;
+  margin-block-start: var(--space-3);
+  padding: var(--space-sm) var(--space-1-25) var(--space-1-25);
+  background: var(--color-bg-sunken);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-family: var(--home-mono);
+}
+.home-install__modes { display: flex; align-items: center; gap: .35rem; padding-block-end: .35rem; border-block-end: 1px solid var(--color-border-default); }
+.home-install__modes button {
+  padding: var(--space-2xs) var(--space-1-5); min-height: 2.3rem;
+  border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--color-text-secondary); font-size: .76rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-install__modes button:not([aria-pressed="true"]):hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+}
+/* The chosen command: a pill on the design system's tint. */
+.home-install__modes button[aria-pressed="true"] { background: var(--color-accent-tint); color: var(--color-accent-text); }
+.home-install__line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .55rem 0 0 .35rem; }
+.home-install__line > span { color: var(--color-accent-text); }
+.home-install__line code { font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
+.home-install__copy {
+  --rg-local-fill: var(--color-bg-surface); --rg-local-ink: var(--color-text-primary);
+  min-height: 2.75rem; padding-inline: .8rem; font: .85rem var(--home-mono);
+}
+.home-install__note { margin: .5rem 0 0; color: var(--color-text-secondary); font-size: .82rem; }
+@media (max-width: 28rem) {
+  .home-hero { padding-block: 1.25rem; gap: 1rem; }
+  .home-kicker { font-size: .7rem; }
+  .home-hero__title { font-size: clamp(1.95rem, 8.5vw, 2.85rem); }
+  .home-hero__subtitle { margin-block-start: .75rem; font-size: 1rem; }
+  .home-hero__actions { margin-block-start: 1rem; gap: .5rem; }
+  .home-hero__actions a { gap: .38rem; font-size: .88rem; }
+  a.home-cta { padding-inline: .8rem; }
+  a.home-hero__agents { margin-inline-start: 0; padding-inline: 0; }
+}
+
+.home-main > .home-section { padding-inline: var(--site-gutter); border-block-end: 1px solid var(--color-border-default); }
+.home-lake { background: var(--color-bg-sunken); }
+.home-lake__note { margin: 0; color: var(--color-text-secondary); }
+
+/* On a phone-width screen and on touch screens every press on the page is at least 44px. */
+@media (max-width: 40rem), (hover: none), (pointer: coarse) {
+  .home-install__modes button { min-height: 2.75rem; }
+}
+/* Public chains, intake and agent access share one editorial axis. */
+.home-section { display: grid; gap: 1.35rem; padding-block: clamp(2rem, 5vw, 4.5rem); min-width: 0; }
+.home-section__rail-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-3); border-block-end: 1px solid var(--color-border-default); padding-block-end: var(--space-1-5);
+}
+.home-section__rail-head h2 {
+  margin: 0; font-size: clamp(1.7rem, 3.5vw, 3.25rem); line-height: 1.05; letter-spacing: -.04em;
+}
+.home-section__rail-head > :last-child { color: var(--color-text-secondary); font-size: .9rem; }
+
+.home-why { background: var(--color-bg-surface); }
+.home-why__eyebrow { font-family: var(--home-mono); }
+.home-why__lead {
+  max-inline-size: 78ch;
+  margin: 0;
+  font-size: clamp(1.05rem, 1.4vw, 1.35rem);
   line-height: 1.5;
   text-wrap: pretty;
 }
+.home-why__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 0;
+  margin: var(--space-sm) 0 0;
+  list-style: none;
+}
+.home-why__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1-25);
+  min-width: 0;
+  padding: clamp(var(--space-2), 1.65vw, var(--space-3));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-page);
+  box-shadow: var(--shadow-sm);
+}
+.home-why__label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--color-accent-text);
+  font: .75rem/1.4 var(--home-mono);
+}
+.home-why__label svg { width: 1.15rem; height: 1.15rem; flex: none; }
+.home-why__card h3 {
+  margin: var(--space-1) 0 0;
+  font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.home-why__card p {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+a.home-why__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-block-start: auto;
+  min-height: 2.75rem;
+  color: var(--color-accent-text);
+  font: .9rem var(--home-display);
+  text-decoration: none;
+}
+.home-why__link svg { width: 1em; height: 1em; flex: none; }
+a.home-why__link:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+@media (hover: hover) and (pointer: fine) {
+  a.home-why__link:hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+@media (min-width: 54rem) {
+  .home-why__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.home-empty__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.home-empty__actions a { min-height: 2.75rem; }
+.home-lake__note a { color: var(--color-accent-text); text-underline-offset: .2em; }
 
-/* Section 2 & 3: Quiet editorial bands */
-.home-section {
-  padding: clamp(var(--space-5), 6vw, 5rem) var(--site-gutter);
-  border-block-end: 1px solid var(--color-border-subtle);
+.home-card {
+  padding: 0;
   min-width: 0;
 }
 
-.home-public {
-  background: var(--color-bg-page);
+.home-empty-card {
+  padding: var(--space-2-5) var(--space-3);
 }
 
-.home-agents {
-  background: var(--color-bg-surface);
-  border-block-end: 0;
-}
-
-.home-section__inner {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.home-section__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-}
-
-.home-section__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.home-section__head h2 {
-  margin: 0;
-  font-size: clamp(1.5rem, 2.8vw, 2.15rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-}
-
-.home-section__count {
-  margin: var(--space-xs) 0 0;
+.home-eyebrow {
+  display: block;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--home-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 a.home-text-link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  min-height: 2.75rem;
-  color: var(--color-accent-text);
-  font-size: 0.9375rem;
-  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  font-family: var(--home-display);
+  font-size: 0.875rem;
   text-decoration: none;
-}
-
-a.home-text-link svg {
-  width: 1rem;
-  height: 1rem;
-  flex: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   a.home-text-link:hover {
     text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-underline-offset: 3px;
   }
 }
 
-.home-empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-surface);
-}
+/* ---- Live Public Chains & Stances ---- */
 
-.home-empty p {
-  margin: 0;
-  color: var(--color-text-secondary);
-}
-
-/* Lead public Cause & Effect Chain: sits directly on the page band without an outer card box. */
 .home-chain {
   display: grid;
   gap: var(--space-3);
-  padding-block-start: var(--space-2);
-  border-block-start: 1px solid var(--color-border-subtle);
-  min-width: 0;
 }
 
 .home-chain__head {
@@ -190,12 +332,43 @@ a.home-text-link svg {
   min-width: 0;
 }
 
+.home-chain__eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+}
+
+.home-stances {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--home-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-stances--compact {
+  gap: var(--space-sm);
+}
+
+.home-stance {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.home-stance--up { color: var(--color-positive-text); }
+.home-stance--down { color: var(--color-negative-text); }
+
 .home-chain__claim {
   margin: 0;
-  font-size: clamp(1.3rem, 2.4vw, 1.85rem);
-  line-height: 1.18;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+  font-family: var(--home-display);
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .home-chain__claim a {
@@ -205,167 +378,1579 @@ a.home-text-link svg {
 
 @media (hover: hover) and (pointer: fine) {
   .home-chain__claim a:hover {
-    color: var(--color-accent-text);
     text-decoration: underline;
-    text-underline-offset: 0.16em;
   }
 }
 
 .home-chain__body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
 }
 
+.home-chain__spine {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.home-chain__spine h3,
+.home-recent h2 {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--home-display);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
 @media (min-width: 64rem) {
-  .home-chain__body {
-    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  .home-chain__body:has(> .home-chain__spine):has(> .home-chain__canvas) {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
     align-items: start;
   }
 }
 
-.home-chain__spine {
-  display: grid;
-  gap: var(--space-1-5);
-  min-width: 0;
-}
-
-.home-chain__spine h4 {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-family-ui);
-  font-size: 0.82rem;
-  font-weight: var(--font-weight-semibold);
-}
-
-.home-chain__canvas {
-  min-width: 0;
-}
-
-/* Recent public C&E Chains: hairline-separated strip without identical rounded boxes. */
 .home-recent {
+  display: grid;
+  gap: var(--space-1-75);
   min-width: 0;
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--color-border-subtle);
+}
+
+.home-recent__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
 }
 
 .home-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-1-75);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+@media (min-width: 48rem) {
+  .home-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 .home-tile-card {
   min-width: 0;
-  padding: var(--space-1) 0;
-  border: 0;
-  background: transparent;
-}
-
-/* Section 3: Personal Agent strip */
-.home-agents__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-}
-
-@media (min-width: 56rem) {
-  .home-agents__grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
-    gap: var(--space-5);
-  }
-}
-
-.home-agents__copy {
-  display: grid;
-  gap: var(--space-1-5);
-  justify-items: start;
-}
-
-.home-agents__copy h2 {
-  margin: 0;
-  font-size: clamp(1.5rem, 2.8vw, 2.15rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-}
-
-.home-agents__copy p {
-  max-inline-size: 48ch;
-  margin: 0;
-  color: var(--color-text-secondary);
-  line-height: 1.55;
-}
-
-.home-install {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-1-5);
-  border: 1px solid var(--color-border-default);
+  padding: var(--space-2);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
-  background: var(--color-bg-raised);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
-.home-install__modes {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding-block-end: var(--space-1);
-  border-block-end: 1px solid var(--color-border-subtle);
+.home-intake { display: grid; }
+a.home-intake__channel {
+  display: grid; grid-template-columns: minmax(5rem,.7fr) minmax(10rem,2fr) minmax(1rem,1fr) auto auto;
+  align-items: center; gap: 1rem; min-height: 4rem;
+  border-block-end: 1px solid var(--color-border-subtle); text-decoration: none; color: var(--color-text-primary);
 }
-
-.home-install__modes button {
-  min-height: 2.25rem;
-  padding: var(--space-2xs) var(--space-1-5);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-
-.home-install__modes button[aria-pressed="true"] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-text);
-}
-
+.home-intake__channel--fact { --channel: var(--color-positive-text); }
+.home-intake__channel--signal { --channel: var(--color-accent-text); }
+.home-intake__channel--hype { --channel: var(--color-caution-text); }
+.home-intake__label { display: inline-flex; align-items: center; gap: .7rem; font-size: 1.25rem; }
+.home-intake__label::before { content: ""; width: .35rem; height: 1rem; border-radius: var(--radius-full); background: var(--channel); }
+.home-intake__description { color: var(--color-text-secondary); font-size: .95rem; }
+.home-intake__track { height: 3px; border-block: 1px solid var(--channel); opacity: .55; }
 @media (hover: hover) and (pointer: fine) {
-  .home-install__modes button:not([aria-pressed="true"]):hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text-primary);
-  }
+  .home-intake__channel:hover .home-intake__label { color: var(--channel); }
 }
-
-.home-install__line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.home-surfaces { background: var(--color-bg-surface); gap: 0; }
+.home-surfaces .board-copy { --board-indigo: var(--color-accent-text); }
+.home-surfaces__operation, .home-surfaces__footer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-1-25) var(--space-4); padding-block: 1.35rem;
+}
+.home-surfaces__operation { border-block-end: 1px solid var(--color-border-subtle); }
+.home-surfaces__operation > div { min-width: 0; }
+.home-surfaces__operation h3 { margin: 0; font-size: 1.3rem; }
+.home-surfaces__operation p { margin: .3rem 0 0; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.home-surfaces__footer { align-items: start; }
+.home-surfaces__footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; }
+.home-surfaces a { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; color: var(--color-text-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .home-surfaces a:hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+@media (max-width: 40rem) {
+  a.home-intake__channel { grid-template-columns: 1fr auto auto; gap: .1rem .7rem; padding-block: .7rem; }
+  .home-intake__description { grid-column: 1 / -1; grid-row: 2; font-size: .8rem; }
+  .home-intake__track { display: none; }
+}
+/* The empty state keeps New alongside its explanation. */
+.rg-empty.home-empty {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
+  justify-content: space-between;
+  gap: var(--space-1-5) var(--space-3);
+  padding: 0;
+  border: 0;
 }
 
-.home-install__line code {
-  font-size: 0.82rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
+.rg-empty.home-empty .rg-empty__title {
+  font-family: var(--home-display);
   color: var(--color-text-primary);
 }
 
-.home-install__copy {
-  --rg-local-fill: var(--color-bg-surface);
-  --rg-local-ink: var(--color-text-primary);
-  min-height: 2.5rem;
-  padding-inline: var(--space-1-5);
+.rg-empty.home-empty .rg-empty__body {
+  color: var(--color-text-secondary);
 }
 
-@media (max-width: 40rem), (hover: none), (pointer: coarse) {
-  .home-install__modes button {
-    min-height: 2.75rem;
+/* The journey: five chapters on the left, one sticky stage with the Chain on the right.
+ * Each chapter's words stay level with the top of the stage until the next chapter
+ * pushes them on. The last chapter runs a stage taller, so its words stay to the end.
+ * On a phone the stage sticks at the top and the chapters pass beneath it. */
+.home-journey {
+  --journey-top: 4.25rem;
+  --stage-top: calc(var(--journey-top) + 1.5rem);
+  --stage-h: calc(100svh - var(--journey-top) - 3rem);
+  --copy-top: var(--stage-top);
+  --chapter-h: 85svh;
+  --tail: var(--stage-h);
+  --cam-x: 0px;
+  --cam-y: 0px;
+  display: grid;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  gap: clamp(var(--space-3), 3vw, var(--space-6));
+  padding: var(--space-3) var(--site-gutter) 0;
+  border-block-end: 1px solid var(--color-border-default);
+}
+.home-journey__chapters { display: grid; align-content: start; min-width: 0; }
+.home-journey__chapter { min-height: var(--chapter-h); }
+.home-journey__chapter:last-child { min-height: calc(var(--chapter-h) + var(--tail)); }
+.home-journey__copy {
+  position: sticky;
+  inset-block-start: var(--copy-top);
+  display: grid;
+  gap: var(--space-1-5);
+  max-inline-size: 30rem;
+}
+.home .home-journey__chapter h2,
+.home .home-demo__head h2 {
+  margin: 0;
+  font-family: var(--font-family-serif);
+  font-size: clamp(2rem, 3.4vw, 2.875rem);
+  line-height: 1.05;
+  letter-spacing: -.02em;
+}
+.home-journey__body {
+  max-inline-size: 34ch;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.home-journey__stage {
+  container-type: size;
+  position: sticky;
+  inset-block-start: var(--stage-top);
+  align-self: start;
+  overflow: clip;
+  block-size: var(--stage-h);
+  min-width: 0;
+  /* The stage draws the Chain at one size and scales it to fit, top first, so every
+   * screen shows the same picture. tan(atan2(a, b)) divides one length by another. */
+  --pic-w: 52rem;
+  --pic-h: 48rem;
+  --fit: min(1, tan(atan2(calc(100cqi - 2 * var(--cam-x)), var(--pic-w))),
+    tan(atan2(calc(100cqb - 2 * var(--cam-y)), var(--pic-h))));
+}
+/* The window stands where the picture rests and carries its frame; the camera zooms
+ * and pans inside it to the part each chapter is about. */
+.home-journey__window {
+  position: absolute;
+  inset-block-start: var(--cam-y);
+  inset-inline-start: 50%;
+  inline-size: calc(var(--pic-w) * var(--fit));
+  block-size: calc(var(--pic-h) * var(--fit));
+  translate: -50% 0;
+  overflow: clip;
+  border-radius: calc(var(--radius-lg) * var(--fit));
+  background: var(--pic-ground);
+}
+.home-journey__window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--pic-line);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.home-journey__camera { position: absolute; inset: 0; transform-origin: 0 0; }
+/* Both views share one cell; the chapter picks which one shows. */
+.home-journey .chain-pic {
+  --lane-h: 4rem;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  inline-size: var(--pic-w);
+  block-size: var(--pic-h);
+  transform-origin: 0 0;
+  scale: var(--fit);
+  border-color: transparent;
+  background: none;
+}
+.home-journey .chain-pic__layer {
+  grid-area: 1 / 1;
+  transition: opacity var(--duration-slow) var(--ease-out), visibility var(--duration-slow);
+}
+.home-journey .chain-pic__detail { opacity: 0; visibility: hidden; }
+/* Without the scroll's own motion, each chapter shows its picture at once. */
+.home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__detail { opacity: 1; visibility: visible; }
+.home-journey:not([data-scrub], [data-chapter="1"]) .chain-pic__simple { opacity: 0; visibility: hidden; }
+.home-journey:not([data-scrub])[data-chapter="3"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__takes),
+.home-journey:not([data-scrub])[data-chapter="4"] .chain-pic__detail :is(.chain-pic__chain, .chain-pic__thesis) {
+  opacity: .45;
+}
+/* While the scroll moves the picture, both views stay in the cell and the motion
+ * shows each one. */
+.home-journey[data-scrub] .chain-pic__layer { visibility: visible; transition: none; }
+@media (max-width: 40rem) {
+  .home-journey {
+    --stage-top: var(--journey-top);
+    --stage-h: min(54svh, calc(100vw * 48 / 52));
+    --copy-top: calc(var(--journey-top) + var(--stage-h) + 1rem);
+    --chapter-h: 70svh;
+    --tail: 40svh;
+    --cam-x: clamp(1rem, 3vw, 3rem);
+    --cam-y: .75rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  .home-journey__stage {
+    order: -1;
+    isolation: isolate;
+    z-index: 1;
+    border-block-end: 1px solid var(--color-border-default);
+    background: var(--color-bg-page);
+  }
+  .home-journey__chapters { padding: 1rem var(--site-gutter) 0; }
+}
+@media (scripting: none) {
+  .home-journey__stage {
+    container-type: normal;
+    position: static;
+    overflow: visible;
+    block-size: auto;
+  }
+  .home-journey__window {
+    position: relative;
+    inset: auto;
+    inline-size: auto;
+    block-size: auto;
+    translate: none;
+    overflow: visible;
+    border-radius: var(--radius-lg);
+  }
+  .home-journey__camera { position: static; }
+  .home-journey .chain-pic { position: static; inline-size: auto; block-size: auto; scale: none; }
+  .home-journey .chain-pic__detail { display: none; }
+  .home-journey__chapter,
+  .home-journey__chapter:last-child { min-height: 0; padding-block: 2rem; }
+  .home-journey__copy { position: static; }
+}
+
+/* The demo: chain tabs, the view switch and Reset over the incoming item and the Chain. */
+.home-demo {
+  display: grid;
+  gap: var(--space-2);
+  padding: clamp(var(--space-4), 5vw, 4.5rem) var(--site-gutter);
+  border-block-end: 1px solid var(--color-border-default);
+}
+.home-demo__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.home-demo__controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.home-demo__chains {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+}
+.home-demo__chains button,
+.home-demo__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 2.25rem;
+  padding-inline: var(--space-1-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.home-demo__chains button[aria-selected="true"] {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-sm);
+}
+.home-demo__badge { color: var(--color-text-secondary); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.home-demo__reset { border-color: var(--color-border-default); background: var(--color-bg-surface); color: var(--color-text-primary); }
+.home-demo__reset svg { width: 1rem; height: 1rem; }
+.home-demo__chains button:active,
+.home-demo__reset:active { transform: scale(var(--active-scale)); }
+@media (hover: hover) and (pointer: fine) {
+  .home-demo__chains button:not([aria-selected="true"]):hover,
+  .home-demo__reset:hover { background: var(--color-surface-hover); color: var(--color-text-primary); }
+}
+.home-demo__panel { display: grid; gap: .75rem; min-width: 0; }
+.home-demo__foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+/* The incoming item keeps one height for every item and for the empty queue. It is
+ * the thing asking for the visitor's call, so it stands lit, and arrivals stream
+ * along its top edge. */
+.home-incoming {
+  --rim-r: var(--radius-lg);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2-5);
+  min-block-size: 4.75rem;
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-sm);
+  overflow: clip;
+}
+.home-incoming__head {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+}
+.home-incoming__head span:first-child {
+  color: var(--color-accent-text);
+  letter-spacing: var(--tracking-microlabel);
+  text-transform: uppercase;
+}
+.home-incoming__stream {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline: var(--radius-lg);
+  block-size: 8px;
+  overflow: clip;
+  background: var(--stream-base);
+  mask-image: var(--stream-grid), linear-gradient(to right in oklch, transparent, black 12% 88%, transparent);
+  mask-size: 32px 16px, 100% 100%;
+  mask-repeat: repeat-x, no-repeat;
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.home-incoming__item { display: grid; gap: .2rem; min-width: 0; }
+.home-incoming__source {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+}
+.home-incoming__source svg { width: .875rem; height: .875rem; }
+.home-incoming__source span + span::before { content: "·"; margin-inline-end: .4rem; }
+.home-incoming__text {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 1rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-incoming__actions { display: flex; gap: var(--space-sm); }
+.home-incoming__take {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-1-5);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+.home-incoming__take svg { width: 1rem; height: 1rem; }
+.home-incoming__take[data-side="supports"],
+.home-incoming__last [data-side="supports"] { color: var(--color-positive-text); }
+.home-incoming__take[data-side="disputes"],
+.home-incoming__last [data-side="disputes"] { color: var(--color-negative-text); }
+.home-incoming__take[data-side="skip"],
+.home-incoming__last [data-side="skip"] { color: var(--color-text-secondary); }
+.home-incoming__take:active { transform: scale(var(--active-scale)); }
+@media (hover: hover) and (pointer: fine) {
+  .home-incoming__take:hover { background: var(--color-surface-hover); }
+}
+/* Agent Takes: its label, and under it the agent's last call. It is as wide as the
+ * widest call, "Took Disputes · 100%", and keeps the shared height with or without one. */
+.home-incoming__agent {
+  flex-direction: column;
+  gap: 0;
+  min-inline-size: 9.75rem;
+  padding-block: 0;
+  color: var(--color-accent-text);
+  line-height: 1.25;
+}
+.home-incoming__label { display: inline-flex; align-items: center; gap: var(--space-sm); }
+.home-incoming__last {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .6875rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Once the agent has taken the last item, its call stays beside Deal again. */
+.home-incoming__actions > .home-incoming__last { place-self: center; }
+/* Stacked: the manual calls share one row and Agent Takes keeps its own width. With
+ * the queue empty, Deal again spans the manual calls and the agent's place holds its
+ * last call. */
+@media (max-width: 60rem) {
+  .home-incoming { grid-template-columns: minmax(0, 1fr); block-size: 11.5rem; align-content: space-between; }
+  .home-incoming__head { display: flex; justify-content: space-between; }
+  .home-incoming__text {
+    display: -webkit-box;
+    min-block-size: calc(2 * 1.35em);
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .home-incoming__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 9.75rem; }
+  #home-deal { grid-column: 1 / 4; }
+  .home-incoming__actions > .home-incoming__last { grid-area: 1 / 4; }
+}
+/* On a phone, Agent Takes, or the agent's last call, has a row of its own. */
+@media (max-width: 40rem) {
+  .home-incoming { block-size: 14.625rem; }
+  .home-incoming__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, 2.75rem); }
+  .home-incoming__agent,
+  #home-deal { grid-column: 1 / -1; min-inline-size: 0; }
+  .home-incoming__actions > .home-incoming__last { grid-area: 2 / 1 / auto / -1; }
+  .home-demo__controls { inline-size: 100%; }
+  .home-demo__chains { flex: 1 1 100%; }
+  .home-demo__chains button { flex: 1 1 0; justify-content: center; min-block-size: 2.75rem; padding-inline: .4rem; }
+  .home-demo__reset { min-block-size: 2.75rem; }
+}
+
+/* The Chain picture. Its inks are defined once per theme, for the picture, the
+ * journey's window around it and the demo's Incoming card; light reads as a product
+ * panel, dark as a console close to black.
+ *
+ * Light flows in, and what it reaches lights up. The spectrum is the colour of that
+ * light and its flow, never of a verdict: Supports, Disputes and Noise keep their own
+ * inks. Dark's light is brightness ("Halo"); light's is colour on paper ("Prism"),
+ * the deeper hues printed crisp with a pastel cast just below. */
+.chain-pic,
+.home-journey__window,
+.home-incoming {
+  --spec-amber: light-dark(oklch(.68 .17 62), oklch(.86 .15 75));
+  --spec-pink: light-dark(oklch(.62 .22 355), oklch(.8 .16 355));
+  --spec-violet: light-dark(oklch(.58 .22 300), oklch(.8 .15 300));
+  --spec-blue: light-dark(oklch(.6 .2 258), oklch(.8 .14 252));
+  --spec-cyan: light-dark(oklch(.66 .15 215), oklch(.86 .14 205));
+  /* The head of the light: white-hot with a warm core in dark, a vivid violet bead in light. */
+  --spec-hot: light-dark(oklch(.5 .24 285), oklch(.97 .035 85));
+  --spec-stops: var(--spec-amber), var(--spec-pink), var(--spec-violet), var(--spec-blue), var(--spec-cyan);
+  /* The rim closes through the hot colour, a white-hot stretch where the light comes in. */
+  --spec-rim: conic-gradient(from -15deg in oklch, var(--spec-stops), var(--spec-hot), var(--spec-amber));
+  --spec-track: linear-gradient(in oklch 90deg, var(--spec-stops));
+  --halo: 12px;
+  /* A stream's grid: a sparkle, a plus, a dot and an asterisk on 8px centres, 1px strokes. */
+  --stream-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='16'%3E%3Cg fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M12 2.2v3.6M10.2 4h3.6M28 2.3v3.4M26.5 3.15l3 1.7M26.5 4.85l3-1.7M28 10.2v3.6M26.2 12h3.6M12 10.3v3.4M10.5 11.15l3 1.7M10.5 12.85l3-1.7'/%3E%3C/g%3E%3Cg fill='black'%3E%3Cpath d='M4 1.6L4.5 3.5L6.4 4L4.5 4.5L4 6.4L3.5 4.5L1.6 4L3.5 3.5ZM20 9.6L20.5 11.5L22.4 12L20.5 12.5L20 14.4L19.5 12.5L17.6 12L19.5 11.5Z'/%3E%3Ccircle cx='20' cy='4' r='.9'/%3E%3Ccircle cx='4' cy='12' r='.9'/%3E%3C/g%3E%3C/svg%3E");
+  /* The grid's own glow between pulses: dim, never dark. */
+  --stream-base: light-dark(oklch(.72 .03 280 / .5), oklch(.5 .03 270 / .55));
+  --pic-supports: light-dark(oklch(.56 .14 155), oklch(.8 .15 155));
+  --pic-disputes: light-dark(oklch(.56 .19 25), oklch(.72 .17 22));
+  --pic-noise: light-dark(oklch(.66 .14 70), oklch(.84 .14 82));
+  --pic-cap: light-dark(oklch(.52 .03 262), oklch(.78 .03 262));
+  --pic-off: light-dark(oklch(.72 .01 262), oklch(.48 .015 262));
+  --pic-accent: light-dark(oklch(.55 .2 275), oklch(.74 .14 275));
+  --pic-ground: light-dark(oklch(.975 .004 262), oklch(.13 .012 268));
+  --pic-panel: light-dark(var(--color-bg-surface), oklch(.165 .014 268));
+  --pic-raised: light-dark(oklch(.965 .005 262), oklch(.195 .016 268));
+  --pic-line: light-dark(oklch(.9 .006 262), oklch(.26 .016 268));
+  --pic-wire: light-dark(oklch(.86 .008 262), oklch(.3 .018 268));
+  --pic-text: light-dark(var(--color-text-primary), oklch(.94 .008 265));
+  --pic-muted: light-dark(var(--color-text-secondary), oklch(.7 .016 265));
+}
+.chain-pic__defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+.chain-pic__hue--amber { stop-color: var(--spec-amber); }
+.chain-pic__hue--pink { stop-color: var(--spec-pink); }
+.chain-pic__hue--violet { stop-color: var(--spec-violet); }
+.chain-pic__hue--blue { stop-color: var(--spec-blue); }
+.chain-pic__hue--cyan { stop-color: var(--spec-cyan); }
+.chain-pic {
+  --tone: var(--pic-noise);
+  --lane-h: 3.5rem;
+  --wire-w: clamp(2.5rem, 6cqi, 5rem);
+  --cube-box: 3rem;
+  --name-w: clamp(8rem, 28cqi, 15rem);
+  container-type: inline-size;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-lg);
+  background: var(--pic-ground);
+  color: var(--pic-text);
+  font-size: .875rem;
+}
+.chain-pic[data-tone="bull"] { --tone: var(--pic-supports); }
+.chain-pic[data-tone="bear"] { --tone: var(--pic-disputes); }
+.chain-pic[data-view="simple"] > .chain-pic__detail,
+.chain-pic[data-view="detailed"] > .chain-pic__simple { display: none; }
+.chain-pic :is(p, ol, ul, dl, dd, figure) { margin: 0; }
+.chain-pic :is(ol, ul) { padding: 0; list-style: none; }
+.chain-pic [data-side="supports"] { --side: var(--pic-supports); }
+.chain-pic [data-side="disputes"] { --side: var(--pic-disputes); }
+.chain-pic [data-side="noise"] { --side: var(--pic-noise); }
+.chain-pic [data-side="cap"] { --side: var(--pic-cap); }
+.chain-pic [data-side="off"] { --side: var(--pic-off); }
+.chain-pic__label {
+  align-self: end;
+  padding-block-end: var(--space-1);
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* Simple view: Chain, Thesis and Autotakes left to right, wires in the gaps. The lanes
+ * share the whole height under the labels, with room below for the day axis. */
+.chain-pic__simple {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 13cqi, 8.5rem) minmax(8.5rem, 12rem);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 0;
+  padding-block-end: var(--space-4);
+}
+.chain-pic__simple > .chain-pic__chain { align-self: stretch; }
+.chain-pic__simple .chain-pic__lanes { grid-auto-rows: minmax(var(--lane-h), 1fr); }
+.chain-pic__simple .chain-pic__label--chain { grid-area: 1 / 1; }
+.chain-pic__simple .chain-pic__label--thesis { grid-area: 1 / 2; justify-self: center; }
+.chain-pic__simple .chain-pic__label--takes { grid-area: 1 / 3; padding-inline-start: var(--wire-w); }
+.chain-pic__chain {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--wire-w);
+  min-width: 0;
+}
+.chain-pic__lanes { display: grid; grid-auto-rows: var(--lane-h); min-width: 0; }
+.chain-pic__lane {
+  display: grid;
+  grid-template-columns: minmax(0, var(--name-w)) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-1-5);
+  min-width: 0;
+}
+.chain-pic__name {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-1);
+  min-width: 0;
+  cursor: pointer;
+}
+.chain-pic__tag {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-sm);
+  background: var(--pic-panel);
+  color: var(--side);
+}
+.chain-pic__tag svg { width: .875rem; height: .875rem; }
+.chain-pic__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pic-text);
+  font-size: .8125rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chain-pic__note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pic-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chain-pic__lane[data-side="off"] .chain-pic__title { color: var(--pic-muted); }
+.chain-pic__track { position: relative; align-self: stretch; min-width: 0; }
+.chain-pic__line {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: calc(var(--x) * (100% - var(--cube-box)) + var(--cube-box) / 2) 0;
+  block-size: 1px;
+  background: linear-gradient(in oklch 90deg, color-mix(in oklch, var(--side) 75%, transparent),
+    color-mix(in oklch, var(--side) 35%, transparent));
+}
+.chain-pic__lane[data-kind="series"] .chain-pic__line { inset-inline-start: 0; }
+.chain-pic__lane[data-kind="chain"] .chain-pic__line {
+  inset-inline-start: 0;
+  background: repeating-linear-gradient(in oklch 90deg, color-mix(in oklch, var(--side) 60%, transparent) 0 4px,
+    transparent 4px 9px);
+}
+.chain-pic__lane[data-side="off"] .chain-pic__line { opacity: .5; }
+.chain-pic__drop {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(var(--x) * (100% - var(--cube-box)) + var(--cube-box) / 2);
+  inline-size: .75rem;
+  block-size: .75rem;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(circle in oklch, color-mix(in oklch, white 70%, var(--side)), var(--side) 30%,
+    color-mix(in oklch, var(--side) 35%, transparent) 55%, transparent 72%);
+  opacity: calc(1 - var(--age) * .5);
+}
+.chain-pic__lane[data-side="off"] .chain-pic__drop { opacity: .25; }
+/* A switched-on lane's stream: a fixed grid of tiny lights from the lane's start into
+ * its cube, widest at the start and thinning into the cube, where its colour turns
+ * hot. The grid is a mask over one long strip of spectrum pulses; only the strip moves,
+ * by transform, so the colour flows through the grid while the grid stands still. At
+ * rest the strip is parked and the grid shows a still spread of the spectrum. */
+.chain-pic__stream {
+  position: absolute;
+  inset-block: 18%;
+  inset-inline-start: 0;
+  inline-size: calc(var(--x) * (100% - var(--cube-box)) + var(--cube-box) / 2);
+  overflow: clip;
+  background: linear-gradient(in oklch 90deg, var(--stream-base) 55%, color-mix(in oklch, var(--spec-hot) 55%, transparent));
+  mask-image: var(--stream-grid), radial-gradient(ellipse 120% 52% at 0 50% in oklch, black 58%, transparent);
+  mask-size: 32px 16px, 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-position: 0 50%, 0 0;
+  mask-composite: intersect;
+  pointer-events: none;
+}
+/* The strip: five of its box's widths, a pulse every half width. Each pulse runs
+ * the spectrum from blue at its tail to a hot head, then a dim gap. */
+.chain-pic__flow,
+.home-incoming__flow {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 500%;
+  background: repeating-linear-gradient(in oklch 90deg, transparent 0 3.5%, color-mix(in oklch, var(--spec-blue) 75%, transparent) 5.5%,
+    var(--spec-violet) 7%, var(--spec-pink) 8.2%, var(--spec-amber) 9.1%, var(--spec-hot) 9.6%, transparent 10%);
+  will-change: transform;
+}
+/* The droplet the journey's cursor carries into each cube, unseen at rest. */
+.chain-pic__ride {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  inline-size: 1.25rem;
+  block-size: .625rem;
+  margin: calc(-1 * var(--space-xs)) 0 0 calc(-1 * var(--space-1-25));
+  border-radius: 50%;
+  background: radial-gradient(closest-side in oklch, var(--spec-hot), color-mix(in oklch, var(--spec-pink) 55%, transparent) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+/* The cursor that sweeps the day axis from its first day to today, unseen at rest. */
+.chain-pic__cursor {
+  position: absolute;
+  inset-block: -.5rem 0;
+  inset-inline-start: calc(var(--name-w) + .75rem + var(--cube-box) / 2);
+  inline-size: 1px;
+  background: linear-gradient(in oklch, transparent, var(--pic-accent) 12% 88%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.chain-pic__axis {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: calc(var(--name-w) + .75rem) var(--wire-w);
+  display: flex;
+  justify-content: space-between;
+  padding-block-start: var(--space-sm);
+  border-block-start: 1px solid var(--pic-line);
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.chain-pic__wires {
+  overflow: visible;
+  inline-size: 100%;
+  block-size: 100%;
+  min-height: 0;
+}
+.chain-pic__wires path {
+  fill: none;
+  stroke: var(--pic-wire);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.chain-pic__wires--in path[data-wire][data-side="off"] { stroke-dasharray: 2 3; }
+/* The wire to the running Autotake carries the light for good. */
+.chain-pic__wires path[data-running] { stroke: var(--flow); stroke-width: 1.5; }
+/* The one light, unseen at rest. A comet is three dashes on its wire's own path, moved
+ * together: a sparse wake, a denser tail and a short hot head with round caps. The
+ * trace fills the wire behind the head and fades once the comet has passed. */
+.chain-pic__wires .chain-pic__trace { stroke: var(--flow); stroke-dasharray: 200 200; opacity: 0; }
+.chain-pic__wires .chain-pic__comet { stroke-linecap: round; opacity: 0; }
+.chain-pic__wires .chain-pic__comet--wake {
+  stroke: light-dark(oklch(.82 .09 255), var(--spec-blue));
+  stroke-width: 1.75;
+  stroke-dasharray: 1 1.6 1.4 1.4 2 1.2 2.6 1 3 200;
+  stroke-dashoffset: 16;
+}
+.chain-pic__wires .chain-pic__comet--tail {
+  stroke: light-dark(oklch(.76 .13 345), var(--spec-pink));
+  stroke-width: 2.5;
+  stroke-dasharray: 3 .6 9 200;
+  stroke-dashoffset: 13;
+}
+.chain-pic__wires .chain-pic__comet--head {
+  stroke: var(--spec-hot);
+  stroke-width: 4;
+  stroke-dasharray: 4 200;
+  stroke-dashoffset: 4;
+}
+.chain-pic__wires--down,
+.chain-pic__trunk { display: none; }
+.chain-pic__chain > .chain-pic__wires--in { grid-area: 1 / 2; }
+
+/* A cube is a real box: six translucent faces at a fixed three-quarter tilt, tinted by
+ * the side its node takes, with the light at its core and its back edges showing
+ * through. A node switched off is clear. The box turns inside a flat cube, which is the
+ * part that moves. */
+.chain-pic__cube {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(var(--x) * (100% - var(--cube-box)));
+  display: grid;
+  place-items: center;
+  inline-size: var(--cube-box);
+  block-size: var(--cube-box);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  translate: 0 -50%;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.chain-pic__cube:active { transform: scale(var(--active-scale)); }
+/* Edges of 1.35, 1.7 and 2.05rem show as cubes about 31, 39 and 47px across. */
+.cube {
+  --s: 1.7rem;
+  --half: calc(var(--s) / 2);
+  position: relative;
+  inline-size: var(--s);
+  block-size: var(--s);
+  perspective: 20rem;
+}
+.chain-pic__cube[data-size="s"] .cube { --s: 1.35rem; }
+.chain-pic__cube[data-size="l"] .cube { --s: 2.05rem; }
+.cube__box {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(-24deg) rotateY(-38deg);
+  transform-style: preserve-3d;
+}
+.cube__face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in oklch, var(--side) 85%, transparent);
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklch, var(--side) 10%, transparent);
+}
+.cube__face--front { transform: translateZ(var(--half)); }
+.cube__face--back { transform: rotateY(180deg) translateZ(var(--half)); border-color: color-mix(in oklch, var(--side) 60%, transparent); background: color-mix(in oklch, var(--side) 4%, transparent); }
+.cube__face--left { transform: rotateY(-90deg) translateZ(var(--half)); border-color: color-mix(in oklch, var(--side) 60%, transparent); background: color-mix(in oklch, var(--side) 7%, transparent); }
+.cube__face--right { transform: rotateY(90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 16%, transparent); }
+.cube__face--top { transform: rotateX(90deg) translateZ(var(--half)); background: color-mix(in oklch, var(--side) 26%, transparent); }
+.cube__face--bottom { transform: rotateX(-90deg) translateZ(var(--half)); border-color: color-mix(in oklch, var(--side) 50%, transparent); background: color-mix(in oklch, var(--side) 4%, transparent); }
+.cube__core {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  background: radial-gradient(circle in oklch, white, color-mix(in oklch, white 55%, var(--side)) 20%, var(--side) 44%,
+    color-mix(in oklch, var(--side) 30%, transparent) 66%, transparent 76%);
+  transform: rotateY(38deg) rotateX(24deg);
+}
+/* The glow: a ring of the spectrum around the box. A lit cube keeps it softly; any
+ * cube's brightens when it takes in a reading. */
+.cube__glow {
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: var(--spec-rim);
+  mask-image: radial-gradient(closest-side in oklch, transparent 30%, black 50%, 62%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.cube__floor {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 118%;
+  block-size: 24%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side in oklch, color-mix(in oklch, var(--side) 32%, transparent), transparent);
+}
+.chain-pic__cube[data-side="off"] .cube__face { border-color: var(--pic-off); background: color-mix(in oklch, var(--pic-off) 8%, transparent); }
+.chain-pic__cube[data-side="off"] :is(.cube__core, .cube__floor) { visibility: hidden; }
+/* The newest switched-on node's cube stands lit: its edges take the spectrum. */
+.chain-pic__lane[data-lit] .cube__face--front { border-color: var(--spec-pink); }
+.chain-pic__lane[data-lit] .cube__face--top { border-color: var(--spec-amber); }
+.chain-pic__lane[data-lit] .cube__face--right { border-color: var(--spec-violet); }
+.chain-pic__lane[data-lit] .cube__face--left { border-color: var(--spec-blue); }
+.chain-pic__lane[data-lit] .cube__face--back { border-color: var(--spec-cyan); }
+.chain-pic__lane[data-lit] .cube__face--bottom { border-color: color-mix(in oklch, var(--spec-violet) 60%, transparent); }
+.chain-pic__lane[data-lit] .cube__glow { opacity: .5; }
+
+/* The thesis: an orb filled to its conviction, its ring a timer whose arc of light is
+ * as long as the conviction, from the top. The orb stands lit, with a halo: a disc of
+ * the spectrum behind it, a touch low, fading outward. */
+.chain-pic__thesis { display: grid; place-items: center; min-width: 0; }
+.chain-pic__simple > .chain-pic__thesis { --orb: clamp(4.75rem, 11cqi, 7rem); position: relative; }
+.chain-pic__simple > .chain-pic__thesis::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--orb) + 2px + 2 * var(--halo));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% calc(2px - 50%);
+  background: var(--spec-rim);
+  mask-image: radial-gradient(closest-side in oklch, black calc(100% - var(--halo)), calc(100% - var(--halo) * .65), transparent);
+  opacity: .42;
+  pointer-events: none;
+}
+.chain-pic__orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  inline-size: var(--orb);
+  aspect-ratio: 1;
+  border: 1px solid var(--pic-line);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30% in oklch, color-mix(in oklch, var(--tone) 16%, var(--pic-panel)), var(--pic-panel) 70%);
+}
+.chain-pic__ring {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--orb) + 2px);
+  block-size: calc(var(--orb) + 2px);
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+}
+.chain-pic__arc { fill: none; stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* The arc's flash when a drop lands or a take moves it, unseen at rest. */
+.chain-pic__arc--flash { stroke: var(--spec-hot); stroke-width: 4.5; opacity: 0; }
+.chain-pic__liquid {
+  position: absolute;
+  inset: 0;
+  background: var(--spec-track);
+  opacity: .24;
+  transform: translateY(calc((100 - var(--level)) * 1%));
+  transition: transform 500ms var(--ease-out);
+}
+/* A drop that falls into the liquid where the wires meet the orb, and the ripple its
+ * surface answers with; both unseen at rest. */
+.chain-pic__drip,
+.chain-pic__ripple {
+  position: absolute;
+  inset-block-start: calc((100 - var(--level)) * 1%);
+  inset-inline-start: var(--drip-x, 24%);
+  translate: -50% -50%;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+/* The drop is the comet falling: a hot head below a tail of the spectrum. */
+.chain-pic__drip {
+  inline-size: .3rem;
+  block-size: .8rem;
+  background: linear-gradient(to bottom in oklch, transparent, var(--spec-blue) 35%, var(--spec-pink) 70%, var(--spec-hot));
+}
+.chain-pic__ripple {
+  inline-size: 44%;
+  block-size: 9%;
+  border: 1px solid var(--spec-hot);
+}
+.chain-pic__level {
+  position: relative;
+  color: var(--pic-text);
+  font-size: clamp(1.25rem, 2.6cqi, 1.75rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -.02em;
+}
+.chain-pic__level small { color: var(--pic-muted); font-size: .55em; }
+
+/* Autotakes: one per rule, the running one lit. */
+.chain-pic__takes {
+  display: grid;
+  grid-template-columns: var(--wire-w) minmax(0, 1fr);
+  min-width: 0;
+}
+.chain-pic__takes > .chain-pic__wires--out { grid-area: 1 / 1; }
+.chain-pic__ends { grid-area: 1 / 2; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.chain-pic__end {
+  --rim-r: var(--radius-md);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-1-5);
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-md);
+  background: var(--pic-panel);
+  color: var(--pic-muted);
+  font-size: .8125rem;
+}
+.chain-pic__end svg { flex: none; width: .875rem; height: .875rem; }
+.chain-pic__end span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain-pic__end[data-running] { color: var(--pic-text); }
+.chain-pic__end[data-running] svg { color: var(--tone); }
+
+/* Detailed view: the figures across the top, node cards, the thesis as one list, and
+ * the Autotakes with the conviction after each change. */
+.chain-pic__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(11rem, 22cqi, 16rem) minmax(min-content, clamp(9.5rem, 18cqi, 14rem));
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.chain-pic__figures {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-3);
+  padding-block-end: var(--space-1-5);
+}
+.chain-pic__figure { display: flex; align-items: baseline; gap: .4rem; }
+.chain-pic__figure dd {
+  order: -1;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -.02em;
+}
+.chain-pic__figure dd small { color: var(--pic-muted); font-size: .6em; }
+.chain-pic__figure dt {
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.chain-pic__detail .chain-pic__label--chain { grid-area: 2 / 1; }
+.chain-pic__detail .chain-pic__label--thesis { grid-area: 2 / 2; }
+.chain-pic__detail .chain-pic__label--takes { grid-area: 2 / 3; padding-inline-start: var(--wire-w); }
+.chain-pic__detail > .chain-pic__chain,
+.chain-pic__detail > .chain-pic__thesis,
+.chain-pic__detail > .chain-pic__takes { grid-row: 3; align-self: stretch; min-height: 0; }
+/* Rows stand without a gap, so each row's wire leaves from its middle; each card keeps
+ * its own margin instead. A hairline rail behind each row's cards carries their wires
+ * out to the grid's edge. */
+.chain-pic__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0 var(--space-1);
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: calc(var(--halo) + 4px);
+}
+.chain-pic__card {
+  --rim-r: var(--radius-md);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  margin-block: var(--space-xs);
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-md);
+  background: var(--pic-panel);
+}
+.chain-pic__card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 100%;
+  inline-size: 100cqi;
+  border-block-start: 1px solid var(--pic-wire);
+  pointer-events: none;
+}
+.chain-pic__card[data-side="off"]::before { border-block-start-style: dashed; }
+/* Light on a card, the thesis or an Autotake. Lit, a thing carries a thin spectrum rim
+ * on its border and a soft halo of the same colours just outside, fading by --halo
+ * and heavier below than above: glow on the dark ground, a prism's cast on the pale
+ * one. The rim is the spectrum masked to the border ring; the halo is the spectrum
+ * masked by four side fades and four corner rings, so it follows the rounded box and
+ * starts right at the rim. */
+.chain-pic__lit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+:is(.chain-pic__card, .chain-pic__policy, .chain-pic__take-card) > .chain-pic__lit::before,
+.chain-pic__end[data-running]::before,
+.home-incoming::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: var(--space-2xs);
+  border-radius: inherit;
+  background: var(--spec-rim);
+  mask-image: linear-gradient(in oklch, black 0 0), linear-gradient(in oklch, black 0 0);
+  mask-clip: content-box, border-box;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+:is(.chain-pic__card, .chain-pic__policy, .chain-pic__take-card) > .chain-pic__lit::after,
+.chain-pic__end[data-running]::after,
+.home-incoming::after {
+  --halo-span: calc(100% - 2 * (var(--rim-r) + var(--halo)));
+  --halo-corner: calc(var(--rim-r) + var(--halo));
+  --halo-up: black var(--rim-r), calc(var(--rim-r) + var(--halo) * .3), transparent calc(var(--rim-r) + var(--halo));
+  --halo-down: black var(--rim-r), calc(var(--rim-r) + var(--halo) * .4), transparent calc(var(--rim-r) + var(--halo));
+  content: "";
+  position: absolute;
+  inset: calc(-1px - var(--halo));
+  background: var(--spec-rim);
+  mask-image:
+    linear-gradient(to top in oklch, black, 25%, transparent), linear-gradient(to bottom in oklch, black, 45%, transparent),
+    linear-gradient(to left in oklch, black, 35%, transparent), linear-gradient(to right in oklch, black, 35%, transparent),
+    radial-gradient(circle at 100% 100% in oklch, transparent var(--rim-r), var(--halo-up)),
+    radial-gradient(circle at 0 100% in oklch, transparent var(--rim-r), var(--halo-up)),
+    radial-gradient(circle at 100% 0 in oklch, transparent var(--rim-r), var(--halo-down)),
+    radial-gradient(circle at 0 0 in oklch, transparent var(--rim-r), var(--halo-down));
+  mask-size:
+    var(--halo-span) var(--halo), var(--halo-span) var(--halo), var(--halo) var(--halo-span), var(--halo) var(--halo-span),
+    var(--halo-corner) var(--halo-corner), var(--halo-corner) var(--halo-corner), var(--halo-corner) var(--halo-corner),
+    var(--halo-corner) var(--halo-corner);
+  mask-position: 50% 0, 50% 100%, 0 50%, 100% 50%, 0 0, 100% 0, 0 100%, 100% 100%;
+  mask-repeat: no-repeat;
+  opacity: .42;
+  pointer-events: none;
+}
+/* At rest the newest node, the thesis and the running Autotake stand lit. */
+.chain-pic__card[data-lit] > .chain-pic__lit,
+.chain-pic__policy > .chain-pic__lit,
+.chain-pic__take-card[data-running] > .chain-pic__lit { opacity: .85; }
+/* The title bar names the kind of node and, in its side's colour, its latest reading.
+ * The kind word stays whole; the reading gives way. */
+.chain-pic__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-sm) var(--space-1);
+  border-block-end: 1px solid var(--pic-line);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: var(--pic-raised);
+  font-size: .75rem;
+}
+.chain-pic__bar svg { flex: none; width: .8125rem; height: .8125rem; color: var(--side); }
+.chain-pic__kind {
+  flex: none;
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.chain-pic__reading {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--side);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chain-pic__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: var(--space-xs) var(--space-1);
+  min-height: 0;
+  padding: var(--space-1);
+  overflow: hidden;
+}
+.chain-pic__card[data-kind="series"] .chain-pic__body { grid-template-rows: auto auto minmax(0, 1fr); }
+.chain-pic__body > .chain-pic__title {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  display: -webkit-box;
+  font-size: .8125rem;
+  line-height: 1.25;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.chain-pic__pill {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  padding: var(--space-2xs) var(--space-1);
+  border-radius: var(--radius-full);
+  background: color-mix(in oklch, var(--side) 14%, transparent);
+  color: var(--side);
+  font-size: .6875rem;
+  white-space: nowrap;
+}
+.chain-pic__spark-row { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; }
+.chain-pic__spark { inline-size: 4rem; block-size: 1.3rem; overflow: visible; }
+.chain-pic__spark path { fill: none; stroke: var(--pic-muted); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.chain-pic__spark circle { fill: var(--side); }
+.chain-pic__card[data-lit] .chain-pic__spark path { stroke: var(--spark); }
+/* A card shows as many of its latest readings as fit whole; one that does not fit wraps
+ * into a second column, out of sight. */
+.chain-pic__feed {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  flex-flow: column wrap;
+  gap: var(--space-2xs);
+  min-height: 0;
+  overflow: hidden;
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.chain-pic__feed li { display: flex; align-items: center; gap: .35rem; inline-size: 100%; min-width: 0; white-space: nowrap; }
+.chain-pic__feed li::before {
+  content: "";
+  flex: none;
+  inline-size: .3rem;
+  block-size: .3rem;
+  border-radius: 50%;
+  background: var(--side);
+}
+.chain-pic__when { grid-column: 1 / -1; grid-row: 2; color: var(--pic-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.chain-pic__weight { grid-column: 1 / -1; grid-row: 2; align-self: start; display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.chain-pic__weight .importance__value { font-size: .75rem; }
+.chain-pic__range { --importance-size: 1.75rem; flex: 1 1 auto; min-width: 0; }
+/* A lit card's weight fills its track with the spectrum, up to the weight. */
+.chain-pic__card[data-lit] .chain-pic__range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right in oklch, var(--spec-amber), var(--spec-pink) calc(var(--fill) * .25),
+    var(--spec-violet) calc(var(--fill) * .5), var(--spec-blue) calc(var(--fill) * .75), var(--spec-cyan) var(--fill),
+    var(--hairline-strong) var(--fill));
+}
+.chain-pic__card[data-lit] .chain-pic__range::-moz-range-track {
+  background: linear-gradient(to right in oklch, var(--spec-amber), var(--spec-pink) calc(var(--fill) * .25),
+    var(--spec-violet) calc(var(--fill) * .5), var(--spec-blue) calc(var(--fill) * .75), var(--spec-cyan) var(--fill),
+    var(--hairline-strong) var(--fill));
+}
+.chain-pic__controls { display: flex; justify-content: flex-end; gap: .25rem; padding: 0 .5rem .5rem; }
+.chain-pic__switch,
+.chain-pic__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-block-size: 1.75rem;
+  min-inline-size: 1.75rem;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-full);
+  background: var(--pic-raised);
+  color: var(--pic-muted);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+.chain-pic__switch[data-on="true"] { border-color: color-mix(in oklch, var(--side) 55%, transparent); color: var(--pic-text); }
+.chain-pic__switch[data-on="true"]::before {
+  content: "";
+  inline-size: .4rem;
+  block-size: .4rem;
+  border-radius: 50%;
+  background: var(--side);
+}
+.chain-pic__remove { padding: 0; }
+.chain-pic__remove svg { width: .75rem; height: .75rem; }
+.chain-pic__switch:active,
+.chain-pic__remove:active { transform: scale(var(--active-scale)); }
+@media (hover: hover) and (pointer: fine) {
+  .chain-pic__switch:hover,
+  .chain-pic__remove:hover { background: var(--pic-panel); color: var(--pic-text); }
+}
+.chain-pic__detail > .chain-pic__chain > .chain-pic__wires--in { grid-area: 1 / 2; }
+.chain-pic__wires--in[data-per-row="2"] { display: none; }
+
+.chain-pic__policy {
+  --rim-r: var(--radius-lg);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  block-size: 100%;
+  min-height: 0;
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-lg);
+  background: var(--pic-panel);
+}
+.chain-pic__policy-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--space-1-5) var(--space-1-75) var(--space-1);
+  border-block-end: 1px solid var(--pic-line);
+}
+.chain-pic__policy-head span { font-size: .875rem; font-weight: var(--font-weight-semibold); }
+.chain-pic__policy-head strong {
+  color: var(--tone);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+.chain-pic__policy-head small { font-size: .65em; }
+.chain-pic__rows { display: grid; align-content: start; gap: .1rem; min-height: 0; overflow: hidden; padding: .5rem .375rem; }
+.chain-pic__rows li {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-1);
+  padding: var(--space-xs) var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: .75rem;
+  line-height: 1.35;
+  & > .chain-pic__lit {
+    z-index: -1;
+    background: color-mix(in oklch, var(--pic-accent) 14%, transparent);
   }
 }
+.chain-pic__rows li[data-latest] > .chain-pic__lit { opacity: 1; }
+.chain-pic__row-title {
+  flex: 1 1 8rem;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pic-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.chain-pic__row-side { margin-inline-start: auto; color: var(--side); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chain-pic__headline {
+  padding: var(--space-1) var(--space-1-75);
+  border-block-start: 1px solid var(--pic-line);
+  color: var(--pic-text);
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+.chain-pic__policy-foot {
+  padding: var(--space-1) var(--space-1-75) var(--space-1-5);
+  color: var(--pic-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Three compact Autotakes of one height, with the conviction chart below taking the
+ * rest. Their wires end at each card's middle: 15.5, 50 and 84.5% of the three rows.
+ * The column is never narrower than the strategy's longest part, so no part breaks. */
+.chain-pic__detail > .chain-pic__takes {
+  grid-template-columns: var(--wire-w) minmax(min-content, 1fr);
+  grid-template-rows: repeat(3, 4.5rem) minmax(0, 1fr);
+  row-gap: var(--space-1);
+}
+.chain-pic__detail > .chain-pic__takes > .chain-pic__wires--out { grid-area: 1 / 1 / 4 / 2; }
+.chain-pic__take-cards { display: contents; }
+.chain-pic__take-card {
+  --rim-r: var(--radius-md);
+  position: relative;
+  grid-column: 2;
+  display: grid;
+  align-content: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-sm) var(--space-1-25);
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-md);
+  background: var(--pic-panel);
+  color: var(--pic-muted);
+}
+.chain-pic__take-card[data-running] { color: var(--pic-text); }
+.chain-pic__take-name { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .8125rem; line-height: 1.25; }
+.chain-pic__take-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain-pic__take-name svg { flex: none; width: .875rem; height: .875rem; color: var(--tone); }
+.chain-pic__dsl {
+  position: relative;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pic-muted);
+  font-family: var(--font-family-mono);
+  font-size: .625rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.chain-pic__chart {
+  grid-column: 2;
+  contain: inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-1);
+  min-height: 0;
+  padding-block-start: var(--space-xs);
+}
+.chain-pic__chart figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--pic-muted);
+  font-size: .6875rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.chain-pic__chart strong { color: var(--pic-text); font-size: .875rem; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.chain-pic__bars { display: flex; align-items: end; gap: 2px; min-height: 0; }
+.chain-pic__bars li {
+  flex: 1 1 0;
+  block-size: calc(max(var(--value), 2) * 1%);
+  transform-origin: 50% 100%;
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklch, var(--pic-muted) 38%, transparent);
+}
+.chain-pic__bars li:last-child { background: linear-gradient(to top in oklch, var(--spec-stops)); }
+/* On the journey, a figure counts up with each digit turning like a counter, and the
+ * running strategy types in behind a caret. Both exist only while the scroll moves
+ * the picture. */
+.chain-pic__odo { position: relative; display: inline-block; line-height: 1.2; clip-path: inset(0); }
+.chain-pic__odo-hold { visibility: hidden; }
+.chain-pic__odo-roll { position: absolute; inset: 0 0 auto; }
+.chain-pic__odo-roll > span { display: block; block-size: 1.2em; }
+.chain-pic__caret {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1.3em;
+  background: var(--pic-accent);
+  opacity: 0;
+}
+
+/* The light's run round the border of what it reached: a short hot dash once round
+ * the outline, laid over the thing by the hooks only while it runs. */
+.chain-pic__run {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline-start: -1px;
+  inline-size: calc(100% + 2px);
+  block-size: calc(100% + 2px);
+  overflow: visible;
+  pointer-events: none;
+}
+.chain-pic__run :is(rect, circle) {
+  fill: none;
+  stroke: var(--spec-hot);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 12 100;
+  stroke-dashoffset: 12;
+  opacity: 0;
+}
+.chain-pic__run rect {
+  x: .5px;
+  y: .5px;
+  width: calc(100% - 1px);
+  height: calc(100% - 1px);
+  rx: calc(var(--rim-r) - .5px);
+}
+/* Round the orb it starts where the wires come in, on its left. */
+.chain-pic__run--round {
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: calc(var(--orb) + 2px);
+  block-size: calc(var(--orb) + 2px);
+  translate: -50% -50%;
+  rotate: 180deg;
+}
+.chain-pic__run circle { cx: 50%; cy: 50%; r: calc(50% - 1px); }
+
+/* The demo's picture keeps one height for every choice: room for the core chain with
+ * both feeding chains and four taken items, in either view. It clips what moves inside
+ * it, so a cube flying in from a card scrolled out of sight never widens the page. */
+#home-demo-chain { overflow: clip; }
+#home-demo-chain > .chain-pic__layer { block-size: 44rem; }
+
+/* A mid-width picture sets its cards two to a row. */
+@container (width < 60rem) {
+  .chain-pic__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chain-pic__wires--in[data-per-row="3"] { display: none; }
+  .chain-pic__wires--in[data-per-row="2"] { display: block; }
+}
+
+/* A narrow picture stacks: Chain, then Thesis, then Autotakes in a row. */
+@container (width < 44rem) {
+  .chain-pic__layer { --lane-h: 2.75rem; --wire-w: 2rem; --cube-box: 2.75rem; }
+  .cube { --s: 1.45rem; }
+  .chain-pic__cube[data-size="s"] .cube { --s: 1.25rem; }
+  .chain-pic__cube[data-size="l"] .cube { --s: 1.7rem; }
+  /* The lanes take the height the orb and the Autotakes leave at the bottom. */
+  .chain-pic__simple {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    padding-block-end: 0;
+  }
+  .chain-pic__simple .chain-pic__label--chain { grid-area: 1 / 1; }
+  .chain-pic__simple > .chain-pic__chain { grid-area: 2 / 1; grid-template-rows: minmax(0, 1fr) auto auto; }
+  .home-demo .chain-pic__name > .chain-pic__title {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .chain-pic__simple > .chain-pic__thesis { grid-area: 3 / 1; }
+  .chain-pic__orb { --drip-x: 50%; }
+  .chain-pic__simple .chain-pic__label--thesis { grid-area: 3 / 1; justify-self: start; align-self: center; padding: 0; }
+  .chain-pic__simple > .chain-pic__takes { grid-area: 4 / 1; }
+  .chain-pic__simple .chain-pic__label--takes { grid-area: 4 / 1; align-self: start; padding: .25rem 0 0; }
+  .chain-pic__chain { grid-template-columns: minmax(0, 1fr); }
+  .chain-pic__chain > .chain-pic__wires--in { display: none; }
+  .chain-pic__chain > .chain-pic__trunk {
+    display: block;
+    grid-area: auto;
+    inline-size: calc(100% - var(--cube-box) / 2 + 1px);
+    block-size: 2.25rem;
+    overflow: visible;
+  }
+  .chain-pic__trunk path { fill: none; stroke: var(--pic-wire); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+  .chain-pic__chain > .chain-pic__axis { position: static; margin-inline-start: calc(var(--name-w) + .75rem); }
+  .chain-pic__takes { grid-template-columns: minmax(0, 1fr); }
+  .chain-pic__takes > .chain-pic__wires--out { display: none; }
+  .chain-pic__takes > .chain-pic__wires--down { display: block; grid-area: auto; block-size: 2.25rem; }
+  .chain-pic__ends { grid-area: auto; grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chain-pic__end { justify-content: center; padding-inline: .4rem; font-size: .75rem; }
+
+  .chain-pic__detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; }
+  .chain-pic__figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+  .chain-pic__figure { flex-direction: column; gap: 0; }
+  .chain-pic__figure dd { font-size: 1.25rem; }
+  .chain-pic__figure dt { font-size: .625rem; letter-spacing: .06em; }
+  .chain-pic__detail .chain-pic__label { grid-area: auto; padding-inline-start: 0; }
+  .chain-pic__detail .chain-pic__label--thesis,
+  .chain-pic__detail .chain-pic__label--takes { display: none; }
+  .chain-pic__detail > :is(.chain-pic__chain, .chain-pic__thesis, .chain-pic__takes) { grid-row: auto; }
+  /* Cards stand two high and scroll sideways, so the picture's height holds for any count. */
+  .chain-pic__cards {
+    row-gap: var(--space-1);
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: 46%;
+    grid-auto-flow: column;
+    grid-auto-rows: auto;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    padding-block-end: var(--space-sm);
+  }
+  /* A narrow card gives its title the full width and two whole lines; the side moves
+   * down beside the switch, or just above it on cards with room there. */
+  .chain-pic__card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    margin-block: 0;
+    scroll-snap-align: start;
+  }
+  .chain-pic__card::before { content: none; }
+  .chain-pic__bar { grid-column: 1 / -1; }
+  .chain-pic__body { display: contents; }
+  .chain-pic__body > .chain-pic__title { grid-area: 2 / 1 / 3 / -1; min-block-size: calc(2 * 1.25em); margin: .5rem .5rem 0; overflow: hidden; }
+  .chain-pic__body > :is(.chain-pic__spark-row, .chain-pic__weight, .chain-pic__when) { grid-area: 3 / 1 / 4 / -1; margin: .3rem .5rem 0; }
+  .chain-pic__body > .chain-pic__feed { grid-area: 4 / 1 / 5 / -1; margin: .3rem .5rem 0; }
+  .chain-pic__body > .chain-pic__pill {
+    grid-area: 5 / 1;
+    justify-self: start;
+    align-self: center;
+    margin: var(--space-1) 0 0 var(--space-1);
+    padding-inline: var(--space-xs);
+    font-size: .625rem;
+  }
+  .chain-pic__card:not([data-kind="series"]) > .chain-pic__body > .chain-pic__pill { grid-area: 4 / 1 / 5 / -1; align-self: end; margin-block-start: .3rem; }
+  .chain-pic__controls { grid-area: 5 / 2; padding: .5rem .375rem .5rem .25rem; }
+  .chain-pic__feed li:first-child { display: none; }
+  .chain-pic__detail > .chain-pic__chain > .chain-pic__trunk { inline-size: 100%; block-size: 1.25rem; margin: 0; }
+  .chain-pic__rows { display: none; }
+  .chain-pic__policy { grid-template-rows: auto auto auto; }
+  .chain-pic__detail > .chain-pic__takes { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; row-gap: .5rem; }
+  .chain-pic__detail > .chain-pic__takes > .chain-pic__wires--down { grid-area: auto; block-size: 1.25rem; }
+  .chain-pic__take-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+  .chain-pic__take-card { grid-column: auto; padding: .5rem; }
+  .chain-pic__dsl { display: none; }
+  .chain-pic__chart { grid-column: auto; block-size: 5.5rem; }
+  #home-demo-chain > .chain-pic__layer { block-size: 52rem; }
+}
+/* Too narrow for a mark beside each Autotake: the running one keeps its tint. */
+@container (width < 24rem) {
+  .chain-pic__end svg { display: none; }
+}
+@media (max-width: 40rem) {
+  .chain-pic { padding: .75rem; }
+}
+/* Presses in the demo are at least 44px on a phone or touch screen. The journey's
+ * picture is only looked at, so it keeps the desktop sizes. */
+@media (max-width: 40rem), (hover: none), (pointer: coarse) {
+  #home-demo-chain :is(.chain-pic__switch, .chain-pic__remove) { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+  #home-demo-chain .chain-pic__range { --importance-size: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chain-pic__liquid,
+  .home-journey .chain-pic__layer { transition: none; }
+}
+/* With forced colours the light is not drawn; the words, figures and controls are. */
+@media (forced-colors: active) {
+  :is(.chain-pic__lit, .chain-pic__stream, .chain-pic__run, .chain-pic__ring, .chain-pic__trace, .chain-pic__comet,
+    .chain-pic__ride, .cube__glow, .home-incoming__stream) { display: none; }
+  :is(.chain-pic__end[data-running], .home-incoming, .chain-pic__simple > .chain-pic__thesis)::before,
+  :is(.chain-pic__end[data-running], .home-incoming)::after { content: none; }
+  :is(.chain-pic__wires path[data-running], .chain-pic__card[data-lit] .chain-pic__spark path) { stroke: CanvasText; }
+}
+[data-motion="reduced"] :is(.chain-pic__liquid, .home-journey .chain-pic__layer) { transition: none; }

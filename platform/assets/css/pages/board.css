@@ -25,44 +25,20 @@
 .board-page h3 { font-size: 1rem; }
 .board-page :is(.chain-tiles, .lake-items) {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   align-items: start;
-  gap: 0 var(--space-4);
-  border-block-start: 1px solid var(--board-edge);
+  gap: var(--space-2);
 }
 
-/* Primary cards keep a calm tone-stepped surface; dense lists use clean hairline rules. */
-.board-page :is(.board-card, .edition-card) {
+/* Every item on these pages is a card on the surface, a step off the page. */
+.board-page :is(.board-card, .chain-tiles > li, .lake-item, .edition-card) {
   min-width: 0;
   padding: clamp(var(--space-2), 2vw, var(--space-3));
   background: var(--board-surface);
   color: var(--ash-ink);
   border: 1px solid var(--board-edge);
   border-radius: var(--radius-lg);
-  box-shadow: none;
-}
-
-.board-page :is(.chain-tiles > li, .lake-item) {
-  min-width: 0;
-  padding: var(--space-2-5) 0;
-  background: transparent;
-  color: var(--ash-ink);
-  border: 0;
-  border-block-end: 1px solid var(--board-edge);
-  border-radius: inherit;
-  box-shadow: none;
-}
-
-.board-sign-in-prompt {
-  display: grid;
-  gap: var(--space-1-5);
-  justify-items: start;
-  padding-block-start: var(--space-2);
-  border-block-start: 1px solid var(--board-edge);
-}
-
-.board-sign-in-prompt h2 {
-  margin: 0;
+  box-shadow: var(--shadow-sm);
 }
 
 .board-page :is(.chain-tile__claim, .lake-item__title) { font-size: 1.18rem; text-decoration: none; }
@@ -154,11 +130,11 @@
 .board-page .lake-counts [data-label="hype"] dd { color: var(--board-hype); }
 .board-page .lake-bring {
   max-width: none;
-  padding: var(--space-1-5) var(--space-2);
+  padding: clamp(var(--space-2), 2vw, var(--space-3));
   border: 1px solid var(--board-edge);
   border-radius: var(--radius-lg);
   background: var(--board-surface);
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 .feed-item .lake-item__head { justify-content: start; }
 .feed-item .lake-item__title { flex-basis: 10rem; }
@@ -621,6 +597,12 @@
   align-content: start;
   gap: var(--space-1-25);
 }
+.board-page .feed-entry--take {
+  border-inline-start: 3px solid var(--board-indigo);
+}
+.board-page .feed-entry--chain {
+  border-inline-start: 3px solid var(--board-teal);
+}
 .feed-entry__head {
   display: flex;
   flex-wrap: wrap;
@@ -630,7 +612,7 @@
 }
 .feed-entry__author {
   min-inline-size: 0;
-  max-inline-size: 20ch;
+  max-inline-size: min(100%, 15ch);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -639,16 +621,17 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  font-family: var(--font-family-ui);
-  font-size: 0.78rem;
-  font-weight: var(--font-weight-medium);
-  line-height: 1.3;
+  padding: var(--space-2xs) var(--space-1);
+  border-radius: var(--radius-full);
+  font: .75rem/1.3 var(--font-family-mono);
 }
 .feed-kind svg { width: .85rem; height: .85rem; }
 .feed-kind--take {
+  background: var(--color-accent-tint);
   color: var(--color-accent-text);
 }
 .feed-kind--chain {
+  background: var(--color-success-tint);
   color: var(--color-positive-text);
 }
 .feed-entry__body {

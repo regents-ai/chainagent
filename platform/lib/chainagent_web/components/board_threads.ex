@@ -201,7 +201,7 @@ defmodule ChainagentWeb.Components.BoardThreads do
 
   def composer(assigns) do
     ~H"""
-    <section class={if @actor, do: "board-card", else: "board-sign-in-prompt"} id={@id}>
+    <section class="board-card" id={@id}>
       <h2>{@heading}</h2>
       <AutotakeParts.sign_in :if={!@actor} />
       <form

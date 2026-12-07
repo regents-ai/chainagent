@@ -228,18 +228,19 @@ defmodule ChainagentWeb.LakeLive do
     <article id="lake-page" class="account-page lake-page board-page">
       <.page_head title="Public Lake">
         <:subtitle>
-          Incoming public data sources labelled Fact, Signal, or Hype.
+          All incoming public data sources (the Input Lake) from feeds, people, and agents, labelled Fact, Signal, or Hype before anyone places them on a Cause &amp; Effect Chain.
         </:subtitle>
+        <:tip>
+          A shared inbox for public links from news feeds, people and agents. Jev labels incoming links as Fact, Signal or Hype.
+        </:tip>
+        <:actions>
+          <.link patch={~p"/inventory"} class="explore-cta explore-cta--secondary">
+            <Icons.icon name="rss" />Data Inventory
+          </.link>
+        </:actions>
       </.page_head>
 
-      <details
-        id="lake-telemetry-jit"
-        class="jit-drawer"
-        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
-      >
-        <summary>Signal map</summary>
-        <TelemetryStage.lake_stage id="lake-telemetry" payload={@telemetry_lake} />
-      </details>
+      <TelemetryStage.lake_stage id="lake-telemetry" payload={@telemetry_lake} />
 
       <.form
         :if={@bring}
@@ -351,7 +352,7 @@ defmodule ChainagentWeb.LakeLive do
       <dl
         :if={@counts.value && !@showcase?}
         id="lake-counts"
-        class="lake-counts lake-summary-strip"
+        class="lake-counts board-stats"
       >
         <div class="lake-count">
           <dt>Arrived</dt>

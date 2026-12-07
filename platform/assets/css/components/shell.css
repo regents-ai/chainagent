@@ -31,10 +31,10 @@ body > .site-footer { margin-block-start: auto; }
   flex-wrap: wrap;
   align-items: center;
   gap: clamp(var(--space-1), 1.4vw, var(--space-3));
-  min-block-size: 3.75rem;
+  min-block-size: 4.25rem;
   max-width: 100%;
   flex-shrink: 0;
-  border-block-end: 1px solid var(--color-border-subtle);
+  border-block-end: 1px solid var(--site-rule);
   background: var(--site-bg);
 }
 .site-top-bar a, .site-footer a { color: inherit; text-decoration: none; }
@@ -86,20 +86,13 @@ body > .site-footer { margin-block-start: auto; }
 }
 .site-toolbar { flex-wrap: wrap; min-width: 0; max-width: 100%; margin-inline-start: auto; gap: var(--space-xs); }
 .site-toolbar .agent-tools-button {
-  gap: var(--space-2xs);
-  padding-inline: var(--space-1-25);
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  color: var(--site-muted);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
+  border-color: var(--site-rule);
+  color: var(--site-mint);
+  font: .78rem var(--font-family-mono);
 }
 .agent-tools-button__icon { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .site-toolbar .agent-tools-button:hover {
-    border-color: var(--color-border-default);
-    color: var(--site-ink);
-  }
+  .site-toolbar .agent-tools-button:hover { border-color: currentColor; }
 }
 .site-menu-button { display: none; padding: 0; border: 0; background: transparent; }
 /* The phone's menu opens across the top as a raised sheet with rounded lower

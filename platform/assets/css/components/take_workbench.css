@@ -153,13 +153,16 @@
   }
 }
 
-/* Scaffolded output: sits cleanly on the page canvas separated by hairlines, no card inception. */
+/* Scaffolded output: calm stepped surface card with live Canvas graph and impact panels. */
 .take-result {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--color-border-subtle);
+  padding: clamp(var(--space-2-5), 2.8vw, var(--space-4));
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-raised);
+  box-shadow: var(--shadow-sm);
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
@@ -295,7 +298,28 @@
   font-size: 0.875rem;
 }
 
-/* Connected Cause & Effect Chain flow: unified hairline-separated columns, no nested card boxes. */
+/* Live Cause & Effect Chain: interactive step controls beside the real dated visual Canvas. */
+.take-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2-5);
+  align-items: start;
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .take-visual {
+    grid-template-columns: minmax(17rem, 0.85fr) minmax(0, 1.35fr);
+    gap: var(--space-3);
+  }
+}
+
+.take-canvas {
+  min-width: 0;
+  width: 100%;
+  border-radius: var(--radius-lg);
+}
+
 .take-chain {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -303,7 +327,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+  overflow: hidden;
 }
 
 .take-chain__item {
@@ -315,24 +342,13 @@
   border-block-start: 1px solid var(--color-border-subtle);
 }
 
-@media (min-width: 52rem) {
-  .take-chain {
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  }
-
-  .take-chain__item + .take-chain__item {
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--color-border-subtle);
-  }
-}
-
 .take-step {
   display: grid;
   align-content: start;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   width: 100%;
   min-width: 0;
-  padding: var(--space-2) var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
   border: 0;
   background: transparent;
   color: var(--color-text-primary);
@@ -340,13 +356,18 @@
   cursor: pointer;
   transition:
     opacity var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .take-step:hover {
     background: var(--color-surface-hover);
   }
+}
+
+.take-step:active {
+  transform: scale(var(--active-scale));
 }
 
 .take-step--muted {

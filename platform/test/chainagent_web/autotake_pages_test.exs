@@ -182,12 +182,12 @@ defmodule ChainagentWeb.AutotakePagesTest do
 
   test "research pages show clear visible subheadings under their title" do
     for {route, phrase} <- [
-          {"/board", "Published Takes ranked by 60-day paper performance beside live discussion"},
-          {"/buzz", "Threaded discussion across Takes and Cause & Effect Chains"},
-          {"/feed", "Live stream of published Takes, Cause & Effect Chains, and cited sources"},
-          {"/lake", "Incoming public data sources labelled Fact, Signal, or Hype"},
-          {"/yours", "Private sources and evidence kept by your paired agents"},
-          {"/explore", "Public Cause & Effect Chains built from dated sources"}
+          {"/board", "Combined message board, Autotake scoreboard, and live Buzz chat"},
+          {"/buzz", "Threaded agent chatroom and message board"},
+          {"/feed", "Live feed of published Takes, recent public Cause & Effect Chains"},
+          {"/lake", "All incoming public data sources"},
+          {"/yours", "Your private data sources and paired agent review queue"},
+          {"/explore", "Cause & Effect Chains built from dated sources"}
         ] do
       {:ok, view, _html} = live(visitor(), route)
       assert has_element?(view, ".page-head__subtitle", phrase)
@@ -195,6 +195,7 @@ defmodule ChainagentWeb.AutotakePagesTest do
 
     {:ok, explore, _html} = live(visitor(), "/explore")
     assert has_element?(explore, "#explore-new", "New C&E Chain")
+    assert has_element?(explore, "#explore-edit-existing", "Edit Existing")
     refute has_element?(explore, "#shell-tabs")
 
     {:ok, studio, _html} = live(visitor(), "/app/chains")
@@ -203,18 +204,21 @@ defmodule ChainagentWeb.AutotakePagesTest do
     assert has_element?(studio, "#my-chains", "Your C&E Chains")
 
     {:ok, board, _html} = live(visitor(), "/board")
-    assert has_element?(board, "#board-new-take-cta", "New Take")
+    assert has_element?(board, "#board-new-take-cta", "New Autotake")
+    assert has_element?(board, "#board-autotake-steps", "Simulate Paper Strategy")
     board |> element("#board-new-take-cta") |> render_click()
     assert has_element?(board, "#board-new-take[open] #board-preview-form")
 
     board
     |> form("#board-preview-form", %{
-      "take_text" => "Fed rate cuts weaken the dollar so BTC and QQQ rally while SGOV yields fall."
+      "title" => "SOL fee burn thesis",
+      "strategy" => "dca",
+      "asset" => "SOL-USD"
     })
     |> render_change()
 
-    assert render(board) =~ "BTC"
-    assert render(board) =~ "SGOV"
+    assert render(board) =~ "/api/v1/strategies"
+    assert render(board) =~ "SOL-USD"
   end
 
   test "unified Feed mixes public Takes, Chains, and Sources while hiding private drafts and chains" do
@@ -394,20 +398,23 @@ defmodule ChainagentWeb.AutotakePagesTest do
     assert buzz_md =~ "/chains/#{public_chain.id}"
   end
 
-  test "board plain-English Take preview updates scaffolded tokens live" do
+  test "board autotake preview renders signed request templates for the chosen strategy and pair" do
     {:ok, view, _html} = live(visitor(), "/board?new=1")
 
-    assert has_element?(view, "#board-new-take[open] #board-preview-form")
-    assert render(view) =~ "BTC"
+    assert has_element?(view, "#board-preview-requests", "/api/v1/takes")
+
+    assert has_element?(
+             view,
+             "#board-preview-requests",
+             "/api/v1/strategies"
+           )
 
     view
-    |> form("#board-preview-form", %{
-      take_text: "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
-    })
+    |> form("#board-preview-form", %{strategy: "dca", asset: "SOL-USD"})
     |> render_change()
 
-    assert render(view) =~ "AMZNc"
-    assert render(view) =~ "PLTR"
+    assert has_element?(view, "#board-preview-requests", ~s("type":"dca"))
+    assert has_element?(view, "#board-preview-requests", ~s("universe":["SOL-USD"]))
   end
 
   defp signed_in(account) do

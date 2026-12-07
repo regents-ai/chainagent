@@ -22,7 +22,7 @@ defmodule ChainagentWeb.SectionNavigationTest do
         ],
         route <- routes do
       page = shell(route)
-      assert paths(page, ".site-primary a") == ~w(/explore /feed /board /agents)
+      assert paths(page, ".site-primary a") == ~w(/explore /feed /board /docs /agents)
       assert paths(page, "#shell-tabs a") == tabs, "Tabs on #{route}"
       assert present?(page, ".page-links") == links?, "Page links on #{route}"
       if tabs != [], do: assert(length(paths(page, "#shell-tabs a[aria-current]")) == 1)

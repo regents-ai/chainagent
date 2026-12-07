@@ -636,7 +636,7 @@ defmodule Chainagent.Research.TakeScaffold do
     theme = detect_theme(lower)
     inverted? = theme_inverted?(theme, lower)
 
-    steps = build_steps(text, lower, theme, inverted?)
+    steps = build_steps(text, lower, theme, inverted?) |> date_steps(Date.utc_today())
     tokens = build_tokens(text, lower, theme, inverted?)
     predictions = build_predictions(text, lower, theme, inverted?, opts)
     feeds = build_feeds(lower, theme)
@@ -744,8 +744,50 @@ defmodule Chainagent.Research.TakeScaffold do
   def normalized_length(text), do: text |> normalize_compare() |> String.length()
 
   @doc """
+  Builds a `ChainPicture`-ready preview chain from the active steps of a scaffold
+  view so the composer can render a live dated Canvas with flowing causal links.
+  """
+  @spec preview_chain(map()) :: map()
+  def preview_chain(view) do
+    active_steps = Enum.filter(view.steps, &Map.get(&1, :active?, true))
+
+    nodes =
+      Enum.map(active_steps, fn step ->
+        %{
+          id: step.id,
+          kind: if(step.role == :trigger, do: :evidence, else: :point),
+          title: step.label,
+          comment: step.text,
+          event_on: Map.get(step, :event_on, Date.utc_today()),
+          importance: step.importance,
+          citations: [],
+          reading: nil,
+          referenced_chain: nil
+        }
+      end)
+
+    links =
+      active_steps
+      |> step_link_pairs()
+      |> Enum.map(fn {from_step, to_step} ->
+        %{
+          from_node_id: from_step.id,
+          to_node_id: to_step.id,
+          relation: :led_to
+        }
+      end)
+
+    %{
+      title: view.title,
+      claim: view.claim,
+      nodes: nodes,
+      links: links
+    }
+  end
+
+  @doc """
   Persists a scaffolded Cause & Effect Chain as a real private `Research.Chain`
-  with its active causal steps created as `:point` nodes connected by `:led_to` links.
+  with dated `:point` nodes connected by `:led_to` links.
   """
   @spec persist_chain(map(), map(), MapSet.t()) :: {:ok, Research.Chain.t()} | {:error, term()}
   def persist_chain(scaffold, actor, excluded \\ MapSet.new()) do
@@ -763,8 +805,8 @@ defmodule Chainagent.Research.TakeScaffold do
       }
 
       with {:ok, chain} <- Research.create_chain(attrs, actor: actor),
-           {:ok, nodes, rev} <- create_step_nodes(chain.id, active_steps, chain.revision, actor),
-           {:ok, _rev} <- link_step_nodes(chain.id, nodes, rev, actor) do
+           {:ok, paired, rev} <- create_step_nodes(chain.id, active_steps, chain.revision, actor),
+           {:ok, _rev} <- link_step_nodes(chain.id, paired, rev, actor) do
         {:ok, chain}
       end
     end
@@ -831,21 +873,28 @@ defmodule Chainagent.Research.TakeScaffold do
         kind: :point,
         title: safe_slice(step.label, 300),
         comment: safe_slice(step.text, 5000),
+        event_on: Map.get(step, :event_on, Date.utc_today()),
         importance: step.importance,
         expected_revision: rev
       }
 
       case Research.add_node(chain_id, params, actor: actor) do
-        {:ok, node} -> {:cont, {:ok, acc ++ [node], rev + 1}}
+        {:ok, node} -> {:cont, {:ok, acc ++ [{step, node}], rev + 1}}
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
   end
 
-  defp link_step_nodes(chain_id, [_, _ | _] = nodes, revision, actor) do
-    nodes
-    |> Enum.chunk_every(2, 1, :discard)
-    |> Enum.reduce_while({:ok, revision}, fn [from_node, to_node], {:ok, rev} ->
+  defp link_step_nodes(chain_id, [_, _ | _] = paired, revision, actor) do
+    nodes_by_step = Map.new(paired, fn {step, node} -> {step.id, node} end)
+
+    paired
+    |> Enum.map(&elem(&1, 0))
+    |> step_link_pairs()
+    |> Enum.reduce_while({:ok, revision}, fn {from_step, to_step}, {:ok, rev} ->
+      from_node = Map.fetch!(nodes_by_step, from_step.id)
+      to_node = Map.fetch!(nodes_by_step, to_step.id)
+
       params = %{
         from_node_id: from_node.id,
         to_node_id: to_node.id,
@@ -860,7 +909,26 @@ defmodule Chainagent.Research.TakeScaffold do
     end)
   end
 
-  defp link_step_nodes(_chain_id, _nodes, rev, _actor), do: {:ok, rev}
+  defp link_step_nodes(_chain_id, _paired, rev, _actor), do: {:ok, rev}
+
+  defp date_steps(steps, today) do
+    last = max(length(steps) - 1, 0)
+
+    steps
+    |> Enum.with_index()
+    |> Enum.map(fn {step, idx} ->
+      Map.put(step, :event_on, Date.add(today, -2 * (last - idx)))
+    end)
+  end
+
+  defp step_link_pairs([s1, s2, s3, %{role: :counter} = s4]),
+    do: [{s1, s2}, {s2, s3}, {s2, s4}]
+
+  defp step_link_pairs(steps) do
+    steps
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.map(fn [from_step, to_step] -> {from_step, to_step} end)
+  end
 
   defp format_chain_description(view) do
     down = Enum.map_join(view.tokens_down, ", ", & &1.symbol)

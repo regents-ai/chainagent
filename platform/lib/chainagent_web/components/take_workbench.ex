@@ -8,6 +8,8 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   use ChainagentWeb, :verified_routes
 
   alias Chainagent.Research.TakeScaffold
+  alias ChainagentWeb.Canvas.ChainPicture
+  alias ChainagentWeb.Components.Canvas
   alias ChainagentWeb.PublicDocuments
   alias Regent.{Icons, Primitives}
 
@@ -41,12 +43,25 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         params: %{name: "takes_scaffold", arguments: %{input: %{take: scaffold_input}}}
       })
 
+    preview_picture =
+      if has_chain? do
+        scaffold
+        |> TakeScaffold.preview_chain()
+        |> ChainPicture.picture(
+          hidden: [],
+          layers: [],
+          closes: %{},
+          select: &{:click, "toggle_scaffold_step", &1, assigns.target}
+        )
+      end
+
     assigns =
       assign(assigns,
         starters: starters,
         dirty?: dirty?,
         can_create?: can_create?,
         can_save?: can_save?,
+        preview_picture: preview_picture,
         curl_cmd: curl_cmd,
         mcp_call: mcp_call
       )
@@ -161,31 +176,42 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
 
         <p :if={@notice} class="take-result__notice" role="status">{@notice}</p>
 
-        <ol id={"#{@id}-steps"} class="take-chain" aria-label="Scaffolded Cause & Effect Chain">
-          <li :for={step <- @scaffold.steps} class="take-chain__item">
-            <button
-              id={"#{@id}-step-#{step.id}"}
-              type="button"
-              class={["take-step", !step.active? && "take-step--muted"]}
-              data-direction={step.direction}
-              aria-pressed={to_string(step.active?)}
-              phx-click="toggle_scaffold_step"
-              phx-value-id={step.id}
-              phx-target={@target}
-            >
-              <span class="take-step__top">
-                <span class="take-step__role">{step.role_label}</span>
-                <span :if={step.direction != :neutral} class="take-step__dir" aria-hidden="true">
-                  {if step.direction == :up, do: "↑", else: "↓"}
+        <div class="take-visual">
+          <ol id={"#{@id}-steps"} class="take-chain" aria-label="Scaffolded Cause & Effect Chain">
+            <li :for={step <- @scaffold.steps} class="take-chain__item">
+              <button
+                id={"#{@id}-step-#{step.id}"}
+                type="button"
+                class={["take-step", !step.active? && "take-step--muted"]}
+                data-direction={step.direction}
+                aria-pressed={to_string(step.active?)}
+                phx-click="toggle_scaffold_step"
+                phx-value-id={step.id}
+                phx-target={@target}
+              >
+                <span class="take-step__top">
+                  <span class="take-step__role">{step.role_label}</span>
+                  <span :if={step.direction != :neutral} class="take-step__dir" aria-hidden="true">
+                    {if step.direction == :up, do: "↑", else: "↓"}
+                  </span>
                 </span>
-              </span>
-              <span class="take-step__label">{step.label}</span>
-              <span :if={distinct_detail?(step.label, step.text)} class="take-step__detail">
-                {step.text}
-              </span>
-            </button>
-          </li>
-        </ol>
+                <span class="take-step__label">{step.label}</span>
+                <span :if={distinct_detail?(step.label, step.text)} class="take-step__detail">
+                  {step.text}
+                </span>
+              </button>
+            </li>
+          </ol>
+
+          <Canvas.canvas
+            :if={@preview_picture}
+            id={"#{@id}-canvas"}
+            class="take-canvas"
+            title={@scaffold.title}
+            picture={@preview_picture}
+            still
+          />
+        </div>
 
         <div id={"#{@id}-impact"} class="take-impact">
           <p

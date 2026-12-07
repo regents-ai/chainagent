@@ -50,7 +50,6 @@ test("Feed pipeline telemetry renders Bezier & Radial views and locks findings",
 
   await page.goto("/feed")
   await opened(page)
-  await press(page.locator("#feed-telemetry-jit summary"))
 
   const stage = page.locator("#feed-telemetry")
   await expect(stage).toBeVisible()
@@ -99,7 +98,6 @@ test("Lake telemetry renders 3D LiDAR terrain and switches to Flow Bezier", asyn
   await page.goto("/lake")
   await opened(page)
   await press(page.locator("#lake-size label", {hasText: "Day"}))
-  await press(page.locator("#lake-telemetry-jit summary"))
   await page.waitForTimeout(400)
 
   const stage = page.locator("#lake-telemetry")
@@ -141,7 +139,6 @@ test("Chain recon graph layers causal hops and syncs with node inspector", async
 
   await page.goto(href!)
   await opened(page)
-  await press(page.locator("#chain-telemetry-jit summary"))
 
   const stage = page.locator("#chain-telemetry")
   await expect(stage).toBeVisible()

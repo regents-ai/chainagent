@@ -21,7 +21,7 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .chain-tile {
@@ -33,7 +33,7 @@
 
 .chain-tile__claim {
   color: var(--ash-ink);
-  font-family: var(--font-family-display);
+  font-family: var(--font-family-title);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
   text-decoration: none;
@@ -121,17 +121,10 @@
   max-width: 76rem;
 }
 
-.account-page.chain-page :is(h1, h2, h3),
-.account-page.chain-edit :is(h1, h2, h3),
-.chain-page :is(h1, h2, h3),
-.chain-edit :is(h1, h2, h3) {
-  font-family: var(--font-family-display);
-  letter-spacing: -0.025em;
-}
-
 .chain-page h2,
 .chain-edit h2 {
   margin: 0;
+  font-family: var(--font-family-title);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
 }
@@ -210,10 +203,10 @@
   align-items: center;
   gap: var(--space-1);
   min-block-size: 2.25rem;
-  padding: 0 var(--space-1-5);
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-tint);
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-label-size);
@@ -221,17 +214,20 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out);
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.chain-relation:active {
+  transform: scale(var(--active-scale));
 }
 
 .chain-relation[aria-pressed="false"] {
   background: transparent;
   color: var(--ash-quiet);
-  opacity: 0.55;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .chain-relation:hover {
+  .chain-relation[aria-pressed="false"]:hover {
     background: var(--color-surface-hover);
   }
 }
@@ -727,11 +723,19 @@ a.chain-node__title {
 .chain-editor__title {
   min-width: 0;
   margin: 0;
+  font-family: var(--font-family-display);
   font-size: var(--type-headline-size);
+  font-weight: 400;
   line-height: var(--type-headline-line);
+  letter-spacing: -0.025em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.chain-editor :is(h1, h2, h3) {
+  font-family: var(--font-family-display);
+  letter-spacing: -0.025em;
 }
 
 .chain-editor__switch {
@@ -863,10 +867,12 @@ a.chain-node__title {
 }
 
 .lookup__label {
+  padding-inline-start: var(--space-1);
   color: var(--ash-quiet);
   font-size: var(--type-label-size);
+  font-weight: var(--font-weight-medium);
   line-height: var(--type-label-line);
-  text-align: center;
+  text-align: start;
 }
 
 .lookup__bar {
@@ -874,15 +880,17 @@ a.chain-node__title {
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
-  padding: var(--space-xs);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-1);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-full);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 /* The ring sits on the bar's own edge: the view clips what leaves it sideways. */
 .lookup__bar:focus-within {
+  border-color: var(--color-accent-solid);
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
@@ -890,14 +898,18 @@ a.chain-node__title {
 .lookup .lookup__field {
   flex: 1;
   min-inline-size: 0;
-  min-block-size: 2.75rem;
-  padding: 0 var(--space-2);
+  min-block-size: 2.5rem;
+  padding: 0 var(--space-1-5);
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--ash-ink);
   font: inherit;
-  font-size: var(--type-headline-size);
+  font-size: var(--type-body-size);
+}
+
+.lookup .lookup__field::placeholder {
+  color: var(--ash-quiet);
 }
 
 .lookup .lookup__field:focus,
@@ -914,15 +926,21 @@ a.chain-node__title {
   display: inline-grid;
   flex: none;
   place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--ash-ink);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.lookup__voice:active {
+  transform: scale(var(--active-scale));
 }
 
 .lookup__voice[hidden] {
@@ -951,6 +969,8 @@ a.chain-node__title {
 
 .lookup__submit {
   flex: none;
+  border-radius: var(--radius-full);
+  min-block-size: 2.5rem;
 }
 
 .lookup__said {
@@ -978,7 +998,7 @@ a.chain-node__title {
   position: relative;
   isolation: isolate;
   display: grid;
-  block-size: clamp(17rem, calc(100dvh - 32rem), 30rem);
+  block-size: clamp(15rem, calc(100dvh - 34rem), 22rem);
   border-radius: var(--radius-xl);
   & > * {
     grid-area: 1 / 1;
@@ -1891,7 +1911,7 @@ a.chain-node__title {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .lake-count dt {
@@ -1932,7 +1952,7 @@ a.chain-node__title {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .lake-item__head {
@@ -2940,6 +2960,35 @@ a.chain-node__title {
 
 /* The editor's view switch: a set width in the bar, the whole row on a phone,
    each view a finger's height. */
+.chain-editor .chain-editor__title {
+  font-family: var(--font-family-display);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+
+.lookup__bar .lookup__submit {
+  min-block-size: 2.5rem;
+  border-radius: var(--radius-full);
+}
+
+.yours-item__actions {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.yours-item__actions .yours-item__chain {
+  min-inline-size: 0;
+  max-inline-size: min(18rem, 100%);
+}
+
+.yours-item__actions .yours-item__chain > select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chain-editor__switch .rg-segmented {
   --rg-segment-h: 2.75rem;
   inline-size: 20rem;
@@ -2951,16 +3000,16 @@ a.chain-node__title {
   }
 }
 
-/* The deck's place while it holds no card: a sunken well with a dashed edge. */
+/* The deck's place while it holds no card: a calm stepped well with a crisp hairline edge. */
 .lookup-deck__note {
   display: grid;
   place-content: center;
   justify-items: center;
   gap: var(--space-1);
   padding: var(--space-4);
-  border: 1px dashed var(--hairline-strong);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-xl);
-  background: var(--color-surface-sunken);
+  background: var(--color-surface);
   color: var(--ash-quiet);
   text-align: center;
 }
@@ -3001,6 +3050,33 @@ a.chain-node__title {
 
 .editor-manual > .rg-disclosure-body {
   padding-inline: var(--space-3);
+}
+
+.editor-manual[open] > .rg-disclosure-body {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+@starting-style {
+  .editor-manual[open] > .rg-disclosure-body {
+    opacity: 0;
+    transform: translateY(-0.35rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-manual[open] > .rg-disclosure-body {
+    transform: none;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+  @starting-style {
+    .editor-manual[open] > .rg-disclosure-body {
+      opacity: 0;
+    }
+  }
 }
 
 .editor-manual__body {
@@ -3117,7 +3193,19 @@ a.chain-node__title {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
     margin-block-end: var(--space-2);
+  }
+  .feed-call-picker form {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .feed-call-picker select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .feed-follow-btn {
     flex-shrink: 0;

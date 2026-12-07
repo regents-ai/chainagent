@@ -59,6 +59,8 @@ export function createCanvas(root: HTMLElement) {
 
   const measure = () => {
     size = {w: Number(root.dataset.width), h: Number(root.dataset.height)}
+    world.style.inlineSize = `${size.w}px`
+    world.style.blockSize = `${size.h}px`
     const [x, y, w, h] = (root.dataset.bounds ?? "0 0 0 0").split(" ").map(Number)
     bounds = {x, y, w, h}
     lanes = [...root.querySelectorAll<HTMLElement>("[data-canvas-lane]")]
