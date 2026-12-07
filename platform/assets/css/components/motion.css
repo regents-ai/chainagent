@@ -13,8 +13,10 @@
 [data-panel="drawer"], [data-toast] { touch-action: pan-y; }
 
 /* A press dragged across a segmented control carries its indicator
-   (hooks/motion/travel.ts), so a finger moving sideways stays with it. */
-.rg-segmented[data-travel] { touch-action: pan-y; }
+   (hooks/motion/travel.ts), so a finger moving sideways stays with it.
+   Containment keeps animated custom properties from recalculating outside. */
+.rg-segmented[data-travel] { touch-action: pan-y; contain: layout style; }
+.rg-tabs[data-travel] { contain: layout style; }
 
 /* A new step's line grows down from the mark above (MotionActivity), and a
    breadcrumb's menus and card grow from the button that opened them. */

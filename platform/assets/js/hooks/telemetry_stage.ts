@@ -204,11 +204,20 @@ export const TelemetryStage: Hook = {
       }
     }
 
+    const AMBIENT_FRAME_MS = 32
+    let lastRender = 0
+
     const tick = (now: number) => {
       rafId = null
-      if (!visible || collapsed) return
+      if (!visible || collapsed || document.hidden) return
+      const interactive = root.dataset.dragging === "true"
+      if (!interactive && lastRender > 0 && now - lastRender < AMBIENT_FRAME_MS) {
+        if (!prefersReducedMotion() && !paused) rafId = requestAnimationFrame(tick)
+        return
+      }
       const dt = lastTime > 0 ? Math.min((now - lastTime) / 1000, 0.08) : 0.016
       lastTime = now
+      lastRender = now
       renderer.render(now, dt, paused)
       if (!prefersReducedMotion() && !paused) {
         rafId = requestAnimationFrame(tick)
@@ -216,15 +225,21 @@ export const TelemetryStage: Hook = {
     }
 
     const scheduleFrame = () => {
-      if (collapsed || !visible) return
+      if (collapsed || !visible || document.hidden) return
       if (prefersReducedMotion() || paused) {
         drawStaticFrame()
         return
       }
       if (rafId === null) {
         lastTime = performance.now()
+        lastRender = 0
         rafId = requestAnimationFrame(tick)
       }
+    }
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop()
+      else scheduleFrame()
     }
 
     const onClick = (event: MouseEvent) => {
@@ -302,6 +317,7 @@ export const TelemetryStage: Hook = {
     root.addEventListener("click", onClick)
     root.addEventListener("pointerover", onPointerOver)
     root.addEventListener("pointerout", onPointerOut)
+    document.addEventListener("visibilitychange", onVisibility)
 
     const resizeObserver =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resizeNow()) : null
@@ -341,6 +357,7 @@ export const TelemetryStage: Hook = {
       stopLoop()
       resizeObserver?.disconnect()
       intersectionObserver?.disconnect()
+      document.removeEventListener("visibilitychange", onVisibility)
       root.removeEventListener("click", onClick)
       root.removeEventListener("pointerover", onPointerOver)
       root.removeEventListener("pointerout", onPointerOut)

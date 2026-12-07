@@ -516,7 +516,8 @@ export function createChainGraphRenderer(
         drawEdge(ctx, edge, sa, sb, Boolean(lineage?.edges.has(edge.id)), Boolean(lineage))
       }
 
-      // 2. Directional luminous comet streaks moving cause -> effect
+      // 2. Directional luminous comet streaks moving cause -> effect (zero gradient allocations/frame)
+      ctx.lineWidth = lineage ? 2 : 1.5
       for (const s of streaks) {
         const edge = payload.edges[s.edgeIdx]
         if (!edge) continue
@@ -528,20 +529,24 @@ export function createChainGraphRenderer(
         const sb = worldToScreen(pb)
         const headT = s.t
         const tailT = Math.max(0, headT - s.length)
+        const midT = (tailT + headT) * 0.5
         const x0 = lerp(sa.x, sb.x, tailT)
         const y0 = lerp(sa.y, sb.y, tailT)
+        const xm = lerp(sa.x, sb.x, midT)
+        const ym = lerp(sa.y, sb.y, midT)
         const x1 = lerp(sa.x, sb.x, headT)
         const y1 = lerp(sa.y, sb.y, headT)
         const col = toneColor(palette, edge.tone)
-        const grad = ctx.createLinearGradient(x0, y0, x1, y1)
-        grad.addColorStop(0, rgba(col, 0))
-        grad.addColorStop(1, rgba(col, lineage ? 0.96 : 0.78))
 
-        ctx.save()
-        ctx.strokeStyle = grad
-        ctx.lineWidth = lineage ? 2 : 1.5
+        ctx.strokeStyle = rgba(col, lineage ? 0.36 : 0.26)
         ctx.beginPath()
         ctx.moveTo(x0, y0)
+        ctx.lineTo(xm, ym)
+        ctx.stroke()
+
+        ctx.strokeStyle = rgba(col, lineage ? 0.94 : 0.78)
+        ctx.beginPath()
+        ctx.moveTo(xm, ym)
         ctx.lineTo(x1, y1)
         ctx.stroke()
 
@@ -549,7 +554,6 @@ export function createChainGraphRenderer(
         ctx.beginPath()
         ctx.arc(x1, y1, 1.4, 0, Math.PI * 2)
         ctx.fill()
-        ctx.restore()
       }
 
       // 3. Geometric node glyphs & concise mono labels

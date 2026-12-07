@@ -284,6 +284,23 @@
   min-width: 0;
 }
 
+@media (min-width: 48rem) {
+  .chain-attach__panel {
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-attach__panel {
+      opacity: 0;
+      transform: translateX(0.75rem);
+    }
+  }
+}
+
 @media (max-width: 47.99rem) {
   .chain-views__control {
     display: block;
@@ -593,6 +610,18 @@ a.chain-node__title {
     overflow-y: auto;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-inspector {
+      opacity: 0;
+      transform: translateX(0.75rem);
+    }
   }
 }
 
@@ -1612,6 +1641,23 @@ a.chain-node__title {
 
 .chain-attached__hidden .chain-attached__note {
   margin-block-end: var(--space-1);
+}
+
+@media (min-width: 48rem) {
+  .chain-attach__panel {
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-attach__panel {
+      opacity: 0;
+      transform: translateX(0.75rem);
+    }
+  }
 }
 
 @media (max-width: 47.99rem) {
@@ -3119,6 +3165,30 @@ a.chain-node__title {
   .feed-follow-btn:active,
   .feed-call__btn:active { transform: scale(var(--active-scale)); }
   .feed-call__btn--quiet { color: var(--ash-quiet); background: transparent; }
+  .feed-call [id^="call-result-"] {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+  @starting-style {
+    .feed-call [id^="call-result-"] {
+      opacity: 0;
+      transform: translateY(0.1875rem);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .feed-call [id^="call-result-"] {
+      transform: none;
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+    @starting-style {
+      .feed-call [id^="call-result-"] {
+        opacity: 0;
+      }
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
     .feed-follow-btn:hover,
     .feed-call__btn:hover { background: var(--color-surface-hover); }
