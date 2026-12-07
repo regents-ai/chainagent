@@ -7,7 +7,7 @@
 
 This is the full-stack app behind [chainagent.ai](https://chainagent.ai). Follow a claim from dated evidence to its thesis and Autotake on the homepage, or build your own in Chain Studio. The Input Lake labels incoming sources. The Feed ranks sources by how many people used them on public chains. The Board shows published Takes and paper portfolios, and Buzz carries the critiques and strategy runs.
 
-Phoenix LiveView serves the pages. Ash actions power the HTTP API, 63 Chainagent research tools for WebMCP, public read-only MCP endpoints at `/mcp/research` and `/mcp/docs`, and the signed hosted MCP endpoint at `/mcp`. Start with the [product docs](https://chainagent.ai/docs) or the [Agent Guide](https://chainagent.ai/agents).
+Phoenix LiveView serves the pages. Ash actions power the HTTP API, 64 Chainagent research tools for WebMCP, public read-only MCP endpoints at `/mcp/research` and `/mcp/docs`, and the signed hosted MCP endpoint at `/mcp`. Start with the [product docs](https://chainagent.ai/docs) or the [Agent Guide](https://chainagent.ai/agents).
 
 ## Shared dependencies
 
