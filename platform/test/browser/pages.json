@@ -1,6 +1,6 @@
 {
   "pages": [
-    {"route": "/", "purpose": "Show what a chain is by showing the newest public one, and send a visitor to Explore or to start their own.", "check": "#home-title"},
+    {"route": "/", "purpose": "Show what a chain is by showing the newest public one, and send a visitor to Feed, New Claim, or the Agent-native setup modals.", "check": "#home-title"},
     {"route": "/too-many-pages", "purpose": "Tell a person they have too many pages open from one connection.", "check": "main h1", "status": 429},
     {"route": "/privacy", "purpose": "Read the privacy policy.", "check": "main h1"},
     {"route": "/terms", "purpose": "Read the terms of use.", "check": "main h1"},
@@ -30,7 +30,6 @@
     {"route": "/board", "purpose": "Compare published paper Takes and create a draft.", "check": "#route-content h1"},
     {"route": "/buzz", "purpose": "Read public critiques and publish announcements.", "check": "#route-content h1"},
     {"route": "/takes/:id", "purpose": "Read a Take and its paper strategy.", "check": "#route-content h1", "spec": "takes.spec.ts"},
-    {"route": "/explore", "purpose": "Find public chains, newest first.", "check": "#explore-chains"},
     {"route": "/chains/:id", "paths": ["/chains/{chain}"], "purpose": "Read a chain: its claim, its Spine and its Timeline.", "check": "#chain-timeline"},
     {"route": "/sources/:id", "paths": ["/sources/{source}"], "purpose": "Read a source: whether the site could read it and every public chain citing it.", "check": "#source-state"},
     {"route": "/markets/:id", "purpose": "Read a market: its price by the hour, its large moves and the public chains tied to it.", "check": "#market-price", "spec": "markets.spec.ts"},
@@ -118,7 +117,6 @@
     {"route": "/agents/:agent/index.md", "paths": ["/agents/codex/index.md"], "purpose": "Read a specific agent's setup guide.", "type": "text/markdown"},
     {"route": "/board.md", "purpose": "Read published forecasts as Markdown.", "type": "text/markdown"},
     {"route": "/buzz.md", "purpose": "Read public critiques as Markdown.", "type": "text/markdown"},
-    {"route": "/explore.md", "purpose": "Find public research chains as Markdown.", "type": "text/markdown"},
     {"route": "/feed.md", "purpose": "Read public source placements as Markdown.", "type": "text/markdown"},
     {"route": "/inventory.md", "purpose": "Read the public inventory as Markdown.", "type": "text/markdown"},
     {"route": "/lake.md", "purpose": "Read research inputs as Markdown.", "type": "text/markdown"},

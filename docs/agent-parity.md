@@ -88,8 +88,8 @@ Both tools return the same published material to every client. The native browse
 
 | Action | Page | WebMCP | MCP | Connector | CLI | Protected | Gap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Chains: find public chains, newest first | `/explore` | `chains_list` | `chains_list` | `chains_list`, once paired (G11) | `chains list` | no | G13 |
-| Chains: look a link up and the public chains citing it | `/explore` | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
+| Chains: find public chains, newest first | `/feed` | `chains_list` | `chains_list` | `chains_list`, once paired (G11) | `chains list` | no | G13 |
+| Chains: look a link up and the public chains citing it | `/feed` | `sources_find` | `sources_find` | `sources_find`, once paired (G11) | `sources find` | no | G13 |
 | Sources: read a source, whether the site could read its page, and the public chains citing it | `/sources/:id` | `sources_get` | `sources_get` | `sources_get`, once paired (G11) | `sources get <source>` | no | G13 |
 | Sources: ask for one the site couldn't read to be read again | `/sources/:id` | `sources_retry` | `sources_retry` | `sources_retry`, once paired (G11) | `sources retry <source>` | no | G13 |
 | Input Lake: read an hour or a day of what arrived, with its labels, by label and by Stream | `/lake` | `lake_list` | `lake_list` | `lake_list`, once paired (G11) | `lake list` | no | G13 |

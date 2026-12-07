@@ -22,10 +22,22 @@ const windows: {name: string; path: string; open: (page: Page, press: Press) => 
     window: page => page.getByRole("dialog", {name: "Search"}),
   },
   {
-    name: "the agent tools list",
+    name: "the WebMCP tools list",
     path: "/",
-    open: (page, press) => press(page.locator("#home-agent-tools-button")),
+    open: (page, press) => press(page.locator("#home-agent-webmcp")),
     window: page => page.getByRole("dialog", {name: /^Agents see/}),
+  },
+  {
+    name: "the MCP setup dialog",
+    path: "/",
+    open: (page, press) => press(page.locator("#home-agent-mcp")),
+    window: page => page.getByRole("dialog", {name: "Chainagent over MCP"}),
+  },
+  {
+    name: "the CLI setup dialog",
+    path: "/",
+    open: (page, press) => press(page.locator("#home-agent-cli")),
+    window: page => page.getByRole("dialog", {name: "Chainagent over CLI"}),
   },
   {
     // siwa-server's face, whose card reads nothing from another site. The cube starts

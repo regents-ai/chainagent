@@ -151,7 +151,7 @@ defmodule ChainagentWeb.LakePagesTest do
     evidence!(chain.id, owner, %{sources: [item]})
 
     pages =
-      for {route, rows} <- [lake: "#lake-items", feed: "#feed-items", explore: "#explore-chains"] do
+      for {route, rows} <- [lake: "#lake-items", feed: "#feed-items"] do
         {:ok, page, _html} = live(visitor(), "/#{route}")
         assert has_element?(page, "##{route}-showcase")
         refute has_element?(page, rows)

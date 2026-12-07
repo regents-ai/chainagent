@@ -37,7 +37,6 @@ defmodule ChainagentWeb.ShellLive do
     ChatLive,
     DesignLive,
     DmsLive,
-    ExploreLive,
     FeedLive,
     InventoryLive,
     LakeLive,
@@ -448,11 +447,10 @@ defmodule ChainagentWeb.ShellLive do
   def handle_info(%{topic: "research:public_chains"}, socket) do
     route = socket.assigns.route_spec.route_id
 
-    if route in [:board, :explore],
+    if route == :board,
       do: send_update(ChainagentWeb.WatchReactLive, id: "#{route}-watch", refresh: true)
 
     case route do
-      :explore -> send_update(ExploreLive, id: "explore", public_activity: true)
       :feed -> send_update(FeedLive, id: "feed", changed: :chains)
       :board -> send_update(ChainagentWeb.BoardLive, id: "board", changed: :chains)
       :buzz -> send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: :chains)
@@ -476,8 +474,8 @@ defmodule ChainagentWeb.ShellLive do
   # Yours reads its slice again.
   def handle_info(%{topic: "research:lake", payload: labelled}, socket) do
     case socket.assigns.route_spec.route_id do
-      route when route in [:board, :explore] ->
-        send_update(ChainagentWeb.WatchReactLive, id: "#{route}-watch", refresh: true)
+      :board ->
+        send_update(ChainagentWeb.WatchReactLive, id: "board-watch", refresh: true)
 
       :lake ->
         send_update(LakeLive, id: "lake", labelled: labelled)
@@ -739,13 +737,6 @@ defmodule ChainagentWeb.ShellLive do
           id="buzz"
           account={current_account(@access_context)}
           lease={@session_lease}
-        />
-
-        <.live_component
-          :if={@route_spec.route_id == :explore}
-          module={ExploreLive}
-          id="explore"
-          account={current_account(@access_context)}
         />
 
         <.live_component
@@ -1087,7 +1078,7 @@ defmodule ChainagentWeb.ShellLive do
       case route do
         :feed -> ["research:arrivals", "research:public_chains"]
         :lake -> ["research:arrivals"]
-        route when route in [:board, :buzz, :explore] -> ["research:public_chains"]
+        route when route in [:board, :buzz] -> ["research:public_chains"]
         _other -> []
       end
 
@@ -1105,7 +1096,7 @@ defmodule ChainagentWeb.ShellLive do
   # The page hears Jev's labels while the Lake, the Feed or Yours is open, and not elsewhere.
   defp hear_lake(socket, %{route_id: route}) do
     hearing? = socket.assigns.hearing_lake?
-    wanted? = route in [:lake, :feed, :feed_yours, :board, :explore]
+    wanted? = route in [:lake, :feed, :feed_yours, :board]
 
     if connected?(socket) and hearing? != wanted? do
       if wanted?,

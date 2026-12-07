@@ -174,12 +174,12 @@ defmodule ChainagentWeb.LakeRuleTest do
   end
 
   defp looked_up(conn, url) do
-    {:ok, view, _html} = live(conn, "/explore")
-    view |> form("#explore-search", %{link: url}) |> render_change()
+    {:ok, view, _html} = live(conn, "/feed")
+    view |> form("#feed-search", %{link: url}) |> render_change()
 
     cond do
-      has_element?(view, "#explore-found-source") -> :found
-      has_element?(view, "#explore-found-empty") -> :none
+      has_element?(view, "#feed-found-source") -> :found
+      has_element?(view, "#feed-found-empty") -> :none
     end
   end
 

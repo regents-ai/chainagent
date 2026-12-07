@@ -22,7 +22,7 @@ const lists: Record<string, {from: string; link: string}> = {
   "/chat/{conversation}": {from: "/chat", link: '.page-subnav a[href^="/chat/"]'},
   "/dms/{conversation}": {from: "/dms", link: '.page-subnav a[href^="/dms/"]'},
   "/polls/{poll}": {from: "/polls", link: '.page-subnav a[href^="/polls/"]'},
-  "/chains/{chain}": {from: "/explore", link: '#explore-chains a[href^="/chains/"]'},
+  "/chains/{chain}": {from: "/feed", link: '#feed-activity a[href^="/chains/"], #feed-unified a[href^="/chains/"]'},
   "/sources/{source}": {from: "/chains/{chain}", link: '#chain-planes a[href^="/sources/"]'},
   "/app/chains/{chain}/edit": {from: "/app/chains", link: '#my-chains-list a[href$="/edit"]'}
 }
@@ -88,7 +88,7 @@ test.describe("board layouts", () => {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`the six research pages fit the viewport in ${colorScheme} mode`, async ({page}) => {
       await page.emulateMedia({colorScheme})
-      for (const route of ["/board", "/buzz", "/docs", "/explore", "/lake", "/feed", "/inventory"]) {
+      for (const route of ["/board", "/buzz", "/docs", "/lake", "/feed", "/inventory"]) {
         await test.step(route, async () => {
           await page.goto(route)
           await ready(page)

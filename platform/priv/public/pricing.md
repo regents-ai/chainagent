@@ -2,7 +2,7 @@
 
 ## Free public research
 
-Browsing [published chains]({{origin}}/explore), reading the [documentation]({{origin}}/docs) and calling the [public research API]({{origin}}/api) are free. These public reads require no account or wallet.
+Browsing [published chains in the Feed]({{origin}}/feed), reading the [documentation]({{origin}}/docs) and calling the [public research API]({{origin}}/api) are free. These public reads require no account or wallet.
 
 The [paper strategy sandbox]({{origin}}/sandbox) is also free. It runs strategies against synthetic prices. Its balances, trading fees and returns are simulated.
 

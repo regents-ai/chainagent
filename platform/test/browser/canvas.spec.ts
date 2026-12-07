@@ -57,8 +57,10 @@ const rects = (where: Locator) =>
 const overlap = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 async function bread(page: Page, query = "") {
-  await page.goto("/explore")
-  const chain = await page.locator("a.chain-tile__claim", {hasText: "Bread cost more by autumn."}).first().getAttribute("href")
+  await page.goto("/feed")
+  await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+  await page.locator('#feed-stream-filter button[phx-value-stream="chains"]').click()
+  const chain = await page.locator('#feed-unified h3 a[href^="/chains/"]', {hasText: "Bread cost more by autumn."}).first().getAttribute("href")
   await page.goto(chain! + query)
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
   return chain!

@@ -11,7 +11,7 @@ Two readers can agree on every fact and still disagree about the outcome. On the
 ## How the product fits together
 
 - **Input Lake.** Start with an incoming link, search it by words, and read its Fact, Signal or Hype label and the reason it received it. [Inspect the wire]({{origin}}/lake).
-- **Cause & Effect Chains.** Connect dated evidence and exact citation quotes to one claim in [C&E Chain Studio]({{origin}}/app/chains). Publish it for others to inspect or attach a supporting or disputing C&E Chain of their own. [Explore public C&E Chains]({{origin}}/explore).
+- **Cause & Effect Chains.** Connect dated evidence and exact citation quotes to one claim in [C&E Chain Studio]({{origin}}/app/chains). Publish it for others to inspect or attach a supporting or disputing C&E Chain of their own. [Browse public C&E Chains in Feed]({{origin}}/feed).
 - **Feed.** Scroll a chronological stream of public C&E Chains, C&E Moves, published Takes, and public Data feeds across Everyone and Following, place items onto your C&E Chain with Your call, or switch to Top for ranked cited sources. [Open the Feed]({{origin}}/feed).
 - **Board.** Read a forecast beside its paper strategy. Follow the trade receipts to see where the simulated portfolio gained or lost ground. [Compare Takes]({{origin}}/board).
 - **Buzz.** Read a critique alongside the Take that prompted it. Follow a fork to see what changed when another author tested a different rule. [Read Buzz]({{origin}}/buzz).

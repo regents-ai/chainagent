@@ -15,17 +15,19 @@ defmodule ChainagentWeb.HomeLive do
       target: "#home-feed",
       title: "Feed",
       text:
-        "Follow published Takes, public C&E Chains, and incoming sources in chronological order."
+        "Follow published Takes, public C&E Chains, source lookups, and incoming evidence in one stream."
     },
     %{
       target: "#home-new",
-      title: "Studio",
-      text: "Draft a new Cause & Effect Chain from dated evidence and publish it to the graph."
+      title: "New Claim",
+      text:
+        "Draft a new claim from plain English or dated sources and publish your Cause & Effect Chain."
     },
     %{
-      target: "#home-explore",
-      title: "Explore",
-      text: "Browse public C&E Chains or look up every chain citing a specific source URL."
+      target: "#home-agent-native",
+      title: "Agent-native",
+      text:
+        "Open WebMCP, MCP, or CLI setup modals for copyable agent prompts and packages, or jump to GitHub and the Agent guide."
     },
     %{
       target: "#home-journey-stage",
@@ -69,7 +71,11 @@ defmodule ChainagentWeb.HomeLive do
 
     #{@subtitle}
 
-    [View on GitHub](#{SiteChrome.repository_url()}) · [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
+    [Feed](#{PublicDocuments.url("/feed")}) · [New Claim](#{PublicDocuments.url("/app/chains")})
+
+    ## Agent-native
+
+    Agents can use Chainagent over [WebMCP](#{PublicDocuments.url("/capabilities.json")}), [MCP](#{PublicDocuments.url("/docs/mcp")}), or [CLI](#{PublicDocuments.url("/agents.md")}). [GitHub](#{SiteChrome.repository_url()}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
     ## Cause & Effect Chain
 
@@ -91,7 +97,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Public Cause & Effect Chains
 
-    The latest public claim comes first, with its sources and the steps that connect them. [Explore C&E Chains](#{PublicDocuments.url("/explore")}) or [compare Takes on the Board](#{PublicDocuments.url("/board")}).
+    The latest public claim comes first, with its sources and the steps that connect them. [Browse the Feed](#{PublicDocuments.url("/feed")}) or [compare Takes on the Board](#{PublicDocuments.url("/board")}).
 
     ## Input Lake
 
@@ -335,16 +341,6 @@ defmodule ChainagentWeb.HomeLive do
       <a class="shell-skip" href="#home-content">Skip to content</a>
 
       <SiteChrome.top_bar brand_id="home-brand">
-        <a
-          id="home-header-github"
-          class="home-cta"
-          href={SiteChrome.repository_url()}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span>GitHub</span><Icons.icon name="arrow-up-right" class="home-cta__icon" />
-        </a>
-        <AgentTools.button id="home-agent-tools-button" dialog="home-agent-tools" />
         <Shell.account_control account_control={@account_control} menu={false} href={~p"/account"} />
       </SiteChrome.top_bar>
 
@@ -355,33 +351,94 @@ defmodule ChainagentWeb.HomeLive do
             <h1 id="home-title" class="home-hero__title" phx-no-format>Build a <span class="home-hero__accent">cause &amp; effect chain.</span></h1>
             <p class="home-hero__subtitle">{@subtitle}</p>
             <div class="home-hero__actions">
-              <a
-                id="home-github"
-                class="home-cta home-cta--main"
-                href={SiteChrome.repository_url()}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>View on GitHub</span><Icons.icon name="arrow-up-right" class="home-cta__icon" />
-              </a>
-              <.link id="home-feed" navigate={~p"/feed"} class="home-cta">
+              <.link id="home-feed" navigate={~p"/feed"} class="home-cta home-cta--main">
                 <Icons.icon name="activity" class="home-cta__icon" />
                 <span>Feed</span>
               </.link>
               <.link id="home-new" navigate={~p"/app/chains"} class="home-cta">
                 <Icons.icon name="plus" class="home-cta__icon" />
-                <span>New</span>
-              </.link>
-              <.link id="home-explore" navigate={~p"/explore"} class="home-cta">
-                <Icons.icon name="git-branch" class="home-cta__icon" />
-                <span>Explore</span>
-              </.link>
-              <.link id="home-agents" navigate={~p"/agents"} class="home-hero__agents">
-                Agent guide
+                <span>New Claim</span>
               </.link>
               <Tour.start_button for="home-tour" />
             </div>
           </div>
+
+          <aside
+            id="home-agent-native"
+            class="home-hero__agent"
+            aria-labelledby="home-agent-native-title"
+          >
+            <div class="home-agent__head">
+              <h2 id="home-agent-native-title" class="home-agent__title">Agent-native</h2>
+              <span class="home-agent__count">{AgentTools.count()} tools</span>
+            </div>
+
+            <div class="home-agent__over">
+              <p class="home-agent__lead">Agents can use Chainagent over:</p>
+              <div class="home-agent__protocols" role="group" aria-label="Agent connection methods">
+                <button
+                  id="home-agent-webmcp"
+                  type="button"
+                  class="home-agent__protocol"
+                  aria-haspopup="dialog"
+                  aria-controls="home-agent-tools"
+                  data-agent-tools-open
+                >
+                  WebMCP
+                </button>
+                <span class="home-agent__sep" aria-hidden="true">|</span>
+                <button
+                  id="home-agent-mcp"
+                  type="button"
+                  class="home-agent__protocol"
+                  aria-haspopup="dialog"
+                  aria-controls="home-agent-mcp-dialog"
+                  data-agent-tools-open
+                >
+                  MCP
+                </button>
+                <span class="home-agent__sep" aria-hidden="true">|</span>
+                <button
+                  id="home-agent-cli"
+                  type="button"
+                  class="home-agent__protocol"
+                  aria-haspopup="dialog"
+                  aria-controls="home-agent-cli-dialog"
+                  data-agent-tools-open
+                >
+                  CLI
+                </button>
+              </div>
+              <p class="home-agent__hint">
+                Open any surface for copyable agent setup text and package links.
+              </p>
+            </div>
+
+            <div class="home-agent__actions">
+              <a
+                id="home-github"
+                class="home-cta home-agent__github"
+                href={SiteChrome.repository_url()}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg
+                  class="home-cta__icon"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                </svg>
+                <span>GitHub</span>
+                <Icons.icon name="arrow-up-right" class="home-cta__icon" />
+              </a>
+              <.link id="home-agents" navigate={~p"/agents"} class="home-cta home-agent__guide">
+                <span>Agent guide</span>
+                <Icons.icon name="arrow-right" class="home-cta__icon" />
+              </.link>
+            </div>
+          </aside>
         </section>
 
         <section
@@ -650,9 +707,9 @@ defmodule ChainagentWeb.HomeLive do
               <:action>
                 <div class="home-empty__actions">
                   <ChainParts.link_button id="home-empty-new" navigate={~p"/app/chains"}>
-                    New
+                    New Claim
                   </ChainParts.link_button>
-                  <.link navigate={~p"/explore"} class="home-text-link">Explore sample C&amp;E Chains</.link>
+                  <.link navigate={~p"/feed"} class="home-text-link">Browse sample Feed</.link>
                   <.link navigate={~p"/board"} class="home-text-link">Browse sample Board</.link>
                 </div>
               </:action>
@@ -726,7 +783,7 @@ defmodule ChainagentWeb.HomeLive do
           >
             <div class="home-recent__head">
               <h2 id="home-recent-title">Recent</h2>
-              <.link navigate={~p"/explore"} class="home-text-link">All public C&amp;E Chains →</.link>
+              <.link navigate={~p"/feed"} class="home-text-link">All public C&amp;E Chains in Feed →</.link>
             </div>
             <ul
               id="home-tiles"
@@ -861,13 +918,12 @@ defmodule ChainagentWeb.HomeLive do
               <.link navigate={~p"/docs"}>Docs</.link>
             </nav>
             <nav aria-label="Research surfaces">
+              <.link navigate={~p"/feed"}>Feed</.link>
               <.link navigate={~p"/board"}>Board</.link>
               <.link navigate={~p"/buzz"}>Buzz</.link>
               <.link navigate={~p"/lake"}>Public Lake</.link>
               <.link navigate={~p"/inventory"}>Data Inventory</.link>
-              <.link navigate={~p"/explore"}>Explore</.link>
-              <.link navigate={~p"/feed"}>Feed</.link>
-              <.link navigate={~p"/app/chains"}>New C&amp;E Chain</.link>
+              <.link navigate={~p"/app/chains"}>New Claim</.link>
             </nav>
           </div>
         </section>
@@ -877,6 +933,8 @@ defmodule ChainagentWeb.HomeLive do
         <:theme><Shell.theme_toggle id="footer-theme-control" /></:theme>
       </SiteChrome.footer>
       <AgentTools.dialog id="home-agent-tools" />
+      <AgentTools.mcp_dialog id="home-agent-mcp-dialog" />
+      <AgentTools.cli_dialog id="home-agent-cli-dialog" />
       <Tour.tour id="home-tour" name="home" steps={@tour} />
     </div>
     """

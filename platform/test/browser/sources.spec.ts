@@ -26,30 +26,30 @@ test("A visitor looks a link up and follows a chain's sources to their pages", a
     const press = (target: ReturnType<typeof page.locator>) => (hasTouch ? target.tap() : target.click())
     const problems = watch(page)
 
-    await page.goto("/explore")
+    await page.goto("/feed")
     await opened(page)
-    const search = page.locator("#explore-link")
+    const search = page.locator("#feed-link")
 
     // Any spelling of a cited link finds the public chains citing it, and only those.
     await search.fill("HTTPS://NEWS.example.com/walk-rain/?utm_source=walk")
-    const found = page.locator("#explore-found-chains a.chain-tile__claim")
+    const found = page.locator("#feed-found-chains a.chain-tile__claim")
     await expect(found.filter({hasText: "The harbour kept its own ledger."})).toBeVisible()
     await expect(found.filter({hasText: "The drought raised grain prices."})).toBeVisible()
-    await expect(page.locator("#explore-found")).not.toContainText("The rain stopped in May.")
-    await expect(page.locator("#explore-found-source .chain-source__state")).toHaveAttribute("data-fetch-state", "retrieved")
-    await expect(page.locator("#explore-chains")).toHaveCount(0)
+    await expect(page.locator("#feed-found")).not.toContainText("The rain stopped in May.")
+    await expect(page.locator("#feed-found-source .chain-source__state")).toHaveAttribute("data-fetch-state", "retrieved")
+    await expect(page.locator("#feed-stream-filter")).toHaveCount(0)
 
-    // A link nobody cited offers to start a chain from it; an empty box brings the newest back.
+    // A link nobody cited offers to start a chain from it; an empty box brings the feed back.
     await search.fill("https://example.org/never-cited")
-    await expect(page.locator("#explore-found-empty")).toBeVisible()
-    await expect(page.locator("#explore-found-start")).toBeVisible()
+    await expect(page.locator("#feed-found-empty")).toBeVisible()
+    await expect(page.locator("#feed-found-start")).toBeVisible()
     await search.fill("")
-    await expect(page.locator("#explore-chains")).toBeVisible()
-    await expect(page.locator("#explore-found")).toHaveCount(0)
+    await expect(page.locator("#feed-stream-filter")).toBeVisible()
+    await expect(page.locator("#feed-found")).toHaveCount(0)
 
     // The chain's Timeline shows each source's state.
     await search.fill("https://news.example.com/walk-ledger-gone")
-    await press(page.locator("#explore-found-chains a.chain-tile__claim", {hasText: "The harbour kept its own ledger."}))
+    await press(page.locator("#feed-found-chains a.chain-tile__claim", {hasText: "The harbour kept its own ledger."}))
     await expect(page).toHaveURL(/\/chains\/[0-9a-f-]{36}$/)
     const source = (title: string) =>
       page.locator("#chain-planes .chain-source").filter({has: page.locator(".chain-source__title", {hasText: title})})
@@ -92,10 +92,10 @@ test("A person sees their private chain on a source's page, and asks for one to 
   const press = (target: ReturnType<typeof page.locator>) => (hasTouch ? target.tap() : target.click())
   const problems = watch(page)
   const look = async (link: string) => {
-    await page.goto("/explore")
+    await page.goto("/feed")
     await opened(page)
-    await page.locator("#explore-link").fill(link)
-    await press(page.locator("#explore-found-source a"))
+    await page.locator("#feed-link").fill(link)
+    await press(page.locator("#feed-found-source a"))
     await expect(page).toHaveURL(/\/sources\/[0-9a-f-]{36}$/)
     await opened(page)
   }

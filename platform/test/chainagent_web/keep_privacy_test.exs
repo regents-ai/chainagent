@@ -142,8 +142,8 @@ defmodule ChainagentWeb.KeepPrivacyTest do
       assert page(conn, "/chains/#{ctx.chain.id}") =~ ctx.placed.title
       assert page(conn, "/lake") =~ ctx.loose.title
 
-      {:ok, view, _html} = live(conn, "/explore")
-      found = view |> form("#explore-search", %{link: ctx.placed.url}) |> render_change()
+      {:ok, view, _html} = live(conn, "/feed")
+      found = view |> form("#feed-search", %{link: ctx.placed.url}) |> render_change()
       assert found =~ "/sources/#{ctx.placed.id}"
       refute found =~ @marker
     end

@@ -76,7 +76,7 @@ defmodule ChainagentWeb.ProductSurfacesTest do
     for {path, type} <- [
           {"/", "SoftwareApplication"},
           {"/board", "Dataset"},
-          {"/explore", "Dataset"},
+          {"/feed", "Dataset"},
           {"/agents", "WebAPI"},
           {"/buzz", "CollectionPage"},
           {"/inventory", "DataCatalog"}

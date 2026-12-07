@@ -48,8 +48,8 @@ defmodule ChainagentWeb.TelemetryViews do
   end
 
   @doc """
-  Builds a sample `CHAIN.RECON` causal graph payload from `AgentShowcase` for
-  `/explore` when no public chains exist yet (`sample: true`).
+  Builds a sample `CHAIN.RECON` causal graph payload from `AgentShowcase` when
+  no public chains exist yet (`sample: true`).
   """
   def sample_chain_payload(order \\ "newest") do
     chains = AgentShowcase.research_chains(order)
@@ -129,10 +129,10 @@ defmodule ChainagentWeb.TelemetryViews do
   end
 
   defp rewrite_sample_href(%{id: "att-sup-" <> key} = item),
-    do: %{item | href: "/explore#sample-chain-#{key}"}
+    do: %{item | href: "/feed#sample-chain-#{key}"}
 
   defp rewrite_sample_href(%{id: "att-dis-" <> key} = item),
-    do: %{item | href: "/explore#sample-chain-#{key}"}
+    do: %{item | href: "/feed#sample-chain-#{key}"}
 
   defp rewrite_sample_href(item), do: item
 
@@ -460,7 +460,7 @@ defmodule ChainagentWeb.TelemetryViews do
         "Chain placement",
         max(length(placed_items), length(chains)),
         "support",
-        "/explore"
+        "/feed"
       ),
       pipeline_node(
         "cur-takes",
@@ -631,7 +631,7 @@ defmodule ChainagentWeb.TelemetryViews do
         "Chain placement",
         length(chains) * 7,
         "support",
-        "/explore"
+        "/feed"
       ),
       pipeline_node(
         "cur-takes",
@@ -668,7 +668,7 @@ defmodule ChainagentWeb.TelemetryViews do
           chain.claim,
           max(chain.source_count, 1) * 4,
           "support",
-          "/explore#sample-chain-#{chain.key}"
+          "/feed#sample-chain-#{chain.key}"
         )
       end)
 
@@ -820,7 +820,7 @@ defmodule ChainagentWeb.TelemetryViews do
         "Public chains",
         Enum.sum(Enum.map(records, & &1.chains)),
         "support",
-        "/explore"
+        "/feed"
       ),
       pipeline_node(
         "cur-verify",
@@ -853,7 +853,7 @@ defmodule ChainagentWeb.TelemetryViews do
         "Explore Chains",
         max(signal_count + fact_count, 1),
         "support",
-        "/explore"
+        "/feed"
       ),
       pipeline_node(
         "out-board",
@@ -957,7 +957,7 @@ defmodule ChainagentWeb.TelemetryViews do
             "Public Chains",
             1,
             "support",
-            "/explore"
+            "/feed"
           )
         ]
 

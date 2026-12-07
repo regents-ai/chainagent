@@ -4,7 +4,7 @@ import {ready, signedIn} from "./support/person"
 // Layout rules that once broke. Each test names the page it was found on.
 test.use(signedIn)
 
-for (const path of ["/", "/board", "/buzz", "/explore", "/lake", "/feed", "/docs"]) {
+for (const path of ["/", "/board", "/buzz", "/lake", "/feed", "/docs"]) {
   test(`only the shared navigation and footer appear on ${path}`, async ({page}) => {
     expect((await page.goto(path))?.status()).toBe(200)
     await expect(page.locator(".site-top-bar")).toHaveCount(1)

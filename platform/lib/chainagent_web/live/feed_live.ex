@@ -19,7 +19,7 @@ defmodule ChainagentWeb.FeedLive do
   alias Chainagent.Actors.Human
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{BoardSnapshot, Portfolio, Strategy, Take}
-  alias Chainagent.Research.{Lake, Slice}
+  alias Chainagent.Research.{Lake, Node, Slice, Source, SourceUrl}
   alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts, TelemetryViews}
   alias ChainagentWeb.Canvas.FeedPicture
   alias ChainagentWeb.Live.Session
@@ -51,9 +51,9 @@ defmodule ChainagentWeb.FeedLive do
       text: "Narrow the stream to Takes, C&E Chains, or newly cited Sources."
     },
     %{
-      target: "#feed-latest-head",
-      title: "Latest",
-      text: "Inspect recent Takes and public C&E Chains, or jump straight to Board and Explore."
+      target: "#feed-search",
+      title: "Find by source",
+      text: "Paste any source URL to find every public C&E Chain already citing that link."
     }
   ]
 
@@ -61,6 +61,7 @@ defmodule ChainagentWeb.FeedLive do
 
   @page 24
   @activity_page 20
+  @not_a_link "Paste a full link, such as https://example.com/story."
   @stream_filters ~w(all takes chains sources)
   @chain_tile [
     :first_on,
@@ -100,6 +101,11 @@ defmodule ChainagentWeb.FeedLive do
        chains: %Read{},
        live_takes: %Read{},
        live_chains: %Read{},
+       found: %Read{},
+       link: nil,
+       typed: "",
+       chain_sort: "newest",
+       link_error: nil,
        activity_loaded?: false,
        activity_count: 0,
        activity_more: nil,
@@ -281,6 +287,41 @@ defmodule ChainagentWeb.FeedLive do
 
   def handle_event("stream", _params, socket), do: {:noreply, socket}
 
+  def handle_event("typed_source", %{"link" => typed}, socket) do
+    case SourceUrl.normalize(String.trim(typed)) do
+      {:ok, url} -> {:noreply, look_up_source(socket, typed, url)}
+      :error -> {:noreply, clear_or_type_source(socket, typed)}
+    end
+  end
+
+  def handle_event("look_up_source", %{"link" => typed}, socket) do
+    case SourceUrl.normalize(String.trim(typed)) do
+      {:ok, url} ->
+        {:noreply, look_up_source(socket, typed, url)}
+
+      :error ->
+        {:noreply, socket |> clear_or_type_source(typed) |> assign(:link_error, @not_a_link)}
+    end
+  end
+
+  def handle_event("sort_chains", %{"sort" => sort}, socket) when sort in ["newest", "sources"] do
+    socket = socket |> assign(:chain_sort, sort) |> Read.clear(:live_chains) |> read_live_chains()
+
+    if socket.assigns.link,
+      do: {:noreply, socket |> Read.clear(:found) |> find_source_chains(nil)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("sort_chains", _params, socket), do: {:noreply, socket}
+
+  def handle_event("more_found", _params, %{assigns: %{link: url}} = socket)
+      when is_binary(url) do
+    {_source, _shown, more} = socket.assigns.found.value || {nil, [], nil}
+    {:noreply, if(more, do: find_source_chains(socket, more), else: socket)}
+  end
+
+  def handle_event("more_found", _params, socket), do: {:noreply, socket}
+
   def handle_event("filter", %{"size" => size}, socket) do
     size = Map.get(@size_names, size, socket.assigns.slice.size)
 
@@ -398,7 +439,7 @@ defmodule ChainagentWeb.FeedLive do
       >
         <div :if={@actor && length(@my_chains) > 1} class="feed-call-picker">
           <label for="feed-call-chain" class="board-meta">Your call places on</label>
-          <form phx-change="pick_call_chain" phx-target={@myself}>
+          <form id="feed-call-chain-form" phx-change="pick_call_chain" phx-target={@myself}>
             <select id="feed-call-chain" name="chain_id">
               <option
                 :for={chain <- @my_chains}
@@ -459,8 +500,104 @@ defmodule ChainagentWeb.FeedLive do
         </div>
       </section>
 
+      <div :if={@view == :list} class="explore-controls feed-source-controls">
+        <form
+          id="feed-search"
+          class="explore-search"
+          role="search"
+          phx-change="typed_source"
+          phx-submit="look_up_source"
+          phx-target={@myself}
+        >
+          <Primitives.field
+            :let={field}
+            id="feed-link"
+            label="Find by source"
+            errors={List.wrap(@link_error)}
+          >
+            <input
+              id={field.id}
+              type="search"
+              name="link"
+              value={@typed}
+              placeholder="Paste a source URL to find citing C&E Chains"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              phx-debounce="300"
+              aria-invalid={field.aria_invalid}
+              aria-describedby={field.described_by}
+            />
+          </Primitives.field>
+        </form>
+        <form
+          :if={@link || @stream_filter == "chains"}
+          id="feed-order"
+          phx-change="sort_chains"
+          phx-target={@myself}
+        >
+          <Primitives.field :let={field} id="feed-sort" label="Sort C&E Chains">
+            <select id={field.id} name="sort">
+              <option value="newest" selected={@chain_sort == "newest"}>Newest</option>
+              <option value="sources" selected={@chain_sort == "sources"}>Most sources</option>
+            </select>
+          </Primitives.field>
+        </form>
+      </div>
+
+      <section
+        :if={@link}
+        id="feed-found"
+        class="chain-section"
+        aria-labelledby="feed-found-title"
+      >
+        <h2 id="feed-found-title">Citing C&amp;E Chains</h2>
+        <Primitives.notice :if={@found.state in [:error, :stale]} tone="error">
+          That link couldn’t be looked up. Try again.
+        </Primitives.notice>
+        <p :if={@found_source} id="feed-found-source" class="chain-meta">
+          <.link navigate={~p"/sources/#{@found_source.id}"} class="chain-meta__title">
+            {@found_source.title}
+          </.link>
+          <span>{ChainParts.publisher(@found_source)}</span>
+          <ChainParts.source_state source={@found_source} />
+          <ChainParts.lake_label id="feed-found-label" source={@found_source} />
+        </p>
+        <Primitives.empty_state
+          :if={@found.state == :ready and @found_shown == []}
+          id="feed-found-empty"
+          title="No C&E Chains"
+        >
+          {if @found_source,
+            do: "No public C&E Chain cites this link yet.",
+            else: "Nobody has cited this link yet."}
+          <:action>
+            <ChainParts.link_button id="feed-found-start" navigate={~p"/app/chains"}>
+              New Claim
+            </ChainParts.link_button>
+          </:action>
+        </Primitives.empty_state>
+        <ChainParts.citing_tiles
+          :if={@found_shown != []}
+          id="feed-found-chains"
+          chains={@found_shown}
+        />
+        <div :if={@more_found} class="chain-more">
+          <Primitives.button
+            id="feed-found-more"
+            type="button"
+            variant="secondary"
+            phx-click="more_found"
+            phx-target={@myself}
+            phx-disable-with="Loading…"
+          >
+            More
+          </Primitives.button>
+        </div>
+      </section>
+
       <div
-        :if={@show_top_chrome? and @view == :list}
+        :if={is_nil(@link) and @show_top_chrome? and @view == :list}
         id="feed-stream-filter"
         class="board-pills feed-stream-tabs"
         role="group"
@@ -488,7 +625,7 @@ defmodule ChainagentWeb.FeedLive do
           <h2>Latest Takes &amp; C&amp;E Chains</h2>
           <div class="feed-section-links">
             <.link navigate={~p"/board"}>Open Board →</.link>
-            <.link navigate={~p"/explore"}>Explore C&amp;E Chains →</.link>
+            <.link navigate={~p"/app/chains"}>New Claim →</.link>
           </div>
         </header>
         <p :if={@unified == []} class="board-meta" role="status">
@@ -946,6 +1083,7 @@ defmodule ChainagentWeb.FeedLive do
 
   defp feed_render_assigns(assigns) do
     {shown, more} = assigns.items.value || {[], nil}
+    {found_source, found_shown, more_found} = assigns.found.value || {nil, [], nil}
     takes = assigns.live_takes.value || []
     chains = assigns.live_chains.value || []
     showcase? = feed_showcase?(assigns, shown, takes, chains)
@@ -966,8 +1104,11 @@ defmodule ChainagentWeb.FeedLive do
         [
           shown: shown,
           more: more,
+          found_source: found_source,
+          found_shown: found_shown,
+          more_found: more_found,
           telemetry_pipeline: telemetry_pipeline,
-          unified: unified_entries(takes, chains, assigns.stream_filter),
+          unified: unified_entries(takes, chains, assigns.stream_filter, assigns.chain_sort),
           stream_tabs: [
             {"all", "All", take_count + chain_count + source_count},
             {"takes", "Takes", take_count},
@@ -981,25 +1122,29 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   defp feed_section_flags(assigns, showcase?) do
+    searching? = not is_nil(assigns.link)
     list? = assigns.view == :list
     following? = assigns.tab == :following and list?
     has_activity? = assigns.activity_count > 0
 
     [
-      showcase?: showcase? and not following?,
+      showcase?: not searching? and showcase? and not following?,
       show_activity?:
-        show_activity?(list?, following?, assigns.tab, has_activity?, assigns.stream_filter),
+        not searching? and
+          show_activity?(list?, following?, assigns.tab, has_activity?, assigns.stream_filter),
       show_top_chrome?: not following?,
       show_unified?:
-        show_unified?(
-          showcase?,
-          following?,
-          assigns.tab,
-          list?,
-          has_activity?,
-          assigns.stream_filter
-        ),
-      show_sources?: show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
+        not searching? and
+          show_unified?(
+            showcase?,
+            following?,
+            assigns.tab,
+            list?,
+            has_activity?,
+            assigns.stream_filter
+          ),
+      show_sources?:
+        not searching? and show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
     ]
   end
 
@@ -1325,46 +1470,100 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   defp read_live_chains(socket) do
-    Read.now(socket, :live_chains, :public, fn ->
-      with {:ok, page} <- Research.list_public_chains(page: [limit: 12], load: @chain_tile),
+    sort = socket.assigns.chain_sort
+    opts = chain_page_options(sort, nil, 50)
+
+    Read.now(socket, :live_chains, sort, fn ->
+      with {:ok, page} <- Research.list_public_chains(Keyword.put(opts, :load, @chain_tile)),
            do: {:ok, page.results}
     end)
   end
 
-  defp unified_entries(takes, chains, filter) do
-    take_items =
-      if filter in ["all", "takes"] do
-        Enum.map(takes, fn take ->
-          %{
-            kind: :take,
-            id: take.id,
-            at: take.published_at || take.inserted_at,
-            author: take.author_display_name || "Researcher",
-            record: take
-          }
-        end)
-      else
-        []
-      end
+  defp clear_or_type_source(socket, typed) do
+    socket = assign(socket, typed: typed, link_error: nil)
 
-    chain_items =
-      if filter in ["all", "chains"] do
-        Enum.map(chains, fn chain ->
-          %{
-            kind: :chain,
-            id: chain.id,
-            at: chain.published_at || chain.inserted_at,
-            author: chain_owner_label(chain.owner_person),
-            record: chain
-          }
-        end)
-      else
-        []
-      end
-
-    (take_items ++ chain_items)
-    |> Enum.sort_by(&((&1.at && DateTime.to_unix(&1.at, :microsecond)) || 0), :desc)
+    if String.trim(typed) == "",
+      do: socket |> assign(:link, nil) |> Read.clear(:found),
+      else: socket
   end
+
+  defp look_up_source(%{assigns: %{link: url}} = socket, typed, url),
+    do: assign(socket, typed: typed, link_error: nil)
+
+  defp look_up_source(socket, typed, url) do
+    socket
+    |> assign(typed: typed, link: url, link_error: nil)
+    |> Read.clear(:found)
+    |> find_source_chains(nil)
+  end
+
+  defp find_source_chains(%{assigns: %{link: url, actor: actor}} = socket, after_keyset) do
+    {_source, shown, _more} = socket.assigns.found.value || {nil, [], nil}
+    options = chain_page_options(socket.assigns.chain_sort, after_keyset, @page)
+
+    Read.now(socket, :found, url, fn ->
+      with {:ok, source} <- Research.get_source_by_url(url, actor: actor),
+           {:ok, chains, more} <- citing_chains(source, options),
+           do: {:ok, {source, shown ++ chains, more}}
+    end)
+  end
+
+  defp citing_chains(nil, _options), do: {:ok, [], nil}
+
+  defp citing_chains(%Source{id: id}, options) do
+    with {:ok, page} <-
+           Research.list_public_chains_citing(
+             id,
+             Keyword.put(options, :load, @chain_tile ++ [nodes: Node.citing(id)])
+           ),
+         do: {:ok, page.results, next_keyset(page)}
+  end
+
+  defp chain_page_options("sources", keyset, limit),
+    do: [query: [sort: [source_count: :desc]], page: keyset_page(keyset, limit)]
+
+  defp chain_page_options(_newest, keyset, limit), do: [page: keyset_page(keyset, limit)]
+
+  defp keyset_page(nil, limit), do: [limit: limit]
+  defp keyset_page(after_keyset, limit), do: [limit: limit, after: after_keyset]
+
+  defp next_keyset(%{more?: true, results: results}), do: List.last(results).__metadata__.keyset
+  defp next_keyset(_page), do: nil
+
+  defp unified_entries(takes, chains, filter, chain_sort) do
+    take_items = if filter in ["all", "takes"], do: Enum.map(takes, &take_entry/1), else: []
+    chain_items = if filter in ["all", "chains"], do: Enum.map(chains, &chain_entry/1), else: []
+
+    if filter == "chains" and chain_sort == "sources" do
+      chain_items
+    else
+      (take_items ++ chain_items)
+      |> Enum.sort_by(&entry_sort_key/1, :desc)
+    end
+  end
+
+  defp take_entry(take) do
+    %{
+      kind: :take,
+      id: take.id,
+      at: take.published_at || take.inserted_at,
+      author: take.author_display_name || "Researcher",
+      record: take
+    }
+  end
+
+  defp chain_entry(chain) do
+    %{
+      kind: :chain,
+      id: chain.id,
+      at: chain.published_at || chain.inserted_at,
+      author: chain_owner_label(chain.owner_person),
+      record: chain
+    }
+  end
+
+  defp entry_sort_key(%{at: nil}), do: 0
+  defp entry_sort_key(%{at: at}), do: DateTime.to_unix(at, :microsecond)
 
   defp chain_owner_label(%{name: name}) when is_binary(name) and name != "", do: name
 

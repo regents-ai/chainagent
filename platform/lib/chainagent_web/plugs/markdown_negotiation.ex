@@ -9,7 +9,7 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
   alias ChainagentWeb.{BoardLive, BuzzLive, InventoryLive, TakeLive}
   alias ChainagentWeb.Plugs.LaunchGate
 
-  @paths ["/board", "/buzz", "/explore", "/feed", "/inventory", "/lake"]
+  @paths ["/board", "/buzz", "/feed", "/inventory", "/lake"]
   @formats [{"html", "text", "html"}, {"md", "text", "markdown"}]
 
   def served?("/takes/" <> id), do: match?({:ok, _}, Ecto.UUID.cast(id))
@@ -68,12 +68,6 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
   defp markdown("/buzz", _q), do: BuzzLive.agent_markdown()
   defp markdown("/inventory", _q), do: InventoryLive.agent_markdown()
   defp markdown("/takes/" <> id, _q), do: TakeLive.agent_markdown(id)
-
-  defp markdown("/explore", _q) do
-    with {:ok, page} <- Research.list_public_chains(page: [limit: 24]) do
-      {:ok, listing("Explore", page.results, "chains")}
-    end
-  end
 
   defp markdown("/lake", q) do
     day = Slice.at(:day, DateTime.utc_now())

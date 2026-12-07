@@ -111,12 +111,13 @@ defmodule ChainagentWeb.ShowcaseParts do
           <h2>Latest Takes &amp; C&amp;E Chains</h2>
           <div class="feed-section-links">
             <.link navigate={~p"/board"}>Board →</.link>
-            <.link navigate={~p"/explore"}>Explore →</.link>
+            <.link navigate={~p"/app/chains"}>New Claim →</.link>
           </div>
         </header>
         <ol class="feed-stream-list">
           <li
             :for={{kind, entry} <- @mixed}
+            id={if kind == :chain, do: "sample-chain-#{entry.key}"}
             class={["board-card feed-entry", "feed-entry--#{kind}"]}
           >
             <div :if={kind == :take} class="feed-entry__head">
@@ -143,7 +144,7 @@ defmodule ChainagentWeb.ShowcaseParts do
               <span class="board-meta">{ChainParts.span(entry.first_on, entry.last_on)}</span>
             </div>
             <div :if={kind == :chain} class="feed-entry__body">
-              <h3><.link navigate={~p"/explore#sample-chain-#{entry.key}"}>{entry.claim}</.link></h3>
+              <h3><.link navigate={~p"/feed#sample-chain-#{entry.key}"}>{entry.claim}</.link></h3>
               <p class="feed-entry__summary">{entry.title}</p>
               <div class="board-tags">
                 <span class="board-tag">{entry.source_count} sources</span>
@@ -151,7 +152,7 @@ defmodule ChainagentWeb.ShowcaseParts do
                 <span class="showcase-stance showcase-stance--disputing">{entry.disputing_count} disputing</span>
               </div>
               <div class="feed-entry__foot">
-                <.link navigate={~p"/explore#sample-chain-#{entry.key}"}>Inspect C&amp;E Chain →</.link>
+                <.link navigate={~p"/app/chains"}>Build in Studio →</.link>
                 <.link navigate={~p"/buzz"}>Discuss in Buzz →</.link>
               </div>
             </div>
@@ -237,48 +238,12 @@ defmodule ChainagentWeb.ShowcaseParts do
     <div class="edition-card__chains">
       <.link
         :for={key <- @item.chains}
-        navigate={~p"/explore#sample-chain-#{key}"}
+        navigate={~p"/feed#sample-chain-#{key}"}
         class="edition-chip"
       >
         {AgentShowcase.chain_title(key)}
       </.link>
     </div>
-    """
-  end
-
-  attr :sort, :string, required: true
-
-  def explore(assigns) do
-    assigns = assign(assigns, chains: AgentShowcase.research_chains(assigns.sort))
-
-    ~H"""
-    <section id="explore-showcase" data-showcase="explore">
-      <.header
-        description="Trace four desks' claims back to the sources they share."
-        action="Build in Studio"
-        href={~p"/app/chains"}
-      />
-      <ul class="chain-tiles">
-        <li :for={chain <- @chains} id={"sample-chain-#{chain.key}"}>
-          <article class="chain-tile">
-            <div class="showcase-source-line">
-              <span>{chain.owner}</span><span>{ChainParts.span(chain.first_on, chain.last_on)}</span>
-            </div>
-            <h3 class="chain-tile__claim">{chain.claim}</h3>
-            <p class="chain-tile__title">{chain.title}</p>
-            <p class="chain-tile__meta">
-              <span><ChainParts.count value={chain.source_count} one="source" many="sources" /></span>
-            </p>
-            <p class="showcase-citation">{Enum.map_join(chain.sources, " · ", & &1.publisher)}</p>
-            <div class="board-tags">
-              <span class="showcase-stance showcase-stance--supporting">{chain.supporting_count} supporting</span>
-              <span class="showcase-stance showcase-stance--disputing">{chain.disputing_count} disputing</span>
-            </div>
-            <.link navigate={~p"/app/chains"} class="showcase-link">Open in studio<Icons.icon name="arrow-right" /></.link>
-          </article>
-        </li>
-      </ul>
-    </section>
     """
   end
 
@@ -314,7 +279,7 @@ defmodule ChainagentWeb.ShowcaseParts do
         <a
           :for={chain <- @post.chains}
           class="board-tag board-tag--chain"
-          href={"/explore#sample-chain-#{chain.key}"}
+          href={"/feed#sample-chain-#{chain.key}"}
         >C&amp;E Chain: {chain.title}</a>
       </div>
       <ol :if={@replies != []} class="board-thread__replies" aria-label="Thread replies">

@@ -16,9 +16,11 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   const problems = watch(page)
 
   // The friend's public chain, as a person finds it to refer to.
-  await page.goto("/explore")
+  await page.goto("/feed")
+  await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+  await press(page.locator('#feed-stream-filter button[phx-value-stream="chains"]'))
   const referenced = await page
-    .locator("#explore-chains a.chain-tile__claim", {hasText: "The drought raised grain prices."})
+    .locator('#feed-unified h3 a[href^="/chains/"]', {hasText: "The drought raised grain prices."})
     .getAttribute("href")
 
   await page.goto("/app/chains")

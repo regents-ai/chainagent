@@ -9,7 +9,7 @@ defmodule ChainagentWeb.RouteCatalog do
   @sections [
     %{id: :home, label: "Home", path: "/app", icon: "house"},
     %{id: :feed, label: "Feed", path: "/feed", icon: "rss"},
-    %{id: :chains, label: "C&E Chains", path: "/explore", icon: "waypoints"},
+    %{id: :chains, label: "C&E Chains", path: "/app/chains", icon: "waypoints"},
     %{id: :board, label: "Board", path: "/board", icon: "messages-square"},
     %{id: :notes, label: "Notes", path: "/notes", icon: "file-text"},
     %{id: :rooms, label: "Rooms", path: @first_room, icon: "message-square-text"},
@@ -170,8 +170,6 @@ defmodule ChainagentWeb.RouteCatalog do
     board: {:board, %{route_id: :board, destination: "/board", page_display_label: "Board"}},
     buzz: {:board, %{route_id: :buzz, destination: "/buzz", page_display_label: "Buzz Chat"}},
     take: {:board, %{route_id: :take, destination: "/takes/:id", page_display_label: "Take"}},
-    explore:
-      {:chains, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
     chain:
       {:chains, %{route_id: :chain, destination: "/chains/:id", page_display_label: "C&E Chain"}},
     source:
@@ -281,7 +279,6 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Private Lake", path: "/yours"},
     %{label: "Public Lake", path: "/lake"},
     %{label: "Data Inventory", path: "/inventory"},
-    %{label: "Public C&E Chains", path: "/explore"},
     %{label: "Board", path: "/board"},
     %{label: "Buzz Chat", path: "/buzz"},
     %{label: "My C&E Chains", path: "/app/chains"},

@@ -373,7 +373,8 @@
   gap: var(--space-1-5);
 }
 .explore-controls .explore-search { flex: 1 1 20rem; max-width: none; min-width: 0; }
-.explore-controls #explore-order { flex: 0 1 12rem; min-width: 0; }
+.explore-controls #explore-order,
+.explore-controls #feed-order { flex: 0 1 12rem; min-width: 0; }
 .explore-controls :is(input, select) { width: 100%; }
 
 .board-feed-link { color: var(--board-indigo); text-underline-offset: .2em; }

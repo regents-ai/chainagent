@@ -18,10 +18,8 @@ defmodule ChainagentWeb.OverviewLive do
       assign(assigns, :places, [
         {~p"/app/chains", "git-branch", "C&E Chain Studio",
          "Draft a claim, test evidence, and publish a Cause & Effect Chain"},
-        {~p"/explore", "search", "Explore C&E Chains",
-         "Browse public Cause & Effect Chains and attached stances"},
         {~p"/feed", "rss", "Unified Feed",
-         "Live stream of published Takes, new C&E Chains, and top cited sources"},
+         "Live stream of published Takes, public C&E Chains, source lookups, and top cited sources"},
         {~p"/lake", "inbox", "Public Lake",
          "All incoming public sources labelled Fact, Signal, or Hype"},
         {~p"/inventory", "layers", "Data Inventory",

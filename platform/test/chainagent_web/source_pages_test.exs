@@ -1,9 +1,9 @@
 defmodule ChainagentWeb.SourcePagesTest do
-  # A source's page (`ChainagentWeb.SourceLive`) and Explore's lookup
-  # (`ChainagentWeb.ExploreLive`):
+  # A source's page (`ChainagentWeb.SourceLive`) and Feed's lookup
+  # (`ChainagentWeb.FeedLive`):
   # - the page lists every public chain citing the source; a private chain citing it
   #   is shown only to its owner, under Private, and nobody else sees or counts it;
-  # - pasting any spelling of a link into Explore's search answers the public chains
+  # - pasting any spelling of a link into Feed's search answers the public chains
   #   citing it, and a link nobody cited offers to start a chain;
   # - an open chain page, and the source's own, shows its new state once the site
   #   has read it, without being reloaded;
@@ -83,7 +83,7 @@ defmodule ChainagentWeb.SourcePagesTest do
     assert has_element?(view, "#source-private-list-#{private.id}")
   end
 
-  test "a link pasted in Explore in any spelling answers the public chains citing it",
+  test "a link pasted in Feed in any spelling answers the public chains citing it",
        %{site: site} do
     {builder, _} = ResearchFixtures.person()
     {owner, _account} = ResearchFixtures.person()
@@ -96,32 +96,31 @@ defmodule ChainagentWeb.SourcePagesTest do
     ResearchFixtures.evidence!(private.id, owner, %{sources: [report]})
     source = Research.get_source_by_url!(report.url)
 
-    {:ok, view, _html} = live(visitor(), "/explore")
+    {:ok, view, _html} = live(visitor(), "/feed")
     spelling = String.upcase(site) <> "/strike/?utm_source=feed#top"
-    view |> form("#explore-search", %{link: spelling}) |> render_change()
+    view |> form("#feed-search", %{link: spelling}) |> render_change()
 
-    assert has_element?(view, ~s(#explore-found-source a[href="/sources/#{source.id}"]))
-    assert has_element?(view, "#explore-found-chains-#{public.id}-node-#{cited.id}")
-    refute has_element?(view, "#explore-found-chains-#{private.id}")
-    refute has_element?(view, "#explore-chains")
+    assert has_element?(view, ~s(#feed-found-source a[href="/sources/#{source.id}"]))
+    assert has_element?(view, "#feed-found-chains-#{public.id}-node-#{cited.id}")
+    refute has_element?(view, "#feed-found-chains-#{private.id}")
+    refute has_element?(view, "#feed-unified")
 
-    view |> form("#explore-search", %{link: site <> "/never-cited"}) |> render_change()
-    assert has_element?(view, "#explore-found-empty #explore-found-start")
-    refute has_element?(view, "#explore-found-chains")
+    view |> form("#feed-search", %{link: site <> "/never-cited"}) |> render_change()
+    assert has_element?(view, "#feed-found-empty #feed-found-start")
+    refute has_element?(view, "#feed-found-chains")
 
     # A link only the private chain cites is answered as one nobody cited.
     only_private = ResearchFixtures.source(%{url: site <> "/notes"})
     ResearchFixtures.evidence!(private.id, owner, %{sources: [only_private]})
-    view |> form("#explore-search", %{link: only_private.url}) |> render_submit()
-    assert has_element?(view, "#explore-found-empty")
-    refute has_element?(view, "#explore-found-chains")
+    view |> form("#feed-search", %{link: only_private.url}) |> render_submit()
+    assert has_element?(view, "#feed-found-empty")
+    refute has_element?(view, "#feed-found-chains")
 
-    view |> form("#explore-search", %{link: ""}) |> render_change()
-    assert has_element?(view, "#explore-#{public.id}")
-    refute has_element?(view, "#explore-found")
+    view |> form("#feed-search", %{link: ""}) |> render_change()
+    refute has_element?(view, "#feed-found")
   end
 
-  test "Explore ranks chains by source count across the public list and a source lookup" do
+  test "Feed ranks chains by source count across the chains filter and a source lookup" do
     {builder, _} = ResearchFixtures.person()
     common = ResearchFixtures.source()
     older = ResearchFixtures.chain!(builder)
@@ -131,25 +130,26 @@ defmodule ChainagentWeb.SourcePagesTest do
     ResearchFixtures.evidence!(newer.id, builder, %{sources: [common]})
     {:ok, _} = ResearchFixtures.publish(newer.id, builder)
 
-    {:ok, view, _} = live(visitor(), "/explore")
+    {:ok, view, _} = live(visitor(), "/feed")
+    view |> element(~s(#feed-stream-filter button[phx-value-stream="chains"])) |> render_click()
 
     claims = fn selector ->
       view
       |> render()
       |> LazyHTML.from_document()
-      |> LazyHTML.query(selector <> " .chain-tile__claim")
+      |> LazyHTML.query(selector)
       |> LazyHTML.attribute("href")
+      |> Enum.uniq()
       |> Enum.filter(&(&1 in ["/chains/#{older.id}", "/chains/#{newer.id}"]))
     end
 
-    assert claims.("#explore-chains") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
-    view |> form("#explore-order", %{sort: "sources"}) |> render_change()
-    assert claims.("#explore-chains") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
-    view |> form("#explore-search", %{link: common.url}) |> render_change()
-    assert claims.("#explore-found-chains") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
-    assert has_element?(view, "#explore-stats div:nth-child(2) dd", "3")
-    view |> form("#explore-order", %{sort: "newest"}) |> render_change()
-    assert claims.("#explore-found-chains") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
+    assert claims.("#feed-unified h3 a") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
+    view |> form("#feed-order", %{sort: "sources"}) |> render_change()
+    assert claims.("#feed-unified h3 a") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
+    view |> form("#feed-search", %{link: common.url}) |> render_change()
+    assert claims.("#feed-found-chains .chain-tile__claim") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
+    view |> form("#feed-order", %{sort: "newest"}) |> render_change()
+    assert claims.("#feed-found-chains .chain-tile__claim") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
   end
 
   test "an open chain page and the source's own show its new state once read, without a reload",

@@ -129,10 +129,11 @@ test("Chain recon graph layers causal hops and syncs with node inspector", async
   const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
   const problems = watch(page)
 
-  await page.goto("/explore")
+  await page.goto("/feed")
   await opened(page)
+  await press(page.locator('#feed-stream-filter button[phx-value-stream="chains"]'))
   const href = await page
-    .locator("#explore-chains a.chain-tile__claim")
+    .locator('#feed-unified h3 a[href^="/chains/"]')
     .first()
     .getAttribute("href")
   expect(href).toBeTruthy()

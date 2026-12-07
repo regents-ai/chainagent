@@ -36,7 +36,7 @@ defmodule ChainagentWeb.HomeLiveTest do
              "Public Cause & Effect Chains show here once someone publishes one."
            )
 
-    assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New")
+    assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New Claim")
     refute has_element?(view, "#home-chain")
     refute has_element?(view, "#home-recent")
     refute html =~ private.claim
@@ -92,11 +92,42 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   test "the page and its agent copy read in the same order" do
     html = visitor() |> get("/") |> html_response(200)
-    order = [@line, "Feed", "New", "Explore", "Agent guide"]
+    order = [@line, "Feed", "New Claim", "Agent-native", "WebMCP", "MCP", "CLI", "GitHub", "Agent guide"]
 
     assert in_order?(text(html, "#home-content"), order)
     assert in_order?(HomeLive.agent_markdown(), ["# Chainagent" | order])
     assert text(html, "h1") == @line
+  end
+
+  test "hero puts Feed and New Claim on the left, Agent-native on the right, and removes /explore" do
+    {:ok, view, _html} = live(visitor(), "/")
+
+    refute has_element?(view, "#home-agent-tools-button")
+    refute has_element?(view, "#home-header-github")
+    refute has_element?(view, "#home-explore")
+
+    assert has_element?(view, ~s(.home-hero__actions a#home-feed.home-cta--main[href="/feed"]), "Feed")
+    assert has_element?(view, ~s(.home-hero__actions a#home-new[href="/app/chains"]), "New Claim")
+    assert has_element?(view, "#home-tour-start")
+
+    assert has_element?(view, "#home-agent-native h2", "Agent-native")
+    assert has_element?(view, ~s(#home-agent-native button#home-agent-webmcp[aria-controls="home-agent-tools"]), "WebMCP")
+    assert has_element?(view, ~s(#home-agent-native button#home-agent-mcp[aria-controls="home-agent-mcp-dialog"]), "MCP")
+    assert has_element?(view, ~s(#home-agent-native button#home-agent-cli[aria-controls="home-agent-cli-dialog"]), "CLI")
+    assert has_element?(view, ~s(#home-agent-native a#home-github[href="https://github.com/regents-ai/chainagent"]), "GitHub")
+    assert has_element?(view, ~s(#home-agent-native a#home-agents[href="/agents"]), "Agent guide")
+
+    assert has_element?(view, "#home-agent-tools")
+    assert has_element?(view, "#home-agent-mcp-dialog")
+    assert has_element?(view, "#home-agent-cli-dialog")
+
+    tour_html = view |> element("#home-tour") |> render()
+    assert tour_html =~ ~s(data-target="#home-feed")
+    assert tour_html =~ ~s(data-target="#home-new")
+    assert tour_html =~ ~s(data-target="#home-agent-native")
+    refute tour_html =~ ~s(data-target="#home-explore")
+
+    assert visitor() |> get("/explore") |> Map.fetch!(:status) == 404
   end
 
   test "the journey's five chapters stand beside one still picture" do

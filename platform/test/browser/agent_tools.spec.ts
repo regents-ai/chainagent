@@ -13,8 +13,8 @@ test("Agents see 64 WebMCP Tools, filter them, and copy the full catalog", async
   await recordCopies(page)
   await page.goto("/")
 
-  const button = page.locator("#home-agent-tools-button")
-  await expect(button).toHaveAccessibleName("Agents see 64 WebMCP Tools")
+  const button = page.locator("#home-agent-webmcp")
+  await expect(button).toHaveAccessibleName("WebMCP")
   await button.click()
   const dialog = page.getByRole("dialog", {name: "Agents see 64 WebMCP Tools"})
   const tools = dialog.locator(".code-card__tool")
@@ -73,4 +73,41 @@ test("Agents see 64 WebMCP Tools, filter them, and copy the full catalog", async
 
   await search.fill("")
   await expect(visible).toHaveCount(64)
+})
+
+test("MCP and CLI modals copy agent setup text and show package URLs", async ({page}) => {
+  await recordCopies(page)
+  await page.goto("/")
+
+  await page.locator("#home-agent-mcp").click()
+  const mcpDialog = page.getByRole("dialog", {name: "Chainagent over MCP"})
+  await expect(mcpDialog).toBeVisible()
+  await expect(mcpDialog.getByRole("link", {name: /Chainagent Agent Plugin/})).toHaveAttribute(
+    "href",
+    "/.well-known/agent-skills/chainagent-plugin.zip",
+  )
+  await mcpDialog.locator("#home-agent-mcp-dialog-prompt-copy").click()
+  await expect.poll(() => copiesShown(mcpDialog.locator("#home-agent-mcp-dialog-prompt-copy"))).toEqual([
+    {answer: "copied", shown: "Copied", said: "Copied"},
+  ])
+  const mcpPrompt = await page.evaluate(() => navigator.clipboard.readText())
+  expect(mcpPrompt).toContain("/mcp/research")
+  await mcpDialog.locator("[data-agent-tools-close]").click()
+  await expect(mcpDialog).toBeHidden()
+
+  await page.locator("#home-agent-cli").click()
+  const cliDialog = page.getByRole("dialog", {name: "Chainagent over CLI"})
+  await expect(cliDialog).toBeVisible()
+  await expect(cliDialog.getByRole("link", {name: /regents-cli on PyPI/})).toHaveAttribute(
+    "href",
+    "https://pypi.org/project/regents-cli/",
+  )
+  await cliDialog.locator("#home-agent-cli-dialog-prompt-copy").click()
+  await expect.poll(() => copiesShown(cliDialog.locator("#home-agent-cli-dialog-prompt-copy"))).toEqual([
+    {answer: "copied", shown: "Copied", said: "Copied"},
+  ])
+  const cliPrompt = await page.evaluate(() => navigator.clipboard.readText())
+  expect(cliPrompt).toContain("regents-cli")
+  await cliDialog.locator("[data-agent-tools-close]").click()
+  await expect(cliDialog).toBeHidden()
 })

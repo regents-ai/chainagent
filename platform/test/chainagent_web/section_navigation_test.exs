@@ -10,8 +10,8 @@ defmodule ChainagentWeb.SectionNavigationTest do
     for {routes, primary, tabs, links?} <- [
           {[:feed, :feed_yours, :lake, :inventory], "/feed", ~w(/feed /yours /lake /inventory),
            false},
-          {[:explore, :my_chains, :chain, :edit_chain, :source, :market, :market_day], "/explore",
-           [], false},
+          {[:my_chains, :chain, :edit_chain, :source, :market, :market_day], "/app/chains", [],
+           false},
           {[:board, :buzz, :take], "/board", ~w(/board /buzz), false},
           {[:app, :activity], nil, ~w(/app /app/activity), false},
           {[:account, :account_agents, :wallets, :connections, :points], nil,
@@ -22,7 +22,7 @@ defmodule ChainagentWeb.SectionNavigationTest do
         ],
         route <- routes do
       page = shell(route)
-      assert paths(page, ".site-primary a") == ~w(/explore /feed /board /docs /agents)
+      assert paths(page, ".site-primary a") == ~w(/feed /app/chains /board /docs /agents)
       assert paths(page, "#shell-tabs a") == tabs, "Tabs on #{route}"
       assert present?(page, ".page-links") == links?, "Page links on #{route}"
       if tabs != [], do: assert(length(paths(page, "#shell-tabs a[aria-current]")) == 1)

@@ -26,8 +26,10 @@ test("A friend attaches their chain to a person's, changes its stance and detach
     const outside = await onThisMachine(friend, baseURL!)
     const theirs = await friend.newPage()
     const problems = watch(theirs)
-    await theirs.goto("/explore")
-    const chain = (await theirs.locator("#explore-chains a.chain-tile__claim", {hasText: claim}).getAttribute("href"))!
+    await theirs.goto("/feed")
+    await expect(theirs.locator("[data-phx-main].phx-connected")).toBeAttached()
+    await press(theirs.locator('#feed-stream-filter button[phx-value-stream="chains"]'))
+    const chain = (await theirs.locator('#feed-unified h3 a[href^="/chains/"]', {hasText: claim}).getAttribute("href"))!
     const open = async (to: Page) => {
       await to.goto(chain)
       await expect(to.locator("[data-phx-main].phx-connected")).toBeAttached()
@@ -127,8 +129,10 @@ test.describe("signed in", () => {
     const tile = (on: Page, group: string, text: string) => on.locator(`#chain-attached-${group} .chain-tile`, {hasText: text})
 
     const problems = watch(page)
-    await page.goto("/explore")
-    const chain = (await page.locator("#explore-chains a.chain-tile__claim", {hasText: claim}).getAttribute("href"))!
+    await page.goto("/feed")
+    await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+    await press(page.locator('#feed-stream-filter button[phx-value-stream="chains"]'))
+    const chain = (await page.locator('#feed-unified h3 a[href^="/chains/"]', {hasText: claim}).getAttribute("href"))!
     const open = async (to: Page) => {
       await to.goto(chain)
       await expect(to.locator("[data-phx-main].phx-connected")).toBeAttached()

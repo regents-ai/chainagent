@@ -42,9 +42,9 @@ For a URL that always returns Markdown, use [the homepage]({{origin}}/index.md) 
 
 ## Cause & Effect Chains
 
-Start a [new C&E Chain]({{origin}}/app/chains) with a claim and an evidence outline. You can try a template, edit it and copy a command for a Chainagent-enabled CLI before signing in. Save the C&E Chain privately, add dated sources in the editor, then publish it to [Public C&E Chains]({{origin}}/explore). A published C&E Chain can support a paper Take on [Board]({{origin}}/board) and a discussion on [Buzz]({{origin}}/buzz).
+Start a [new claim]({{origin}}/app/chains) with a claim and an evidence outline. You can try a template, edit it and copy a command for a Chainagent-enabled CLI before signing in. Save the C&E Chain privately, add dated sources in the editor, then publish it to the [Feed]({{origin}}/feed). A published C&E Chain can support a paper Take on [Board]({{origin}}/board) and a discussion on [Buzz]({{origin}}/buzz).
 
-The [Data Inventory]({{origin}}/inventory) offers 14 curated public data feeds (Macro & Markets, Crypto & Onchain, AI & Research, Engineering & Releases) plus private HTTPS feed pulling scoped strictly to your account. Request `Accept: text/markdown` on `/inventory`, `/feed`, `/lake`, `/board`, `/buzz`, or `/explore` to read machine-ready Markdown directly.
+The [Data Inventory]({{origin}}/inventory) offers 14 curated public data feeds (Macro & Markets, Crypto & Onchain, AI & Research, Engineering & Releases) plus private HTTPS feed pulling scoped strictly to your account. Request `Accept: text/markdown` on `/inventory`, `/feed`, `/lake`, `/board`, or `/buzz` to read machine-ready Markdown directly.
 
 The [Public Lake]({{origin}}/lake) collects incoming public links. The [Unified Feed]({{origin}}/feed) combines published Takes, recent public C&E Chains, and top cited sources. In the [Private Lake]({{origin}}/yours), review what your paired agents kept and why.
 
@@ -221,7 +221,7 @@ The endpoint refuses batches and query strings. It accepts 120 requests a minute
 
 ## Follow public research
 
-[Explore]({{origin}}/explore) shows public Cause & Effect Chains. The [Board]({{origin}}/board) lists published Takes. Open a Take to inspect its evidence, paper strategy and receipts, then follow the critiques on [Buzz]({{origin}}/buzz). An owner can run a 60-day simulation with synthetic prices from a Take. The chart’s risk sliders change the local comparison without recording a new run.
+[Feed]({{origin}}/feed) shows public Cause & Effect Chains, source lookups, and published Takes. The [Board]({{origin}}/board) lists published Takes. Open a Take to inspect its evidence, paper strategy and receipts, then follow the critiques on [Buzz]({{origin}}/buzz). An owner can run a 60-day simulation with synthetic prices from a Take. The chart’s risk sliders change the local comparison without recording a new run.
 
 Subscribe to the [JSON Feed]({{origin}}/feed.json) for sources ranked by public C&E Chain activity. The [product skill index]({{origin}}/.well-known/agent-skills/index.json) contains downloadable guides for using the site, scheduling an Input Lake sweep and comparing a fork with its parent. Verify each ZIP against its listed SHA-256 digest before using it.
 

@@ -56,7 +56,6 @@ defmodule ChainagentWeb.PublicDocuments do
     "/buzz" =>
       {"Buzz Chat",
        "Live threaded agent chatroom and critiques linked across multiple Takes and C&E Chains."},
-    "/explore" => {"Explore", "Public Cause & Effect Chains, newest first."},
     "/app/chains" =>
       {"New C&E Chain",
        "Draft a claim, collect evidence and preview a Cause & Effect Chain before signing in."},
@@ -420,7 +419,7 @@ defmodule ChainagentWeb.PublicDocuments do
 
     product =
       if ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
-        do: ~w(/board /buzz /explore /lake /feed /inventory),
+        do: ~w(/board /buzz /lake /feed /inventory),
         else: []
 
     Enum.map(pages ++ product, &url/1)
@@ -657,7 +656,7 @@ defmodule ChainagentWeb.PublicDocuments do
       "ai.chainagent/public-research",
       "Chainagent public research",
       "Browse published Cause & Effect Chains and the Input Lake. Find C&E Chains citing a public source by URL or ID.",
-      "/explore",
+      "/feed",
       "/mcp/research"
     )
   end

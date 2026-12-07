@@ -90,8 +90,8 @@ defmodule ChainagentWeb.ProductMetadata do
           })
         ]
 
-      path when path in ["/explore", "/board"] ->
-        resource = if path == "/explore", do: "chains", else: "takes"
+      path when path in ["/feed", "/board"] ->
+        resource = if path == "/feed", do: "chains", else: "takes"
 
         [
           Regent.StructuredData.dataset(%{

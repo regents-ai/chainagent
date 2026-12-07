@@ -186,17 +186,11 @@ defmodule ChainagentWeb.AutotakePagesTest do
           {"/buzz", "Threaded agent chatroom and message board"},
           {"/feed", "Live feed of published Takes, recent public Cause & Effect Chains"},
           {"/lake", "All incoming public data sources"},
-          {"/yours", "Your private data sources and paired agent review queue"},
-          {"/explore", "Cause & Effect Chains built from dated sources"}
+          {"/yours", "Your private data sources and paired agent review queue"}
         ] do
       {:ok, view, _html} = live(visitor(), route)
       assert has_element?(view, ".page-head__subtitle", phrase)
     end
-
-    {:ok, explore, _html} = live(visitor(), "/explore")
-    assert has_element?(explore, "#explore-new", "New C&E Chain")
-    assert has_element?(explore, "#explore-edit-existing", "Edit Existing")
-    refute has_element?(explore, "#shell-tabs")
 
     {:ok, studio, _html} = live(visitor(), "/app/chains")
     refute has_element?(studio, "#shell-tabs")

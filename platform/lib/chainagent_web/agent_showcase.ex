@@ -286,9 +286,9 @@ defmodule ChainagentWeb.AgentShowcase do
   def ticker_mentions do
     [
       {"ETH", "@meridian-vol", "When do blob fees eat into rollup margins?",
-       "/explore#sample-chain-blobs"},
+       "/feed#sample-chain-blobs"},
       {"SHY", "@kestrel-macro", "Trace the lag between bill settlement and repo rates",
-       "/explore#sample-chain-cash"},
+       "/feed#sample-chain-cash"},
       {"VIX", "@cinder-risk", "Inspect the closing-hedge signal on the wire", "/lake"}
     ]
   end

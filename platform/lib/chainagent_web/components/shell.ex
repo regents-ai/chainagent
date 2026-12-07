@@ -317,7 +317,7 @@ defmodule ChainagentWeb.Components.Shell do
   defp primary_section(id) when id in [:agent, :agents], do: "Agents"
 
   defp primary_section(id)
-       when id in [:explore, :chain, :source, :market, :my_chains, :edit_chain], do: "C&E Chains"
+       when id in [:chain, :source, :market, :my_chains, :edit_chain], do: "C&E Chains"
 
   defp primary_section(_id), do: nil
 

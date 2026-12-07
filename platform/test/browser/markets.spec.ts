@@ -27,8 +27,10 @@ test("A reader follows a chain to its market, the move it made and the day of it
   const press = (target: Locator) => (hasTouch ? target.tap() : target.click())
   const problems = watch(page)
 
-  await page.goto("/explore")
-  const chain = await page.locator("#explore-chains a.chain-tile__claim", {hasText: claim}).getAttribute("href")
+  await page.goto("/feed")
+  await opened(page)
+  await press(page.locator('#feed-stream-filter button[phx-value-stream="chains"]'))
+  const chain = await page.locator('#feed-unified h3 a[href^="/chains/"]', {hasText: claim}).getAttribute("href")
   await page.goto(chain!)
   await opened(page)
 

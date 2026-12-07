@@ -3,8 +3,8 @@ defmodule ChainagentWeb.Components.SiteChrome do
   use Phoenix.Component
 
   @primary [
-    {"C&E Chains", "/explore"},
     {"Feed", "/feed"},
+    {"C&E Chains", "/app/chains"},
     {"Board", "/board"},
     {"Docs", "/docs"},
     {"Agents", "/agents"}
