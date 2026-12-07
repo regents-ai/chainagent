@@ -67,7 +67,7 @@ test("A visitor reads the Lake by day, Stream and label, and opens an item", asy
   await expect(ships.locator(".lake-label svg.rg-icon")).toBeAttached()
   await sourceCommands(ships)
   await expect(ships.locator(".lake-item__summary")).toHaveText("Twelve vessels are waiting at anchor, the most since spring.")
-  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 chains")
+  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 C&E chains")
   await expect(item(items, "Dock workers strike at the north harbour").locator(".lake-label")).toHaveAttribute("data-label", "fact")
   await expect(item(items, "Harbour to close for a month, posts claim").locator(".lake-label")).toHaveAttribute("data-label", "hype")
   const tide = item(items, "Tide tables for the week")
@@ -116,9 +116,9 @@ test("A visitor reads the Feed: ranked by people, public chains only", async ({p
 
   await expect(page.locator("#feed-rule")).toHaveText("Ranked by how many people built on it. Not a measure of truth.")
   await expect(ships.locator('[id$="-people"]')).toHaveText("1 person")
-  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public chains")
+  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public C&E chains")
   await expect(strike.locator('[id$="-people"]')).toHaveText("1 person")
-  await expect(strike.locator('[id$="-chains"]')).toHaveText("1 public chain")
+  await expect(strike.locator('[id$="-chains"]')).toHaveText("1 public C&E chain")
   await expect(ships.locator('[id$="-origin"]')).toHaveText("Harbour Wire")
   await expect(ships.locator('.lake-label[data-label="signal"]')).toHaveText("Signal")
   await expect(ships.locator(".chain-cited a")).toHaveCount(2)
@@ -134,7 +134,7 @@ test("A visitor reads the Feed: ranked by people, public chains only", async ({p
   // A week holds the day.
   await press(page.locator("#feed-size label", {hasText: "Week"}))
   await expect(page.locator("#feed-slice-name")).toContainText("–")
-  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public chains")
+  await expect(ships.locator('[id$="-chains"]')).toHaveText("2 public C&E chains")
 
   // The Edition: the same week, in columns by label, under the same rule.
   await press(page.locator("#feed-switch label", {hasText: "Edition"}))

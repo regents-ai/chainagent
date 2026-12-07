@@ -13,7 +13,7 @@ test("a visitor edits a chain, chooses evidence and exports the private draft", 
 
   await expect(page.locator(".chain-workflow li")).toHaveCount(3)
   await expect(page.getByRole("link", {name: "Input Lake", exact: true}).last()).toHaveAttribute("href", "/lake")
-  await expect(preview.locator("a[href='/explore']")).toContainText("Public chains")
+  await expect(preview.locator("a[href='/explore']")).toContainText("Public C&E Chains")
   await expect(preview.locator("a[href='/board']")).toBeVisible()
   await expect(preview.locator("a[href='/buzz']")).toBeVisible()
   await expect(preview.locator("[data-account-target='sign-in']")).toHaveText("Sign in to save & publish")
