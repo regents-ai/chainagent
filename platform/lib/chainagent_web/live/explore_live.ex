@@ -21,9 +21,37 @@ defmodule ChainagentWeb.ExploreLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{Node, Source, SourceUrl}
-  alias ChainagentWeb.Components.{ChainParts, TelemetryStage}
+  alias ChainagentWeb.Components.{ChainParts, TelemetryStage, Tour}
   alias ChainagentWeb.{Read, ShowcaseParts, TelemetryViews}
   alias Regent.Primitives
+
+  @tour [
+    %{
+      target: "#explore-new",
+      title: "New chain",
+      text: "Start a fresh Cause & Effect Chain from a starter template or blank claim."
+    },
+    %{
+      target: "#explore-search",
+      title: "Source lookup",
+      text: "Paste any URL to find every public C&E Chain already citing that source."
+    },
+    %{
+      target: "#explore-order",
+      title: "Sort",
+      text: "Sort public chains by newest activity or most cited sources."
+    },
+    %{
+      target: "#explore-chains",
+      title: "Chains",
+      text: "Open any chain to inspect its dated nodes, conviction score, and attached disputes."
+    },
+    %{
+      target: "#explore-telemetry",
+      title: "Preview",
+      text: "Inspect the live causal telemetry preview when browsing the sample C&E Chain."
+    }
+  ]
 
   @page 24
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
@@ -121,7 +149,8 @@ defmodule ChainagentWeb.ExploreLive do
         more_found: more_found,
         showcase?: showcase?,
         telemetry_sample_chain:
-          if(showcase?, do: TelemetryViews.sample_chain_payload(assigns.sort), else: nil)
+          if(showcase?, do: TelemetryViews.sample_chain_payload(assigns.sort), else: nil),
+        tour: @tour
       )
 
     ~H"""
@@ -131,6 +160,7 @@ defmodule ChainagentWeb.ExploreLive do
           Cause &amp; Effect Chains built from dated sources. Start a new C&amp;E Chain, edit an existing one, or search by source URL.
         </:subtitle>
         <:actions>
+          <Tour.start_button for="explore-tour" />
           <.link id="explore-new" navigate={~p"/app/chains"} class="explore-cta explore-cta--primary">
             <Regent.Icons.icon name="plus" />New C&amp;E Chain
           </.link>
@@ -264,6 +294,7 @@ defmodule ChainagentWeb.ExploreLive do
       </ul>
 
       <.more :if={!@link and @more} myself={@myself} />
+      <Tour.tour id="explore-tour" name="explore" steps={@tour} />
     </article>
     """
   end

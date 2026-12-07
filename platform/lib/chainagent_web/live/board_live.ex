@@ -8,7 +8,25 @@ defmodule ChainagentWeb.BoardLive do
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{BoardSnapshot, Operations, Portfolio, Strategy, Take}
   alias ChainagentWeb.{AgentShowcase, PublicDocuments, Read, ShowcaseParts}
-  alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads}
+  alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads, Tour}
+
+  @tour [
+    %{
+      target: "#board-new-take-cta",
+      title: "New Autotake",
+      text: "Draft a thesis and configure a 60-day paper strategy to backtest it."
+    },
+    %{
+      target: "#board-autotake-steps",
+      title: "Workflow",
+      text: "Follow the three steps from drafting a Take to publishing signed equity receipts."
+    },
+    %{
+      target: "#board-new-take",
+      title: "Composer",
+      text: "Preview your strategy parameters and live API request payload before saving."
+    }
+  ]
 
   @board_modes ~w(all discussion takes)
   @buzz_kinds ~w(all critique comment strategy_run)
@@ -329,7 +347,8 @@ defmodule ChainagentWeb.BoardLive do
             assigns.preview_strategy,
             assigns.preview_asset,
             assigns.operation_id
-          )
+          ),
+        tour: @tour
       )
 
     ~H"""
@@ -342,6 +361,7 @@ defmodule ChainagentWeb.BoardLive do
           Published Takes ranked by paper return, drawdown, newest, or evidence beside the live threaded Buzz discussion room. Open Buzz Chat for the full-screen chatroom.
         </:tip>
         <:actions>
+          <Tour.start_button for="board-tour" />
           <button
             id="board-new-take-cta"
             type="button"
@@ -731,6 +751,7 @@ defmodule ChainagentWeb.BoardLive do
         </aside>
       </div>
       <.live_component :if={@sample?} module={ChainagentWeb.WatchReactLive} id="board-watch" />
+      <Tour.tour id="board-tour" name="board" steps={@tour} />
     </article>
     """
   end

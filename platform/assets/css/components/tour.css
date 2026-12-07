@@ -1,0 +1,252 @@
+@layer regents-product {
+/* Chainagent guided tour (`ChainagentWeb.Components.Tour`, hooks/tour.ts):
+   seamless SVG spotlight cutout, Graphite Teal ring + halo, quiet dashed
+   origin outline, and a single long sweeping curved arrow connecting each step
+   to its prior button or step. */
+.tour {
+  --tour-edge: 2px;
+  --tour-accent: var(--color-accent-text);
+  --tour-scrim: var(--color-scrim);
+  --tour-arrow-casing: color-mix(in oklab, var(--color-bg-page) 84%, transparent);
+  position: fixed;
+  inset: 0;
+  z-index: var(--rg-layer-tip);
+  overflow: clip;
+  pointer-events: none;
+}
+
+.tour__stage,
+.tour__overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.tour__overlay {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tour__spot {
+  transition-property: none;
+}
+
+.tour__shade-path {
+  fill: var(--tour-scrim);
+  fill-rule: evenodd;
+}
+
+.tour__prior-ghost {
+  fill: none;
+  stroke: color-mix(in oklab, var(--tour-accent) 52%, transparent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 4;
+}
+
+.tour__ring-halo {
+  fill: none;
+  stroke: color-mix(in oklab, var(--tour-accent) 24%, transparent);
+  stroke-width: 6px;
+}
+
+.tour__ring-stroke {
+  fill: none;
+  stroke: var(--tour-accent);
+  stroke-width: var(--tour-edge);
+}
+
+.tour__arrow[hidden] {
+  display: none;
+}
+
+.tour__arrow-casing,
+.tour__arrow-head-casing {
+  fill: none;
+  stroke: var(--tour-arrow-casing);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 5.5px;
+}
+
+.tour__arrow-line,
+.tour__arrow-head {
+  fill: none;
+  stroke: var(--tour-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.25px;
+}
+
+.tour__arrow-origin {
+  fill: var(--tour-accent);
+  stroke: var(--tour-arrow-casing);
+  stroke-width: 2px;
+}
+
+.tour__light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+.tour[data-tour-ready="true"] .tour__light {
+  visibility: visible;
+}
+
+.tour__spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(18rem, calc(100% - 2 * var(--space-2)));
+}
+
+.tour__card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  color: var(--color-fg);
+  box-shadow: var(--rg-layer-tip-shadow, var(--shadow-md));
+  font-family: var(--font-family-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  pointer-events: auto;
+}
+
+.tour__stage[data-leaving] .tour__card {
+  pointer-events: none;
+}
+
+.tour__dots {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour__dots > li {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-border-default);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.tour__dots > [data-current] {
+  background: var(--tour-accent);
+}
+
+.tour__words {
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.tour__title {
+  margin: 0;
+  font-family: var(--font-family-title);
+  font-size: var(--type-headline-size);
+  font-weight: 400;
+  line-height: var(--type-headline-line);
+}
+
+.tour__text {
+  margin: 0;
+  color: var(--color-fg-muted);
+  text-wrap: pretty;
+}
+
+.tour__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+}
+
+.tour__actions > [data-tour-skip] {
+  margin-inline-end: auto;
+}
+
+.tour-start.rg-button--quiet {
+  border: 1px solid var(--color-border-subtle);
+  background: transparent;
+  color: var(--color-fg-muted);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tour-start.rg-button--quiet:hover:not(:disabled) {
+    border-color: var(--color-accent-border);
+    background: var(--color-surface-hover);
+    color: var(--color-fg);
+  }
+}
+
+.tour-start.rg-button--quiet:active:not(:disabled) {
+  transform: scale(var(--active-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-start.rg-button--quiet {
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+  .tour-start.rg-button--quiet:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .tour__spot {
+    width: calc(100% - 2 * var(--space-2));
+  }
+}
+
+@media (forced-colors: active) {
+  .tour__shade-path,
+  .tour__ring-halo,
+  .tour__arrow-casing,
+  .tour__arrow-head-casing {
+    display: none;
+  }
+
+  .tour__ring-stroke,
+  .tour__arrow-line,
+  .tour__arrow-head,
+  .tour__prior-ghost {
+    stroke: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .tour__arrow-origin,
+  .tour__dots > [data-current] {
+    fill: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+}
+
+.tour__card .rg-button--quiet {
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  color: var(--color-fg-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tour__card .rg-button--quiet:hover {
+    color: var(--color-fg);
+  }
+}

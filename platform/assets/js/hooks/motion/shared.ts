@@ -37,17 +37,20 @@ export const byPointer = (event: MouseEvent) => event.detail > 0
 // that reopens is simply there; so does a page the browser kept and shows
 // again on Back.
 let pointer = false
+let keyboard = false
 
 export const lastInputByPointer = () => pointer
+export const lastInputByKey = () => keyboard
 
 export function watchInput(doc: Document) {
-  const byHand = () => { pointer = true }
-  const byKey = () => { pointer = false }
+  const byHand = () => { pointer = true; keyboard = false }
+  const byKey = () => { pointer = false; keyboard = true }
+  const reset = () => { pointer = false; keyboard = false }
   doc.addEventListener("pointerdown", byHand, true)
   doc.addEventListener("pointermove", byHand, true)
   doc.addEventListener("keydown", byKey, true)
-  doc.defaultView?.addEventListener("popstate", byKey)
-  doc.defaultView?.addEventListener("pageshow", event => { if (event.persisted) byKey() })
+  doc.defaultView?.addEventListener("popstate", reset)
+  doc.defaultView?.addEventListener("pageshow", event => { if (event.persisted) reset() })
 }
 
 // Anime.js hands an element back to its stylesheet by restoring the inline

@@ -30,8 +30,32 @@ defmodule ChainagentWeb.FeedLive do
     ChainParts,
     Edition,
     River,
-    TelemetryStage
+    TelemetryStage,
+    Tour
   }
+
+  @tour [
+    %{
+      target: "#feed-switch",
+      title: "Views",
+      text: "Switch between List, Edition, Canvas, and River views of the same evidence."
+    },
+    %{
+      target: "#feed-tabs",
+      title: "Streams",
+      text: "Switch between Everyone, your Following stream, and Top ranked cited sources."
+    },
+    %{
+      target: "#feed-stream-filter",
+      title: "Filters",
+      text: "Narrow the stream to Takes, C&E Chains, or newly cited Sources."
+    },
+    %{
+      target: "#feed-latest-head",
+      title: "Latest",
+      text: "Inspect recent Takes and public C&E Chains, or jump straight to Board and Explore."
+    }
+  ]
 
   alias Regent.{Icons, Primitives}
 
@@ -302,6 +326,7 @@ defmodule ChainagentWeb.FeedLive do
       assigns
       |> feed_render_assigns()
       |> view_render_assigns()
+      |> assign(:tour, @tour)
 
     ~H"""
     <article id="feed-page" class="account-page feed-page board-page">
@@ -313,6 +338,7 @@ defmodule ChainagentWeb.FeedLive do
           Follow people or public C&amp;E Chains for a focused stream, place Lake items directly onto your C&amp;E Chain with Your call, or browse Top cited sources.
         </:tip>
         <:actions>
+          <Tour.start_button for="feed-tour" />
           <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
           <Edition.switch id="feed-switch" view={@view} myself={@myself} />
         </:actions>
@@ -458,7 +484,7 @@ defmodule ChainagentWeb.FeedLive do
         class="feed-unified"
         aria-label="Recent Takes and C&E Chains"
       >
-        <header :if={@stream_filter == "all"} class="feed-section-head">
+        <header :if={@stream_filter == "all"} id="feed-latest-head" class="feed-section-head">
           <h2>Latest Takes &amp; C&amp;E Chains</h2>
           <div class="feed-section-links">
             <.link navigate={~p"/board"}>Open Board →</.link>
@@ -746,6 +772,7 @@ defmodule ChainagentWeb.FeedLive do
           More
         </Primitives.button>
       </div>
+      <Tour.tour id="feed-tour" name="feed" steps={@tour} />
     </article>
     """
   end

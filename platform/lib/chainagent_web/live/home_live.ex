@@ -7,7 +7,38 @@ defmodule ChainagentWeb.HomeLive do
   alias Chainagent.Research.{Lake, MarketPrice, Slice}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, HomePicture}
-  alias ChainagentWeb.Components.{Shell, SiteChrome}
+  alias ChainagentWeb.Components.{Shell, SiteChrome, Tour}
+
+  @tour [
+    %{
+      target: "#home-feed",
+      title: "Feed",
+      text:
+        "Follow published Takes, public C&E Chains, and incoming sources in chronological order."
+    },
+    %{
+      target: "#home-new",
+      title: "Studio",
+      text: "Draft a new Cause & Effect Chain from dated evidence and publish it to the graph."
+    },
+    %{
+      target: "#home-explore",
+      title: "Explore",
+      text: "Browse public C&E Chains or look up every chain citing a specific source URL."
+    },
+    %{
+      target: "#home-journey-stage",
+      title: "How it works",
+      text:
+        "Scroll through how dated signals flow into a thesis conviction score and an Autotake."
+    },
+    %{
+      target: "#home-incoming",
+      title: "Your call",
+      text:
+        "Try a live chain here: mark incoming items as supporting or disputing and watch conviction move."
+    }
+  ]
   alias ChainagentWeb.{HomeWorkbench, Motion, PublicDocuments, Read, Showcase}
   alias Regent.{Icons, Primitives}
 
@@ -193,7 +224,8 @@ defmodule ChainagentWeb.HomeLive do
         tabs: tabs,
         picture: picture,
         incoming: HomeWorkbench.incoming(wb),
-        chain_label: HomeWorkbench.chain_label(wb.selected_chain)
+        chain_label: HomeWorkbench.chain_label(wb.selected_chain),
+        tour: @tour
       )
 
     ~H"""
@@ -245,6 +277,7 @@ defmodule ChainagentWeb.HomeLive do
               <.link id="home-agents" navigate={~p"/agents"} class="home-hero__agents">
                 Agent guide
               </.link>
+              <Tour.start_button for="home-tour" />
             </div>
           </div>
         </section>
@@ -724,6 +757,7 @@ defmodule ChainagentWeb.HomeLive do
         <:theme><Shell.theme_toggle id="footer-theme-control" /></:theme>
       </SiteChrome.footer>
       <AgentTools.dialog id="home-agent-tools" />
+      <Tour.tour id="home-tour" name="home" steps={@tour} />
     </div>
     """
   end
