@@ -61,7 +61,7 @@ defmodule ChainagentWeb.MyChainsLive do
     clean = String.slice(text, 0, 1000)
 
     scaffold =
-      if String.trim(clean) == "",
+      if String.length(String.trim(clean)) < 5,
         do: socket.assigns.scaffold,
         else: TakeScaffold.build(clean, include_db_markets?: true)
 
@@ -76,16 +76,28 @@ defmodule ChainagentWeb.MyChainsLive do
 
   def handle_event("scaffold_take", %{"take" => text}, socket) do
     clean = String.slice(text, 0, 1000)
-    scaffold = TakeScaffold.build(clean, include_db_markets?: true)
 
-    {:noreply,
-     assign(socket,
-       take_text: if(String.trim(clean) == "", do: scaffold.input, else: clean),
-       scaffold: scaffold,
-       excluded_steps: MapSet.new(),
-       save_notice: nil
-     )}
+    if String.length(String.trim(clean)) < 5 do
+      {:noreply,
+       assign(socket,
+         take_text: clean,
+         save_notice: "Write at least a short sentence (5+ characters) to map cause and effect."
+       )}
+    else
+      scaffold = TakeScaffold.build(clean, include_db_markets?: true)
+
+      {:noreply,
+       assign(socket,
+         take_text: clean,
+         scaffold: scaffold,
+         excluded_steps: MapSet.new(),
+         save_notice: nil
+       )}
+    end
   end
+
+  def handle_event("reset_scaffold_steps", _params, socket),
+    do: {:noreply, assign(socket, :excluded_steps, MapSet.new())}
 
   def handle_event("pick_starter", %{"id" => id}, socket) do
     text = TakeScaffold.starter_text(id)
@@ -196,7 +208,7 @@ defmodule ChainagentWeb.MyChainsLive do
     >
       <.page_head title="New Cause & Effect Chain">
         <:subtitle>
-          Write a Take in plain English. We scaffold the steps, affected predictions, onchain tokens, and data feeds.
+          Write a Take in plain English to map its steps, predictions, and tokens.
         </:subtitle>
       </.page_head>
 
@@ -217,7 +229,7 @@ defmodule ChainagentWeb.MyChainsLive do
         class="jit-drawer"
         phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
       >
-        <summary>Enter title and claim manually</summary>
+        <summary>Or enter a title and claim directly</summary>
         <.form
           for={@form}
           id="chain-new-form"
@@ -281,7 +293,7 @@ defmodule ChainagentWeb.MyChainsLive do
       <section id="my-chains" class="chain-section" aria-labelledby="my-chains-title">
         <h2 id="my-chains-title">Your C&amp;E Chains</h2>
         <div :if={is_nil(@actor)} class="my-chains-signed-out">
-          <p>Sign in to open and edit Cause &amp; Effect Chains you have saved.</p>
+          <p>Sign in to see your saved C&amp;E Chains.</p>
           <Primitives.button type="button" variant="secondary" data-account-target="sign-in">
             Sign in
           </Primitives.button>

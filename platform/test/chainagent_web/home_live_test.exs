@@ -112,12 +112,28 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#home-workbench-predictions li")
     assert has_element?(view, "#home-workbench-feeds a")
 
-    # Toggling a step updates its pressed state cleanly
+    # Resting state has no perpetual "4 of 4 steps active" telemetry; toggling a step off reveals count + Reset
+    refute has_element?(view, "#home-workbench-reset-steps")
     assert has_element?(view, "#home-workbench-step-s3[aria-pressed=true]")
     view |> element("#home-workbench-step-s3") |> render_click()
     assert has_element?(view, "#home-workbench-step-s3[aria-pressed=false]")
-    view |> element("#home-workbench-step-s3") |> render_click()
+    assert has_element?(view, "#home-workbench-reset-steps")
+    view |> element("#home-workbench-reset-steps") |> render_click()
     assert has_element?(view, "#home-workbench-step-s3[aria-pressed=true]")
+    refute has_element?(view, "#home-workbench-reset-steps")
+
+    # Toggling all steps off shows a clean reset message instead of a ghosted grid
+    for step_id <- ~w(s1 s2 s3 s4) do
+      view |> element("#home-workbench-step-#{step_id}") |> render_click()
+    end
+
+    assert has_element?(view, "#home-workbench-muted-empty")
+    view |> element("#home-workbench-reset-steps") |> render_click()
+    refute has_element?(view, "#home-workbench-muted-empty")
+
+    # Submitting a too-short Take shows a helpful inline prompt instead of scaffolding junk
+    view |> form("#home-workbench-form", %{take: "hi"}) |> render_submit()
+    assert has_element?(view, ".take-result__notice", "5+ characters")
 
     # Switching starters updates the scaffold immediately
     view |> element("#home-workbench-starter-rate_cut") |> render_click()

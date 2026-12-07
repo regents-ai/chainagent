@@ -514,7 +514,7 @@ defmodule ChainagentWeb.FeedLive do
                 <Icons.icon name={if entry.kind == :take, do: "trending-up", else: "waypoints"} />
                 {if entry.kind == :take, do: "Take", else: "C&E Chain"}
               </span>
-              <span class="board-meta">{entry.author}</span>
+              <span class="board-meta feed-entry__author" title={entry.author}>{entry.author}</span>
               <time :if={entry.at} class="board-meta" datetime={DateTime.to_iso8601(entry.at)}>
                 {DateTime.to_date(entry.at)}
               </time>
@@ -538,8 +538,12 @@ defmodule ChainagentWeb.FeedLive do
               <h3><.link navigate={~p"/chains/#{entry.record.id}"}>{entry.record.claim}</.link></h3>
               <p class="feed-entry__summary">{entry.record.title}</p>
               <p class="board-meta">
-                <ChainParts.count value={entry.record.source_count} one="source" many="sources" /> ·
-                <ChainParts.standing id={"feed-chain-#{entry.record.id}"} chain={entry.record} />
+                <ChainParts.count value={entry.record.source_count} one="source" many="sources" />
+                <span :if={
+                  (entry.record.supporting_count || 0) + (entry.record.disputing_count || 0) > 0
+                }>
+                  · <ChainParts.standing id={"feed-chain-#{entry.record.id}"} chain={entry.record} />
+                </span>
               </p>
               <div class="feed-entry__foot">
                 <.link navigate={~p"/chains/#{entry.record.id}"}>Open C&amp;E Chain →</.link>
@@ -793,7 +797,9 @@ defmodule ChainagentWeb.FeedLive do
         <Icons.icon name={kind_icon(@entry.kind)} />
         {kind_label(@entry.kind)}
       </span>
-      <span class="board-meta">{entry_actor_label(@entry)}</span>
+      <span class="board-meta feed-entry__author" title={entry_actor_label(@entry)}>
+        {entry_actor_label(@entry)}
+      </span>
       <time
         :if={@entry.inserted_at}
         class="board-meta"
@@ -820,8 +826,10 @@ defmodule ChainagentWeb.FeedLive do
       <h3><.link navigate={~p"/chains/#{@entry.chain.id}"}>{@entry.chain.claim}</.link></h3>
       <p class="feed-entry__summary">{@entry.chain.title}</p>
       <p class="board-meta">
-        <ChainParts.count value={@entry.chain.source_count} one="source" many="sources" /> ·
-        <ChainParts.standing id={"act-chain-#{@entry.id}"} chain={@entry.chain} />
+        <ChainParts.count value={@entry.chain.source_count} one="source" many="sources" />
+        <span :if={(@entry.chain.supporting_count || 0) + (@entry.chain.disputing_count || 0) > 0}>
+          · <ChainParts.standing id={"act-chain-#{@entry.id}"} chain={@entry.chain} />
+        </span>
       </p>
       <div class="feed-entry__foot">
         <.link navigate={~p"/chains/#{@entry.chain.id}"}>Open C&amp;E Chain →</.link>

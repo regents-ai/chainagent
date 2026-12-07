@@ -124,7 +124,7 @@ defmodule ChainagentWeb.HomeLive do
     clean = String.slice(text, 0, 1000)
 
     scaffold =
-      if String.trim(clean) == "",
+      if String.length(String.trim(clean)) < 5,
         do: socket.assigns.scaffold,
         else: TakeScaffold.build(clean, include_db_markets?: true)
 
@@ -139,16 +139,28 @@ defmodule ChainagentWeb.HomeLive do
 
   def handle_event("scaffold_take", %{"take" => text}, socket) do
     clean = String.slice(text, 0, 1000)
-    scaffold = TakeScaffold.build(clean, include_db_markets?: true)
 
-    {:noreply,
-     assign(socket,
-       take_text: if(String.trim(clean) == "", do: scaffold.input, else: clean),
-       scaffold: scaffold,
-       excluded_steps: MapSet.new(),
-       save_notice: nil
-     )}
+    if String.length(String.trim(clean)) < 5 do
+      {:noreply,
+       assign(socket,
+         take_text: clean,
+         save_notice: "Write at least a short sentence (5+ characters) to map cause and effect."
+       )}
+    else
+      scaffold = TakeScaffold.build(clean, include_db_markets?: true)
+
+      {:noreply,
+       assign(socket,
+         take_text: clean,
+         scaffold: scaffold,
+         excluded_steps: MapSet.new(),
+         save_notice: nil
+       )}
+    end
   end
+
+  def handle_event("reset_scaffold_steps", _params, socket),
+    do: {:noreply, assign(socket, :excluded_steps, MapSet.new())}
 
   def handle_event("pick_starter", %{"id" => id}, socket) do
     text = TakeScaffold.starter_text(id)

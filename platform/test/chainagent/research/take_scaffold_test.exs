@@ -48,6 +48,19 @@ defmodule Chainagent.Research.TakeScaffoldTest do
     assert Enum.any?(muted.tokens_down, &(not &1.active?))
   end
 
+  test "supply and drought chains map to macro/commodity tokens and never irrelevant crypto feeds" do
+    scaffold =
+      "The drought raised grain prices."
+      |> TakeScaffold.build()
+      |> TakeScaffold.apply_exclusions()
+
+    up_symbols = Enum.map(scaffold.tokens_up, & &1.symbol)
+    feed_keys = Enum.map(scaffold.feeds, & &1.key)
+
+    assert "USO" in up_symbols or "SLV" in up_symbols
+    refute "ethereum_blog" in feed_keys
+  end
+
   test "to_json exposes structured chain, affected predictions, up/down tokens, and feeds" do
     json = TakeScaffold.default() |> TakeScaffold.to_json()
 

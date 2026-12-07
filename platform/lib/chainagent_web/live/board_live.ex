@@ -376,6 +376,7 @@ defmodule ChainagentWeb.BoardLive do
       </.page_head>
 
       <details
+        :if={@composer_open? or not is_nil(@actor)}
         open={@composer_open? or not is_nil(@actor)}
         id="board-new-take"
         class="board-card board-new-take"

@@ -33,7 +33,7 @@
 
 .chain-tile__claim {
   color: var(--ash-ink);
-  font-family: var(--font-family-title);
+  font-family: var(--font-family-display);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
   text-decoration: none;
@@ -121,10 +121,17 @@
   max-width: 76rem;
 }
 
+.account-page.chain-page :is(h1, h2, h3),
+.account-page.chain-edit :is(h1, h2, h3),
+.chain-page :is(h1, h2, h3),
+.chain-edit :is(h1, h2, h3) {
+  font-family: var(--font-family-display);
+  letter-spacing: -0.025em;
+}
+
 .chain-page h2,
 .chain-edit h2 {
   margin: 0;
-  font-family: var(--font-family-title);
   font-size: var(--type-headline-size);
   line-height: var(--type-headline-line);
 }
@@ -203,10 +210,10 @@
   align-items: center;
   gap: var(--space-1);
   min-block-size: 2.25rem;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1-5);
   border: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-tint);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ash-ink);
   font: inherit;
   font-size: var(--type-label-size);
@@ -214,20 +221,17 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.chain-relation:active {
-  transform: scale(var(--active-scale));
+    opacity var(--duration-fast) var(--ease-out);
 }
 
 .chain-relation[aria-pressed="false"] {
   background: transparent;
   color: var(--ash-quiet);
+  opacity: 0.55;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .chain-relation[aria-pressed="false"]:hover {
+  .chain-relation:hover {
     background: var(--color-surface-hover);
   }
 }
@@ -1887,7 +1891,7 @@ a.chain-node__title {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .lake-count dt {
@@ -1928,7 +1932,7 @@ a.chain-node__title {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .lake-item__head {

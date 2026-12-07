@@ -175,14 +175,12 @@ a.home-text-link svg {
   color: var(--color-text-secondary);
 }
 
-/* Lead public Cause & Effect Chain */
+/* Lead public Cause & Effect Chain: sits directly on the page band without an outer card box. */
 .home-chain {
   display: grid;
   gap: var(--space-3);
-  padding: clamp(var(--space-2-5), 3vw, var(--space-4));
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-surface);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border-subtle);
   min-width: 0;
 }
 
@@ -245,15 +243,17 @@ a.home-text-link svg {
   min-width: 0;
 }
 
-/* Recent public C&E Chains */
+/* Recent public C&E Chains: hairline-separated strip without identical rounded boxes. */
 .home-recent {
   min-width: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border-subtle);
 }
 
 .home-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -261,10 +261,9 @@ a.home-text-link svg {
 
 .home-tile-card {
   min-width: 0;
-  padding: var(--space-2-5);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
 }
 
 /* Section 3: Personal Agent strip */

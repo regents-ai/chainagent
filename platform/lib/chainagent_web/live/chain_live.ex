@@ -399,30 +399,6 @@ defmodule ChainagentWeb.ChainLive do
         </ol>
       </section>
 
-      <div
-        :if={@shown_chain.links != []}
-        id="chain-relations"
-        class="chain-relations"
-        role="group"
-        aria-labelledby="chain-relations-title"
-      >
-        <span id="chain-relations-title" class="chain-relations__title">Links</span>
-        <button
-          :for={{name, relation} <- ChainParts.toggles()}
-          id={"chain-relation-#{relation}"}
-          type="button"
-          class="chain-relation"
-          data-relation={relation}
-          aria-pressed={to_string(relation not in @hidden)}
-          phx-click="relation"
-          phx-value-relation={relation}
-          phx-target={@myself}
-        >
-          <span class="chain-relation__line" aria-hidden="true"></span>
-          {name}
-        </button>
-      </div>
-
       <TakeWorkbench.chain_impact id="chain-impact" impact={@impact} />
 
       <details
@@ -440,6 +416,30 @@ defmodule ChainagentWeb.ChainLive do
 
       <div class="chain-body">
         <div id="chain-views" class="chain-views">
+          <div
+            :if={@shown_chain.links != []}
+            id="chain-relations"
+            class="chain-relations"
+            role="group"
+            aria-labelledby="chain-relations-title"
+          >
+            <span id="chain-relations-title" class="chain-relations__title">Links</span>
+            <button
+              :for={{name, relation} <- ChainParts.toggles()}
+              id={"chain-relation-#{relation}"}
+              type="button"
+              class="chain-relation"
+              data-relation={relation}
+              aria-pressed={to_string(relation not in @hidden)}
+              phx-click="relation"
+              phx-value-relation={relation}
+              phx-target={@myself}
+            >
+              <span class="chain-relation__line" aria-hidden="true"></span>
+              {name}
+            </button>
+          </div>
+
           <div
             :if={@shown_chain.nodes != []}
             id="chain-view-control"

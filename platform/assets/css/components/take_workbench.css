@@ -144,21 +144,19 @@
   }
 }
 
-/* Scaffolded output sheet */
+/* Scaffolded output: sits cleanly on the page canvas separated by hairlines, no card inception. */
 .take-result {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
-  padding: clamp(var(--space-2-5), 3vw, var(--space-4));
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-surface);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border-subtle);
 }
 
 .take-result__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
 }
@@ -177,17 +175,43 @@
   line-height: 1.15;
   letter-spacing: -0.03em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .take-result__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
+}
+
+.take-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .take-reset:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+}
+
+.take-muted-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-block: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
 }
 
 .take-result__actions {
@@ -249,25 +273,35 @@
   font-size: 0.875rem;
 }
 
-/* Connected Cause & Effect Chain steps */
+/* Connected Cause & Effect Chain flow: unified hairline-separated columns, no nested card boxes. */
 .take-chain {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1-5);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-block: 1px solid var(--color-border-subtle);
+}
+
+.take-chain__item {
+  display: flex;
+  min-width: 0;
+}
+
+.take-chain__item + .take-chain__item {
+  border-block-start: 1px solid var(--color-border-subtle);
 }
 
 @media (min-width: 52rem) {
   .take-chain {
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }
-}
 
-.take-chain__item {
-  display: flex;
-  min-width: 0;
+  .take-chain__item + .take-chain__item {
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--color-border-subtle);
+  }
 }
 
 .take-step {
@@ -276,33 +310,29 @@
   gap: var(--space-sm);
   width: 100%;
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-raised);
+  padding: var(--space-2) var(--space-2);
+  border: 0;
+  background: transparent;
   color: var(--color-text-primary);
   text-align: start;
   cursor: pointer;
   transition:
     opacity var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .take-step:hover {
-    border-color: var(--color-border-strong);
+    background: var(--color-surface-hover);
   }
-}
-
-.take-step:active {
-  transform: scale(var(--active-scale));
 }
 
 .take-step--muted {
   opacity: 0.42;
-  background: var(--color-bg-page);
+}
+
+.take-step--muted .take-step__label {
+  text-decoration: line-through;
 }
 
 .take-step__top {
@@ -336,12 +366,14 @@
   font-size: 1rem;
   line-height: 1.25;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .take-step__detail {
   color: var(--color-text-secondary);
   font-size: 0.85rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 /* Two-column affected tokens & predictions grid */
@@ -349,8 +381,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  padding-block-start: var(--space-2);
-  border-block-start: 1px solid var(--color-border-subtle);
 }
 
 @media (min-width: 52rem) {
@@ -592,14 +622,12 @@
   gap: var(--space-1);
 }
 
-/* Chain page affected predictions & tokens card */
+/* Chain page affected predictions & tokens section: hairline-divided, no card box. */
 .chain-impact {
   display: grid;
   gap: var(--space-2);
-  padding: clamp(var(--space-2), 2.5vw, var(--space-3));
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-surface);
+  padding-block: var(--space-3);
+  border-block: 1px solid var(--color-border-subtle);
 }
 
 .chain-impact__head {
@@ -630,16 +658,16 @@
   }
 }
 
-/* Shared JIT progressive disclosure drawers (Signal Map, Manual Entry, Agent Copy) */
+/* Shared JIT progressive disclosure drawers: whisper-quiet when closed, surface only when open. */
 .jit-drawer {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  padding: var(--space-1-5) var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .jit-drawer > summary {
+  padding-block: var(--space-xs);
   color: var(--color-text-secondary);
   font-size: 0.875rem;
   font-weight: var(--font-weight-medium);
@@ -652,8 +680,12 @@
   }
 }
 
+.jit-drawer[open] {
+  padding-block-end: var(--space-2);
+}
+
 .jit-drawer[open] > summary {
-  margin-block-end: var(--space-2);
+  margin-block-end: var(--space-1-5);
   color: var(--color-text-primary);
 }
 
@@ -723,22 +755,28 @@
   }
 }
 
-/* Inline Lake summary strip replacing 4 heavy KPI tiles */
+/* Inline Lake summary strip: flat typographic stats, zero nested KPI boxes. */
 .lake-summary-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
 }
 
-.lake-summary-strip > div {
+.lake-summary-strip > div,
+.lake-summary-strip .lake-count {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
 }
 
 .lake-summary-strip dt {

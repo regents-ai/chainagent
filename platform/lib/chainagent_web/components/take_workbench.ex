@@ -52,6 +52,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         phx-submit="scaffold_take"
         phx-change="type_take"
         phx-target={@target}
+        phx-hook=".TakePromptKeys"
       >
         <label class="visually-hidden" for={"#{@id}-input"}>
           Write a Take in plain English
@@ -98,10 +99,20 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         <header class="take-result__head">
           <div class="take-result__heading">
             <h2 id={"#{@id}-result-title"} class="take-result__title">{@scaffold.title}</h2>
-            <p class="take-result__meta">
-              <span>{String.capitalize(Atom.to_string(@scaffold.mode))}</span>
-              <span aria-hidden="true">·</span>
+            <p
+              :if={@scaffold.active_steps < @scaffold.total_steps}
+              class="take-result__meta"
+            >
               <span>{@scaffold.active_steps} of {@scaffold.total_steps} steps active</span>
+              <button
+                id={"#{@id}-reset-steps"}
+                type="button"
+                class="take-reset"
+                phx-click="reset_scaffold_steps"
+                phx-target={@target}
+              >
+                Reset
+              </button>
             </p>
           </div>
 
@@ -172,7 +183,28 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         </ol>
 
         <div id={"#{@id}-impact"} class="take-impact">
-          <section class="take-panel" aria-labelledby={"#{@id}-tokens-title"}>
+          <p
+            :if={@scaffold.active_steps == 0}
+            id={"#{@id}-muted-empty"}
+            class="take-muted-empty"
+          >
+            All steps are turned off. Click any step above or
+            <button
+              type="button"
+              class="take-reset"
+              phx-click="reset_scaffold_steps"
+              phx-target={@target}
+            >
+              reset
+            </button>
+            to restore affected tokens and predictions.
+          </p>
+
+          <section
+            :if={@scaffold.active_steps > 0}
+            class="take-panel"
+            aria-labelledby={"#{@id}-tokens-title"}
+          >
             <h3 id={"#{@id}-tokens-title"} class="take-panel__title">Affected onchain tokens</h3>
 
             <div :if={@scaffold.tokens_down != []} id={"#{@id}-tokens-down"} class="take-token-group">
@@ -212,7 +244,11 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
             <p :if={@scaffold.sector_note} class="take-panel__note">{@scaffold.sector_note}</p>
           </section>
 
-          <section class="take-panel" aria-labelledby={"#{@id}-predictions-title"}>
+          <section
+            :if={@scaffold.active_steps > 0}
+            class="take-panel"
+            aria-labelledby={"#{@id}-predictions-title"}
+          >
             <h3 id={"#{@id}-predictions-title"} class="take-panel__title">Affected predictions</h3>
             <ul id={"#{@id}-predictions"} class="take-predictions">
               <li
@@ -247,7 +283,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
 
         <footer class="take-feeds">
           <div class="take-feeds__list">
-            <span class="take-feeds__label">Data feeds watching this C&amp;E Chain</span>
+            <span class="take-feeds__label">Feeds</span>
             <ul id={"#{@id}-feeds"} class="take-feeds__items">
               <li :for={feed <- @scaffold.feeds}>
                 <.link navigate={~p"/inventory"} title={feed.why}>{feed.name}</.link>
@@ -286,6 +322,21 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           </details>
         </footer>
       </section>
+
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".TakePromptKeys">
+        export default {
+          mounted() {
+            const area = this.el.querySelector("textarea")
+            if (!area) return
+            area.addEventListener("keydown", (event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                event.preventDefault()
+                this.el.requestSubmit()
+              }
+            })
+          }
+        }
+      </script>
 
       <script :type={Phoenix.LiveView.ColocatedHook} name=".TakeHandoff">
         export default {

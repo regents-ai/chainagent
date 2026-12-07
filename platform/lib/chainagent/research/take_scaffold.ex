@@ -401,7 +401,7 @@ defmodule Chainagent.Research.TakeScaffold do
     },
     %{
       id: :energy_shock,
-      title: "Energy & Supply Shock",
+      title: "Supply & Commodity Shock",
       category: "macro",
       mode: :thesis,
       keywords: [
@@ -416,9 +416,25 @@ defmodule Chainagent.Research.TakeScaffold do
         "sanction",
         "commodity",
         "silver",
-        "rare earth"
+        "rare earth",
+        "drought",
+        "grain",
+        "harvest",
+        "harbour",
+        "harbor",
+        "canal",
+        "port strike"
       ],
-      secondary: ["supply chain", "port", "freight", "war", "geopolitic", "tariff"],
+      secondary: [
+        "supply chain",
+        "port",
+        "freight",
+        "war",
+        "geopolitic",
+        "tariff",
+        "dock",
+        "strike"
+      ],
       sector_note: nil,
       steps: [
         %{
@@ -475,25 +491,25 @@ defmodule Chainagent.Research.TakeScaffold do
       predictions: [
         %{
           id: "p1",
-          question: "Will WTI crude oil trade above $90 this quarter?",
+          question: "Will commodity and energy prices finish the quarter higher?",
           direction: :up,
-          why: "Direct price gauge of energy supply tightening.",
+          why: "Direct price gauge of physical supply tightening.",
           step_id: "s3",
-          query: "crude oil price"
+          query: "commodity oil inflation prices"
         },
         %{
           id: "p2",
-          question: "Will shipping or Strait of Hormuz disruptions persist past 30 days?",
+          question: "Will supply or shipping disruptions persist past 30 days?",
           direction: :up,
-          why: "Duration decides whether an energy spike feeds into core inflation.",
+          why: "Duration decides whether a supply shock feeds into core inflation.",
           step_id: "s1",
-          query: "Strait of Hormuz oil shipping"
+          query: "supply chain shipping disruption"
         },
         %{
           id: "p3",
-          question: "Will sticky energy inflation delay the next Fed rate cut?",
+          question: "Will sticky goods inflation delay the next Fed rate cut?",
           direction: :up,
-          why: "Links the commodity shock to broader equity and crypto repricing.",
+          why: "Links the supply shock to broader equity and crypto repricing.",
           step_id: "s4",
           query: "Fed rate cut inflation"
         }
@@ -1307,6 +1323,8 @@ defmodule Chainagent.Research.TakeScaffold do
     end
   end
 
+  @general_fallback_feeds ~w(fed_press sec_edgar hn_frontpage)
+
   defp score_catalog_feeds(lower) do
     words =
       lower
@@ -1319,8 +1337,8 @@ defmodule Chainagent.Research.TakeScaffold do
     |> Enum.map(fn feed ->
       haystack = String.downcase("#{feed.name} #{feed.description} #{feed.category}")
       hits = Enum.count(words, &String.contains?(haystack, &1))
-      default_boost = if feed.default_selected?, do: 1, else: 0
-      {hits * 3 + default_boost, feed}
+      general_boost = if feed.key in @general_fallback_feeds, do: 1, else: 0
+      {hits * 3 + general_boost, feed}
     end)
     |> Enum.sort_by(fn {score, feed} -> {-score, feed.name} end)
     |> Enum.take(3)
