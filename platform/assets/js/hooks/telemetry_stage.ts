@@ -338,6 +338,7 @@ export const TelemetryStage: Hook = {
 
     this.refreshFromDom = () => {
       syncControlsDom()
+      if (activeFinding) syncRailActive("data-tele-finding", activeFinding)
       const nextRaw = root.dataset.telemetry
       if (!nextRaw || nextRaw === this.rawPayload) return
       try {
@@ -346,6 +347,7 @@ export const TelemetryStage: Hook = {
         this.rawPayload = nextRaw
         renderer.updateData(nextPayload)
         syncControlsDom()
+        if (activeFinding) syncRailActive("data-tele-finding", activeFinding)
         drawStaticFrame()
         scheduleFrame()
       } catch {
