@@ -21,8 +21,8 @@ defmodule ChainagentWeb.HomeLive do
   alias ChainagentWeb.{PublicDocuments, Read}
   alias Regent.{Icons, Primitives}
 
-  @headline "Turn any Take into a Cause & Effect Chain."
-  @subtitle "Write what you think is happening in plain English. See the chain of events, the predictions, and the onchain tokens affected."
+  @headline "Build a cause & effect chain."
+  @subtitle "Your chains are a factory for filtering signal into takes and alpha on the market."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
   @install_modes ~w(MCP HTTP Skill)
@@ -122,40 +122,30 @@ defmodule ChainagentWeb.HomeLive do
   @impl true
   def handle_event("type_take", %{"take" => text}, socket) do
     clean = String.slice(text, 0, 1000)
-
-    scaffold =
-      if String.length(String.trim(clean)) < 5,
-        do: socket.assigns.scaffold,
-        else: TakeScaffold.build(clean, include_db_markets?: true)
-
-    {:noreply,
-     assign(socket,
-       take_text: clean,
-       scaffold: scaffold,
-       excluded_steps: MapSet.new(),
-       save_notice: nil
-     )}
+    {:noreply, assign(socket, take_text: clean, save_notice: nil)}
   end
 
   def handle_event("scaffold_take", %{"take" => text}, socket) do
     clean = String.slice(text, 0, 1000)
 
-    if String.length(String.trim(clean)) < 5 do
+    if TakeScaffold.normalized_length(clean) < 5 do
       {:noreply,
        assign(socket,
          take_text: clean,
-         save_notice: "Write at least a short sentence (5+ characters) to map cause and effect."
+         save_notice: "Write at least a short sentence (5+ characters) to create a C&E Chain."
        )}
     else
       scaffold = TakeScaffold.build(clean, include_db_markets?: true)
 
       {:noreply,
-       assign(socket,
+       socket
+       |> assign(
          take_text: clean,
          scaffold: scaffold,
          excluded_steps: MapSet.new(),
          save_notice: nil
-       )}
+       )
+       |> push_event("workbench-created", %{id: "home-workbench"})}
     end
   end
 
@@ -187,14 +177,24 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   def handle_event("save_scaffold_chain", _params, socket) do
-    case human_actor(socket) do
-      nil ->
+    view = TakeScaffold.apply_exclusions(socket.assigns.scaffold, socket.assigns.excluded_steps)
+
+    cond do
+      is_nil(human_actor(socket)) ->
         {:noreply, assign(socket, :save_notice, "Sign in to save this Cause & Effect Chain.")}
 
-      actor ->
+      not TakeScaffold.same_input?(socket.assigns.take_text, socket.assigns.scaffold) ->
+        {:noreply,
+         assign(socket, :save_notice, "Click Create and view first to build this C&E Chain.")}
+
+      view.active_steps == 0 ->
+        {:noreply,
+         assign(socket, :save_notice, "Keep at least one causal step active before saving.")}
+
+      true ->
         case TakeScaffold.persist_chain(
                socket.assigns.scaffold,
-               actor,
+               human_actor(socket),
                socket.assigns.excluded_steps
              ) do
           {:ok, chain} ->
@@ -203,22 +203,6 @@ defmodule ChainagentWeb.HomeLive do
           {:error, _reason} ->
             {:noreply,
              assign(socket, :save_notice, "That C&E Chain could not be saved. Try again.")}
-        end
-    end
-  end
-
-  def handle_event("save_scaffold_take", _params, socket) do
-    case human_actor(socket) do
-      nil ->
-        {:noreply, assign(socket, :save_notice, "Sign in to test this Take.")}
-
-      actor ->
-        case TakeScaffold.persist_take(socket.assigns.scaffold, actor) do
-          {:ok, take} ->
-            {:noreply, push_navigate(socket, to: ~p"/takes/#{take.id}")}
-
-          {:error, _status, _body} ->
-            {:noreply, assign(socket, :save_notice, "That Take could not be created. Try again.")}
         end
     end
   end

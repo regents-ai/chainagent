@@ -59,40 +59,30 @@ defmodule ChainagentWeb.MyChainsLive do
   @impl true
   def handle_event("type_take", %{"take" => text}, socket) do
     clean = String.slice(text, 0, 1000)
-
-    scaffold =
-      if String.length(String.trim(clean)) < 5,
-        do: socket.assigns.scaffold,
-        else: TakeScaffold.build(clean, include_db_markets?: true)
-
-    {:noreply,
-     assign(socket,
-       take_text: clean,
-       scaffold: scaffold,
-       excluded_steps: MapSet.new(),
-       save_notice: nil
-     )}
+    {:noreply, assign(socket, take_text: clean, save_notice: nil)}
   end
 
   def handle_event("scaffold_take", %{"take" => text}, socket) do
     clean = String.slice(text, 0, 1000)
 
-    if String.length(String.trim(clean)) < 5 do
+    if TakeScaffold.normalized_length(clean) < 5 do
       {:noreply,
        assign(socket,
          take_text: clean,
-         save_notice: "Write at least a short sentence (5+ characters) to map cause and effect."
+         save_notice: "Write at least a short sentence (5+ characters) to create a C&E Chain."
        )}
     else
       scaffold = TakeScaffold.build(clean, include_db_markets?: true)
 
       {:noreply,
-       assign(socket,
+       socket
+       |> assign(
          take_text: clean,
          scaffold: scaffold,
          excluded_steps: MapSet.new(),
          save_notice: nil
-       )}
+       )
+       |> push_event("workbench-created", %{id: "studio-workbench"})}
     end
   end
 
@@ -146,26 +136,30 @@ defmodule ChainagentWeb.MyChainsLive do
   end
 
   def handle_event("save_scaffold_chain", _params, %{assigns: %{actor: actor}} = socket) do
-    case TakeScaffold.persist_chain(socket.assigns.scaffold, actor, socket.assigns.excluded_steps) do
-      {:ok, chain} ->
-        {:noreply, push_patch(socket, to: ~p"/app/chains/#{chain.id}/edit")}
+    view = TakeScaffold.apply_exclusions(socket.assigns.scaffold, socket.assigns.excluded_steps)
 
-      {:error, _reason} ->
-        {:noreply, assign(socket, :save_notice, "That C&E Chain could not be saved. Try again.")}
-    end
-  end
+    cond do
+      not TakeScaffold.same_input?(socket.assigns.take_text, socket.assigns.scaffold) ->
+        {:noreply,
+         assign(socket, :save_notice, "Click Create and view first to build this C&E Chain.")}
 
-  def handle_event("save_scaffold_take", _params, %{assigns: %{actor: nil}} = socket) do
-    {:noreply, assign(socket, :save_notice, "Sign in to test this Take.")}
-  end
+      view.active_steps == 0 ->
+        {:noreply,
+         assign(socket, :save_notice, "Keep at least one causal step active before saving.")}
 
-  def handle_event("save_scaffold_take", _params, %{assigns: %{actor: actor}} = socket) do
-    case TakeScaffold.persist_take(socket.assigns.scaffold, actor) do
-      {:ok, take} ->
-        {:noreply, push_navigate(socket, to: ~p"/takes/#{take.id}")}
+      true ->
+        case TakeScaffold.persist_chain(
+               socket.assigns.scaffold,
+               actor,
+               socket.assigns.excluded_steps
+             ) do
+          {:ok, chain} ->
+            {:noreply, push_patch(socket, to: ~p"/app/chains/#{chain.id}/edit")}
 
-      {:error, _status, _body} ->
-        {:noreply, assign(socket, :save_notice, "That Take could not be created. Try again.")}
+          {:error, _reason} ->
+            {:noreply,
+             assign(socket, :save_notice, "That C&E Chain could not be saved. Try again.")}
+        end
     end
   end
 
@@ -208,7 +202,7 @@ defmodule ChainagentWeb.MyChainsLive do
     >
       <.page_head title="New Cause & Effect Chain">
         <:subtitle>
-          Write a Take in plain English to map its steps, predictions, and tokens.
+          Write a Take in plain English to create a C&amp;E Chain with affected predictions and tokens.
         </:subtitle>
       </.page_head>
 

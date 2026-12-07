@@ -22,7 +22,9 @@ test("plain-English Take workbench scaffolds custom Takes, switches starters, an
   const problems = watch(page)
   await open(page)
 
-  // Default Cryptography Scare example
+  // Default Cryptography Scare example is already created (no redundant Create and view button)
+  await expect(page.locator("#home-workbench-submit")).toHaveCount(0)
+  await expect(page.locator("#home-workbench-sign-in")).toBeEnabled()
   await expect(page.locator("#home-workbench-steps li")).toHaveCount(4)
   await expect(page.locator("#home-workbench-tokens-down")).toContainText("BTC")
   await expect(page.locator("#home-workbench-tokens-down")).toContainText("ETH")
@@ -49,11 +51,17 @@ test("plain-English Take workbench scaffolds custom Takes, switches starters, an
   await expect(page.locator("#home-workbench-tokens-down")).toContainText("NVDAc")
   await expect(page.locator("#home-workbench-tokens-up")).toContainText("INTC")
 
-  // Write a completely custom plain-English Take
+  // Write a completely custom plain-English Take: Create and view appears and Save waits until built
   await page.locator("#home-workbench-input").fill(
     "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise.",
   )
-  await press(page, page.locator("#home-workbench-submit"), hasTouch)
+  const submit = page.locator("#home-workbench-submit")
+  await expect(submit).toBeVisible()
+  await expect(submit).toContainText("Create and view")
+  await expect(page.locator("#home-workbench-sign-in")).toBeDisabled()
+  await press(page, submit, hasTouch)
+  await expect(submit).toHaveCount(0)
+  await expect(page.locator("#home-workbench-sign-in")).toBeEnabled()
   await expect(page.locator("#home-workbench-tokens-down")).toContainText("AMZNc")
   await expect(page.locator("#home-workbench-tokens-up")).toContainText("PLTR")
 

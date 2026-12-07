@@ -9,7 +9,7 @@ defmodule Chainagent.Research.TakeScaffold do
   API, MCP, WebMCP, and CLI tool.
   """
 
-  alias Chainagent.Autotake.{MarketFeed, Operations}
+  alias Chainagent.Autotake.MarketFeed
   alias Chainagent.Research
   alias Chainagent.Research.DataCatalog
 
@@ -731,6 +731,18 @@ defmodule Chainagent.Research.TakeScaffold do
     |> apply_exclusions()
   end
 
+  @doc "Returns true when `text` matches the normalized input used to build `scaffold`."
+  @spec same_input?(String.t() | nil, map() | nil) :: boolean()
+  def same_input?(_text, nil), do: false
+
+  def same_input?(text, %{input: input}) do
+    normalize_compare(text) == normalize_compare(input)
+  end
+
+  @doc "Returns the normalized text length for minimum-length checks."
+  @spec normalized_length(String.t() | nil) :: non_neg_integer()
+  def normalized_length(text), do: text |> normalize_compare() |> String.length()
+
   @doc """
   Persists a scaffolded Cause & Effect Chain as a real private `Research.Chain`
   with its active causal steps created as `:point` nodes connected by `:led_to` links.
@@ -740,39 +752,21 @@ defmodule Chainagent.Research.TakeScaffold do
     view = apply_exclusions(scaffold, excluded)
     active_steps = Enum.filter(view.steps, & &1.active?)
 
-    attrs = %{
-      title: safe_slice(view.title, 200),
-      claim: safe_slice(view.claim, 300),
-      mode: view.mode,
-      description: format_chain_description(view)
-    }
+    if active_steps == [] do
+      {:error, :no_active_steps}
+    else
+      attrs = %{
+        title: safe_slice(view.title, 200),
+        claim: safe_slice(view.claim, 300),
+        mode: view.mode,
+        description: format_chain_description(view)
+      }
 
-    with {:ok, chain} <- Research.create_chain(attrs, actor: actor),
-         {:ok, nodes, rev} <- create_step_nodes(chain.id, active_steps, chain.revision, actor),
-         {:ok, _rev} <- link_step_nodes(chain.id, nodes, rev, actor) do
-      {:ok, chain}
-    end
-  end
-
-  @doc """
-  Persists a scaffolded Take as a private draft `Autotake.Take` ready for 60-day
-  paper strategy backtesting on the affected onchain tokens.
-  """
-  @spec persist_take(map(), map(), String.t()) ::
-          {:ok, map()} | {:error, integer(), map()}
-  def persist_take(scaffold, actor, operation_id \\ Ecto.UUID.generate()) do
-    view = apply_exclusions(scaffold)
-
-    input = %{
-      "title" => safe_slice(view.title, 160),
-      "description" => format_take_description(view),
-      "category" => safe_slice(view.category, 40),
-      "operation_id" => operation_id
-    }
-
-    case Operations.run(:takes_create, input, actor) do
-      {:ok, _status, %{take: take}} -> {:ok, take}
-      {:error, status, body} -> {:error, status, body}
+      with {:ok, chain} <- Research.create_chain(attrs, actor: actor),
+           {:ok, nodes, rev} <- create_step_nodes(chain.id, active_steps, chain.revision, actor),
+           {:ok, _rev} <- link_step_nodes(chain.id, nodes, rev, actor) do
+        {:ok, chain}
+      end
     end
   end
 
@@ -882,29 +876,6 @@ defmodule Chainagent.Research.TakeScaffold do
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
     |> safe_slice(5000)
-  end
-
-  defp format_take_description(view) do
-    steps =
-      Enum.map_join(view.steps, "\n", fn step ->
-        "- #{step.role_label}: #{step.label} (#{step.text})"
-      end)
-
-    down = Enum.map_join(view.tokens_down, ", ", &"#{&1.symbol} (down)")
-    up = Enum.map_join(view.tokens_up, ", ", &"#{&1.symbol} (up)")
-
-    [
-      view.input,
-      "",
-      "Cause & Effect Chain:",
-      steps,
-      if(down != "" or up != "",
-        do: "Affected onchain tokens: #{Enum.join(Enum.reject([down, up], &(&1 == "")), ", ")}"
-      )
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join("\n")
-    |> safe_slice(10_000)
   end
 
   # ---- Theme detection & polarity ----
@@ -1356,10 +1327,18 @@ defmodule Chainagent.Research.TakeScaffold do
 
   # ---- Text & direction helpers ----
 
-  defp normalize_input(raw) do
+  defp normalize_compare(nil), do: ""
+
+  defp normalize_compare(raw) do
     raw
+    |> to_string()
     |> String.replace(~r/\s+/, " ")
     |> String.trim()
+  end
+
+  defp normalize_input(raw) do
+    raw
+    |> normalize_compare()
     |> case do
       "" -> hd(@starters).take
       clean -> String.slice(clean, 0, 1000)

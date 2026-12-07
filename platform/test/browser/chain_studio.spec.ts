@@ -9,20 +9,29 @@ test("a visitor scaffolds a Take in C&E Chain Studio, copies the agent call, and
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
 
   const workbench = page.locator("#studio-workbench")
+  await expect(workbench.locator("#studio-workbench-submit")).toHaveCount(0)
   await expect(workbench.locator("#studio-workbench-steps li")).toHaveCount(4)
   await expect(workbench.locator("#studio-workbench-tokens-down")).toContainText("BTC")
   await expect(workbench.locator("#studio-workbench-tokens-up")).toContainText("PLTR")
   await expect(workbench.locator("#studio-workbench-sign-in")).toHaveText("Sign in to save")
+  await expect(workbench.locator("#studio-workbench-sign-in")).toBeEnabled()
 
   // Switch starters
   await workbench.locator("#studio-workbench-starter-rate_cut").click()
+  await expect(workbench.locator("#studio-workbench-submit")).toHaveCount(0)
   await expect(workbench.locator("#studio-workbench-tokens-up")).toContainText("BTC")
   await expect(workbench.locator("#studio-workbench-tokens-down")).toContainText("SGOV")
 
   // Write a custom Take in plain English
   const customTake = "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
   await workbench.locator("#studio-workbench-input").fill(customTake)
-  await workbench.locator("#studio-workbench-submit").click()
+  const submit = workbench.locator("#studio-workbench-submit")
+  await expect(submit).toBeVisible()
+  await expect(submit).toContainText("Create and view")
+  await expect(workbench.locator("#studio-workbench-sign-in")).toBeDisabled()
+  await submit.click()
+  await expect(submit).toHaveCount(0)
+  await expect(workbench.locator("#studio-workbench-sign-in")).toBeEnabled()
   await expect(workbench.locator("#studio-workbench-tokens-down")).toContainText("AMZNc")
   await expect(workbench.locator("#studio-workbench-tokens-up")).toContainText("PLTR")
 
@@ -51,7 +60,14 @@ test("a visitor scaffolds a Take in C&E Chain Studio, copies the agent call, and
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
   await expect(page.locator("#studio-workbench-input")).toHaveValue(customTake)
   await expect(page.locator("#studio-workbench-save-chain")).toBeVisible()
+  await expect(page.locator("#studio-workbench-save-chain")).toBeEnabled()
+  await expect(page.locator("#studio-workbench-save-take")).toHaveCount(0)
   await expect(page.locator("#chain-manual-entry")).toBeVisible()
+
+  // Clearing the prompt disables Save C&E Chain until a real chain is created
+  await page.locator("#studio-workbench-input").fill("")
+  await expect(page.locator("#studio-workbench-submit")).toBeDisabled()
+  await expect(page.locator("#studio-workbench-save-chain")).toBeDisabled()
 
   await problems.expect()
 })

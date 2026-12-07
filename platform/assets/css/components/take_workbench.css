@@ -52,6 +52,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1-5);
+  min-height: calc(2.75rem + var(--space-1-5));
   padding-block-start: var(--space-1-5);
   border-block-start: 1px solid var(--color-border-subtle);
 }
@@ -124,14 +125,22 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .take-submit:hover {
+  .take-submit:not(:disabled):hover {
     background: var(--color-accent-solid-hover);
     border-color: var(--color-accent-solid-hover);
   }
 }
 
-.take-submit:active {
+.take-submit:not(:disabled):active {
   transform: scale(var(--active-scale));
+}
+
+.take-submit:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (max-width: 40rem), (hover: none), (pointer: coarse) {
@@ -151,6 +160,11 @@
   min-width: 0;
   padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--color-border-subtle);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.take-result--stale {
+  opacity: 0.52;
 }
 
 .take-result__head {
@@ -245,7 +259,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .take-action--primary:hover {
+  .take-action--primary:not(:disabled):hover {
     background: var(--color-accent-solid-hover);
     border-color: var(--color-accent-solid-hover);
   }
@@ -258,13 +272,21 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .take-action--quiet:hover {
+  .take-action--quiet:not(:disabled):hover {
     background: var(--color-surface-hover);
   }
 }
 
-.take-action:active {
+.take-action:not(:disabled):active {
   transform: scale(var(--active-scale));
+}
+
+.take-action:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .take-result__notice {

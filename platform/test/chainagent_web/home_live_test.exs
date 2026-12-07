@@ -18,7 +18,7 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   @endpoint ChainagentWeb.Endpoint
 
-  @line "Turn any Take into a Cause & Effect Chain."
+  @line "Build a cause & effect chain."
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Chainagent.Repo, shared: true)
@@ -103,8 +103,10 @@ defmodule ChainagentWeb.HomeLiveTest do
   test "plain-English Take workbench scaffolds steps, predictions, onchain tokens, and data feeds" do
     {:ok, view, _html} = live(visitor(), "/")
 
-    # Default Cryptography Scare starter maps blockchain tokens down and security-adjacent tokens up
+    # Default Cryptography Scare starter is already created: no Create and view button, sign-in save enabled
     assert has_element?(view, "#home-workbench-steps")
+    refute has_element?(view, "#home-workbench-submit")
+    refute has_element?(view, "#home-workbench-sign-in[disabled]")
     assert has_element?(view, "#home-workbench-tokens-down", "BTC")
     assert has_element?(view, "#home-workbench-tokens-down", "ETH")
     assert has_element?(view, "#home-workbench-tokens-up", "PLTR")
@@ -122,36 +124,47 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(view, "#home-workbench-step-s3[aria-pressed=true]")
     refute has_element?(view, "#home-workbench-reset-steps")
 
-    # Toggling all steps off shows a clean reset message instead of a ghosted grid
+    # Toggling all steps off disables save and shows a clean reset message instead of a ghosted grid
     for step_id <- ~w(s1 s2 s3 s4) do
       view |> element("#home-workbench-step-#{step_id}") |> render_click()
     end
 
     assert has_element?(view, "#home-workbench-muted-empty")
+    assert has_element?(view, "#home-workbench-sign-in[disabled]")
     view |> element("#home-workbench-reset-steps") |> render_click()
     refute has_element?(view, "#home-workbench-muted-empty")
+    refute has_element?(view, "#home-workbench-sign-in[disabled]")
 
-    # Submitting a too-short Take shows a helpful inline prompt instead of scaffolding junk
+    # Typing a too-short Take reveals disabled Create and view, disables save, and submitting explains minimum length
+    view |> form("#home-workbench-form", %{take: "hi"}) |> render_change()
+    assert has_element?(view, "#home-workbench-submit[disabled]", "Create and view")
+    assert has_element?(view, "#home-workbench-sign-in[disabled]")
     view |> form("#home-workbench-form", %{take: "hi"}) |> render_submit()
     assert has_element?(view, ".take-result__notice", "5+ characters")
 
-    # Switching starters updates the scaffold immediately
+    # Switching starters updates the scaffold immediately and hides Create and view again
     view |> element("#home-workbench-starter-rate_cut") |> render_click()
+    refute has_element?(view, "#home-workbench-submit")
+    refute has_element?(view, "#home-workbench-sign-in[disabled]")
     assert has_element?(view, "#home-workbench-tokens-up", "BTC")
     assert has_element?(view, "#home-workbench-tokens-down", "SGOV")
 
-    # Typing an arbitrary custom Take in plain English scaffolds named tokens
-    view
-    |> form("#home-workbench-form", %{
-      take: "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
-    })
-    |> render_submit()
+    # Typing an arbitrary custom Take reveals Create and view and pauses Save until created
+    custom = "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
+    view |> form("#home-workbench-form", %{take: custom}) |> render_change()
+    assert has_element?(view, "#home-workbench-submit", "Create and view")
+    refute has_element?(view, "#home-workbench-submit[disabled]")
+    assert has_element?(view, "#home-workbench-sign-in[disabled]")
 
+    view |> form("#home-workbench-form", %{take: custom}) |> render_submit()
+
+    refute has_element?(view, "#home-workbench-submit")
+    refute has_element?(view, "#home-workbench-sign-in[disabled]")
     assert has_element?(view, "#home-workbench-tokens-down", "AMZNc")
     assert has_element?(view, "#home-workbench-tokens-up", "PLTR")
   end
 
-  test "signed-in person can save a scaffolded Cause & Effect Chain and create a Take from the homepage" do
+  test "signed-in person can save a created Cause & Effect Chain and cannot save when dirty or empty" do
     {person, account} = ResearchFixtures.person()
     {:bootstrap, claim} = SessionAuthority.renew(nil)
     {:ok, :bind, claim} = SessionAuthority.sign_in(claim, account.id)
@@ -162,23 +175,35 @@ defmodule ChainagentWeb.HomeLiveTest do
 
     {:ok, view, _html} = live(signed_in_conn, "/")
     assert has_element?(view, "#home-workbench-save-chain", "Save C&E Chain")
-    assert has_element?(view, "#home-workbench-save-take", "Test as Take")
+    refute has_element?(view, "#home-workbench-save-chain[disabled]")
+    refute has_element?(view, "#home-workbench-save-take")
+
+    # Editing text disables Save C&E Chain until Create and view builds the new chain
+    view
+    |> form("#home-workbench-form", %{
+      take: "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
+    })
+    |> render_change()
+
+    assert has_element?(view, "#home-workbench-save-chain[disabled]")
+    assert has_element?(view, "#home-workbench-submit", "Create and view")
+
+    view
+    |> form("#home-workbench-form", %{
+      take: "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
+    })
+    |> render_submit()
+
+    refute has_element?(view, "#home-workbench-save-chain[disabled]")
+    refute has_element?(view, "#home-workbench-submit")
 
     {:error, {:live_redirect, %{to: edit_path}}} =
       view |> element("#home-workbench-save-chain") |> render_click()
 
     assert [_, chain_id] = Regex.run(~r"^/app/chains/([0-9a-f-]{36})/edit$", edit_path)
     chain = Research.get_chain!(chain_id, actor: person, load: [:nodes, :links])
-    assert length(chain.nodes) >= 3
-    assert length(chain.links) >= 2
-
-    # Signed-in person can also open the Take directly for paper backtesting
-    {:ok, view2, _html} = live(signed_in_conn, "/")
-
-    {:error, {:live_redirect, %{to: take_path}}} =
-      view2 |> element("#home-workbench-save-take") |> render_click()
-
-    assert Regex.match?(~r"^/takes/[0-9a-f-]{36}$", take_path)
+    assert length(chain.nodes) >= 2
+    assert length(chain.links) >= 1
   end
 
   test "GET /api/v1/takes/scaffold returns structured C&E Chain JSON and validates input length" do

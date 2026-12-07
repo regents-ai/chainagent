@@ -48,7 +48,7 @@ test("without scripts the page is whole: the workbench, a public chain, and the 
   const page = await context.newPage()
   await page.goto("/")
 
-  await expect(page.getByRole("heading", {level: 1})).toHaveText("Turn any Take into a Cause & Effect Chain.")
+  await expect(page.getByRole("heading", {level: 1})).toHaveText("Build a cause & effect chain.")
   await expect(page.locator("#home-workbench-steps li")).toHaveCount(4)
   await expect(page.locator("#home-workbench-tokens-down")).toContainText("BTC")
   await expect(page.locator("#home-workbench-tokens-up")).toContainText("PLTR")
@@ -144,7 +144,7 @@ test.describe("quickstart", () => {
 
   test("each mode copies the displayed command and keeps the page inside the screen", async ({page}) => {
     await open(page)
-    expect(await page.locator("#home-title").textContent()).toBe("Turn any Take into a Cause & Effect Chain.")
+    expect(await page.locator("#home-title").textContent()).toBe("Build a cause & effect chain.")
     const origin = new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).origin
     const modes = page.getByRole("group", {name: "Agent quickstart"})
     for (const [mode, pattern] of [

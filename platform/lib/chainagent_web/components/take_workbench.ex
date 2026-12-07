@@ -17,15 +17,19 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   attr :signed_in?, :boolean, default: false
   attr :target, :any, default: nil
   attr :save_event, :string, default: "save_scaffold_chain"
-  attr :save_take_event, :string, default: "save_scaffold_take"
   attr :show_agent_disclosure?, :boolean, default: true
   attr :notice, :string, default: nil
 
   def workbench(assigns) do
     scaffold = assigns.scaffold
     starters = TakeScaffold.starters()
+    has_chain? = not is_nil(scaffold) and scaffold.active_steps > 0 and scaffold.input != ""
+    dirty? = not TakeScaffold.same_input?(assigns.take_text, scaffold)
+    can_create? = dirty? and TakeScaffold.normalized_length(assigns.take_text) >= 5
+    can_save? = has_chain? and not dirty?
+    scaffold_input = if(scaffold, do: scaffold.input, else: "")
 
-    encoded = URI.encode_www_form(scaffold.input)
+    encoded = URI.encode_www_form(scaffold_input)
     api_url = PublicDocuments.url("/api/v1/takes/scaffold?take=#{encoded}")
     curl_cmd = "curl -fsS '#{api_url}'"
 
@@ -34,12 +38,15 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: %{name: "takes_scaffold", arguments: %{input: %{take: scaffold.input}}}
+        params: %{name: "takes_scaffold", arguments: %{input: %{take: scaffold_input}}}
       })
 
     assigns =
       assign(assigns,
         starters: starters,
+        dirty?: dirty?,
+        can_create?: can_create?,
+        can_save?: can_save?,
         curl_cmd: curl_cmd,
         mcp_call: mcp_call
       )
@@ -64,7 +71,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           maxlength="1000"
           class="take-prompt__input"
           placeholder="Describe any event or situation in plain English, e.g. rumors of cryptography breaking weaken blockchain security so crypto tokens fall while cybersecurity rises..."
-          phx-debounce="300"
+          phx-debounce="50"
         >{@take_text}</textarea>
 
         <div class="take-prompt__bar">
@@ -83,16 +90,23 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
             </button>
           </div>
 
-          <button id={"#{@id}-submit"} type="submit" class="take-submit">
-            <span>Map C&amp;E Chain</span>
+          <button
+            :if={@dirty?}
+            id={"#{@id}-submit"}
+            type="submit"
+            class="take-submit"
+            disabled={not @can_create?}
+          >
+            <span>Create and view</span>
             <Icons.icon name="arrow-right" class="take-submit__icon" />
           </button>
         </div>
       </form>
 
       <section
+        :if={@scaffold}
         id={"#{@id}-result"}
-        class="take-result"
+        class={["take-result", @dirty? && "take-result--stale"]}
         aria-labelledby={"#{@id}-result-title"}
         aria-live="polite"
       >
@@ -122,28 +136,19 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
                 id={"#{@id}-save-chain"}
                 type="button"
                 class="take-action take-action--primary"
+                disabled={not @can_save?}
                 phx-click={@save_event}
                 phx-target={@target}
                 phx-disable-with="Saving…"
               >
                 Save C&amp;E Chain
               </button>
-              <button
-                :if={@save_take_event}
-                id={"#{@id}-save-take"}
-                type="button"
-                class="take-action take-action--quiet"
-                phx-click={@save_take_event}
-                phx-target={@target}
-                phx-disable-with="Opening…"
-              >
-                Test as Take
-              </button>
             <% else %>
               <button
                 id={"#{@id}-sign-in"}
                 type="button"
                 class="take-action take-action--primary"
+                disabled={not @can_save?}
                 data-account-target="sign-in"
                 data-pending-take={@scaffold.input}
                 phx-hook=".TakeHandoff"
@@ -327,11 +332,26 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         export default {
           mounted() {
             const area = this.el.querySelector("textarea")
-            if (!area) return
-            area.addEventListener("keydown", (event) => {
-              if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-                event.preventDefault()
-                this.el.requestSubmit()
+            if (area) {
+              area.addEventListener("keydown", (event) => {
+                if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                  const submit = this.el.querySelector("button[type='submit']")
+                  if (submit && !submit.disabled) {
+                    event.preventDefault()
+                    this.el.requestSubmit()
+                  }
+                }
+              })
+            }
+
+            this.handleEvent("workbench-created", ({id}) => {
+              if (this.el.id !== `${id}-form`) return
+              const result = document.getElementById(`${id}-result`)
+              if (!result) return
+              const rect = result.getBoundingClientRect()
+              if (rect.top < 0 || rect.top > window.innerHeight * 0.62) {
+                const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                result.scrollIntoView({behavior: reduce ? "auto" : "smooth", block: "nearest"})
               }
             })
           }
