@@ -174,7 +174,7 @@ defmodule ChainagentWeb.McpAgentTest do
                     rooms_list rooms_message rooms_messages rooms_post siwa_help
                     sources_find sources_get sources_retry strategies_run
                     stream_following stream_list takes_add_evidence
-                    takes_create takes_fork takes_get takes_list takes_mine takes_publish takes_update)
+                    takes_create takes_fork takes_get takes_list takes_mine takes_publish takes_scaffold takes_update)
              )
 
     read = mcp(call("rooms_messages", %{room: "general"}), from: from, proof: wallet())

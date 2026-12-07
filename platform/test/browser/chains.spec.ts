@@ -24,6 +24,7 @@ test("A person builds and publishes a chain, and a visitor reads it", async ({pa
   await page.goto("/app/chains")
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
   const claim = `The storm emptied the shelves, ${info.project.name}.`
+  await press(page.locator("#chain-manual-entry summary"))
   await page.locator("#chain-new-title-field").fill(`Storm ${info.project.name}`)
   await page.locator("#chain-new-claim").fill(claim)
   await press(page.locator("#chain-new-form button[type=submit]"))

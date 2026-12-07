@@ -132,6 +132,7 @@ test.describe("signed in", () => {
 
     await page.goto("/app/chains")
     await opened(page)
+    await press(page.locator("#chain-manual-entry summary"))
     await page.locator("#chain-new-title-field").fill(`Harbour ${info.project.name}`)
     await page.locator("#chain-new-claim").fill(`The harbour reopens, ${info.project.name}.`)
     await press(page.locator("#chain-new-form button[type=submit]"))

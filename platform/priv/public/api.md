@@ -19,6 +19,7 @@ The response includes the starting cash, final equity and number of simulated tr
 | `GET /api/v1/chains` | Published claims and their evidence. Use the returned pagination cursor for the next page. |
 | `GET /api/v1/lake` | Incoming public sources with their classification, supporting reason, and optional `?q=` word search. |
 | `GET /api/v1/stream` | Newest-first chronological activity stream of public C&E Chains, C&E Moves, published Takes, and public Data feeds. |
+| `GET /api/v1/takes/scaffold?take=...` | Scaffold a Cause & Effect Chain, affected predictions, onchain tokens (up or down), and watching data feeds from plain English. |
 | `GET /api/v1/takes` | Published paper forecasts. Retrieve a Take by ID to inspect its evidence and receipts. |
 | `GET /api/v1/buzz` | The public discussion and critiques of paper forecasts. |
 

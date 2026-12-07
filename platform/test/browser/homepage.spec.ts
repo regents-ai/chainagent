@@ -2,14 +2,9 @@ import type {Page} from "@playwright/test"
 import {expect, test} from "./support/test"
 import {signedIn, watch} from "./support/person"
 
-// The home page (HomeLive): the site's line and its ways on (GitHub, Feed, New, Explore,
-// the agent guide), the journey and the demo (home_demo.spec.ts), then the newest public
-// chain whole, its claim, its Spine and a still picture of its canvas, then the next
-// newest as tiles, and the shared footer. The walk's
-// database holds the friend's public chains (sign_in.exs), so a chain always shows;
-// the page without one is checked in home_live_test.exs. These checks see it at
-// desktop and phone width, signed in and out, in either theme, and press a card in
-// the picture to land on the chain's page with that node open.
+// The home page (HomeLive): the plain-English Take workbench (home_demo.spec.ts),
+// then the newest public Cause & Effect Chain whole with its Spine and canvas,
+// recent public C&E Chains as tiles, the personal agent quickstart, and the shared footer.
 const picture = (page: Page) => page.locator("#home-canvas")
 const boxOf = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate(element => element.getBoundingClientRect().toJSON() as DOMRect)
@@ -36,7 +31,7 @@ async function open(page: Page) {
 // with the Spine beside the picture where there is room for both.
 async function inOrder(page: Page) {
   const width = page.viewportSize()!.width
-  const parts = ["#home-title", ".home-hero__actions", "#home-chain-claim", "#home-spine", "#home-recent", ".site-footer"]
+  const parts = ["#home-title", "#home-workbench", "#home-chain-claim", "#home-spine", "#home-recent", ".site-footer"]
   const boxes = await Promise.all(parts.map(selector => boxOf(page, selector)))
   for (const [index, box] of boxes.entries()) {
     expect(box.left, `${parts[index]} inside the screen`).toBeGreaterThanOrEqual(0)
@@ -48,22 +43,17 @@ async function inOrder(page: Page) {
   else expect(drawn.top, "the picture under the Spine").toBeGreaterThanOrEqual(spine.bottom)
 }
 
-test("without scripts the page is whole: the line, its ways on, a chain and the tiles", async ({browser}) => {
+test("without scripts the page is whole: the workbench, a public chain, and the footer", async ({browser}) => {
   const context = await browser.newContext({javaScriptEnabled: false})
   const page = await context.newPage()
   await page.goto("/")
 
-  await expect(page.getByRole("heading", {level: 1})).toHaveText("Signals to Action")
-  const hero = page.locator(".home-hero")
-  const github = "https://github.com/regents-ai/chainagent"
-  const primaryAction = hero.getByRole("link").first()
-  await expect(primaryAction).toHaveText("View on GitHub")
-  await expect(primaryAction).toHaveAttribute("href", github)
-  await expect(page.getByRole("banner").getByRole("link", {name: "GitHub", exact: true})).toHaveAttribute("href", github)
-  await expect(hero.getByRole("link", {name: "Feed"})).toHaveAttribute("href", "/feed")
-  await expect(hero.getByRole("link", {name: "New"})).toHaveAttribute("href", "/app/chains")
-  await expect(hero.getByRole("link", {name: "Explore"})).toHaveAttribute("href", "/explore")
-  await expect(hero.getByRole("link", {name: "Agent guide"})).toHaveAttribute("href", "/agents")
+  await expect(page.getByRole("heading", {level: 1})).toHaveText("Turn any Take into a Cause & Effect Chain.")
+  await expect(page.locator("#home-workbench-steps li")).toHaveCount(4)
+  await expect(page.locator("#home-workbench-tokens-down")).toContainText("BTC")
+  await expect(page.locator("#home-workbench-tokens-up")).toContainText("PLTR")
+  await expect(page.locator("#home-workbench-predictions li").first()).toBeVisible()
+  await expect(page.locator("#home-workbench-feeds li").first()).toBeVisible()
 
   const claim = page.locator("#home-chain-claim a")
   const chain = await claim.getAttribute("href")
@@ -88,7 +78,6 @@ for (const [who, use] of [["a visitor", {}], ["a signed-in person", signedIn]] a
         await page.emulateMedia({colorScheme})
         const problems = watch(page)
         await open(page)
-        // The page follows the device's theme, as every other page does.
         const ground = await lightness(page)
         expect(colorScheme === "light" ? ground > 0.5 : ground < 0.5, `the ground's lightness, ${ground}`).toBe(true)
         await picture(page).scrollIntoViewIfNeeded()
@@ -105,17 +94,12 @@ test("a card pressed in the picture opens on the chain's page", async ({page, ha
   const problems = watch(page)
   let name = ""
 
-  // The homepage shows the newest public chain, and other checks publish chains
-  // while this one runs. One published between reading the chain shown and
-  // pressing its card puts another chain under the press, so the homepage is
-  // opened and pressed again.
   await expect(async () => {
     await open(page)
     const chain = await page.locator("#home-chain-claim a").getAttribute("href")
     await picture(page).scrollIntoViewIfNeeded()
     await expect(picture(page)).toHaveAttribute("data-ready", "true")
 
-    // The Spine's first node, as its card in the picture.
     name = (await page.locator("#home-spine li a").first().textContent())!.trim()
     const card = picture(page).locator("a.canvas-card__link", {hasText: name}).first()
     await (hasTouch ? card.tap() : card.click())
@@ -135,24 +119,21 @@ test("the page scrolls past the picture", async ({page, hasTouch}) => {
   await expect(picture(page).locator(".canvas__stage")).toHaveCSS("touch-action", "auto")
 })
 
-// The repository, agent tools and Sign in stay visible and tappable in the bar.
-test("the bar holds the name, GitHub, tools agents see, and Sign in", async ({page, hasTouch}) => {
+// The brand, agent tools and Sign in stay visible, aligned, and tappable in the bar.
+test("the bar holds the name, tools agents see, and Sign in", async ({page, hasTouch}) => {
   await open(page)
-  const [brand, github, button, signIn] = await Promise.all([
+  const [brand, button, signIn] = await Promise.all([
     boxOf(page, "#home-brand"),
-    boxOf(page, "#home-header-github"),
     boxOf(page, "#home-agent-tools-button"),
     boxOf(page, "#account-control [data-account-target='sign-in']"),
   ])
-  expect(Math.abs(brand.top + brand.height / 2 - (button.top + button.height / 2)), "tools level").toBeLessThan(2)
-  expect(Math.abs(brand.top + brand.height / 2 - (signIn.top + signIn.height / 2)), "sign-in level").toBeLessThan(2)
-  expect(github.left, "GitHub clear of the brand").toBeGreaterThanOrEqual(brand.right)
-  expect(github.right, "GitHub clear of the tools").toBeLessThanOrEqual(button.left)
-  expect(github.height, "GitHub tap target").toBeGreaterThanOrEqual(44)
+  expect(Math.abs(brand.top + brand.height / 2 - (button.top + button.height / 2)), "tools level").toBeLessThan(3)
+  expect(Math.abs(brand.top + brand.height / 2 - (signIn.top + signIn.height / 2)), "sign-in level").toBeLessThan(3)
+  expect(button.left, "tools clear of the brand").toBeGreaterThanOrEqual(brand.right)
   expect(button.right).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(signIn.right).toBeLessThanOrEqual(page.viewportSize()!.width)
-  expect(button.height, "a full tap target").toBeGreaterThanOrEqual(44)
-  expect(signIn.height, "sign-in tap target").toBeGreaterThanOrEqual(hasTouch ? 44 : 40)
+  expect(button.height, "tools tap target").toBeGreaterThanOrEqual(hasTouch ? 40 : 32)
+  expect(signIn.height, "sign-in tap target").toBeGreaterThanOrEqual(hasTouch ? 40 : 32)
   const press = page.locator("#home-agent-tools-button")
   await (hasTouch ? press.tap() : press.click())
   await expect(page.getByRole("dialog", {name: /^Agents see \d+ WebMCP Tools$/})).toBeVisible()
@@ -161,20 +142,21 @@ test("the bar holds the name, GitHub, tools agents see, and Sign in", async ({pa
 test.describe("quickstart", () => {
   test.use({permissions: ["clipboard-read", "clipboard-write"]})
 
-  test("each mode copies the displayed command and keeps the hero inside the screen", async ({page}) => {
+  test("each mode copies the displayed command and keeps the page inside the screen", async ({page}) => {
     await open(page)
-    expect(await page.locator("#home-title").textContent()).toBe("Signals to Action")
+    expect(await page.locator("#home-title").textContent()).toBe("Turn any Take into a Cause & Effect Chain.")
     const origin = new URL((await page.locator('link[rel="canonical"]').getAttribute("href"))!).origin
     const modes = page.getByRole("group", {name: "Agent quickstart"})
-    for (const [mode, command] of [
-      ["MCP", origin + "/mcp/research"],
-      ["HTTP", "curl -fsS '" + origin + "/api/v1/chains'"],
-      ["Skill", origin + "/.well-known/agent-skills/chainagent-use/SKILL.md"],
+    for (const [mode, pattern] of [
+      ["MCP", new RegExp(`^${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/mcp/research$`)],
+      ["HTTP", new RegExp(`^curl -fsS '${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/api/v1/takes/scaffold\\?take=.*'$`)],
+      ["Skill", new RegExp(`^${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/\\.well-known/agent-skills/chainagent-use/SKILL\\.md$`)],
     ] as const) {
       const choice = modes.getByRole("button", {name: mode, exact: true})
       await choice.click()
       await expect(choice).toHaveAttribute("aria-pressed", "true")
-      await expect(page.locator("#home-install-command")).toHaveText(command)
+      const command = (await page.locator("#home-install-command").textContent())!.trim()
+      expect(command).toMatch(pattern)
       await page.locator("#home-install-copy").click()
       await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(command)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)

@@ -36,6 +36,7 @@ test("an owner can share a paper Take while the draft stays private", async ({pa
     await page.getByRole("button", {name: "Publish Take"}).click()
     await expect(page.getByRole("button", {name: "Fork Take"})).toBeVisible()
     await expect.poll(async () => (await page.locator('head script[type="application/ld+json"]').textContent()) ?? "").toContain("AnalysisNewsArticle")
+    await page.locator("details.jit-agent-copy summary").first().click()
     const copy = page.getByRole("button", {name: "Copy MCP call"}).first()
     await copy.click()
     await expect(copy).toHaveAttribute("aria-pressed", "true")

@@ -1,10 +1,11 @@
 defmodule ChainagentWeb.HomeLiveTest do
-  # The home page (`ChainagentWeb.HomeLive`): the journey's still picture, the demo
-  # whose Chain follows each choice, then the newest public chain whole, its claim,
-  # Spine and the words of its Graph, and the next newest as tiles; with no public
-  # chain, one line and New. A private chain never shows. How the page sits at each
-  # width and theme is checked in the browser (test/browser/homepage.spec.ts and
-  # test/browser/home_demo.spec.ts).
+  # The home page (`ChainagentWeb.HomeLive`): the plain-English Take workbench
+  # (scaffolding a Cause & Effect Chain, affected prediction markets, affected
+  # onchain tokens up/down, and watching data feeds), then the newest public
+  # C&E Chain whole with its Spine and canvas plus recent public C&E Chains,
+  # and the personal agent quickstart. Visual layout at desktop/mobile and
+  # light/dark themes is checked in test/browser/homepage.spec.ts and
+  # test/browser/home_demo.spec.ts.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -12,19 +13,19 @@ defmodule ChainagentWeb.HomeLiveTest do
   import Plug.Conn, only: [put_req_header: 3]
 
   alias Chainagent.Accounts.SessionAuthority
-  alias Chainagent.ResearchFixtures
+  alias Chainagent.{Research, ResearchFixtures}
   alias ChainagentWeb.HomeLive
 
   @endpoint ChainagentWeb.Endpoint
 
-  @line "Signals to Action"
+  @line "Turn any Take into a Cause & Effect Chain."
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Chainagent.Repo, shared: true)
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
   end
 
-  test "with no public chain the page says so in one line and offers New" do
+  test "with no public chain the page says so in one line and offers New C&E Chain" do
     {person, _account} = ResearchFixtures.person()
     private = ResearchFixtures.chain!(person, %{claim: "Kept to myself."})
 
@@ -33,10 +34,10 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(
              view,
              "#home-empty",
-             "Public Cause & Effect Chains show here once someone publishes one."
+             "Public Cause & Effect Chains appear here once someone publishes one."
            )
 
-    assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New")
+    assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New C&E Chain")
     refute has_element?(view, "#home-chain")
     refute has_element?(view, "#home-recent")
     refute html =~ private.claim
@@ -92,162 +93,95 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   test "the page and its agent copy read in the same order" do
     html = visitor() |> get("/") |> html_response(200)
-    order = [@line, "Feed", "New", "Explore", "Agent guide"]
+    order = [@line, "Public Cause & Effect Chains", "Works with your personal agent", "Agent guide"]
 
     assert in_order?(text(html, "#home-content"), order)
     assert in_order?(HomeLive.agent_markdown(), ["# Chainagent" | order])
     assert text(html, "h1") == @line
   end
 
-  test "the journey's five chapters stand beside one still picture" do
-    {:ok, view, html} = live(visitor(), "/")
-
-    assert has_element?(view, "#home-journey[data-chapter='1']")
-
-    for n <- 1..5,
-        do: assert(has_element?(view, "#home-journey-ch-#{n}[data-chapter='#{n}'] h2"))
-
-    stage = "#home-journey-stage[phx-update=ignore][inert][aria-hidden=true] #home-journey-chain"
-
-    for layer <- ~w(simple detailed),
-        do: assert(has_element?(view, "#{stage} [data-layer=#{layer}]"))
-
-    picture = html |> LazyHTML.from_document() |> LazyHTML.query("#home-journey-chain")
-    assert Enum.count(LazyHTML.query(picture, "path[data-wire][pathLength='100']")) > 0
-    assert Enum.count(LazyHTML.query(picture, "[data-node]")) > 0
-    assert Enum.empty?(LazyHTML.query(picture, "[data-node]:not([data-side])"))
-  end
-
-  test "each incoming item joins the chain on the side chosen, and Deal again starts over" do
+  test "plain-English Take workbench scaffolds steps, predictions, onchain tokens, and data feeds" do
     {:ok, view, _html} = live(visitor(), "/")
 
-    assert has_element?(view, "#home-demo-chain[data-view=simple]")
-    assert level?(view, 74)
-    assert has_element?(view, "#home-demo-chain-take-momentum[data-running]")
+    # Default Cryptography Scare starter maps blockchain tokens down and security-adjacent tokens up
+    assert has_element?(view, "#home-workbench-steps")
+    assert has_element?(view, "#home-workbench-tokens-down", "BTC")
+    assert has_element?(view, "#home-workbench-tokens-down", "ETH")
+    assert has_element?(view, "#home-workbench-tokens-up", "PLTR")
+    assert has_element?(view, "#home-workbench-tokens-up", "MSFTc")
+    assert has_element?(view, "#home-workbench-predictions li")
+    assert has_element?(view, "#home-workbench-feeds a")
 
-    view |> element("#home-take-skip") |> render_click()
-    refute has_element?(view, "#home-demo-chain [data-node='core-in-1']")
-    assert level?(view, 74)
+    # Toggling a step updates its pressed state cleanly
+    assert has_element?(view, "#home-workbench-step-s3[aria-pressed=true]")
+    view |> element("#home-workbench-step-s3") |> render_click()
+    assert has_element?(view, "#home-workbench-step-s3[aria-pressed=false]")
+    view |> element("#home-workbench-step-s3") |> render_click()
+    assert has_element?(view, "#home-workbench-step-s3[aria-pressed=true]")
 
-    view |> element("#home-reset") |> render_click()
+    # Switching starters updates the scaffold immediately
+    view |> element("#home-workbench-starter-rate_cut") |> render_click()
+    assert has_element?(view, "#home-workbench-tokens-up", "BTC")
+    assert has_element?(view, "#home-workbench-tokens-down", "SGOV")
 
-    for {item, side} <- [
-          {"core-in-1", "supports"},
-          {"core-in-2", "disputes"},
-          {"core-in-3", "supports"},
-          {"core-in-4", "supports"}
-        ] do
-      assert has_element?(view, "#home-incoming-#{item}")
-      view |> element("#home-take-#{side}") |> render_click()
-      refute has_element?(view, "#home-incoming-#{item}")
-      assert has_element?(view, "#home-demo-chain-lane-#{item}[data-side=#{side}][data-latest]")
-      assert has_element?(view, "#home-demo-chain-node-#{item}[aria-pressed=true]")
-    end
+    # Typing an arbitrary custom Take in plain English scaffolds named tokens
+    view
+    |> form("#home-workbench-form", %{
+      take: "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
+    })
+    |> render_submit()
 
-    assert has_element?(view, "#home-incoming-empty")
-    refute has_element?(view, "#home-take-supports")
-    refute level?(view, 74)
-    assert has_element?(view, "#home-demo-chain-take-stand-aside[data-running]")
-    refute has_element?(view, "#home-demo-chain-take-momentum[data-running]")
-
-    view |> element("#home-deal") |> render_click()
-    assert has_element?(view, "#home-incoming-core-in-1")
-    refute has_element?(view, "#home-demo-chain [data-node='core-in-1']")
-    assert level?(view, 74)
+    assert has_element?(view, "#home-workbench-tokens-down", "AMZNc")
+    assert has_element?(view, "#home-workbench-tokens-up", "PLTR")
   end
 
-  test "Agent Takes plays the agent's saved call on each item until the visitor's next change" do
-    {:ok, view, _html} = live(visitor(), "/")
-    call = "#home-agent-take .home-incoming__last"
-    refute has_element?(view, call)
+  test "signed-in person can save a scaffolded Cause & Effect Chain and create a Take from the homepage" do
+    {person, account} = ResearchFixtures.person()
+    {:bootstrap, claim} = SessionAuthority.renew(nil)
+    {:ok, :bind, claim} = SessionAuthority.sign_in(claim, account.id)
 
-    # The core queue's saved calls: supports 85%, skip 100%, then disputes 10% last.
-    view |> element("#home-agent-take") |> render_click()
-    assert has_element?(view, "#home-demo-chain-lane-core-in-1[data-side=supports][data-latest]")
-    assert has_element?(view, "#{call} [data-side=supports]")
-    assert has_element?(view, call, "85%")
+    signed_in_conn =
+      visitor()
+      |> Plug.Test.init_test_session(SessionAuthority.session(claim))
 
-    view |> element("#home-agent-take") |> render_click()
-    refute has_element?(view, "#home-demo-chain [data-node='core-in-2']")
-    assert has_element?(view, "#home-demo-chain-lane-core-in-1[data-latest]")
-    assert has_element?(view, "#{call} [data-side=skip]")
-    assert has_element?(view, call, "100%")
+    {:ok, view, _html} = live(signed_in_conn, "/")
+    assert has_element?(view, "#home-workbench-save-chain", "Save C&E Chain")
+    assert has_element?(view, "#home-workbench-save-take", "Test as Take")
 
-    view |> element("#home-take-supports") |> render_click()
-    assert has_element?(view, "#home-demo-chain-lane-core-in-3[data-side=supports]")
-    refute has_element?(view, call)
+    {:error, {:live_redirect, %{to: edit_path}}} =
+      view |> element("#home-workbench-save-chain") |> render_click()
 
-    view |> element("#home-agent-take") |> render_click()
-    assert has_element?(view, "#home-demo-chain-lane-core-in-4[data-side=disputes][data-latest]")
-    assert has_element?(view, "#home-incoming-empty")
-    refute has_element?(view, "#home-agent-take")
-    assert has_element?(view, "#home-agent-last [data-side=disputes]")
-    assert has_element?(view, "#home-agent-last", "10%")
-    assert has_element?(view, "#home-deal")
+    assert [_, chain_id] = Regex.run(~r"^/app/chains/([0-9a-f-]{36})/edit$", edit_path)
+    chain = Research.get_chain!(chain_id, actor: person, load: [:nodes, :links])
+    assert length(chain.nodes) >= 3
+    assert length(chain.links) >= 2
 
-    view |> element("#home-demo-chain-node-eth-n1") |> render_click()
-    refute has_element?(view, "#home-agent-last")
-    assert has_element?(view, "#home-deal")
+    # Signed-in person can also open the Take directly for paper backtesting
+    {:ok, view2, _html} = live(signed_in_conn, "/")
+
+    {:error, {:live_redirect, %{to: take_path}}} =
+      view2 |> element("#home-workbench-save-take") |> render_click()
+
+    assert Regex.match?(~r"^/takes/[0-9a-f-]{36}$", take_path)
   end
 
-  test "in the detailed view a node can be weighed, switched off and removed" do
-    {:ok, view, _html} = live(visitor(), "/")
+  test "GET /api/v1/takes/scaffold returns structured C&E Chain JSON and validates input length" do
+    take =
+      "Rumors of cryptography breaking cause worry for blockchains because it loses security, so those tokens go down while cybersecurity tokens go up."
 
-    view |> element("#home-view input[value=detailed]") |> render_click(%{value: "detailed"})
-    assert has_element?(view, "#home-demo-chain[data-view=detailed]")
+    ok_conn = build_conn() |> get("/api/v1/takes/scaffold", %{take: take})
+    assert ok_conn.status == 200
 
-    view |> form("#home-demo-chain-weight-eth-n4", %{importance: "5"}) |> render_change()
-    assert has_element?(view, "#home-demo-chain-importance-eth-n4[value='5']")
-    assert level?(view, 78)
+    body = Jason.decode!(ok_conn.resp_body)
+    assert is_list(body["chain"]["steps"])
+    assert Enum.any?(body["affected_tokens"]["down"], &(&1["symbol"] == "BTC"))
+    assert Enum.any?(body["affected_tokens"]["up"], &(&1["symbol"] == "PLTR"))
+    assert body["affected_predictions"] != []
+    assert body["watching_feeds"] != []
 
-    switch = "#home-demo-chain-switch-alpha-n5"
-    view |> element(switch) |> render_click()
-    assert has_element?(view, "#{switch}[aria-pressed=false]")
-    refute has_element?(view, "#home-demo-chain-row-alpha-n5")
-    refute level?(view, 78)
-    view |> element(switch) |> render_click()
-    assert has_element?(view, "#{switch}[aria-pressed=true]")
-    assert level?(view, 78)
-
-    refute has_element?(view, "#home-demo-chain-remove-eth-n4")
-    view |> element("#home-take-supports") |> render_click()
-    assert has_element?(view, "#home-demo-chain-row-core-in-1")
-    view |> element("#home-demo-chain-remove-core-in-1") |> render_click()
-    refute has_element?(view, "#home-demo-chain [data-node='core-in-1']")
-    assert has_element?(view, "#home-incoming-core-in-2")
-    assert level?(view, 78)
-
-    view |> element("#home-reset") |> render_click()
-    assert has_element?(view, "#home-demo-chain-importance-eth-n4[value='3']")
-    assert has_element?(view, "#home-incoming-core-in-1")
-    assert has_element?(view, "#home-demo-chain[data-view=detailed]")
-    assert level?(view, 74)
-  end
-
-  test "each chain tab opens that chain with its own queue, and a chain's cube opens it too" do
-    {:ok, view, _html} = live(visitor(), "/")
-
-    assert has_element?(view, "#home-demo-tab-core[aria-selected=true]")
-    assert has_element?(view, "#home-demo-chain-lane-macro[data-kind=chain][data-side=supports]")
-
-    view |> element("#home-demo-tab-macro") |> render_click()
-    assert has_element?(view, "#home-demo-tab-macro[aria-selected=true]")
-    assert has_element?(view, "#home-incoming-macro-in-1")
-    assert has_element?(view, "#home-demo-chain-lane-macro-1")
-    refute has_element?(view, "#home-demo-chain-lane-eth-n1")
-    assert level?(view, 74)
-
-    for i <- 1..5,
-        do: view |> element("#home-demo-chain-node-macro-#{i}") |> render_click()
-
-    refute level?(view, 74)
-    view |> element("#home-demo-tab-core") |> render_click()
-    assert has_element?(view, "#home-incoming-core-in-1")
-    assert has_element?(view, "#home-demo-chain-lane-macro[data-side=off]")
-
-    view |> element("#home-demo-chain-node-drag") |> render_click()
-    assert has_element?(view, "#home-demo-tab-drag[aria-selected=true]")
-    assert has_element?(view, "#home-incoming-drag-in-1")
+    bad_conn = build_conn() |> get("/api/v1/takes/scaffold", %{take: "hi"})
+    assert bad_conn.status == 422
+    assert Jason.decode!(bad_conn.resp_body)["error"]["code"] == "invalid_take"
   end
 
   test "the top bar shows Sign in for visitors, an account link when signed in, and never loops on revoked sessions" do
@@ -309,10 +243,6 @@ defmodule ChainagentWeb.HomeLiveTest do
     |> put_req_header("accept", "text/html")
     |> Plug.Conn.put_private(:live_view_connect_info, %{})
   end
-
-  # The demo picture's conviction, which sets the level its thesis fills to.
-  defp level?(view, conviction),
-    do: has_element?(view, "#home-demo-chain[style^='--level: #{conviction};']")
 
   defp text(html, selector),
     do:

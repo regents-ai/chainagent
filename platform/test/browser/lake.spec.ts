@@ -32,6 +32,10 @@ const item = (list: Locator, title: string) =>
 async function sourceCommands(card: Locator) {
   const href = await card.locator('a[href^="/sources/"]').first().getAttribute("href")
   const id = href!.split("/").pop()!
+  const disclosure = card.locator("details.jit-agent-copy").first()
+  if ((await disclosure.getAttribute("open")) === null) {
+    await disclosure.locator("summary").click()
+  }
   const copy = card.getByRole("group", {name: "Copy for your agent"})
   const origin = new URL((await card.page().locator('link[rel="canonical"]').getAttribute("href"))!).origin
   await expect(copy.getByRole("button", {name: "Copy public HTTP command"}))

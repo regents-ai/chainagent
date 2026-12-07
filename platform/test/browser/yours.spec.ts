@@ -105,6 +105,7 @@ test.describe("signed in", () => {
     const other = await page.context().newPage()
     await other.goto("/app/chains")
     await opened(other)
+    await press(other.locator("#chain-manual-entry summary"))
     await other.locator("#chain-new-title-field").fill(fund)
     await other.locator("#chain-new-claim").fill(`The harbour fund paid the crews, ${info.project.name}.`)
     await press(other.locator("#chain-new-form button[type=submit]"))

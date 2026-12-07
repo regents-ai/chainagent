@@ -78,6 +78,7 @@ test("An owner looks up by voice, keeps cards by throwing and pressing, and edit
 
   await page.goto("/app/chains")
   await expect(page.locator("[data-phx-main].phx-connected")).toBeAttached()
+  await press(page.locator("#chain-manual-entry summary"))
   await page.locator("#chain-new-title-field").fill(`Canal ${info.project.name}`)
   await page.locator("#chain-new-claim").fill(`The canal reopened, ${info.project.name}.`)
   await press(page.locator("#chain-new-form button[type=submit]"))

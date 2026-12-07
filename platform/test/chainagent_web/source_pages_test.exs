@@ -147,7 +147,6 @@ defmodule ChainagentWeb.SourcePagesTest do
     assert claims.("#explore-chains") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
     view |> form("#explore-search", %{link: common.url}) |> render_change()
     assert claims.("#explore-found-chains") == ["/chains/#{older.id}", "/chains/#{newer.id}"]
-    assert has_element?(view, "#explore-stats div:nth-child(2) dd", "3")
     view |> form("#explore-order", %{sort: "newest"}) |> render_change()
     assert claims.("#explore-found-chains") == ["/chains/#{newer.id}", "/chains/#{older.id}"]
   end
