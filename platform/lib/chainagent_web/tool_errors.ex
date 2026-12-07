@@ -130,7 +130,7 @@ defmodule ChainagentWeb.ToolErrors do
     do: chain(ChainsController.refused(:change, error))
 
   defp refused(action, error)
-       when action in ~w(takes_list takes_mine takes_get takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run portfolios_performance buzz_list buzz_post)a do
+       when action in ~w(takes_list takes_scaffold takes_mine takes_get takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run portfolios_performance buzz_list buzz_post)a do
     Chainagent.Autotake.ToolRunner.input_refusal(action, error)
   end
 

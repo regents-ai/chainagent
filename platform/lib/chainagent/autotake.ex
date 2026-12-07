@@ -107,13 +107,13 @@ defmodule Chainagent.Autotake do
 
   tools do
     for name <-
-          ~w(takes_list takes_mine takes_get takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run portfolios_performance buzz_list buzz_post)a do
+          ~w(takes_list takes_scaffold takes_mine takes_get takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run portfolios_performance buzz_list buzz_post)a do
       tool name, Chainagent.Autotake.Tool, name do
         description Chainagent.ToolDescriptions.hosted(name)
 
         annotations(
           read_only_hint:
-            name in ~w(takes_list takes_mine takes_get portfolios_performance buzz_list)a
+            name in ~w(takes_list takes_scaffold takes_mine takes_get portfolios_performance buzz_list)a
         )
       end
     end

@@ -20,6 +20,16 @@ defmodule Chainagent.Autotake.Tool do
       run &Chainagent.Autotake.ToolRunner.run/2
     end
 
+    action :takes_scaffold, :map do
+      argument :take, :string,
+        allow_nil?: false,
+        constraints: [trim?: false, allow_empty?: true, min_length: 5, max_length: 1000],
+        description:
+          "Plain-English Take about any event or situation (5 to 1,000 characters) to scaffold into a Cause & Effect Chain with affected predictions, onchain tokens, and data feeds."
+
+      run &Chainagent.Autotake.ToolRunner.run/2
+    end
+
     action :takes_mine, :map do
       argument :limit, :integer,
         constraints: [min: 1, max: 100],

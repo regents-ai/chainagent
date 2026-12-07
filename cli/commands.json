@@ -4012,6 +4012,26 @@
       ]
     },
     {
+      "command": "takes scaffold",
+      "description": "Turn any plain-English Take into a structured Cause & Effect Chain with affected prediction markets, affected onchain tokens (up or down), and watching data feeds.",
+      "operation_id": "scaffoldTake",
+      "webmcp": "takes_scaffold",
+      "method": "GET",
+      "path": "/api/v1/takes/scaffold",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "take",
+          "type": "string",
+          "in": "query",
+          "field": "take",
+          "required": true,
+          "description": "Plain-English Take about any event or situation (5 to 1,000 characters)."
+        }
+      ]
+    },
+    {
       "command": "takes mine",
       "description": "List your person's own takes, private drafts included, most recently updated first, up to 100. Needs a pairing; changes nothing.",
       "operation_id": "listMyTakes",

@@ -16437,6 +16437,78 @@
         }
       }
     },
+    "/api/v1/takes/scaffold": {
+      "get": {
+        "operationId": "scaffoldTake",
+        "summary": "Scaffold a Cause & Effect Chain from plain English",
+        "description": "Turn any plain-English Take about any situation into a structured Cause & Effect Chain, affected prediction markets, affected onchain tokens (up or down), and watching data feeds. No sign-in; changes nothing.",
+        "parameters": [
+          {
+            "name": "take",
+            "in": "query",
+            "required": true,
+            "description": "Plain-English Take about any event or situation (5 to 1,000 characters).",
+            "schema": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scaffolded Cause & Effect Chain with affected predictions, onchain tokens, and data feeds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutotakeTakeScaffold"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Take text must be 5 to 1,000 characters (invalid_take)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client address in the current window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Autotake service unavailable (autotake_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/takes/mine": {
       "post": {
         "operationId": "listMyTakes",
@@ -21604,6 +21676,45 @@
           },
           "paper_only": {
             "type": "boolean"
+          }
+        }
+      },
+      "AutotakeTakeScaffold": {
+        "type": "object",
+        "required": [
+          "take",
+          "chain",
+          "affected_predictions",
+          "affected_tokens",
+          "watching_feeds"
+        ],
+        "properties": {
+          "take": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "object"
+          },
+          "affected_predictions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "affected_tokens": {
+            "type": "object"
+          },
+          "sector_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "watching_feeds": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         }
       },

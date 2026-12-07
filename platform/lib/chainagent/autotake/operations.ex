@@ -7,6 +7,7 @@ defmodule Chainagent.Autotake.Operations do
   alias Chainagent.Autotake
   alias Chainagent.Autotake.{BuzzPost, Portfolio, Runner, Take}
   alias Chainagent.Research
+  alias Chainagent.Research.TakeScaffold
   alias ChainagentWeb.{AutotakeJSON, FormErrors, WriteLimit}
 
   @errors %{
@@ -57,6 +58,7 @@ defmodule Chainagent.Autotake.Operations do
     do: refuse("authentication_required")
 
   def run(:takes_list, input, actor), do: takes_list(input, actor)
+  def run(:takes_scaffold, input, actor), do: takes_scaffold(input, actor)
   def run(:takes_mine, input, actor), do: takes_mine(input, actor)
   def run(:takes_get, input, actor), do: takes_get(input, actor)
   def run(:takes_create, input, actor), do: takes_create(input, actor)
@@ -68,6 +70,18 @@ defmodule Chainagent.Autotake.Operations do
   def run(:portfolios_performance, input, actor), do: portfolios_performance(input, actor)
   def run(:buzz_list, input, actor), do: buzz_list(input, actor)
   def run(:buzz_post, input, actor), do: buzz_post(input, actor)
+
+  # GET /api/v1/takes/scaffold — Plain-English Take -> Cause & Effect Chain, affected predictions, tokens & feeds.
+  defp takes_scaffold(params, _actor) do
+    raw = params["take"]
+
+    if is_binary(raw) and String.length(String.trim(raw)) >= 5 and String.length(raw) <= 1000 do
+      scaffold = TakeScaffold.build(raw, include_db_markets?: true)
+      success(TakeScaffold.to_json(scaffold))
+    else
+      refuse("invalid_take")
+    end
+  end
 
   # GET /api/v1/takes — Public published takes for the Board (supports ?category=, ?q=, ?limit=).
   defp takes_list(params, _actor) do

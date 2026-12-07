@@ -377,6 +377,7 @@ defmodule ChainagentWeb.Router do
     get "/chains/:chain/attached-to", ChainsController, :attached_to
     get "/autotake/assets", AutotakeController, :list_assets
     get "/takes", AutotakeController, :list_takes
+    get "/takes/scaffold", AutotakeController, :scaffold_take
     post "/takes/mine", AutotakeController, :list_my_takes
     get "/takes/:id", AutotakeController, :show_take
     post "/takes", AutotakeController, :create_take

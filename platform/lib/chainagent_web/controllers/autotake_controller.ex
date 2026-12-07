@@ -50,6 +50,11 @@ defmodule ChainagentWeb.AutotakeController do
     respond(conn, result, true)
   end
 
+  def scaffold_take(conn, params) do
+    result = Operations.run(:takes_scaffold, params, conn.assigns[:actor])
+    respond(conn, result, true)
+  end
+
   def list_my_takes(conn, _params) do
     result =
       Operations.run(

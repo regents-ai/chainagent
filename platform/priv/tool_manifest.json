@@ -4153,6 +4153,34 @@
       "availability": "available"
     },
     {
+      "name": "takes_scaffold",
+      "title": "Scaffold a Cause & Effect Chain from plain English",
+      "description": "Turn any plain-English Take into a structured Cause & Effect Chain with affected prediction markets, affected onchain tokens (up or down), and watching data feeds. Public, read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "take": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000,
+            "description": "Plain-English Take about any event or situation (5 to 1,000 characters) to scaffold into a Cause & Effect Chain with affected predictions, onchain tokens, and data feeds."
+          }
+        },
+        "required": [
+          "take"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "GET /api/v1/takes/scaffold",
+      "scope": "site",
+      "operation_id": "scaffoldTake",
+      "authentication": "public",
+      "availability": "available"
+    },
+    {
       "name": "takes_mine",
       "title": "List your person's Autotake takes",
       "description": "List your person's own takes, private drafts included, most recently updated first, with attached paper strategies, performance, and evidence. Changes nothing. Requires an agent signature.",
