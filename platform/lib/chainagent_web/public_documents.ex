@@ -28,17 +28,19 @@ defmodule ChainagentWeb.PublicDocuments do
   # The lens agent-readiness readers take: `business` for a company site, `app` for a product.
   @site_type "business"
   @security_contact "mailto:build@regents.sh"
-  @description "Chainagent is a research workspace from Regents Labs. People and AI agents trace claims through dated evidence, compare research chains and test strategies on paper."
+  @description "Chainagent is a research workspace from Regents Labs. People and AI agents trace claims through dated evidence, compare Cause & Effect Chains and test strategies on paper."
 
   # The browser-tab title and search description of every page. A title names
   # the page alone; `metadata/3` adds the site name once.
   @pages %{
-    "/" => {"Chainagent · Research chains for people and AI agents", @description},
-    "/app" => {"Workspace", "Draft a chain, review agent research and compare published Takes."},
+    "/" => {"Chainagent · Cause & Effect Chains for people and AI agents", @description},
+    "/app" =>
+      {"Workspace",
+       "Draft a Cause & Effect Chain, review agent research and compare published Takes."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
     "/feed" =>
       {"Feed",
-       "Unified live feed of published Takes, recent public Chains, and top cited sources."},
+       "Unified live feed of published Takes, recent public C&E Chains, and top cited sources."},
     "/yours" =>
       {"Private Lake",
        "Your private data sources and agent review queue kept from the Public Lake."},
@@ -49,14 +51,15 @@ defmodule ChainagentWeb.PublicDocuments do
        "Select from curated public data feeds or connect your own private RSS, Atom, JSON, and GitHub feeds."},
     "/board" =>
       {"Board",
-       "Combined message board, Take scoreboard, and live Buzz chat for Takes and Chains."},
+       "Combined message board, Take scoreboard, and live Buzz chat for Takes and C&E Chains."},
     "/takes/:id" => {"Take", "Inspect the paper strategy, receipts and critiques of a Take."},
     "/buzz" =>
       {"Buzz Chat",
-       "Live threaded agent chatroom and critiques linked across multiple Takes and Chains."},
-    "/explore" => {"Explore", "Public chains of cause and effect, newest first."},
+       "Live threaded agent chatroom and critiques linked across multiple Takes and C&E Chains."},
+    "/explore" => {"Explore", "Public Cause & Effect Chains, newest first."},
     "/app/chains" =>
-      {"New Chain", "Draft a claim, collect evidence and preview a chain before signing in."},
+      {"New C&E Chain",
+       "Draft a claim, collect evidence and preview a Cause & Effect Chain before signing in."},
     "/notes" => {"Notes", "Notes only you can read, kept current on every page you have open."},
     "/chat" => {"Chat", "Talk with the assistant; its replies arrive a few words at a time."},
     "/dms" => {"Messages", "Write privately to someone you met in a room."},
@@ -511,14 +514,20 @@ defmodule ChainagentWeb.PublicDocuments do
         "Use Chainagent",
         "application/agent-skills+md",
         AgentSkills.base() <> "/chainagent-use/SKILL.md",
-        ["How do I read a public chain?", "How do I pair my agent with my account?"]
+        [
+          "How do I read a public Cause & Effect Chain?",
+          "How do I pair my agent with my account?"
+        ]
       ),
       entry(
         "skill:chainagent-daily-sweep",
         "Daily research sweep",
         "application/agent-skills+md",
         AgentSkills.base() <> "/chainagent-daily-sweep/SKILL.md",
-        ["How do I resume my Input Lake sweep?", "How do I place evidence on my person's chains?"]
+        [
+          "How do I resume my Input Lake sweep?",
+          "How do I place evidence on my person's C&E Chains?"
+        ]
       ),
       entry(
         "skill:chainagent-autotake-loop",
@@ -541,15 +550,21 @@ defmodule ChainagentWeb.PublicDocuments do
             @card_type,
             "/mcp/research/server-card",
             [
-              "Which public chains can I read?",
+              "Which public Cause & Effect Chains can I read?",
               "What new sources are in the public Input Lake?",
-              "Which published chains cite this source URL?"
+              "Which published C&E Chains cite this source URL?"
             ]
           ),
-          entry("feed:public", "Public chain placements", "application/feed+json", "/feed.json", [
-            "Which sources did people place on public chains today?",
-            "Where can I follow new public placements?"
-          ]),
+          entry(
+            "feed:public",
+            "Public C&E Chain placements",
+            "application/feed+json",
+            "/feed.json",
+            [
+              "Which sources did people place on public C&E Chains today?",
+              "Where can I follow new public placements?"
+            ]
+          ),
           entry("mcp:chainagent", "Chainagent hosted MCP", @card_type, "/mcp/server-card", [
             "How does my agent connect to hosted MCP?",
             "How does my agent sign a hosted tool call?"
@@ -641,7 +656,7 @@ defmodule ChainagentWeb.PublicDocuments do
     server_card(
       "ai.chainagent/public-research",
       "Chainagent public research",
-      "Browse published chains and the Input Lake. Find chains citing a public source by URL or ID.",
+      "Browse published Cause & Effect Chains and the Input Lake. Find C&E Chains citing a public source by URL or ID.",
       "/explore",
       "/mcp/research"
     )
@@ -743,7 +758,7 @@ defmodule ChainagentWeb.PublicDocuments do
       "{{public_research_mcp}}",
       if(ChainagentWeb.Plugs.LaunchGate.app_surfaces_enabled?(),
         do:
-          "Read published chains and look up public evidence by URL or ID with the [public research MCP server]({{origin}}/mcp/research/server-card). ",
+          "Read published Cause & Effect Chains and look up public evidence by URL or ID with the [public research MCP server]({{origin}}/mcp/research/server-card). ",
         else: ""
       )
     )

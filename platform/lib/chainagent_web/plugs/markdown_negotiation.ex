@@ -100,7 +100,7 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
         [
           activity_section(activity_page.results),
           section_list("Published Takes", Enum.take(takes, 12), "takes"),
-          section_list("Public Chains", chains_page.results, "chains"),
+          section_list("Public Cause & Effect Chains", chains_page.results, "chains"),
           section_list("Top Cited Sources", sources_page.results, "sources")
         ]
         |> Enum.reject(&is_nil/1)
@@ -127,7 +127,7 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
   end
 
   defp activity_row(%{kind: :chain, chain: %{id: id, title: title}}),
-    do: "- Chain: [#{escape_title(title)}](/chains/#{id})"
+    do: "- C&E Chain: [#{escape_title(title)}](/chains/#{id})"
 
   defp activity_row(%{kind: :move, chain: %{id: id, title: title}} = entry) do
     counts =
@@ -135,7 +135,7 @@ defmodule ChainagentWeb.Plugs.MarkdownNegotiation do
         "disputing #{entry.before_disputing || 0} -> #{entry.after_disputing || 0})"
 
     summary = if entry.summary, do: " - #{escape_title(entry.summary)}", else: ""
-    "- Move: [#{escape_title(title)}](/chains/#{id})#{counts}#{summary}"
+    "- C&E Move: [#{escape_title(title)}](/chains/#{id})#{counts}#{summary}"
   end
 
   defp activity_row(%{kind: :take, take: %{id: id, title: title}}),

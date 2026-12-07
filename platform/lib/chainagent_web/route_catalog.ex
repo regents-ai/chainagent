@@ -9,7 +9,7 @@ defmodule ChainagentWeb.RouteCatalog do
   @sections [
     %{id: :home, label: "Home", path: "/app", icon: "house"},
     %{id: :feed, label: "Feed", path: "/feed", icon: "rss"},
-    %{id: :chains, label: "Chains", path: "/explore", icon: "waypoints"},
+    %{id: :chains, label: "C&E Chains", path: "/explore", icon: "waypoints"},
     %{id: :board, label: "Board", path: "/board", icon: "messages-square"},
     %{id: :notes, label: "Notes", path: "/notes", icon: "file-text"},
     %{id: :rooms, label: "Rooms", path: @first_room, icon: "message-square-text"},
@@ -50,7 +50,7 @@ defmodule ChainagentWeb.RouteCatalog do
       ]
     },
     feed: %{id: :feed, title: "Feed", targets: []},
-    chains: %{id: :chains, title: "Chains", targets: []},
+    chains: %{id: :chains, title: "C&E Chains", targets: []},
     board: %{id: :board, title: "Board", targets: []},
     notes: %{id: :notes, title: "Your notes", targets: []},
     # The rooms are rows; the rooms page puts them in the sidebar itself.
@@ -173,7 +173,7 @@ defmodule ChainagentWeb.RouteCatalog do
     explore:
       {:chains, %{route_id: :explore, destination: "/explore", page_display_label: "Explore"}},
     chain:
-      {:chains, %{route_id: :chain, destination: "/chains/:id", page_display_label: "Chain"}},
+      {:chains, %{route_id: :chain, destination: "/chains/:id", page_display_label: "C&E Chain"}},
     source:
       {:chains, %{route_id: :source, destination: "/sources/:id", page_display_label: "Source"}},
     market:
@@ -182,7 +182,8 @@ defmodule ChainagentWeb.RouteCatalog do
       {:chains,
        %{route_id: :market, destination: "/markets/:id/:day", page_display_label: "Market"}},
     my_chains:
-      {:chains, %{route_id: :my_chains, destination: "/app/chains", page_display_label: "Chains"}},
+      {:chains,
+       %{route_id: :my_chains, destination: "/app/chains", page_display_label: "C&E Chains"}},
     edit_chain:
       {:chains,
        %{route_id: :edit_chain, destination: "/app/chains/:id/edit", page_display_label: "Edit"}},
@@ -280,10 +281,10 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Private Lake", path: "/yours"},
     %{label: "Public Lake", path: "/lake"},
     %{label: "Data Inventory", path: "/inventory"},
-    %{label: "Public chains", path: "/explore"},
+    %{label: "Public C&E Chains", path: "/explore"},
     %{label: "Board", path: "/board"},
     %{label: "Buzz Chat", path: "/buzz"},
-    %{label: "My Chains", path: "/app/chains"},
+    %{label: "My C&E Chains", path: "/app/chains"},
     %{label: "Notes", path: "/notes"},
     %{label: "Rooms", path: @first_room},
     %{label: "Messages", path: "/dms"},
@@ -301,7 +302,7 @@ defmodule ChainagentWeb.RouteCatalog do
   ]
 
   @actions [
-    %{label: "Start a chain", path: "/app/chains"},
+    %{label: "Start a C&E Chain", path: "/app/chains"},
     %{label: "Connect a data feed", path: "/inventory"},
     %{label: "Write a note", path: "/notes"},
     %{label: "Start a chat", path: "/chat"},

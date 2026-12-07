@@ -352,10 +352,10 @@ defmodule ChainagentWeb.YoursLive do
     <article id="yours-page" class="account-page board-page lake-page yours-page">
       <.page_head title="Private Lake">
         <:subtitle>
-          Your private data sources and paired agent review queue. Approve, move, or remove links your agents kept from the Public Lake before they reach a public chain.
+          Your private data sources and paired agent review queue. Approve, move, or remove links your agents kept from the Public Lake before they reach a public Cause &amp; Effect Chain.
         </:subtitle>
         <:tip>
-          Review the evidence your paired agents kept for each chain. Their reasons stay private.
+          Review the evidence your paired agents kept for each C&amp;E Chain. Their reasons stay private.
         </:tip>
         <:actions>
           <.link patch={~p"/inventory?add=1"} class="explore-cta explore-cta--secondary">
@@ -371,8 +371,8 @@ defmodule ChainagentWeb.YoursLive do
           <h2>Private review queue</h2>
           <p>
             Your paired agents filter the <.link patch={~p"/lake"}>Input Lake</.link>
-            for evidence that bears on each chain. Review why they kept a link, then
-            approve it, move it to another chain, or remove it.
+            for evidence that bears on each Cause &amp; Effect Chain. Review why they kept a link, then
+            approve it, move it to another C&amp;E Chain, or remove it.
           </p>
           <div class="private-preview__actions">
             <Primitives.button type="button" data-account-target="sign-in">Sign in</Primitives.button>
@@ -532,7 +532,7 @@ defmodule ChainagentWeb.YoursLive do
         :if={@view == :edition and is_binary(@open) and @open_chain.state in [:error, :stale]}
         tone="error"
       >
-        That chain couldn’t be loaded. Refresh the page to try again.
+        That C&amp;E Chain couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
       <Edition.open_chain
         :if={@view == :edition and is_binary(@open) and @open_chain.value != nil}
@@ -576,7 +576,7 @@ defmodule ChainagentWeb.YoursLive do
                 )}
               </span>
             </p>
-            <ul class="yours-keeps" aria-label="Chains">
+            <ul class="yours-keeps" aria-label="C&E Chains">
               <li
                 :for={keep <- item.rows}
                 id={"keep-#{keep.id}"}
@@ -728,7 +728,7 @@ defmodule ChainagentWeb.YoursLive do
           <ul
             id={"yours-river-row-#{row.source.id}-keeps"}
             class="yours-keeps river-row__keeps"
-            aria-label="Chains"
+            aria-label="C&E Chains"
             data-open="false"
             phx-mounted={JS.ignore_attributes(["data-open"])}
           >
@@ -911,7 +911,7 @@ defmodule ChainagentWeb.YoursLive do
       >
         <input type="hidden" name="keep" value={@keep.id} />
         <span class="rg-pill-select yours-item__chain">
-          <select id={"keep-#{@keep.id}-chain"} name="chain" aria-label="Chain">
+          <select id={"keep-#{@keep.id}-chain"} name="chain" aria-label="C&E Chain">
             <option value="" selected={is_nil(@moving || @keep.chain_id)}>Loose</option>
             <option
               :for={chain <- choices(@keep, @chains)}

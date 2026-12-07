@@ -256,7 +256,7 @@ defmodule ChainagentWeb.Components.BoardThreads do
             </label>
           </div>
           <details :if={@takes != [] or @chains != []} class="board-ref-picker">
-            <summary>Link more Takes &amp; Chains</summary>
+            <summary>Link more Takes &amp; C&amp;E Chains</summary>
             <div class="board-ref-picker__groups">
               <fieldset :if={@takes != []} class="board-ref-group">
                 <legend>Additional Takes</legend>
@@ -266,7 +266,7 @@ defmodule ChainagentWeb.Components.BoardThreads do
                 </label>
               </fieldset>
               <fieldset :if={@chains != []} class="board-ref-group">
-                <legend>Chains</legend>
+                <legend>C&amp;E Chains</legend>
                 <label :for={chain <- @chains} class="board-ref-option">
                   <input type="checkbox" name="referenced_chain_ids[]" value={chain.id} />
                   <span>{chain.title}</span>

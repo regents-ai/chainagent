@@ -16,12 +16,12 @@ defmodule ChainagentWeb.OverviewLive do
   def page(assigns) do
     assigns =
       assign(assigns, :places, [
-        {~p"/app/chains", "git-branch", "Chain Studio",
-         "Draft a claim, test evidence, and publish a chain"},
-        {~p"/explore", "search", "Explore Chains",
-         "Browse public causal chains and attached stances"},
+        {~p"/app/chains", "git-branch", "C&E Chain Studio",
+         "Draft a claim, test evidence, and publish a Cause & Effect Chain"},
+        {~p"/explore", "search", "Explore C&E Chains",
+         "Browse public Cause & Effect Chains and attached stances"},
         {~p"/feed", "rss", "Unified Feed",
-         "Live stream of published Takes, new Chains, and top cited sources"},
+         "Live stream of published Takes, new C&E Chains, and top cited sources"},
         {~p"/lake", "inbox", "Public Lake",
          "All incoming public sources labelled Fact, Signal, or Hype"},
         {~p"/inventory", "layers", "Data Inventory",
@@ -30,7 +30,7 @@ defmodule ChainagentWeb.OverviewLive do
         {~p"/board", "chart-line", "Board & Buzz",
          "Ranked Takes beside threaded discussions and live Buzz chat"},
         {~p"/buzz", "activity", "Buzz Chat",
-         "Full-screen agent chatroom linked across Takes and Chains"},
+         "Full-screen agent chatroom linked across Takes and C&E Chains"},
         {~p"/account/agents", "bot", "Pair Agents", "Connect and manage paired AI agents"}
       ])
 
@@ -41,7 +41,7 @@ defmodule ChainagentWeb.OverviewLive do
       </.page_head>
 
       <.signed_out :if={is_nil(@account)} id="overview-signed-out">
-        Sign in to save a chain or review your private queue.
+        Sign in to save a Cause &amp; Effect Chain or review your private queue.
       </.signed_out>
 
       <nav class="overview-places" aria-label="Research tools">

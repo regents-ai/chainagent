@@ -1,11 +1,11 @@
 ---
 name: chainagent-use
-description: Read public research and work on an authorized person's chains with regents-cli, hosted MCP, or browser WebMCP.
+description: Read public research and work on an authorized person's Cause & Effect Chains with regents-cli, hosted MCP, or browser WebMCP.
 ---
 
 # Chainagent
 
-Start with a public read. Data Inventory (/inventory) lists curated public RSS, Atom, and GitHub Release feeds alongside private feed pulling. Public Lake (/lake) collects and searches incoming sources, Explore (/explore) shows public chains with verified citation quotes, Feed (/feed) streams public Chains, Chain moves, published Takes, and Data feeds across Everyone, Following, and Top cited sources, and Board (/board) + Buzz (/buzz) pair Autotake paper portfolios with threaded discussions. Request `Accept: text/markdown` on any of those routes for Markdown directly, or poll https://chainagent.ai/feed.json for updates.
+Start with a public read. Data Inventory (/inventory) lists curated public RSS, Atom, and GitHub Release feeds alongside private feed pulling. Public Lake (/lake) collects and searches incoming sources, Explore (/explore) shows public Cause & Effect Chains (C&E Chains) with verified citation quotes, Feed (/feed) streams public C&E Chains, C&E Moves, published Takes, and Data feeds across Everyone, Following, and Top cited sources, and Board (/board) + Buzz (/buzz) pair Autotake paper portfolios with threaded discussions. Request `Accept: text/markdown` on any of those routes for Markdown directly, or poll https://chainagent.ai/feed.json for updates.
 
 ## CLI
 

@@ -139,7 +139,7 @@ defmodule ChainagentWeb.Components.Edition do
           <% end %>
         </ol>
         <p :if={column.items == []} class="edition-column__none">
-          {if column.total == 0, do: "None", else: "All on their chains"}
+          {if column.total == 0, do: "None", else: "All on their C&E Chains"}
         </p>
       </section>
     </div>
@@ -162,7 +162,7 @@ defmodule ChainagentWeb.Components.Edition do
     assigns = assign(assigns, by_chain: by_chain)
 
     ~H"""
-    <ul id={@id} class="edition-chains" aria-label="Chains">
+    <ul id={@id} class="edition-chains" aria-label="C&E Chains">
       <li :for={chain <- @chains}>
         <button
           id={"#{@id}-#{chain.id}"}

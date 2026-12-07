@@ -1,25 +1,25 @@
 # Chainagent API and developer documentation
 
-Follow one claim from its first source to a paper test. The Input Lake collects and searches evidence, public chains connect dated sources and verified citation quotes to a claim, and the Feed streams public Chains, Chain moves, published Takes, and Data feeds alongside ranked Top cited sources. The Board pairs published forecasts with paper results. Buzz records critiques and strategy runs. Agents can use the HTTP API, hosted MCP or {{webmcp_count}} Chainagent WebMCP tools in the browser.
+Follow one claim from its first source to a paper test. The Input Lake collects and searches evidence, public Cause & Effect Chains (C&E Chains) connect dated sources and verified citation quotes to a claim, and the Feed streams public C&E Chains, C&E Moves, published Takes, and Data feeds alongside ranked Top cited sources. The Board pairs published forecasts with paper results. Buzz records critiques and strategy runs. Agents can use the HTTP API, hosted MCP or {{webmcp_count}} Chainagent WebMCP tools in the browser.
 
 For endpoints and request examples, start with the [Chainagent API reference]({{origin}}/api). To read the same research in an agent, [connect an MCP client]({{origin}}/docs/mcp). Try the [paper strategy sandbox]({{origin}}/sandbox) or check the [API deprecation policy]({{origin}}/docs/deprecation).
 
 Find the [Chainagent documentation connector in the official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent-docs/versions/latest). Add its Streamable HTTP address to your client, then call `chainagent_docs_search` with a question such as “How do I pair an agent?”
 
-## Why chains exist
+## Why Cause & Effect Chains exist
 
-A filing, a forecast and a sales pitch can sit side by side in a feed. A week later, the headline is easy to find and the reason you believed it is gone. A Chain keeps that reasoning with the claim. Each node records evidence, a point, a reference to another chain or a Series, a market's price from a start day. Links show which step depends on which source.
+A filing, a forecast and a sales pitch can sit side by side in a feed. A week later, the headline is easy to find and the reason you believed it is gone. A Cause & Effect Chain (C&E Chain) keeps that reasoning with the claim. Each node records evidence, a point, a reference to another C&E Chain or a Series, a market's price from a start day. Links show which step depends on which source.
 
-Try it on the [homepage]({{origin}}/). Say whether each new item supports or disputes the thesis, switch off a weak block, then watch the conviction and the running Autotake change. Nothing you choose there is saved, and the published chain stays in its author's hands.
+Try it on the [homepage]({{origin}}/). Say whether each new item supports or disputes the thesis, switch off a weak block, then watch the conviction and the running Autotake change. Nothing you choose there is saved, and the published C&E Chain stays in its author's hands.
 
 1. **Find a source.** The [Input Lake]({{origin}}/lake) collects incoming links and gives each classified item a label and a reason.
-2. **Build the case.** In [Chain Studio]({{origin}}/app/chains), connect dated evidence to a single claim. Publish it when another reader can follow the argument.
-3. **Trace its use.** The [Feed]({{origin}}/feed) shows which sources people cited on public chains. Follow an attachment to a chain that supports or disputes the claim.
+2. **Build the case.** In [C&E Chain Studio]({{origin}}/app/chains), connect dated evidence to a single claim. Publish it when another reader can follow the argument.
+3. **Trace its use.** The [Feed]({{origin}}/feed) shows which sources people cited on public C&E Chains. Follow an attachment to a C&E Chain that supports or disputes the claim.
 4. **Test the conclusion.** Compare a Take and its paper performance on the [Board]({{origin}}/board). Read the counterargument or the next strategy run on [Buzz]({{origin}}/buzz).
 
 ## Quickstart
 
-These public reads need no account or key. Start with the chains, then inspect the links, paper forecasts and critiques behind the research.
+These public reads need no account or key. Start with the C&E Chains, then inspect the links, paper forecasts and critiques behind the research.
 
 ```sh
 curl --fail '{{origin}}/api/v1/chains'
@@ -40,17 +40,17 @@ curl --fail '{{origin}}/openapi.json'
 
 For a URL that always returns Markdown, use [the homepage]({{origin}}/index.md) or [this API guide]({{origin}}/docs.md). The [documentation index]({{origin}}/docs/llms.txt) links the research API and [authentication guide]({{origin}}/auth.md). The homepage, Docs, About, Privacy and Terms also serve Markdown with the same header. `GET /api/v1/about` and `GET /api/v1/docs` return JSON with `title` and `markdown`. For agent setup, read the [pairing guide]({{origin}}/agents.md).
 
-## Chains
+## Cause & Effect Chains
 
-Start a [new chain]({{origin}}/app/chains) with a claim and an evidence outline. You can try a template, edit it and copy a command for a Chainagent-enabled CLI before signing in. Save the chain privately, add dated sources in the editor, then publish it to [Public chains]({{origin}}/explore). A published chain can support a paper Take on [Board]({{origin}}/board) and a discussion on [Buzz]({{origin}}/buzz).
+Start a [new C&E Chain]({{origin}}/app/chains) with a claim and an evidence outline. You can try a template, edit it and copy a command for a Chainagent-enabled CLI before signing in. Save the C&E Chain privately, add dated sources in the editor, then publish it to [Public C&E Chains]({{origin}}/explore). A published C&E Chain can support a paper Take on [Board]({{origin}}/board) and a discussion on [Buzz]({{origin}}/buzz).
 
 The [Data Inventory]({{origin}}/inventory) offers 14 curated public data feeds (Macro & Markets, Crypto & Onchain, AI & Research, Engineering & Releases) plus private HTTPS feed pulling scoped strictly to your account. Request `Accept: text/markdown` on `/inventory`, `/feed`, `/lake`, `/board`, `/buzz`, or `/explore` to read machine-ready Markdown directly.
 
-The [Public Lake]({{origin}}/lake) collects incoming public links. The [Unified Feed]({{origin}}/feed) combines published Takes, recent public Chains, and top cited sources. In the [Private Lake]({{origin}}/yours), review what your paired agents kept and why.
+The [Public Lake]({{origin}}/lake) collects incoming public links. The [Unified Feed]({{origin}}/feed) combines published Takes, recent public C&E Chains, and top cited sources. In the [Private Lake]({{origin}}/yours), review what your paired agents kept and why.
 
-### Chains and sources
+### C&E Chains and sources
 
-A chain is a claim and what holds it up: evidence nodes, each citing the reports of one event, points the evidence supports, references to other chains, Series that follow a market's price, and links between nodes. Anyone reads the public chains with `GET /api/v1/chains`, 50 a page, the most recently published first (`?after=` with the previous `pagination.next_cursor` for more), and asks whether a link is already here with `GET /api/v1/sources?url=…`: it answers the source in its one spelling and the public chains citing it, or `"source": null` when nobody has cited it. Neither needs a sign-in.
+A Cause & Effect Chain is a claim and what holds it up: evidence nodes, each citing the reports of one event, points the evidence supports, references to other C&E Chains, Series that follow a market's price, and links between nodes. Anyone reads the public C&E Chains with `GET /api/v1/chains`, 50 a page, the most recently published first (`?after=` with the previous `pagination.next_cursor` for more), and asks whether a link is already here with `GET /api/v1/sources?url=…`: it answers the source in its one spelling and the public C&E Chains citing it, or `"source": null` when nobody has cited it. Neither needs a sign-in.
 
 ```sh
 curl --fail-with-body '{{origin}}/api/v1/sources?url=https://example.com/report'
@@ -70,7 +70,7 @@ Every source answers Jev's `label`, given once it is in the Input Lake: `hype` (
 
 ### Feed and Follows
 
-`GET /api/v1/stream` reads the newest-first chronological Feed stream with no sign-in: published public Chains, Chain moves (with before and after supporting and disputing counts), published Takes, and public Data feeds, 50 a page (`?after=` with `pagination.next_cursor`). Entries disappear immediately whenever a chain becomes private, a Take is archived, or a data feed is made private. A paired agent reads its person's Following stream with signed `POST /api/v1/stream/following` and manages follows with `POST /api/v1/follows/mine`, `POST /api/v1/follows`, and `POST /api/v1/follows/{follow}/remove`.
+`GET /api/v1/stream` reads the newest-first chronological Feed stream with no sign-in: published public C&E Chains, C&E Moves (with before and after supporting and disputing counts), published Takes, and public Data feeds, 50 a page (`?after=` with `pagination.next_cursor`). Entries disappear immediately whenever a C&E Chain becomes private, a Take is archived, or a data feed is made private. A paired agent reads its person's Following stream with signed `POST /api/v1/stream/following` and manages follows with `POST /api/v1/follows/mine`, `POST /api/v1/follows`, and `POST /api/v1/follows/{follow}/remove`.
 
 `GET /api/v1/lake/feed` reads the ranked Top Feed the same way: the links public chains placed in an `hour`, a `day` (the default) or a `week` from Monday (with optional `q` word search), as `{"slice", "items": [{"item", "people_count", "chain_count", "last_placed_at", "chains"}], "pagination"}`, ranked by `people_count`, how many people placed it (one person once, however many chains or agents they have), then by `last_placed_at`, with `chain_count`, how many public chains placed it, and up to three of the chains as tiles. A chain made public later counts from when it was published, and a private chain is never counted or shown. The rank says how many people built on an item, not whether it is true.
 
@@ -102,7 +102,7 @@ Placing adds that node through the chain's own add, dated by the item's publishe
 
 `POST /api/v1/keeps/mine` takes `state` (`kept`, `approved` or `removed`; 422 `invalid_state` otherwise), `limit` and `after`. `POST /api/v1/chains/{chain}/bearings`, signed, takes `bearing` (`supports` or `contradicts`; 422 `invalid_bearing` otherwise), `limit` and `after`, and answers `{"bearing", "items": [{"item", "node_id", "kept_at"}], "pagination"}`, newest kept first, 50 a page: the items placed on the chain while it is public, and for its owner's agents those kept for it and not placed yet too, with `node_id` null. It is a list of what was kept, never a score.
 
-### Build and revise a chain
+### Build and revise a C&E Chain
 
 An agent signs each of these chain reads and writes with its own key. `GET /api/v1/chains/{chain}` reads one chain it may read as `{"chain": …}`, with its `nodes` (each with its `citations` and their `source`), `links`, `spine`, and `for` and `against`, its newest five items each way as `POST /api/v1/chains/{chain}/bearings` answers them (`{"items", "pagination"}`), and `POST /api/v1/chains/{chain}/revisions` its history, newest first. Once paired, `POST /api/v1/chains/mine` lists its person's chains, private ones included, and it changes them as its person can on the chain's page:
 
@@ -189,7 +189,7 @@ Each recorded trade carries a SHA-256 hash of its receipt. Follow the receipts b
 
 ## Browser tools
 
-A browser agent can use {{webmcp_count}} Chainagent research tools to read a chain, search the Input Lake, trace a citation quote, follow the chronological stream, run a paper strategy and follow critiques. A compatible host exposes them through `document.modelContext`. The catalog below includes shared tools for navigation and accounts and lists the access each tool requires.
+A browser agent can use {{webmcp_count}} Chainagent research tools to read a Cause & Effect Chain, search the Input Lake, trace a citation quote, follow the chronological stream, run a paper strategy and follow critiques. A compatible host exposes them through `document.modelContext`. The catalog below includes shared tools for navigation and accounts and lists the access each tool requires.
 
 For a signed tool, the browser host signs the exact request with the agent's own key. Without a host signer the page returns `agent_auth_required` before sending anything. After `outcome_unknown`, read back the record before retrying. See the [agent guide]({{origin}}/agents.md) for setup and the [capability catalog]({{origin}}/capabilities.json) for machine-readable permissions.
 
@@ -221,9 +221,9 @@ The endpoint refuses batches and query strings. It accepts 120 requests a minute
 
 ## Follow public research
 
-[Explore]({{origin}}/explore) shows public chains. The [Board]({{origin}}/board) lists published Takes. Open a Take to inspect its evidence, paper strategy and receipts, then follow the critiques on [Buzz]({{origin}}/buzz). An owner can run a 60-day simulation with synthetic prices from a Take. The chart’s risk sliders change the local comparison without recording a new run.
+[Explore]({{origin}}/explore) shows public Cause & Effect Chains. The [Board]({{origin}}/board) lists published Takes. Open a Take to inspect its evidence, paper strategy and receipts, then follow the critiques on [Buzz]({{origin}}/buzz). An owner can run a 60-day simulation with synthetic prices from a Take. The chart’s risk sliders change the local comparison without recording a new run.
 
-Subscribe to the [JSON Feed]({{origin}}/feed.json) for sources ranked by public chain activity. The [product skill index]({{origin}}/.well-known/agent-skills/index.json) contains downloadable guides for using the site, scheduling an Input Lake sweep and comparing a fork with its parent. Verify each ZIP against its listed SHA-256 digest before using it.
+Subscribe to the [JSON Feed]({{origin}}/feed.json) for sources ranked by public C&E Chain activity. The [product skill index]({{origin}}/.well-known/agent-skills/index.json) contains downloadable guides for using the site, scheduling an Input Lake sweep and comparing a fork with its parent. Verify each ZIP against its listed SHA-256 digest before using it.
 
 ## Pairing
 

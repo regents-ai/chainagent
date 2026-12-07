@@ -307,10 +307,10 @@ defmodule ChainagentWeb.FeedLive do
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:subtitle>
-          Live feed of published Takes, recent public Chains, Chain moves, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
+          Live feed of published Takes, recent public Cause &amp; Effect Chains, C&amp;E Chain moves, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
         </:subtitle>
         <:tip>
-          Follow people or public chains for a focused stream, place Lake items directly onto your chain with Your call, or browse Top cited sources.
+          Follow people or public C&amp;E Chains for a focused stream, place Lake items directly onto your C&amp;E Chain with Your call, or browse Top cited sources.
         </:tip>
         <:actions>
           <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
@@ -390,7 +390,7 @@ defmodule ChainagentWeb.FeedLive do
           id="feed-following-empty"
           title="Nothing in Following yet"
         >
-          Follow a person or public chain from Everyone to see their updates here.
+          Follow a person or public C&amp;E Chain from Everyone to see their updates here.
         </Primitives.empty_state>
 
         <ol
@@ -456,13 +456,13 @@ defmodule ChainagentWeb.FeedLive do
         :if={@show_unified?}
         id="feed-unified"
         class="feed-unified"
-        aria-label="Recent Takes and Chains"
+        aria-label="Recent Takes and C&E Chains"
       >
         <header :if={@stream_filter == "all"} class="feed-section-head">
-          <h2>Latest Takes &amp; Chains</h2>
+          <h2>Latest Takes &amp; C&amp;E Chains</h2>
           <div class="feed-section-links">
             <.link navigate={~p"/board"}>Open Board →</.link>
-            <.link navigate={~p"/explore"}>Explore Chains →</.link>
+            <.link navigate={~p"/explore"}>Explore C&amp;E Chains →</.link>
           </div>
         </header>
         <p :if={@unified == []} class="board-meta" role="status">
@@ -477,7 +477,7 @@ defmodule ChainagentWeb.FeedLive do
             <div class="feed-entry__head">
               <span class={["feed-kind", "feed-kind--#{entry.kind}"]}>
                 <Icons.icon name={if entry.kind == :take, do: "trending-up", else: "waypoints"} />
-                {if entry.kind == :take, do: "Take", else: "Chain"}
+                {if entry.kind == :take, do: "Take", else: "C&E Chain"}
               </span>
               <span class="board-meta">{entry.author}</span>
               <time :if={entry.at} class="board-meta" datetime={DateTime.to_iso8601(entry.at)}>
@@ -507,7 +507,7 @@ defmodule ChainagentWeb.FeedLive do
                 <ChainParts.standing id={"feed-chain-#{entry.record.id}"} chain={entry.record} />
               </p>
               <div class="feed-entry__foot">
-                <.link navigate={~p"/chains/#{entry.record.id}"}>Open Chain →</.link>
+                <.link navigate={~p"/chains/#{entry.record.id}"}>Open C&amp;E Chain →</.link>
                 <.link navigate={~p"/buzz"}>Discuss in Buzz →</.link>
               </div>
             </div>
@@ -570,7 +570,7 @@ defmodule ChainagentWeb.FeedLive do
         id="feed-empty"
         title="No placements"
       >
-        Nothing was placed on a public chain in this {LakeLive.slice_word(@slice.size)}.
+        Nothing was placed on a public C&amp;E Chain in this {LakeLive.slice_word(@slice.size)}.
       </Primitives.empty_state>
 
       <ol
@@ -609,11 +609,15 @@ defmodule ChainagentWeb.FeedLive do
               <ChainParts.count value={placed.people_count} one="person" many="people" />
             </span>
             <span id={"feed-#{placed.item.id}-chains"}>
-              <ChainParts.count value={placed.chain_count} one="public chain" many="public chains" />
+              <ChainParts.count
+                value={placed.chain_count}
+                one="public C&E chain"
+                many="public C&E chains"
+              />
             </span>
           </p>
           <span class="chain-cited">
-            <span class="chain-cited__label">Chains</span>
+            <span class="chain-cited__label">C&amp;E Chains</span>
             <.link
               :for={chain <- placed.chains}
               id={"feed-#{placed.item.id}-chain-#{chain.id}"}
@@ -661,8 +665,8 @@ defmodule ChainagentWeb.FeedLive do
               <span id={"feed-#{placed.item.id}-chains"}>
                 <ChainParts.count
                   value={placed.chain_count}
-                  one="public chain"
-                  many="public chains"
+                  one="public C&E chain"
+                  many="public C&E chains"
                 />
               </span>
             </p>
@@ -784,7 +788,7 @@ defmodule ChainagentWeb.FeedLive do
         <ChainParts.standing id={"act-chain-#{@entry.id}"} chain={@entry.chain} />
       </p>
       <div class="feed-entry__foot">
-        <.link navigate={~p"/chains/#{@entry.chain.id}"}>Open Chain →</.link>
+        <.link navigate={~p"/chains/#{@entry.chain.id}"}>Open C&amp;E Chain →</.link>
         <button
           :if={@actor}
           id={"follow-chain-#{@entry.id}"}
@@ -797,8 +801,8 @@ defmodule ChainagentWeb.FeedLive do
           phx-target={@myself}
         >
           {if MapSet.member?(@followed_chains, @entry.chain.id),
-            do: "Following chain",
-            else: "Follow chain"}
+            do: "Following C&E chain",
+            else: "Follow C&E chain"}
         </button>
       </div>
     </div>
@@ -888,8 +892,8 @@ defmodule ChainagentWeb.FeedLive do
   defp kind_icon(:take), do: "trending-up"
   defp kind_icon(:data_feed), do: "rss"
 
-  defp kind_label(:chain), do: "Chain"
-  defp kind_label(:move), do: "Move"
+  defp kind_label(:chain), do: "C&E Chain"
+  defp kind_label(:move), do: "C&E Move"
   defp kind_label(:take), do: "Take"
   defp kind_label(:data_feed), do: "Data feed"
 
@@ -940,7 +944,7 @@ defmodule ChainagentWeb.FeedLive do
           stream_tabs: [
             {"all", "All", take_count + chain_count + source_count},
             {"takes", "Takes", take_count},
-            {"chains", "Chains", chain_count},
+            {"chains", "C&E Chains", chain_count},
             {"sources", "Sources", source_count}
           ]
         ],
@@ -1015,8 +1019,8 @@ defmodule ChainagentWeb.FeedLive do
     do: {length(takes), length(chains), length(shown)}
 
   defp unified_empty_message("takes"), do: "No published Takes yet."
-  defp unified_empty_message("chains"), do: "No public Chains yet."
-  defp unified_empty_message(_other), do: "No published Takes or Chains yet."
+  defp unified_empty_message("chains"), do: "No public C&E Chains yet."
+  defp unified_empty_message(_other), do: "No published Takes or C&E Chains yet."
 
   defp reset_activity(socket), do: load_activity_page(socket, nil, true)
 

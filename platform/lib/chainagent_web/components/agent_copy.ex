@@ -55,17 +55,17 @@ defmodule ChainagentWeb.Components.AgentCopy do
   defp operation(:chains, _record),
     do:
       {"/api/v1/chains", "chains_list", %{},
-       "List public Chainagent chains, newest first. Summarize their claims and cite the chains you used."}
+       "List public Chainagent Cause & Effect Chains, newest first. Summarize their claims and cite the C&E Chains you used."}
 
   defp operation(:chain, %{id: id}),
     do:
       {"/api/v1/chains/#{id}", "chains_get", %{chain: id},
-       "Read Chainagent chain #{id}. Trace the evidence for its claim and flag any conflicting sources."}
+       "Read Chainagent Cause & Effect Chain #{id}. Trace the evidence for its claim and flag any conflicting sources."}
 
   defp operation(:source, %{id: id}),
     do:
       {"/api/v1/sources/#{id}", "sources_get", %{source: id},
-       "Read Chainagent source #{id} and its citing chains. Identify which claims the source supports and which remain uncertain."}
+       "Read Chainagent source #{id} and its citing C&E Chains. Identify which claims the source supports and which remain uncertain."}
 
   defp operation(:take, %{id: id}),
     do:

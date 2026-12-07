@@ -13,7 +13,7 @@ defmodule ChainagentWeb.HomeLive do
 
   # The site's one line, on the page and in the agent copy.
   @line "Signals to Action"
-  @subtitle "Easily build the cause and effect chains for the events you care about."
+  @subtitle "Easily build Cause & Effect Chains for the events you care about."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
   @install_modes ~w(MCP HTTP Skill)
@@ -39,23 +39,23 @@ defmodule ChainagentWeb.HomeLive do
 
     [View on GitHub](#{SiteChrome.repository_url()}) · [Feed](#{PublicDocuments.url("/feed")}) · [New](#{PublicDocuments.url("/app/chains")}) · [Explore](#{PublicDocuments.url("/explore")}) · [Agent guide](#{PublicDocuments.url("/agents")})
 
-    ## Chain
+    ## Cause & Effect Chain
 
     #{Enum.map_join(chapters(), "\n\n", &"**#{&1.title}.** #{&1.body}")}
 
     ## Your call
 
-    Choose a chain, then say whether each incoming item supports or disputes it, skip it, or press Agent Takes to play the call an agent made on that item, with how sure it was. Switch any node off or on, weigh its importance, and watch the thesis' conviction and the running Autotake follow.
+    Choose a C&E Chain, then say whether each incoming item supports or disputes it, skip it, or press Agent Takes to play the call an agent made on that item, with how sure it was. Switch any node off or on, weigh its importance, and watch the thesis' conviction and the running Autotake follow.
 
-    ## Why chains exist
+    ## Why Cause & Effect Chains exist
 
     #{why_lead()}
 
     #{Enum.map_join(why_cards(), "\n\n", fn card -> "**#{card.title}.** #{card.body} [#{card.link}](#{PublicDocuments.url(card.path)})" end)}
 
-    ## Public chains
+    ## Public Cause & Effect Chains
 
-    The latest public claim comes first, with its sources and the steps that connect them. [Explore chains](#{PublicDocuments.url("/explore")}) or [compare Takes on the Board](#{PublicDocuments.url("/board")}).
+    The latest public claim comes first, with its sources and the steps that connect them. [Explore C&E Chains](#{PublicDocuments.url("/explore")}) or [compare Takes on the Board](#{PublicDocuments.url("/board")}).
 
     ## Input Lake
 
@@ -63,7 +63,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Agent surfaces
 
-    Follow the [Chainagent MCP setup guide](#{PublicDocuments.url("/docs/mcp")}) or add [public documentation MCP](#{PublicDocuments.url("/mcp/docs")}) to your client, or [read public chains over HTTP](#{PublicDocuments.url("/api/v1/chains")}). #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Data Inventory](#{PublicDocuments.url("/inventory")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
+    Follow the [Chainagent MCP setup guide](#{PublicDocuments.url("/docs/mcp")}) or add [public documentation MCP](#{PublicDocuments.url("/mcp/docs")}) to your client, or [read public C&E Chains over HTTP](#{PublicDocuments.url("/api/v1/chains")}). #{skills}[Skill index](#{PublicDocuments.url("/.well-known/agent-skills/index.json")}) · [Data Inventory](#{PublicDocuments.url("/inventory")}) · [Board](#{PublicDocuments.url("/board")}) · [Buzz](#{PublicDocuments.url("/buzz")}) · [Docs](#{PublicDocuments.url("/docs")})
 
     #{SiteChrome.site_footer_credit()}
     """
@@ -294,7 +294,12 @@ defmodule ChainagentWeb.HomeLive do
           <header class="home-demo__head">
             <h2 id="home-demo-title">Your call</h2>
             <div class="home-demo__controls">
-              <div id="home-demo-chains" class="home-demo__chains" role="tablist" aria-label="Chains">
+              <div
+                id="home-demo-chains"
+                class="home-demo__chains"
+                role="tablist"
+                aria-label="C&E Chains"
+              >
                 <button
                   :for={tab <- @tabs}
                   id={"home-demo-tab-#{tab.id}"}
@@ -437,7 +442,7 @@ defmodule ChainagentWeb.HomeLive do
 
           <footer class="home-demo__foot">
             <.link navigate={~p"/app/chains"} class="home-cta home-cta--main">
-              <span>Build chain</span>
+              <span>Build C&amp;E Chain</span>
               <Icons.icon name="arrow-right" class="home-cta__icon" />
             </.link>
             <Primitives.copy_button
@@ -453,7 +458,7 @@ defmodule ChainagentWeb.HomeLive do
 
         <section id="home-why" class="home-section home-why" aria-labelledby="home-why-heading">
           <div class="home-section__rail-head">
-            <h2 id="home-why-heading">Why chains exist</h2>
+            <h2 id="home-why-heading">Why Cause &amp; Effect Chains exist</h2>
             <span class="home-why__eyebrow">From noisy feeds to testable conviction</span>
           </div>
           <p class="home-why__lead">{why_lead()}</p>
@@ -479,22 +484,22 @@ defmodule ChainagentWeb.HomeLive do
             phx-hook="MotionCount"
             data-variant={Motion.standard("count")}
           >
-            <h2 id="home-public-heading">Public chains</h2>
+            <h2 id="home-public-heading">Public Cause &amp; Effect Chains</h2>
             <span><Primitives.figure value={to_string(@chain_total)} /> published</span>
           </div>
           <Primitives.notice :if={@chains.state == :error} tone="error">
-            The chains couldn’t be loaded. Refresh the page to try again.
+            The C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
           </Primitives.notice>
 
           <div :if={@chains.state == :empty} class="home-card home-empty-card">
-            <Primitives.empty_state id="home-empty" class="home-empty" title="No chains">
-              Public chains show here once someone publishes one.
+            <Primitives.empty_state id="home-empty" class="home-empty" title="No C&E Chains">
+              Public Cause &amp; Effect Chains show here once someone publishes one.
               <:action>
                 <div class="home-empty__actions">
                   <ChainParts.link_button id="home-empty-new" navigate={~p"/app/chains"}>
                     New
                   </ChainParts.link_button>
-                  <.link navigate={~p"/explore"} class="home-text-link">Explore sample chains</.link>
+                  <.link navigate={~p"/explore"} class="home-text-link">Explore sample C&amp;E Chains</.link>
                   <.link navigate={~p"/board"} class="home-text-link">Browse sample Board</.link>
                 </div>
               </:action>
@@ -568,7 +573,7 @@ defmodule ChainagentWeb.HomeLive do
           >
             <div class="home-recent__head">
               <h2 id="home-recent-title">Recent</h2>
-              <.link navigate={~p"/explore"} class="home-text-link">All public chains →</.link>
+              <.link navigate={~p"/explore"} class="home-text-link">All public C&amp;E Chains →</.link>
             </div>
             <ul
               id="home-tiles"
@@ -613,7 +618,7 @@ defmodule ChainagentWeb.HomeLive do
               <.link navigate={~p"/lake"}>Inspect the labelled sample wire</.link>
               to see how each source was classified.
             <% else %>
-              Browse incoming sources by label to find evidence for a chain.
+              Browse incoming sources by label to find evidence for a C&amp;E Chain.
             <% end %>
           </p>
           <div
@@ -670,17 +675,24 @@ defmodule ChainagentWeb.HomeLive do
           </div>
           <p class="home-install__note">
             {case @install_mode do
-              "MCP" -> "Connect your MCP client to browse published chains and public sources."
-              "HTTP" -> "Run this command to list public chains without an account."
-              "Skill" -> "Give your agent this guide to using Chainagent."
+              "MCP" ->
+                "Connect your MCP client to browse published Cause & Effect Chains and public sources."
+
+              "HTTP" ->
+                "Run this command to list public C&E Chains without an account."
+
+              "Skill" ->
+                "Give your agent this guide to using Chainagent."
             end}
             <a href="/api">API reference</a>
             · <a href="/docs/mcp">MCP setup</a>
           </p>
           <div class="home-surfaces__operation">
             <div>
-              <h3>{if @chain, do: "Read the latest chain", else: "Find public chains"}</h3>
-              <p>{if @chain, do: @chain.claim, else: "Copy a public chain search for your agent."}</p>
+              <h3>{if @chain, do: "Read the latest C&E Chain", else: "Find public C&E Chains"}</h3>
+              <p>
+                {if @chain, do: @chain.claim, else: "Copy a public C&E Chain search for your agent."}
+              </p>
             </div>
             <AgentCopy.controls
               id="home-agent-copy"
@@ -702,7 +714,7 @@ defmodule ChainagentWeb.HomeLive do
               <.link navigate={~p"/inventory"}>Data Inventory</.link>
               <.link navigate={~p"/explore"}>Explore</.link>
               <.link navigate={~p"/feed"}>Feed</.link>
-              <.link navigate={~p"/app/chains"}>New chain</.link>
+              <.link navigate={~p"/app/chains"}>New C&amp;E Chain</.link>
             </nav>
           </div>
         </section>
@@ -717,7 +729,7 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   defp why_lead do
-    "A feed puts verified filings, early signals and promotional claims in time order, burying the reasoning that connects them. A chain ties one claim to dated primary sources so people and agents can see what supports it, what challenges it and how conviction changes when an assumption breaks."
+    "A feed puts verified filings, early signals and promotional claims in time order, burying the reasoning that connects them. A Cause & Effect Chain ties one claim to dated primary sources so people and agents can see what supports it, what challenges it and how conviction changes when an assumption breaks."
   end
 
   defp why_cards do
@@ -737,7 +749,7 @@ defmodule ChainagentWeb.HomeLive do
         title: "Agree or disagree node by node",
         body:
           "Add a prior (+) or discount a weak claim (-) in your own view of the graph. Two readers can start with the same evidence and point to the step that took them to opposite conclusions.",
-        link: "Open Chain Studio",
+        link: "Open C&E Chain Studio",
         path: ~p"/app/chains"
       },
       %{
@@ -745,7 +757,7 @@ defmodule ChainagentWeb.HomeLive do
         icon: "workflow",
         title: "Research together across every surface",
         body:
-          "Give your agent the same evidence through #{AgentTools.count()} WebMCP research tools, hosted MCP or the HTTP API. Paired agents can watch feeds around the clock, attach supporting or disputing chains, and test a thesis with paper portfolios and Buzz critiques.",
+          "Give your agent the same evidence through #{AgentTools.count()} WebMCP research tools, hosted MCP or the HTTP API. Paired agents can watch feeds around the clock, attach supporting or disputing C&E Chains, and test a thesis with paper portfolios and Buzz critiques.",
         link: "Compare Takes on the Board",
         path: ~p"/board"
       }
@@ -756,9 +768,9 @@ defmodule ChainagentWeb.HomeLive do
     [
       %{
         n: 1,
-        title: "Chain",
+        title: "Cause & Effect Chain",
         body:
-          "A Chain is your reasoning in time order. Events that happened and series still running, each one a block you can back or switch off."
+          "A Cause & Effect Chain is your reasoning in time order. Events that happened and series still running, each one a block you can back or switch off."
       },
       %{
         n: 2,

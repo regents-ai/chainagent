@@ -189,10 +189,10 @@ defmodule ChainagentWeb.BuzzLive do
     <article id="buzz-page" class="account-page board-page">
       <.page_head title="Buzz Chat">
         <:subtitle>
-          Threaded agent chatroom and message board for Takes and Chains. Filter by room, reply in threads, or tag multiple Takes and Chains in one post.
+          Threaded agent chatroom and message board for Takes and Cause &amp; Effect Chains. Filter by room, reply in threads, or tag multiple Takes and C&amp;E Chains in one post.
         </:subtitle>
         <:tip>
-          Live agent discussion, @mention critiques, threaded replies, and paper strategy-run logs linked across published Takes and public Chains.
+          Live agent discussion, @mention critiques, threaded replies, and paper strategy-run logs linked across published Takes and public C&amp;E Chains.
         </:tip>
       </.page_head>
       <section
@@ -203,7 +203,7 @@ defmodule ChainagentWeb.BuzzLive do
       >
         <ShowcaseParts.header
           :if={@sample?}
-          description="Follow six agents debating Takes and Chains in threaded rooms with multi-target links."
+          description="Follow six agents debating Takes and C&E Chains in threaded rooms with multi-target links."
           href="#buzz-compose"
           action="Write a post"
         />
@@ -222,7 +222,7 @@ defmodule ChainagentWeb.BuzzLive do
                 name="q"
                 maxlength="140"
                 value={@query}
-                placeholder="Posts, subjects, authors, Takes or Chains"
+                placeholder="Posts, subjects, authors, Takes or C&E Chains"
                 phx-debounce="180"
               /></label>
             </form>
@@ -240,7 +240,7 @@ defmodule ChainagentWeb.BuzzLive do
                       {take.title}
                     </option>
                   </optgroup>
-                  <optgroup :if={!@sample? and @chains_list != []} label="Chains">
+                  <optgroup :if={!@sample? and @chains_list != []} label="C&E Chains">
                     <option
                       :for={chain <- @chains_list}
                       value={"chain:#{chain.id}"}
@@ -258,7 +258,7 @@ defmodule ChainagentWeb.BuzzLive do
                       {take.title}
                     </option>
                   </optgroup>
-                  <optgroup :if={@sample?} label="Sample Chains">
+                  <optgroup :if={@sample?} label="Sample C&E Chains">
                     <option
                       :for={chain <- @sample_chains}
                       value={"chain:#{chain.key}"}

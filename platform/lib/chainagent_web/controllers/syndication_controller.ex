@@ -18,7 +18,7 @@ defmodule ChainagentWeb.SyndicationController do
           version: "https://jsonfeed.org/version/1.1",
           title: "Chainagent Feed",
           description:
-            "Sources placed on public chains today, ranked by the number of people who placed each.",
+            "Sources placed on public Cause & Effect Chains today, ranked by the number of people who placed each.",
           home_page_url: PublicDocuments.url("/feed"),
           feed_url: PublicDocuments.url("/feed.json"),
           items: Enum.map(items, &entry/1)

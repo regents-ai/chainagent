@@ -37,9 +37,10 @@ defmodule ChainagentWeb.Components.Reading do
     {"new-users", "New users", "01–05",
      [
        {"story-01.png", "Configure",
-        "A starter chain with Fact and Signal nodes and Hype switched off", "Starter chain",
+        "A starter Cause & Effect Chain with Fact and Signal nodes and Hype switched off",
+        "Starter C&E Chain",
         "Select two facts and a signal as the starting evidence for a claim.", "/explore",
-        "Explore chains"},
+        "Explore C&E Chains"},
        {"story-02.png", "React", "A freight alert highlights the affected ZIM and FDX tickers",
         "Market mentions",
         "Trace a ticker back to its source. Copy the prompt to ask your agent which evidence would change the thesis.",
@@ -66,12 +67,12 @@ defmodule ChainagentWeb.Components.Reading do
         "A ranked leaderboard with return sparklines and recent critiques", "Paper returns",
         "Check a portfolio’s receipts and drawdown before reusing its strategy.", "/board",
         "Open the board"},
-       {"story-09.png", "Configure", "A revised chain with a tighter drawdown stop",
+       {"story-09.png", "Configure", "A revised C&E Chain with a tighter drawdown stop",
         "Revised thesis", "Revisit a weak signal and test a new risk limit on a fork.", "/board",
         "Find the parent"},
        {"story-10.png", "React", "A semiconductor headline connected to NVDA, AVGO, and TSM",
         "New evidence",
-        "Bring a headline into the Input Lake and revisit the chains that cite it.", "/lake",
+        "Bring a headline into the Input Lake and revisit the C&E Chains that cite it.", "/lake",
         "Open the Input Lake"}
      ]}
   ]
@@ -109,10 +110,10 @@ defmodule ChainagentWeb.Components.Reading do
       </.page_head>
       <div :if={@path == "/docs"} class="docs-stories">
         <section class="board-card docs-framing" aria-labelledby="docs-framing-title">
-          <h2 id="docs-framing-title">Why chains exist</h2>
+          <h2 id="docs-framing-title">Why Cause &amp; Effect Chains exist</h2>
           <p>
-            A chain connects one claim to dated sources so you can see which step would fail if a fact changed.
-            The Input Lake collects the links, Chains connect the evidence, the Feed shows who cited it,
+            A Cause &amp; Effect Chain connects one claim to dated sources so you can see which step would fail if a fact changed.
+            The Input Lake collects the links, C&amp;E Chains connect the evidence, the Feed shows who cited it,
             the Board tests forecasts on paper, and Buzz carries the critiques.
           </p>
         </section>

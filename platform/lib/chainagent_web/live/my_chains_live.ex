@@ -101,8 +101,8 @@ defmodule ChainagentWeb.MyChainsLive do
 
     ~H"""
     <article id="my-chains-page" class="account-page board-page chain-studio-page">
-      <.page_head title="New Chain" />
-      <ol class="chain-workflow" aria-label="Chain workflow">
+      <.page_head title="New Cause & Effect Chain" />
+      <ol class="chain-workflow" aria-label="Cause & Effect Chain workflow">
         <li>
           <h2>1. Claim &amp; Evidence</h2>
           <p>
@@ -110,8 +110,8 @@ defmodule ChainagentWeb.MyChainsLive do
           </p>
         </li>
         <li>
-          <h2>2. Causal Chain</h2>
-          <p>Link the evidence on a dated timeline, then publish a chain page.</p>
+          <h2>2. Cause &amp; Effect Chain</h2>
+          <p>Link the evidence on a dated timeline, then publish a C&amp;E Chain page.</p>
         </li>
         <li>
           <h2>3. Board &amp; Buzz</h2>
@@ -124,7 +124,7 @@ defmodule ChainagentWeb.MyChainsLive do
 
       <section :if={is_nil(@actor)} id="chain-new" class="chain-studio" aria-labelledby="studio-title">
         <div class="chain-studio__edit">
-          <h2 id="studio-title">Draft a chain</h2>
+          <h2 id="studio-title">Draft a Cause &amp; Effect Chain</h2>
           <fieldset class="chain-studio__templates">
             <legend>Starter templates</legend>
             <button
@@ -150,7 +150,7 @@ defmodule ChainagentWeb.MyChainsLive do
                   name="draft[title]"
                   value={@draft.title}
                   maxlength="200"
-                  placeholder="Name your chain"
+                  placeholder="Name your C&E Chain"
                 />
               </Primitives.field>
               <Primitives.field :let={field} id="draft-mode" label="Mode">
@@ -221,7 +221,7 @@ defmodule ChainagentWeb.MyChainsLive do
         <aside id="chain-draft-preview" class="draft-preview" aria-labelledby="preview-title">
           <header>
             <h2 id="preview-title">Destination preview</h2>
-            <.link navigate={~p"/explore"}>Public chains</.link>
+            <.link navigate={~p"/explore"}>Public C&amp;E Chains</.link>
           </header>
           <article class="draft-preview__card">
             <p class="draft-preview__mode">{String.capitalize(@draft.mode)}</p>
@@ -229,7 +229,7 @@ defmodule ChainagentWeb.MyChainsLive do
               {if String.trim(@draft.claim) == "", do: "Your claim appears here", else: @draft.claim}
             </h3>
             <p class="chain-tile__title">
-              {if String.trim(@draft.title) == "", do: "Untitled chain", else: @draft.title}
+              {if String.trim(@draft.title) == "", do: "Untitled C&E Chain", else: @draft.title}
             </p>
             <p class="draft-preview__path">After publishing · <code>/chains/:id</code></p>
           </article>
@@ -265,14 +265,14 @@ defmodule ChainagentWeb.MyChainsLive do
             </fieldset>
           </div>
           <p class="draft-preview__note">
-            Included notes carry into your draft chain when you sign in.
+            Included notes carry into your draft C&amp;E Chain when you sign in.
             <span id="draft-request-support">Give the template to a Chainagent client that can sign the request.</span>
           </p>
         </aside>
       </section>
 
       <section :if={@actor} id="chain-new" class="account-panel" aria-labelledby="chain-new-title">
-        <h2 id="chain-new-title">Create a chain</h2>
+        <h2 id="chain-new-title">Create a Cause &amp; Effect Chain</h2>
         <.form
           for={@form}
           id="chain-new-form"
@@ -343,21 +343,21 @@ defmodule ChainagentWeb.MyChainsLive do
       </section>
 
       <section id="my-chains" class="chain-section" aria-labelledby="my-chains-title">
-        <h2 id="my-chains-title">Edit Existing Chains</h2>
+        <h2 id="my-chains-title">Edit Existing C&amp;E Chains</h2>
         <section :if={is_nil(@actor)} class="board-card my-chains-signed-out">
-          <p>Sign in to open and edit chains you have already started.</p>
+          <p>Sign in to open and edit Cause &amp; Effect Chains you have already started.</p>
           <div class="private-preview__actions">
             <Primitives.button type="button" data-account-target="sign-in">Sign in</Primitives.button>
             <.link navigate={~p"/explore"}>Back to Explore</.link>
           </div>
         </section>
         <Primitives.notice :if={not is_nil(@actor) and @chains.state in [:error, :stale]} tone="error">
-          Saved chains couldn’t be loaded. Refresh the page to try again.
+          Saved C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
           :if={not is_nil(@actor) and @chains.state == :ready and @shown == []}
           id="my-chains-empty"
-          title="No chains"
+          title="No C&E Chains"
         />
         <ul :if={not is_nil(@actor) and @shown != []} id="my-chains-list" class="chain-tiles">
           <li :for={chain <- @shown}>

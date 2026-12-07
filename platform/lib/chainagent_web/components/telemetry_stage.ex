@@ -130,7 +130,7 @@ defmodule ChainagentWeb.Components.TelemetryStage do
             id={"#{@id}-canvas"}
             class="tele-stage__canvas"
             role="img"
-            aria-label="Animated five-stage data pipeline graph from Streams to Chains and Takes"
+            aria-label="Animated five-stage data pipeline graph from Streams to C&E Chains and Takes"
           ></canvas>
           <div class="tele-stage__hud-readout" data-tele-readout></div>
         </div>
@@ -146,7 +146,7 @@ defmodule ChainagentWeb.Components.TelemetryStage do
             <span class="tele-stage__dot" data-tone="fact" aria-hidden="true"></span>Fact
           </span>
           <span class="tele-stage__legend-item">
-            <span class="tele-stage__dot" data-tone="support" aria-hidden="true"></span>Chain
+            <span class="tele-stage__dot" data-tone="support" aria-hidden="true"></span>C&amp;E Chain
           </span>
           <span class="tele-stage__legend-item">
             <span class="tele-stage__dot" data-tone="hype" aria-hidden="true"></span>Hype
@@ -173,7 +173,7 @@ defmodule ChainagentWeb.Components.TelemetryStage do
       data-collapsed="false"
       data-telemetry={Jason.encode!(@payload)}
       phx-hook="TelemetryStage"
-      aria-label="Causal chain telemetry graph"
+      aria-label="Cause & Effect Chain telemetry graph"
     >
       <header class="tele-stage__bar">
         <div class="tele-stage__title-group">
@@ -184,7 +184,7 @@ defmodule ChainagentWeb.Components.TelemetryStage do
         </div>
 
         <div class="tele-stage__controls">
-          <div class="tele-stage__metrics" aria-label="Chain graph metrics">
+          <div class="tele-stage__metrics" aria-label="C&E Chain graph metrics">
             <span>nodes <strong>{pad3(@payload.summary.nodes)}</strong></span>
             <span>edges <strong>{pad3(@payload.summary.edges)}</strong></span>
             <span>hops <strong>{@payload.summary.hops}</strong></span>
@@ -220,12 +220,12 @@ defmodule ChainagentWeb.Components.TelemetryStage do
             id={"#{@id}-canvas"}
             class="tele-stage__canvas"
             role="img"
-            aria-label="Interactive left-to-right causal chain graph across hops and attached chains"
+            aria-label="Interactive left-to-right Cause & Effect Chain graph across hops and attached C&E Chains"
           ></canvas>
           <div class="tele-stage__hud-readout" data-tele-readout></div>
         </div>
 
-        <aside class="tele-stage__rail" aria-label="Discovered chain nodes">
+        <aside class="tele-stage__rail" aria-label="Discovered C&E Chain nodes">
           <div class="tele-stage__rail-head">
             <span>Discovered</span>
             <span>{pad4(length(@payload.discovered))}</span>

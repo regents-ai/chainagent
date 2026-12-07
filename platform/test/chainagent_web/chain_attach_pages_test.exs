@@ -194,7 +194,11 @@ defmodule ChainagentWeb.ChainAttachPagesTest do
        %{owner_account: owner_account, target: target} do
     {:ok, view, _html} = live(signed_in(owner_account), "/chains/#{target.id}")
     view |> element("#chain-attach-open") |> render_click()
-    assert has_element?(view, "#chain-attach-none a[href='/app/chains#chain-new']", "New chain")
+    assert has_element?(
+             view,
+             "#chain-attach-none a[href='/app/chains#chain-new']",
+             "New C&E Chain"
+           )
     refute has_element?(view, "#chain-attach-form")
   end
 

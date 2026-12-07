@@ -1154,7 +1154,7 @@ defmodule ChainagentWeb.ShellLive do
   defp page_meta(%Source{} = source, _path),
     do: [
       page_title: source.title,
-      page_description: source.excerpt || "The public chains citing this source."
+      page_description: source.excerpt || "The public Cause & Effect Chains citing this source."
     ]
 
   # A market's are its own question and the outcome its price follows.
@@ -1162,7 +1162,7 @@ defmodule ChainagentWeb.ShellLive do
     do: [
       page_title: market.name,
       page_description:
-        "#{market.outcome} on #{Market.venue_name(market.venue)}: its price by the hour, its large moves and the public chains tied to it."
+        "#{market.outcome} on #{Market.venue_name(market.venue)}: its price by the hour, its large moves and the public C&E Chains tied to it."
     ]
 
   defp page_meta(%{status: :published, title: title, description: description}, "/takes/:id"),

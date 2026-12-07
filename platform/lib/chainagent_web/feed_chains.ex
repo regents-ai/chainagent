@@ -38,7 +38,7 @@ defmodule ChainagentWeb.FeedChains do
     [
       %{
         key: "chains",
-        title: "Chains",
+        title: "C&E Chains",
         layers:
           Enum.map(chains, fn %{chain: chain, sources: sources, tone: tone, on?: on?} ->
             %{

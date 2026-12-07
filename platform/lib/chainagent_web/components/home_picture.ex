@@ -111,7 +111,7 @@ defmodule ChainagentWeb.Components.HomePicture do
       </svg>
 
       <div class="chain-pic__layer chain-pic__simple" data-layer="simple">
-        <p class="chain-pic__label chain-pic__label--chain">Chain</p>
+        <p class="chain-pic__label chain-pic__label--chain">C&amp;E Chain</p>
         <p class="chain-pic__label chain-pic__label--thesis">Thesis</p>
         <p class="chain-pic__label chain-pic__label--takes">Autotakes</p>
 
@@ -221,7 +221,7 @@ defmodule ChainagentWeb.Components.HomePicture do
           </div>
         </dl>
 
-        <p class="chain-pic__label chain-pic__label--chain">Chain</p>
+        <p class="chain-pic__label chain-pic__label--chain">C&amp;E Chain</p>
         <p class="chain-pic__label chain-pic__label--thesis">Thesis</p>
         <p class="chain-pic__label chain-pic__label--takes">Autotakes</p>
 
@@ -552,7 +552,7 @@ defmodule ChainagentWeb.Components.HomePicture do
       kind: :chain,
       title: chain.title,
       icon: @chain_icon,
-      kind_word: "Chain",
+      kind_word: "C&E Chain",
       side: side,
       word: chain_word(chain.stance),
       on: chain.active?,

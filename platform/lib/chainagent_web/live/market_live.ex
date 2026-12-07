@@ -224,14 +224,14 @@ defmodule ChainagentWeb.MarketLive do
       </section>
 
       <section id="market-chains" class="chain-section" aria-labelledby="market-chains-title">
-        <h2 id="market-chains-title">Chains</h2>
+        <h2 id="market-chains-title">Cause &amp; Effect Chains</h2>
         <Primitives.notice :if={@chains.state in [:error, :stale]} tone="error">
-          The chains couldn’t be loaded. Refresh the page to try again.
+          The C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
           :if={@chains.state == :ready and @chains_shown == []}
           id="market-chains-empty"
-          title="No public chains"
+          title="No public C&E Chains"
         />
         <ul :if={@chains_shown != []} id="market-chains-list" class="chain-tiles">
           <li :for={chain <- @chains_shown}>

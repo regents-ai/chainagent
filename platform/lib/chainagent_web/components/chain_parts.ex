@@ -21,7 +21,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   alias ChainagentWeb.FormErrors
   alias Regent.{Icons, Primitives}
 
-  @kinds %{evidence: "Evidence", point: "Point", chain: "Chain", series: "Series"}
+  @kinds %{evidence: "Evidence", point: "Point", chain: "C&E Chain", series: "Series"}
 
   @kind_names %{
     "evidence" => :evidence,
@@ -58,18 +58,18 @@ defmodule ChainagentWeb.Components.ChainParts do
   @refusals %{
     led_to_backward: "A cause can’t come after its effect.",
     led_to_loop: "That would make a loop.",
-    reference_cycle: "That chain already leads back here.",
+    reference_cycle: "That C&E Chain already leads back here.",
     unsupported_point: "Each point needs supporting evidence.",
-    private_reference: "Publish the chains it refers to first.",
-    not_in_chain: "Both ends must be in this chain.",
+    private_reference: "Publish the C&E Chains it refers to first.",
+    not_in_chain: "Both ends must be in this C&E Chain.",
     series_link: "A Series links only to a point.",
     not_evidence: "Only evidence has sources.",
     last_citation: "Evidence keeps one source at least.",
-    same_chain: "A chain can’t be attached to itself.",
-    not_public: "Both chains must be public.",
-    empty_chain: "Add a node to your chain first.",
-    already_public: "This chain is public already.",
-    already_private: "This chain is private already."
+    same_chain: "A C&E Chain can’t be attached to itself.",
+    not_public: "Both C&E Chains must be public.",
+    empty_chain: "Add a node to your C&E Chain first.",
+    already_public: "This C&E Chain is public already.",
+    already_private: "This C&E Chain is private already."
   }
 
   # Each stance an attached chain takes on the claim, as a person chooses it.
@@ -953,7 +953,7 @@ defmodule ChainagentWeb.Components.ChainParts do
   """
   def label(%{kind: :chain, referenced_chain: %{title: title}}), do: title
   def label(%{kind: :chain, referenced_chain: nil}), do: "Not available"
-  def label(%{kind: :chain}), do: "Chain"
+  def label(%{kind: :chain}), do: "C&E Chain"
   def label(%{title: title}), do: title
 
   @doc "What a page says when a change meets a newer revision of the chain."

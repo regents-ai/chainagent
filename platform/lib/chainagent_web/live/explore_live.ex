@@ -110,7 +110,7 @@ defmodule ChainagentWeb.ExploreLive do
     assigns =
       assign(assigns,
         stats: [
-          {"Chains shown", length(visible)},
+          {"C&E Chains shown", length(visible)},
           {"Sources cited", Enum.sum_by(visible, & &1.source_count)},
           {"Disputes", Enum.sum_by(visible, & &1.disputing_count)}
         ],
@@ -128,11 +128,11 @@ defmodule ChainagentWeb.ExploreLive do
     <article id="explore-page" class="account-page board-page explore-page">
       <.page_head title="Explore">
         <:subtitle>
-          Cause-and-effect chains built from dated sources. Start a new chain, edit an existing one, or search by source URL.
+          Cause &amp; Effect Chains built from dated sources. Start a new C&amp;E Chain, edit an existing one, or search by source URL.
         </:subtitle>
         <:actions>
           <.link id="explore-new" navigate={~p"/app/chains"} class="explore-cta explore-cta--primary">
-            <Regent.Icons.icon name="plus" />New
+            <Regent.Icons.icon name="plus" />New C&amp;E Chain
           </.link>
           <.link
             id="explore-edit-existing"
@@ -148,7 +148,7 @@ defmodule ChainagentWeb.ExploreLive do
         :if={if @link, do: @found.value, else: @shown != []}
         id="explore-stats"
         class="board-stats"
-        aria-label="Totals for the chains shown"
+        aria-label="Totals for the C&E Chains shown"
       >
         <div :for={{label, value} <- @stats}>
           <dt>{label}</dt><dd><Primitives.figure value={to_string(value)} /></dd>
@@ -224,14 +224,14 @@ defmodule ChainagentWeb.ExploreLive do
         <Primitives.empty_state
           :if={@found.state == :ready and @found_shown == []}
           id="explore-found-empty"
-          title="No chains"
+          title="No C&E Chains"
         >
           {if @source,
-            do: "No public chain cites this link yet.",
+            do: "No public C&E Chain cites this link yet.",
             else: "Nobody has cited this link yet."}
           <:action>
             <ChainParts.link_button id="explore-found-start" navigate={~p"/app/chains"}>
-              New chain
+              New C&amp;E Chain
             </ChainParts.link_button>
           </:action>
         </Primitives.empty_state>
@@ -244,7 +244,7 @@ defmodule ChainagentWeb.ExploreLive do
       </section>
 
       <Primitives.notice :if={!@link and @chains.state in [:error, :stale]} tone="error">
-        The chains couldn’t be loaded. Refresh the page to try again.
+        The C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
 
       <ul :if={!@link and @shown != []} id="explore-chains" class="chain-tiles">

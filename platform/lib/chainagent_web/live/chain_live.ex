@@ -546,7 +546,7 @@ defmodule ChainagentWeb.ChainLive do
           />
         </div>
         <Primitives.notice :if={@attached.state in [:error, :stale]} tone="error">
-          The attached chains couldn’t be loaded. Refresh the page to try again.
+          The attached C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
           :if={@attached.state == :ready and @attached_shown == []}
@@ -602,7 +602,7 @@ defmodule ChainagentWeb.ChainLive do
           summary="Hidden"
         >
           <p class="chain-attached__note">
-            The chain’s owner hid these. They aren’t counted.
+            The C&amp;E Chain’s owner hid these. They aren’t counted.
           </p>
           <ul class="chain-tiles chain-tiles--row">
             <li :for={attachment <- @hidden_attached}>
@@ -652,9 +652,9 @@ defmodule ChainagentWeb.ChainLive do
   def render(assigns) do
     ~H"""
     <article id="chain-page" class="chain-page">
-      <.page_head title="Chain" />
+      <.page_head title="Cause & Effect Chain" />
       <Primitives.notice :if={@chain.state == :error} tone="error">
-        This chain couldn’t be loaded. Refresh the page to try again.
+        This C&amp;E Chain couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
       <Primitives.empty_state :if={@chain.state == :empty} id="chain-gone" title="Not available" />
     </article>
@@ -670,10 +670,10 @@ defmodule ChainagentWeb.ChainLive do
   defp empty_words("against", true),
     do: "Your agent hasn’t kept anything that contradicts this claim."
 
-  defp empty_words("for", false), do: "Nothing placed on this chain supports its claim yet."
+  defp empty_words("for", false), do: "Nothing placed on this C&E Chain supports its claim yet."
 
   defp empty_words("against", false),
-    do: "Nothing placed on this chain contradicts its claim yet."
+    do: "Nothing placed on this C&E Chain contradicts its claim yet."
 
   # Where the next page of a list starts, nil after the last or while it loads.
   defp next_page(%Read{value: {_shown, more}}), do: more

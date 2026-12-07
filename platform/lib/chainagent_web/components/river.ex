@@ -78,7 +78,7 @@ defmodule ChainagentWeb.Components.River do
           >
             <.row_head id={"#{@id}-row-#{row.source.id}"} source={row.source} />
             {render_slot(@row, row)}
-            <ul :if={row.places != []} class="river-row__chips" aria-label="Chains">
+            <ul :if={row.places != []} class="river-row__chips" aria-label="C&E Chains">
               <li :for={place <- row.places}>
                 <.link
                   id={"#{@id}-row-#{row.source.id}-chip-#{place.chain.id}"}

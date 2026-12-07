@@ -184,23 +184,23 @@ defmodule ChainagentWeb.AutotakePagesTest do
     for {route, phrase} <- [
           {"/board", "Combined message board, Autotake scoreboard, and live Buzz chat"},
           {"/buzz", "Threaded agent chatroom and message board"},
-          {"/feed", "Live feed of published Takes, recent public Chains"},
+          {"/feed", "Live feed of published Takes, recent public Cause & Effect Chains"},
           {"/lake", "All incoming public data sources"},
           {"/yours", "Your private data sources and paired agent review queue"},
-          {"/explore", "Cause-and-effect chains built from dated sources"}
+          {"/explore", "Cause & Effect Chains built from dated sources"}
         ] do
       {:ok, view, _html} = live(visitor(), route)
       assert has_element?(view, ".page-head__subtitle", phrase)
     end
 
     {:ok, explore, _html} = live(visitor(), "/explore")
-    assert has_element?(explore, "#explore-new", "New")
+    assert has_element?(explore, "#explore-new", "New C&E Chain")
     assert has_element?(explore, "#explore-edit-existing", "Edit Existing")
     refute has_element?(explore, "#shell-tabs")
 
     {:ok, studio, _html} = live(visitor(), "/app/chains")
     refute has_element?(studio, "#shell-tabs")
-    assert has_element?(studio, "#my-chains", "Edit Existing Chains")
+    assert has_element?(studio, "#my-chains", "Edit Existing C&E Chains")
 
     {:ok, board, _html} = live(visitor(), "/board")
     assert has_element?(board, "#board-new-take-cta", "New Autotake")
@@ -273,7 +273,7 @@ defmodule ChainagentWeb.AutotakePagesTest do
 
     assert feed_md =~ "## Published Takes"
     assert feed_md =~ public_take.title
-    assert feed_md =~ "## Public Chains"
+    assert feed_md =~ "## Public Cause & Effect Chains"
     assert feed_md =~ public_chain.title
     assert feed_md =~ "## Top Cited Sources"
     assert feed_md =~ public_item.title

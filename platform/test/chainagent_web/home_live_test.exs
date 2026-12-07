@@ -33,7 +33,7 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert has_element?(
              view,
              "#home-empty",
-             "Public chains show here once someone publishes one."
+             "Public Cause & Effect Chains show here once someone publishes one."
            )
 
     assert has_element?(view, ~s(#home-empty a[href="/app/chains"]), "New")

@@ -87,7 +87,10 @@ defmodule ChainagentWeb.WatchReactLive do
       <ul :if={@signals.value not in [nil, []]}>
         <li :for={{kind, record, tickers} <- @signals.value}>
           <div>
-            <small>{if kind == :chain, do: "Chain", else: "Input Lake"} · {Enum.join(tickers, " · ")}</small>
+            <small>{if kind == :chain, do: "C&E Chain", else: "Input Lake"} · {Enum.join(
+              tickers,
+              " · "
+            )}</small>
             <.link navigate={
               if kind == :chain, do: ~p"/chains/#{record.id}", else: ~p"/sources/#{record.id}"
             }>{record.title}</.link>

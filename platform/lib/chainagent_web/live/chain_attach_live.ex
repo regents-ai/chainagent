@@ -107,13 +107,13 @@ defmodule ChainagentWeb.ChainAttachLive do
         </div>
 
         <Primitives.notice :if={@chains.state == :error} tone="error">
-          Saved chains couldn’t be loaded. Close and try again.
+          Saved C&amp;E Chains couldn’t be loaded. Close and try again.
         </Primitives.notice>
 
         <div :if={@chains.state == :empty} id={"#{@id}-none"} class="chain-attach__none">
-          <p>No public chain with a node yet.</p>
+          <p>No public C&amp;E Chain with a node yet.</p>
           <ChainParts.link_button id={"#{@id}-new"} navigate={~p"/app/chains#chain-new"}>
-            New chain
+            New C&amp;E Chain
           </ChainParts.link_button>
         </div>
 
@@ -129,7 +129,7 @@ defmodule ChainagentWeb.ChainAttachLive do
           <Primitives.field
             :let={field}
             id={"#{@id}-chain"}
-            label="Chain"
+            label="C&E Chain"
             errors={FormErrors.messages(@form[:attached_chain_id])}
           >
             <select

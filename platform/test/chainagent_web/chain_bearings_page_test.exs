@@ -53,8 +53,12 @@ defmodule ChainagentWeb.ChainBearingsPageTest do
     {:ok, _public} = publish(ctx.chain.id, ctx.person)
     {:ok, view, _html} = live(visitor(), "/chains/#{ctx.chain.id}")
 
-    assert has_element?(view, "#chain-for-empty", "Nothing placed on this chain supports")
-    assert has_element?(view, "#chain-against-empty", "Nothing placed on this chain contradicts")
+    assert has_element?(view, "#chain-for-empty", "Nothing placed on this C&E Chain supports")
+    assert has_element?(
+             view,
+             "#chain-against-empty",
+             "Nothing placed on this C&E Chain contradicts"
+           )
   end
 
   defp place!(ctx, title, bearing, revision) do

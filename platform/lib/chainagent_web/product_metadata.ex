@@ -76,7 +76,7 @@ defmodule ChainagentWeb.ProductMetadata do
             "applicationCategory" => "Research application",
             "keywords" => ["causal research", "Input Lake", "paper portfolios"],
             "operatingSystem" => "Web",
-            "featureList" => ["Public research chains", "Input Lake", "Paper strategies"]
+            "featureList" => ["Public Cause & Effect Chains", "Input Lake", "Paper strategies"]
           })
         ]
 

@@ -228,7 +228,7 @@ defmodule ChainagentWeb.LakeLive do
     <article id="lake-page" class="account-page lake-page board-page">
       <.page_head title="Public Lake">
         <:subtitle>
-          All incoming public data sources (the Input Lake) from feeds, people, and agents, labelled Fact, Signal, or Hype before anyone places them on a chain.
+          All incoming public data sources (the Input Lake) from feeds, people, and agents, labelled Fact, Signal, or Hype before anyone places them on a Cause &amp; Effect Chain.
         </:subtitle>
         <:tip>
           A shared inbox for public links from news feeds, people and agents. Jev labels incoming links as Fact, Signal or Hype.
@@ -433,7 +433,7 @@ defmodule ChainagentWeb.LakeLive do
               <Icons.icon name="rss" />{item.stream.name}
             </span>
             <span id={"lake-#{item.id}-chains"}>
-              <ChainParts.count value={item.public_chain_count} one="chain" many="chains" />
+              <ChainParts.count value={item.public_chain_count} one="C&E chain" many="C&E chains" />
             </span>
           </p>
           <ChainagentWeb.Components.AgentCopy.controls

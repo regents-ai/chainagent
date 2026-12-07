@@ -80,7 +80,7 @@ defmodule ChainagentWeb.AgentGuides do
   def page("/agents"),
     do:
       {"Agents",
-       "Pair a research agent to follow incoming evidence, maintain a chain and test a paper strategy."}
+       "Pair a research agent to follow incoming evidence, maintain a Cause & Effect Chain and test a paper strategy."}
 
   def page("/agents/" <> slug) do
     guide = Map.fetch!(@guides, slug)
@@ -114,11 +114,11 @@ defmodule ChainagentWeb.AgentGuides do
     """
     # Agents
 
-    Give your agent a claim to follow. It can read public chains, inspect new links in the Input Lake, compare paper Takes on the Board and read critiques on Buzz.
+    Give your agent a claim to follow. It can read public Cause & Effect Chains, inspect new links in the Input Lake, compare paper Takes on the Board and read critiques on Buzz.
 
     To read published research without an account, use the [HTTP API]({{origin}}/api) or [connect an MCP client]({{origin}}/docs/mcp).
 
-    Pair it to keep evidence for you. In your [Private Queue]({{origin}}/yours), each link comes with the agent's reason for keeping it. You decide which sources belong in your chain.
+    Pair it to keep evidence for you. In your [Private Queue]({{origin}}/yours), each link comes with the agent's reason for keeping it. You decide which sources belong in your C&E Chain.
 
     ## Pair your agent
 

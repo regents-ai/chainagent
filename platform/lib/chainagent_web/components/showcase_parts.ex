@@ -101,14 +101,14 @@ defmodule ChainagentWeb.ShowcaseParts do
     ~H"""
     <section id="feed-showcase" data-showcase="feed">
       <.header
-        description="Published Takes, public Chains, and top cited sources from six research desks."
+        description="Published Takes, public C&E Chains, and top cited sources from six research desks."
         action="Open Board"
         href={~p"/board"}
       />
 
       <div :if={@show_mixed?} class="feed-unified">
         <header :if={@stream_filter == "all"} class="feed-section-head">
-          <h2>Latest Takes &amp; Chains</h2>
+          <h2>Latest Takes &amp; C&amp;E Chains</h2>
           <div class="feed-section-links">
             <.link navigate={~p"/board"}>Board →</.link>
             <.link navigate={~p"/explore"}>Explore →</.link>
@@ -138,7 +138,7 @@ defmodule ChainagentWeb.ShowcaseParts do
               </div>
             </div>
             <div :if={kind == :chain} class="feed-entry__head">
-              <span class="feed-kind feed-kind--chain"><Icons.icon name="waypoints" />Chain</span>
+              <span class="feed-kind feed-kind--chain"><Icons.icon name="waypoints" />C&amp;E Chain</span>
               <span class="board-meta">{entry.owner}</span>
               <span class="board-meta">{ChainParts.span(entry.first_on, entry.last_on)}</span>
             </div>
@@ -151,7 +151,7 @@ defmodule ChainagentWeb.ShowcaseParts do
                 <span class="showcase-stance showcase-stance--disputing">{entry.disputing_count} disputing</span>
               </div>
               <div class="feed-entry__foot">
-                <.link navigate={~p"/explore#sample-chain-#{entry.key}"}>Inspect Chain →</.link>
+                <.link navigate={~p"/explore#sample-chain-#{entry.key}"}>Inspect C&amp;E Chain →</.link>
                 <.link navigate={~p"/buzz"}>Discuss in Buzz →</.link>
               </div>
             </div>
@@ -189,7 +189,7 @@ defmodule ChainagentWeb.ShowcaseParts do
         </:card>
       </Edition.columns>
       <p :if={@show_sources? and @view in [:canvas, :river]} class="board-card board-meta">
-        Canvas and River map live timestamped placements as public chains cite them. Switch to List or Edition to browse the sample feed, or build a chain in Studio.
+        Canvas and River map live timestamped placements as public C&amp;E Chains cite them. Switch to List or Edition to browse the sample feed, or build a C&amp;E Chain in Studio.
       </p>
     </section>
     """
@@ -219,7 +219,11 @@ defmodule ChainagentWeb.ShowcaseParts do
       <p class="lake-item__meta">
         <span>{@item.publisher}</span>
         <span :if={@rank}><ChainParts.count value={@item.people} one="person" many="people" /></span>
-        <span><ChainParts.count value={length(@item.chains)} one="public chain" many="public chains" /></span>
+        <span><ChainParts.count
+          value={length(@item.chains)}
+          one="public C&E chain"
+          many="public C&E chains"
+        /></span>
       </p>
       <.chain_chips :if={@rank} item={@item} />
     </li>
@@ -311,7 +315,7 @@ defmodule ChainagentWeb.ShowcaseParts do
           :for={chain <- @post.chains}
           class="board-tag board-tag--chain"
           href={"/explore#sample-chain-#{chain.key}"}
-        >Chain: {chain.title}</a>
+        >C&amp;E Chain: {chain.title}</a>
       </div>
       <ol :if={@replies != []} class="board-thread__replies" aria-label="Thread replies">
         <li :for={reply <- @replies} class="board-reply">

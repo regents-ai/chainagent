@@ -87,7 +87,7 @@ defmodule ChainagentWeb.ChainEditLive do
     %{value: "point", label: "Point"},
     %{value: "series", label: "Series"},
     %{value: "link", label: "Link"},
-    %{value: "chain", label: "Chain"}
+    %{value: "chain", label: "C&E Chain"}
   ]
 
   @views [
@@ -104,10 +104,10 @@ defmodule ChainagentWeb.ChainEditLive do
   @bearings %{"for" => :supports, "against" => :contradicts, "neither" => :neither}
   @rises %{"supports" => :supports, "disputes" => :disputes}
 
-  @unknown_chain "No chain you can read has that address."
+  @unknown_chain "No C&E Chain you can read has that address."
   @failed "That couldn’t be saved. Try again."
   @lookup_failed "That lookup didn’t finish. Try again."
-  @already_kept "Already on this chain"
+  @already_kept "Already on this C&E Chain"
 
   @impl true
   def mount(socket) do
@@ -323,7 +323,7 @@ defmodule ChainagentWeb.ChainEditLive do
     ~H"""
     <article id="chain-edit-page" class="account-page">
       <.page_head title="Edit" />
-      <.signed_out id="chain-edit-signed-out">Sign in to edit this chain.</.signed_out>
+      <.signed_out id="chain-edit-signed-out">Sign in to edit this C&amp;E Chain.</.signed_out>
     </article>
     """
   end
@@ -490,7 +490,7 @@ defmodule ChainagentWeb.ChainEditLive do
     <article id="chain-edit-page" class="account-page">
       <.page_head title="Edit" />
       <Primitives.notice :if={@chain.state == :error} tone="error">
-        This chain couldn’t be loaded. Refresh the page to try again.
+        This C&amp;E Chain couldn’t be loaded. Refresh the page to try again.
       </Primitives.notice>
       <Primitives.empty_state :if={@chain.state == :empty} id="chain-edit-gone" title="Not available" />
     </article>
@@ -1370,7 +1370,7 @@ defmodule ChainagentWeb.ChainEditLive do
           </dd>
         </div>
         <div :if={@used != []}>
-          <dt>Chains</dt>
+          <dt>C&amp;E Chains</dt>
           <dd>
             <ul class="chain-preview__items">
               <li :for={node <- @used} id={"chain-preview-chain-#{node.id}"}>

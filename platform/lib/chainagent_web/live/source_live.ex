@@ -253,14 +253,14 @@ defmodule ChainagentWeb.SourceLive do
       </section>
 
       <section id="source-chains" class="chain-section" aria-labelledby="source-chains-title">
-        <h2 id="source-chains-title">Chains</h2>
+        <h2 id="source-chains-title">Cause &amp; Effect Chains</h2>
         <Primitives.notice :if={@public.state in [:error, :stale]} tone="error">
-          The chains couldn’t be loaded. Refresh the page to try again.
+          The C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
           :if={@public.state == :ready and @public_shown == []}
           id="source-chains-empty"
-          title="No public chains"
+          title="No public C&E Chains"
         />
         <ChainParts.citing_tiles
           :if={@public_shown != []}
@@ -278,7 +278,7 @@ defmodule ChainagentWeb.SourceLive do
       >
         <h2 id="source-private-title">Private</h2>
         <Primitives.notice :if={@own.state in [:error, :stale]} tone="error">
-          Your draft chains couldn’t be loaded. Refresh the page to try again.
+          Your draft C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <ChainParts.citing_tiles
           :if={@own_shown != []}

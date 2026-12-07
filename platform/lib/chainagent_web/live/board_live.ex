@@ -336,7 +336,7 @@ defmodule ChainagentWeb.BoardLive do
     <article id="board-page" class="account-page board-page explore-page">
       <.page_head title="Board">
         <:subtitle>
-          Combined message board, Autotake scoreboard, and live Buzz chat. Write a Take, backtest a 60-day paper strategy, and debate assumptions across Takes and Chains.
+          Combined message board, Autotake scoreboard, and live Buzz chat. Write a Take, backtest a 60-day paper strategy, and debate assumptions across Takes and Cause &amp; Effect Chains.
         </:subtitle>
         <:tip>
           Published Takes ranked by paper return, drawdown, newest, or evidence beside the live threaded Buzz discussion room. Open Buzz Chat for the full-screen chatroom.
@@ -362,7 +362,9 @@ defmodule ChainagentWeb.BoardLive do
       <ol id="board-autotake-steps" class="chain-workflow" aria-label="How an Autotake is made">
         <li>
           <h2>1. Write a Take</h2>
-          <p>State your thesis, category, and optional forecast target (or graduate any Chain).</p>
+          <p>
+            State your thesis, category, and optional forecast target (or graduate any C&amp;E Chain).
+          </p>
         </li>
         <li>
           <h2>2. Simulate Paper Strategy</h2>
