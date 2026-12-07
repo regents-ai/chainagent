@@ -144,7 +144,9 @@ test("Chain recon graph layers causal hops and syncs with node inspector", async
   await expect(stage).toBeVisible()
   await expect(stage).toHaveAttribute("data-kind", "chain")
   await page.waitForTimeout(350)
-  await assertCanvasPainted(stage.locator("canvas"))
+  await expect(stage.locator("[data-recon-card]").first()).toBeVisible()
+  await expect(stage.locator("svg[data-recon-curves]")).toBeVisible()
+  await expect(stage.locator("svg[data-recon-curves] path.recon-curve").first()).toBeAttached()
   await assertZeroOverflow(page)
   await maybeShot(page, `chain-recon-${info.project.name}`, stage)
 

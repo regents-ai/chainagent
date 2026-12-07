@@ -72,6 +72,7 @@ defmodule Chainagent.Research do
     Keep,
     LabelAnswer,
     LakeChange,
+    LibraryNode,
     Link,
     Market,
     MarketPrice,
@@ -305,6 +306,13 @@ defmodule Chainagent.Research do
       define :list_feed_stream, action: :stream
       define :read_activity, action: :read_activity
       define :read_following_activity, action: :read_following_activity
+    end
+
+    resource LibraryNode do
+      define :list_my_library_nodes, action: :mine
+      define :get_library_node, action: :read, get_by: [:id], not_found_error?: false
+      define :save_library_node, action: :save
+      define :remove_library_node, action: :remove
     end
   end
 

@@ -1,18 +1,33 @@
+/**
+ * `UImodel.mp4`-styled Cause & Effect Chain stage (`CHAIN.RECON`) powered by:
+ * - Layered pill-card nodes arranged in vertical time-slice columns (`HOP 0..N`)
+ * - Graceful horizontal-tangent cubic S-curve connectors
+ * - `vgpu` 0.6 WebGPU island (`createCanvasIsland` + `pageDevice` + WGSL) for
+ *   anti-aliased splines, vertical time-slice guides, and travelling signal pulses
+ * - Anime.js v5 (`createScope`, `animate`, `spring`, `stagger`) for staggered card
+ *   entrances, spring camera pan/zoom, lineage focus dimming, and spline sweeps
+ * - Full View / Edit interaction model (non-draggable Edit canvas, arrow-key pan,
+ *   +/- zoom, hop-line click to create, long-press node drag to link, click line to delete)
+ */
+import {animate, createScope, spring, stagger, type JSAnimation, type Scope} from "animejs"
+
+import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
+import {BASE, EASE_OUT, FAST, still} from "../hooks/motion/shared"
+import {watchTheme} from "../theme"
+import {colourReader, type Rgb} from "../token_colour"
+import type {
+  ChainVgpuRenderer,
+  ReconVgpuScene,
+  ReconVgpuSegment,
+} from "./chain_vgpu"
 import {
   clamp,
-  drawCornerBrackets,
-  drawTagBadge,
-  lerp,
-  prefersReducedMotion,
-  rgba,
-  toneColor,
   type ChainGraphEdge,
   type ChainGraphNode,
   type ChainPayload,
   type LockInfo,
   type Point2D,
   type StageRenderer,
-  type TelemetryPalette,
 } from "./palette"
 
 export type ChainNodePos = {
@@ -27,23 +42,55 @@ export type ChainLayout = {
   hopCount: number
 }
 
+export type HopClickDetail = {
+  hop: number
+  date: string
+  screenX: number
+  screenY: number
+}
+
+export type LinkDraftDetail = {
+  from: ChainGraphNode
+  to: ChainGraphNode
+  screenX: number
+  screenY: number
+}
+
+export type EdgeSelectDetail = {
+  edge: ChainGraphEdge
+  from: ChainGraphNode | null
+  to: ChainGraphNode | null
+  screenX: number
+  screenY: number
+}
+
+const LONG_PRESS_MS = 260
+const LONG_PRESS_SLOP = 12
+const MAX_HOPS = 6
+const SLICE_WIDTH = 228
+const SLICE_GAP = 64
+const WORLD_PAD_X = 44
+const WORLD_PAD_Y = 34
+const SVG_NS = "http://www.w3.org/2000/svg"
+const CURVE_SUBDIVISIONS = 6
+const RECON_SEGMENT_SLOTS = 128
+
 export function computeChainLayout(
   payload: ChainPayload,
   width: number,
   height: number,
+  editMode = false,
 ): ChainLayout {
   const positions = new Map<string, ChainNodePos>()
-  const hopCount = Math.max(payload.hops, 1)
-  const padLeft = width < 520 ? 44 : 68
-  const padRight = width < 520 ? 48 : 96
-  const padTop = 52
-  const padBottom = 46
-  const usableW = Math.max(120, width - padLeft - padRight)
-  const usableH = Math.max(120, height - padTop - padBottom)
+  const baseHopCount = Math.max(payload.hops, 1)
+  const hopCount = editMode ? Math.min(baseHopCount + 1, MAX_HOPS) : baseHopCount
+  const padLeft = WORLD_PAD_X
+  const padTop = WORLD_PAD_Y + 34
+  const usableH = Math.max(180, height - padTop - 44)
 
   const hopXs: number[] = []
   for (let h = 0; h <= hopCount; h++) {
-    hopXs.push(padLeft + (usableW * h) / hopCount)
+    hopXs.push(padLeft + h * (SLICE_WIDTH + SLICE_GAP) + SLICE_WIDTH * 0.5)
   }
 
   const byHop = new Map<number, ChainGraphNode[]>()
@@ -56,50 +103,164 @@ export function computeChainLayout(
 
   for (let h = 0; h <= hopCount; h++) {
     const list = byHop.get(h) ?? []
-    const baseX = hopXs[h] ?? padLeft
+    const baseX = hopXs[h] ?? Math.min(width * 0.5, padLeft)
     const step = usableH / Math.max(1, list.length + 1)
     for (let i = 0; i < list.length; i++) {
       const node = list[i]!
-      // Slight organic horizontal stagger within crowded hop columns to avoid label collisions
-      const jitterX = list.length <= 2 || h === 0 ? 0 : ((i % 2 === 0 ? -1 : 1) * Math.min(22, usableW / (hopCount * 5)))
-      const y = padTop + step * (i + 1)
-      positions.set(node.id, {node, x: baseX + jitterX, y})
+      positions.set(node.id, {node, x: baseX, y: padTop + step * (i + 1)})
     }
   }
 
   return {positions, hopXs, hopCount}
 }
 
-type EdgeStreak = {
-  edgeIdx: number
-  t: number
-  speed: number
-  length: number
+export function pointToSegmentDistance(p: Point2D, a: Point2D, b: Point2D): {dist: number; t: number} {
+  const abx = b.x - a.x
+  const aby = b.y - a.y
+  const len2 = abx * abx + aby * aby
+  if (len2 < 0.0001) {
+    return {dist: Math.hypot(p.x - a.x, p.y - a.y), t: 0}
+  }
+  const t = clamp(((p.x - a.x) * abx + (p.y - a.y) * aby) / len2, 0, 1)
+  return {dist: Math.hypot(p.x - (a.x + t * abx), p.y - (a.y + t * aby)), t}
+}
+
+export function cubicBezierPoint(a: Point2D, b: Point2D, t: number): Point2D {
+  const span = Math.abs(b.x - a.x)
+  const dx = Math.max(18, span * 0.48)
+  const dir = b.x >= a.x ? 1 : -1
+  const c1x = a.x + dx * dir
+  const c1y = a.y
+  const c2x = b.x - dx * dir
+  const c2y = b.y
+  const u = 1 - t
+  const uu = u * u
+  const tt = t * t
+  return {
+    x: uu * u * a.x + 3 * uu * t * c1x + 3 * u * tt * c2x + tt * t * b.x,
+    y: uu * u * a.y + 3 * uu * t * c1y + 3 * u * tt * c2y + tt * t * b.y,
+  }
+}
+
+export function cubicBezierPathD(a: Point2D, b: Point2D): string {
+  const span = Math.abs(b.x - a.x)
+  const dx = Math.max(18, span * 0.48)
+  const dir = b.x >= a.x ? 1 : -1
+  const c1x = a.x + dx * dir
+  const c2x = b.x - dx * dir
+  return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${c1x.toFixed(1)} ${a.y.toFixed(1)}, ${c2x.toFixed(1)} ${b.y.toFixed(1)}, ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
 }
 
 type ChainCallbacks = {
   onLock: (lock: LockInfo | null) => void
   onFocusNode: (nodeId: string | null) => void
   onNavigate?: (href: string, patch?: boolean) => void
+  onArchiveNode?: (rawId: string) => void
   onDragState?: (dragging: boolean) => void
+  onLinkDragState?: (linking: boolean) => void
+  onHopClick?: (detail: HopClickDetail) => void
+  onLinkDraft?: (detail: LinkDraftDetail) => void
+  onEdgeSelect?: (detail: EdgeSelectDetail) => void
+  onCanvasDismiss?: () => void
+  onViewportChange?: (state: {panX: number; panY: number; zoom: number}) => void
+  onRequestFrame?: () => void
+}
+
+type MeasuredPorts = {
+  inPt: Point2D
+  outPt: Point2D
+  cx: number
+  cy: number
+  w: number
+  h: number
+}
+
+type PressCandidate = {
+  node: ChainGraphNode
+  cardEl: HTMLElement
+  pointerId: number
+  startX: number
+  startY: number
+  curX: number
+  curY: number
+  timerId: number
+}
+
+type LinkDrag = {
+  from: ChainGraphNode
+  pointerId: number
+  worldX: number
+  worldY: number
+  target: ChainGraphNode | null
+}
+
+function formatShortDate(iso: string | undefined): string {
+  if (!iso || iso === "undated") return ""
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (!m) return iso
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  const monthIdx = Number(m[2]) - 1
+  const label = months[monthIdx] ?? m[2]
+  return `${label} ${m[3]}`
+}
+
+function relationLabel(relation: string): string {
+  switch (relation) {
+    case "led_to":
+      return "Led to"
+    case "supports":
+      return "Supports"
+    case "contradicts":
+      return "Contradicts"
+    case "related":
+      return "Related"
+    case "bears_on":
+      return "Bears on"
+    default:
+      return relation
+  }
+}
+
+function edgeToneIndex(edge: ChainGraphEdge, highlighted: boolean, isDeleteTarget: boolean): number {
+  if (isDeleteTarget) return 3
+  if (!highlighted) return 0
+  switch (edge.relation) {
+    case "supports":
+    case "stance_supports":
+      return 2
+    case "contradicts":
+    case "stance_disputes":
+      return 3
+    case "related":
+      return 4
+    default:
+      return 1
+  }
 }
 
 export function createChainGraphRenderer(
-  canvas: HTMLCanvasElement,
+  root: HTMLElement,
+  viewport: HTMLElement,
   initialPayload: ChainPayload,
-  palette: TelemetryPalette,
   callbacks: ChainCallbacks,
-): StageRenderer {
-  const ctx = canvas.getContext("2d")
-  let payload = initialPayload
-  let width = 800
-  let height = 420
-  let dpr = 1
-  let layout = computeChainLayout(payload, width, height)
+): StageRenderer & {pauseIsland: () => void; resumeIsland: () => void} {
+  const worldEl = viewport.querySelector<HTMLElement>("[data-recon-world]")!
+  const slicesEl = viewport.querySelector<HTMLElement>("[data-recon-slices]")!
+  const curvesSvg = viewport.querySelector<SVGSVGElement>("[data-recon-curves]")!
 
-  let panX = 0
-  let panY = 0
-  let zoom = 1
+  let payload = initialPayload
+  let editMode = false
+  let vpWidth = viewport.clientWidth || 800
+  let vpHeight = viewport.clientHeight || 420
+  let contentWidth = 800
+  let contentHeight = 400
+
+  const camera = {panX: 0, panY: 0, zoom: 1}
+  const animState = {drawn: 1, pulse: 0}
+  let cameraAnim: JSAnimation | null = null
+  let drawAnim: JSAnimation | null = null
+  let pulseAnim: JSAnimation | null = null
+
   let dragging = false
   let movedDuringDrag = false
   let dragStartX = 0
@@ -108,36 +269,67 @@ export function createChainGraphRenderer(
   let panStartY = 0
 
   let hoverNodeId: string | null = null
+  let hoverEdgeId: string | null = null
+  let hoverHop: number | null = null
   let railFocusId: string | null = null
   let selectedNodeId: string | null = payload.selected_id
-  let simTime = 0
-  let streaks: EdgeStreak[] = []
+  let selectedEdgeId: string | null = null
+  let pressCandidate: PressCandidate | null = null
+  let linkDrag: LinkDrag | null = null
+  let pendingLink: {from: ChainGraphNode; to: ChainGraphNode} | null = null
+  let suppressNextClick = false
 
-  const rebuildStreaks = () => {
-    const list: EdgeStreak[] = []
-    payload.edges.forEach((_edge, idx) => {
-      const count = 2
-      for (let i = 0; i < count; i++) {
-        const hash = ((idx + 1) * 53 + (i + 1) * 29) % 100
-        list.push({
-          edgeIdx: idx,
-          t: (i * 0.5 + hash / 200) % 1,
-          speed: 0.22 + (hash % 15) * 0.014,
-          length: 0.09 + (hash % 7) * 0.015,
-        })
-      }
-    })
-    streaks = list
+  let knownNodeIds = new Set<string>(payload.nodes.map(n => n.id))
+  const cardElements = new Map<string, HTMLElement>()
+  const sliceElements = new Map<number, HTMLElement>()
+  const nodePorts = new Map<string, MeasuredPorts>()
+  const sliceCenterXs = new Map<number, number>()
+
+  // Shared vGPU theme colour reader (re-reads cleanly on Light/Dark switch)
+  const readColour = colourReader()
+  let cachedColours: ReconVgpuScene["colours"] | undefined
+  let nudgeGpu = () => {}
+
+  const readToken = (name: string, fallback: string): Rgb => {
+    const raw = getComputedStyle(root).getPropertyValue(name).trim()
+    return readColour(raw || fallback)
   }
 
-  const worldToScreen = (pt: Point2D): Point2D => ({
-    x: (pt.x - width * 0.5) * zoom + width * 0.5 + panX,
-    y: (pt.y - height * 0.5) * zoom + height * 0.5 + panY,
+  const getColours = (): ReconVgpuScene["colours"] => {
+    cachedColours ??= {
+      ground: readToken("--recon-ground", "#f8f8f7"),
+      slice: readToken("--recon-ink-dim", "#9da3ad"),
+      curve: readToken("--recon-curve", "#d4d7dd"),
+      fact: readToken("--recon-fact", "#0e7490"),
+      support: readToken("--recon-support", "#16a34a"),
+      dispute: readToken("--recon-dispute", "#dc2626"),
+      chain: readToken("--recon-chain", "#7c3aed"),
+    }
+    return cachedColours
+  }
+
+  const notifyViewport = () => {
+    callbacks.onViewportChange?.({
+      panX: camera.panX,
+      panY: camera.panY,
+      zoom: camera.zoom,
+    })
+  }
+
+  const applyCamera = () => {
+    worldEl.style.transform = `translate3d(${camera.panX.toFixed(1)}px, ${camera.panY.toFixed(1)}px, 0) scale(${camera.zoom.toFixed(4)})`
+    notifyViewport()
+    nudgeGpu()
+  }
+
+  const worldToViewport = (pt: Point2D): Point2D => ({
+    x: pt.x * camera.zoom + camera.panX,
+    y: pt.y * camera.zoom + camera.panY,
   })
 
-  const screenToWorld = (sx: number, sy: number): Point2D => ({
-    x: (sx - panX - width * 0.5) / zoom + width * 0.5,
-    y: (sy - panY - height * 0.5) / zoom + height * 0.5,
+  const viewportToWorld = (sx: number, sy: number): Point2D => ({
+    x: (sx - camera.panX) / camera.zoom,
+    y: (sy - camera.panY) / camera.zoom,
   })
 
   const activeFocusId = (): string | null => hoverNodeId ?? railFocusId ?? selectedNodeId
@@ -145,7 +337,6 @@ export function createChainGraphRenderer(
   const collectLineage = (targetId: string): {nodes: Set<string>; edges: Set<string>} => {
     const nodes = new Set<string>([targetId])
     const edges = new Set<string>()
-    // Walk ancestors
     const upQueue = [targetId]
     while (upQueue.length > 0) {
       const cur = upQueue.shift()!
@@ -159,7 +350,6 @@ export function createChainGraphRenderer(
         }
       }
     }
-    // Walk descendants
     const downQueue = [targetId]
     while (downQueue.length > 0) {
       const cur = downQueue.shift()!
@@ -188,466 +378,1071 @@ export function createChainGraphRenderer(
       return
     }
     callbacks.onLock({
+      id: node.id,
+      rawId: node.raw_id,
+      kind: node.kind,
       code: node.code,
       title: node.title,
       meta: `HOP ${node.hop} · ${node.meta}`,
       tone: node.tone,
       href: node.href,
       patch: node.patch,
+      archivable: editMode && node.raw_id !== null,
     })
   }
 
-  const hitTest = (sx: number, sy: number): ChainGraphNode | null => {
-    const wpt = screenToWorld(sx, sy)
-    const radius = 18 / zoom
-    let closest: ChainGraphNode | null = null
-    let bestD2 = radius * radius
-    for (const pos of layout.positions.values()) {
-      const dx = pos.x - wpt.x
-      const dy = pos.y - wpt.y
-      const d2 = dx * dx + dy * dy
-      if (d2 <= bestD2) {
-        bestD2 = d2
-        closest = pos.node
+  // ---- Anime.js v5 Scope (one per island, reverted in destroy) ----
+  const scope: Scope = createScope({
+    root,
+    mediaQueries: {reduced: "(prefers-reduced-motion: reduce)"},
+  }).add(self => {
+    self!.add("moveCamera", (panX: number, panY: number, zoom: number, instant = false) => {
+      cameraAnim?.cancel()
+      const reduced = self!.matches.reduced || still(root)
+      if (instant || reduced) {
+        camera.panX = panX
+        camera.panY = panY
+        camera.zoom = zoom
+        applyCamera()
+        return
+      }
+      cameraAnim = animate(camera, {
+        panX,
+        panY,
+        zoom,
+        duration: 210,
+        ease: EASE_OUT,
+        onUpdate: () => applyCamera(),
+      })
+    })
+
+    self!.add("sweepArrival", (addedIds: string[]) => {
+      const reduced = self!.matches.reduced || still(root)
+      drawAnim?.cancel()
+      pulseAnim?.cancel()
+
+      if (addedIds.length > 0) {
+        const targets = addedIds
+          .map(id => cardElements.get(id))
+          .filter((el): el is HTMLElement => el !== undefined)
+        if (targets.length > 0 && !reduced) {
+          animate(targets, {
+            opacity: {from: 0},
+            y: {from: 10},
+            scale: {from: 0.96},
+            delay: stagger(32),
+            duration: 280,
+            ease: spring({bounce: 0.14, duration: 280}),
+          })
+        }
+      }
+
+      if (reduced) {
+        animState.drawn = 1
+        animState.pulse = 0
+        nudgeGpu()
+        return
+      }
+
+      animState.drawn = 0.05
+      drawAnim = animate(animState, {
+        drawn: 1,
+        duration: 360,
+        ease: EASE_OUT,
+        onUpdate: () => nudgeGpu(),
+      })
+      animState.pulse = 0
+      pulseAnim = animate(animState, {
+        pulse: 1,
+        duration: 760,
+        delay: 80,
+        ease: EASE_OUT,
+        onUpdate: () => nudgeGpu(),
+        onComplete: () => {
+          animState.pulse = 0
+          nudgeGpu()
+        },
+      })
+    })
+
+    self!.add("triggerPulse", () => {
+      const reduced = self!.matches.reduced || still(root)
+      if (reduced) return
+      pulseAnim?.cancel()
+      animState.pulse = 0
+      pulseAnim = animate(animState, {
+        pulse: 1,
+        duration: 680,
+        ease: EASE_OUT,
+        onUpdate: () => nudgeGpu(),
+        onComplete: () => {
+          animState.pulse = 0
+          nudgeGpu()
+        },
+      })
+    })
+  })
+
+  // ---- Build vGPU 0.6 Scene Snapshot for WebGPU Shader ----
+  const buildVgpuScene = (): ReconVgpuScene => {
+    const focusId = activeFocusId()
+    const lineage = focusId ? collectLineage(focusId) : null
+    const slices: number[] = []
+    for (const [, wx] of [...sliceCenterXs.entries()].sort((a, b) => a[0] - b[0])) {
+      slices.push(worldToViewport({x: wx, y: 0}).x)
+    }
+
+    const hoverSliceWorldX = hoverHop !== null ? sliceCenterXs.get(hoverHop) : undefined
+    const hoverSliceX =
+      editMode && hoverSliceWorldX !== undefined ? worldToViewport({x: hoverSliceWorldX, y: 0}).x : -1
+
+    const segments: ReconVgpuSegment[] = []
+    const pushCurve = (
+      aWorld: Point2D,
+      bWorld: Point2D,
+      tone: number,
+      emphasis: number,
+      drawn: number,
+    ) => {
+      const a = worldToViewport(aWorld)
+      const b = worldToViewport(bWorld)
+      let prev = a
+      for (let step = 1; step <= CURVE_SUBDIVISIONS; step++) {
+        if (segments.length >= RECON_SEGMENT_SLOTS) return
+        const t0 = (step - 1) / CURVE_SUBDIVISIONS
+        const t1 = step / CURVE_SUBDIVISIONS
+        const pt = cubicBezierPoint(a, b, t1)
+        segments.push({
+          a: [prev.x, prev.y],
+          b: [pt.x, pt.y],
+          t0,
+          t1,
+          drawn,
+          tone,
+          emphasis,
+        })
+        prev = pt
       }
     }
-    return closest
+
+    for (const edge of payload.edges) {
+      const pa = nodePorts.get(edge.from)
+      const pb = nodePorts.get(edge.to)
+      if (!pa || !pb) continue
+      const isDeleteTarget =
+        editMode && Boolean(edge.editable) && (edge.id === hoverEdgeId || edge.id === selectedEdgeId)
+      const inLineage = Boolean(lineage?.edges.has(edge.id))
+      const emphasis = isDeleteTarget ? 2 : lineage ? (inLineage ? 2 : 0) : 1
+      const tone = edgeToneIndex(edge, isDeleteTarget || inLineage, isDeleteTarget)
+      pushCurve(pa.outPt, pb.inPt, tone, emphasis, animState.drawn)
+    }
+
+    if (editMode && linkDrag) {
+      const pa = nodePorts.get(linkDrag.from.id)
+      const pb = linkDrag.target ? nodePorts.get(linkDrag.target.id) : null
+      if (pa) {
+        const endPt = pb ? pb.inPt : {x: linkDrag.worldX, y: linkDrag.worldY}
+        pushCurve(pa.outPt, endPt, linkDrag.target ? 2 : 1, 2, 1)
+      }
+    } else if (editMode && pendingLink) {
+      const pa = nodePorts.get(pendingLink.from.id)
+      const pb = nodePorts.get(pendingLink.to.id)
+      if (pa && pb) pushCurve(pa.outPt, pb.inPt, 1, 2, 1)
+    }
+
+    return {
+      width: vpWidth,
+      height: vpHeight,
+      pulse: animState.pulse,
+      editMode: editMode ? 1 : 0,
+      hoverSliceX,
+      slices,
+      segments,
+      colours: getColours(),
+    }
+  }
+
+  // ---- Mount Real vGPU 0.6 Island (`skills/vgpu-island/SKILL.md`) ----
+  const vgpuIsland: CanvasIslandController = createCanvasIsland<ChainVgpuRenderer>(
+    root,
+    {},
+    {
+      canvasSelector: "[data-recon-vgpu]",
+      readyFlag: "reconGpuReady",
+      motionSensitive: true,
+      continuous: false,
+      maxDevicePixelRatio: 2,
+      browserLoad: async (view, size, onDeviceLost) => {
+        const {createChainVgpuRenderer} = await import("./chain_vgpu")
+        return createChainVgpuRenderer(view, size, onDeviceLost)
+      },
+      interact: ({renderer, nudge, onReady}) => {
+        nudgeGpu = nudge
+        onReady(() => {
+          renderer()?.show(buildVgpuScene)
+          nudge()
+        })
+        const unwatch = watchTheme(() => {
+          cachedColours = undefined
+          nudge()
+        })
+        return () => {
+          unwatch()
+          nudgeGpu = () => {}
+        }
+      },
+    },
+  )
+
+  const cancelPressCandidate = () => {
+    if (pressCandidate) {
+      window.clearTimeout(pressCandidate.timerId)
+      pressCandidate.cardEl.removeAttribute("data-arming")
+      pressCandidate = null
+    }
+  }
+
+  const clearEditInteractions = () => {
+    cancelPressCandidate()
+    if (linkDrag) {
+      if (viewport.hasPointerCapture(linkDrag.pointerId)) {
+        try {
+          viewport.releasePointerCapture(linkDrag.pointerId)
+        } catch {
+          // Ignore
+        }
+      }
+      linkDrag = null
+      callbacks.onLinkDragState?.(false)
+    }
+    pendingLink = null
+    selectedEdgeId = null
+    hoverEdgeId = null
+    hoverHop = null
+    syncVisualStates()
+  }
+
+  // ---- Measure DOM Card Ports in World Coordinates ----
+  const measureGeometry = () => {
+    nodePorts.clear()
+    sliceCenterXs.clear()
+    const baseW = Math.max(slicesEl.scrollWidth, vpWidth)
+    const baseH = Math.max(slicesEl.scrollHeight, vpHeight)
+    contentWidth = baseW
+    contentHeight = baseH
+    worldEl.style.width = `${baseW}px`
+    worldEl.style.height = `${baseH}px`
+    curvesSvg.setAttribute("viewBox", `0 0 ${baseW} ${baseH}`)
+    curvesSvg.setAttribute("width", String(baseW))
+    curvesSvg.setAttribute("height", String(baseH))
+
+    const worldRect = worldEl.getBoundingClientRect()
+    const scale = camera.zoom || 1
+
+    for (const [hop, sliceEl] of sliceElements.entries()) {
+      const sr = sliceEl.getBoundingClientRect()
+      const sx = (sr.left - worldRect.left + sr.width * 0.5) / scale
+      sliceCenterXs.set(hop, sx)
+    }
+
+    for (const [id, cardEl] of cardElements.entries()) {
+      const r = cardEl.getBoundingClientRect()
+      const x = (r.left - worldRect.left) / scale
+      const y = (r.top - worldRect.top) / scale
+      const w = r.width / scale
+      const h = r.height / scale
+      nodePorts.set(id, {
+        inPt: {x, y: y + h * 0.5},
+        outPt: {x: x + w, y: y + h * 0.5},
+        cx: x + w * 0.5,
+        cy: y + h * 0.5,
+        w,
+        h,
+      })
+    }
+  }
+
+  const edgeGroups = new Map<string, SVGGElement>()
+  let draftLayerEl: SVGGElement | null = null
+
+  // ---- Build Crisp SVG Cubic S-Curves & Interactive Hit Targets (stable DOM across hover) ----
+  const rebuildCurvesDom = () => {
+    curvesSvg.replaceChildren()
+    edgeGroups.clear()
+
+    for (const edge of payload.edges) {
+      const pa = nodePorts.get(edge.from)
+      const pb = nodePorts.get(edge.to)
+      if (!pa || !pb) continue
+
+      const d = cubicBezierPathD(pa.outPt, pb.inPt)
+      const group = document.createElementNS(SVG_NS, "g")
+      group.classList.add("recon-curve-group")
+      group.dataset.edgeId = edge.id
+      group.dataset.relation = edge.relation
+      group.dataset.baseTone = edge.tone
+      group.dataset.tone = edge.tone
+      group.dataset.state = "idle"
+
+      const visiblePath = document.createElementNS(SVG_NS, "path")
+      visiblePath.setAttribute("d", d)
+      visiblePath.classList.add("recon-curve")
+      group.appendChild(visiblePath)
+
+      if (editMode && edge.editable && edge.raw_id) {
+        const hitPath = document.createElementNS(SVG_NS, "path")
+        hitPath.setAttribute("d", d)
+        hitPath.classList.add("recon-curve__hit")
+        hitPath.dataset.reconEdge = edge.id
+        hitPath.addEventListener("pointerenter", () => {
+          if (linkDrag) return
+          hoverEdgeId = edge.id
+          syncVisualStates()
+        })
+        hitPath.addEventListener("pointerleave", () => {
+          if (hoverEdgeId === edge.id) {
+            hoverEdgeId = null
+            syncVisualStates()
+          }
+        })
+        hitPath.addEventListener("click", event => {
+          event.stopPropagation()
+          selectedEdgeId = edge.id
+          pendingLink = null
+          const rect = viewport.getBoundingClientRect()
+          const fromNode = payload.nodes.find(n => n.id === edge.from) ?? null
+          const toNode = payload.nodes.find(n => n.id === edge.to) ?? null
+          callbacks.onEdgeSelect?.({
+            edge,
+            from: fromNode,
+            to: toNode,
+            screenX: event.clientX - rect.left,
+            screenY: event.clientY - rect.top,
+          })
+          syncVisualStates()
+        })
+        group.appendChild(hitPath)
+      }
+
+      if (edge.relation !== "anchor") {
+        const mid = cubicBezierPoint(pa.outPt, pb.inPt, 0.5)
+        const text = relationLabel(edge.relation)
+        const pillW = Math.max(48, text.length * 6.3 + 18)
+        const pillH = 18
+
+        const pill = document.createElementNS(SVG_NS, "g")
+        pill.classList.add("recon-curve__pill")
+
+        const rect = document.createElementNS(SVG_NS, "rect")
+        rect.setAttribute("x", String(mid.x - pillW * 0.5))
+        rect.setAttribute("y", String(mid.y - pillH * 0.5))
+        rect.setAttribute("width", String(pillW))
+        rect.setAttribute("height", String(pillH))
+        rect.setAttribute("rx", "9")
+        rect.classList.add("recon-curve__pill-bg")
+        pill.appendChild(rect)
+
+        const label = document.createElementNS(SVG_NS, "text")
+        label.setAttribute("x", String(mid.x))
+        label.setAttribute("y", String(mid.y + 3.5))
+        label.setAttribute("text-anchor", "middle")
+        label.classList.add("recon-curve__pill-text")
+        label.textContent = text
+        pill.appendChild(label)
+
+        group.appendChild(pill)
+      }
+
+      curvesSvg.appendChild(group)
+      edgeGroups.set(edge.id, group)
+    }
+
+    draftLayerEl = document.createElementNS(SVG_NS, "g")
+    draftLayerEl.classList.add("recon-curve-drafts")
+    curvesSvg.appendChild(draftLayerEl)
+  }
+
+  const updateCurvesState = () => {
+    const focusId = activeFocusId()
+    const lineage = focusId ? collectLineage(focusId) : null
+
+    for (const edge of payload.edges) {
+      const group = edgeGroups.get(edge.id)
+      if (!group) continue
+      const isDeleteTarget =
+        editMode && Boolean(edge.editable) && (edge.id === hoverEdgeId || edge.id === selectedEdgeId)
+      const inLineage = Boolean(lineage?.edges.has(edge.id))
+      group.dataset.tone = isDeleteTarget ? "dispute" : edge.tone
+      group.dataset.state = isDeleteTarget
+        ? "delete"
+        : lineage
+          ? inLineage
+            ? "active"
+            : "dim"
+          : "idle"
+      const pillText = group.querySelector<SVGTextElement>(".recon-curve__pill-text")
+      if (pillText) {
+        pillText.textContent = isDeleteTarget
+          ? `${relationLabel(edge.relation)} ×`
+          : relationLabel(edge.relation)
+      }
+    }
+
+    if (draftLayerEl) {
+      draftLayerEl.replaceChildren()
+      const draftSource = linkDrag ? linkDrag.from : pendingLink ? pendingLink.from : null
+      if (editMode && draftSource) {
+        const pa = nodePorts.get(draftSource.id)
+        const targetNode = linkDrag ? linkDrag.target : pendingLink?.to ?? null
+        const pb = targetNode ? nodePorts.get(targetNode.id) : null
+        if (pa) {
+          const endPt = pb ? pb.inPt : {x: linkDrag!.worldX, y: linkDrag!.worldY}
+          const draftPath = document.createElementNS(SVG_NS, "path")
+          draftPath.setAttribute("d", cubicBezierPathD(pa.outPt, endPt))
+          draftPath.classList.add("recon-curve", "recon-curve--draft")
+          if (targetNode) draftPath.dataset.snapped = "true"
+          draftLayerEl.appendChild(draftPath)
+        }
+      }
+    }
+
+    nudgeGpu()
+  }
+
+  const syncVisualStates = () => {
+    const focusId = activeFocusId()
+    const lineage = focusId ? collectLineage(focusId) : null
+
+    for (const [id, cardEl] of cardElements.entries()) {
+      const isFocused = id === focusId
+      const isTarget = Boolean(linkDrag?.target && linkDrag.target.id === id)
+      const isSource = Boolean(linkDrag && linkDrag.from.id === id)
+      const inLineage = !lineage || lineage.nodes.has(id)
+      cardEl.dataset.active = String(isFocused)
+      cardEl.dataset.linkTarget = String(isTarget)
+      cardEl.dataset.linkSource = String(isSource)
+      cardEl.dataset.lineage = lineage ? (inLineage ? "active" : "dim") : "idle"
+    }
+
+    for (const [hop, sliceEl] of sliceElements.entries()) {
+      sliceEl.dataset.hoverHop = String(editMode && hoverHop === hop)
+    }
+
+    updateCurvesState()
+  }
+
+  const armLinkDrag = (candidate: PressCandidate) => {
+    if (pressCandidate !== candidate) return
+    pressCandidate = null
+    candidate.cardEl.removeAttribute("data-arming")
+    const rect = viewport.getBoundingClientRect()
+    const worldPt = viewportToWorld(candidate.curX - rect.left, candidate.curY - rect.top)
+    linkDrag = {
+      from: candidate.node,
+      pointerId: candidate.pointerId,
+      worldX: worldPt.x,
+      worldY: worldPt.y,
+      target: null,
+    }
+    try {
+      viewport.setPointerCapture(candidate.pointerId)
+    } catch {
+      // Ignore if pointer already lifted
+    }
+    callbacks.onLinkDragState?.(true)
+    syncVisualStates()
+  }
+
+  // ---- Build `UImodel.mp4` Time-Slice Columns & Pill Node Cards ----
+  const buildSlicesDom = () => {
+    slicesEl.replaceChildren()
+    cardElements.clear()
+    sliceElements.clear()
+
+    const baseHopCount = Math.max(payload.hops, 1)
+    const hopCount = editMode ? Math.min(baseHopCount + 1, MAX_HOPS) : baseHopCount
+
+    const outDegree = new Map<string, number>()
+    for (const e of payload.edges) {
+      outDegree.set(e.from, (outDegree.get(e.from) ?? 0) + 1)
+    }
+
+    const byHop = new Map<number, ChainGraphNode[]>()
+    for (const node of payload.nodes) {
+      const h = clamp(node.hop, 0, hopCount)
+      const list = byHop.get(h) ?? []
+      list.push(node)
+      byHop.set(h, list)
+    }
+
+    for (let h = 0; h <= hopCount; h++) {
+      const sliceEl = document.createElement("div")
+      sliceEl.className = "recon-slice"
+      sliceEl.dataset.reconHop = String(h)
+      if (h === 0) sliceEl.dataset.rootSlice = "true"
+      if (h > payload.hops) sliceEl.dataset.newSlice = "true"
+
+      const sliceDate = payload.hop_dates?.[String(h)] ?? ""
+      const shortDate = formatShortDate(sliceDate)
+
+      // Top Time-Slice Pill Header
+      const headBtn = document.createElement(h >= 1 ? "button" : "div")
+      headBtn.className = "recon-slice__head"
+      if (headBtn instanceof HTMLButtonElement) {
+        headBtn.type = "button"
+        headBtn.dataset.reconHopTrigger = String(h)
+        headBtn.setAttribute("aria-label", `Create node at hop ${h}`)
+      }
+      const hopTag = document.createElement("span")
+      hopTag.className = "recon-slice__label"
+      hopTag.textContent = h === 0 ? "CLAIM" : editMode ? `+ HOP ${h}` : `HOP ${h}`
+      headBtn.appendChild(hopTag)
+      if (shortDate && h >= 1) {
+        const dateSpan = document.createElement("span")
+        dateSpan.className = "recon-slice__date"
+        dateSpan.textContent = `· ${shortDate}`
+        headBtn.appendChild(dateSpan)
+      }
+      sliceEl.appendChild(headBtn)
+
+      // Vertical clickable time-slice track line (in Edit mode, clicking creates a new node here)
+      const track = document.createElement("div")
+      track.className = "recon-slice__track"
+      if (h >= 1) {
+        const lineHit = document.createElement("div")
+        lineHit.className = "recon-slice__line-hit"
+        lineHit.dataset.reconHopLine = String(h)
+        track.appendChild(lineHit)
+
+        const triggerHop = (clientX: number, clientY: number) => {
+          if (!editMode || linkDrag) return
+          const rect = viewport.getBoundingClientRect()
+          callbacks.onHopClick?.({
+            hop: h,
+            date: sliceDate,
+            screenX: clientX - rect.left,
+            screenY: clientY - rect.top,
+          })
+        }
+
+        const setHoverHop = (on: boolean) => {
+          if (on) {
+            if (!editMode || linkDrag) return
+            hoverHop = h
+            syncVisualStates()
+          } else if (hoverHop === h) {
+            hoverHop = null
+            syncVisualStates()
+          }
+        }
+
+        headBtn.addEventListener("pointerenter", () => setHoverHop(true))
+        headBtn.addEventListener("pointerleave", () => setHoverHop(false))
+        lineHit.addEventListener("pointerenter", () => setHoverHop(true))
+        lineHit.addEventListener("pointerleave", () => setHoverHop(false))
+
+        headBtn.addEventListener("click", (event: Event) => {
+          if (!editMode) return
+          event.stopPropagation()
+          const me = event as MouseEvent
+          triggerHop(me.clientX, me.clientY)
+        })
+
+        lineHit.addEventListener("click", event => {
+          if (!editMode || linkDrag) return
+          event.stopPropagation()
+          triggerHop(event.clientX, event.clientY)
+        })
+      }
+
+      const nodes = byHop.get(h) ?? []
+      const stack = document.createElement("div")
+      stack.className = "recon-slice__stack"
+
+      if (nodes.length === 0 && editMode && h >= 1) {
+        const hint = document.createElement("div")
+        hint.className = "recon-slice__empty-hint"
+        hint.textContent = "+ Click slice to add node"
+        stack.appendChild(hint)
+      }
+
+      for (const node of nodes) {
+        const card = document.createElement("div")
+        card.className = "recon-card"
+        card.setAttribute("role", "button")
+        card.setAttribute("tabindex", "0")
+        card.dataset.reconCard = node.id
+        card.dataset.kind = node.kind
+        card.dataset.tone = node.tone
+        card.dataset.editableNode = String(node.raw_id !== null)
+        card.setAttribute("aria-label", `${node.badge} ${node.title}`)
+
+        if (h > 0) {
+          const inPort = document.createElement("span")
+          inPort.className = "recon-port recon-port--in"
+          inPort.setAttribute("aria-hidden", "true")
+          card.appendChild(inPort)
+        }
+
+        const outPort = document.createElement("span")
+        outPort.className = "recon-port recon-port--out"
+        outPort.setAttribute("aria-hidden", "true")
+        card.appendChild(outPort)
+
+        const dot = document.createElement("span")
+        dot.className = "recon-card__dot"
+        dot.dataset.tone = node.tone
+        dot.setAttribute("aria-hidden", "true")
+
+        const method = document.createElement("span")
+        method.className = "recon-card__method"
+        method.dataset.tone = node.tone
+        method.textContent = node.badge
+
+        const titleEl = document.createElement("span")
+        titleEl.className = "recon-card__title"
+        titleEl.textContent = node.title
+
+        card.append(dot, method, titleEl)
+
+        // Trailing status pill or outgoing count (matching UImodel.mp4 `Verified` / `• 18`)
+        const deg = outDegree.get(node.id) ?? 0
+        if (node.kind === "claim") {
+          const chip = document.createElement("span")
+          chip.className = "recon-card__chip recon-card__chip--verified"
+          chip.textContent = `${Math.max(payload.nodes.length - 1, 0)} nodes`
+          card.appendChild(chip)
+        } else if (node.kind === "supports" || node.kind === "disputes") {
+          const chip = document.createElement("span")
+          chip.className = `recon-card__chip recon-card__chip--${node.tone}`
+          chip.textContent = node.kind === "supports" ? "Supports" : "Disputes"
+          card.appendChild(chip)
+        } else if (deg > 0) {
+          const count = document.createElement("span")
+          count.className = "recon-card__deg"
+          count.textContent = `• ${deg}`
+          card.appendChild(count)
+        }
+
+        const finePointer =
+          typeof window !== "undefined" &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(hover: hover) and (pointer: fine)").matches
+
+        if (editMode && node.raw_id !== null && finePointer) {
+          const archBtn = document.createElement("button")
+          archBtn.type = "button"
+          archBtn.className = "recon-card__archive"
+          archBtn.textContent = "Archive"
+          archBtn.setAttribute("aria-label", `Archive ${node.title} to Node Library`)
+          archBtn.addEventListener("pointerdown", event => event.stopPropagation())
+          archBtn.addEventListener("click", event => {
+            event.stopPropagation()
+            callbacks.onArchiveNode?.(node.raw_id!)
+          })
+          card.appendChild(archBtn)
+        }
+
+        // Hover lineage spotlight
+        card.addEventListener("pointerenter", () => {
+          if (linkDrag) return
+          hoverNodeId = node.id
+          callbacks.onFocusNode(node.id)
+          emitLock()
+          syncVisualStates()
+          scope.methods.triggerPulse()
+        })
+
+        card.addEventListener("pointerleave", () => {
+          if (hoverNodeId === node.id) {
+            hoverNodeId = null
+            callbacks.onFocusNode(selectedNodeId)
+            emitLock()
+            syncVisualStates()
+          }
+        })
+
+        // Long-click to drag link in Edit mode; quick click selects/inspects
+        card.addEventListener("pointerdown", event => {
+          if (event.button !== 0) return
+          if ((event.target as Element | null)?.closest(".recon-card__archive")) return
+          if (!editMode) return
+
+          event.stopPropagation()
+          viewport.focus({preventScroll: true})
+          if (node.raw_id === null) return
+
+          cancelPressCandidate()
+          selectedEdgeId = null
+          pendingLink = null
+          card.dataset.arming = "true"
+          const candidate: PressCandidate = {
+            node,
+            cardEl: card,
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            curX: event.clientX,
+            curY: event.clientY,
+            timerId: window.setTimeout(() => armLinkDrag(candidate), LONG_PRESS_MS),
+          }
+          pressCandidate = candidate
+        })
+
+        card.addEventListener("click", event => {
+          if ((event.target as Element | null)?.closest(".recon-card__archive")) return
+          if (suppressNextClick) {
+            suppressNextClick = false
+            return
+          }
+          if (movedDuringDrag || linkDrag) return
+          event.stopPropagation()
+          selectedNodeId = node.id
+          selectedEdgeId = null
+          pendingLink = null
+          callbacks.onCanvasDismiss?.()
+          callbacks.onFocusNode(node.id)
+          emitLock()
+          syncVisualStates()
+          if (!editMode && node.href && callbacks.onNavigate) {
+            callbacks.onNavigate(node.href, Boolean(node.patch))
+          }
+        })
+
+        card.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault()
+            card.click()
+          }
+        })
+
+        stack.appendChild(card)
+        cardElements.set(node.id, card)
+      }
+
+      track.appendChild(stack)
+      sliceEl.appendChild(track)
+      slicesEl.appendChild(sliceEl)
+      sliceElements.set(h, sliceEl)
+    }
+  }
+
+  const fitCamera = (instant = false) => {
+    measureGeometry()
+    const padX = 16
+    const padY = 14
+    const availW = Math.max(160, vpWidth - padX * 2)
+    const availH = Math.max(140, vpHeight - padY * 2)
+    const scaleX = availW / Math.max(contentWidth, 1)
+    const scaleY = availH / Math.max(contentHeight, 1)
+    const minFit = vpWidth < 520 ? 0.34 : 0.56
+    const targetZoom = clamp(Math.min(scaleX, scaleY, 1.0), minFit, 1.04)
+    const targetPanX = (vpWidth - contentWidth * targetZoom) * 0.5
+    const targetPanY = (vpHeight - contentHeight * targetZoom) * 0.5
+    scope.methods.moveCamera(targetPanX, targetPanY, targetZoom, instant)
+  }
+
+  // ---- Viewport Pointer & Wheel Handlers ----
+  const findTargetCardAt = (clientX: number, clientY: number, excludeId: string): ChainGraphNode | null => {
+    for (const [id, cardEl] of cardElements.entries()) {
+      if (id === excludeId) continue
+      const r = cardEl.getBoundingClientRect()
+      if (clientX >= r.left - 8 && clientX <= r.right + 8 && clientY >= r.top - 8 && clientY <= r.bottom + 8) {
+        const node = payload.nodes.find(n => n.id === id)
+        if (node && node.raw_id !== null) return node
+      }
+    }
+    return null
   }
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return
+    const target = event.target as Element | null
+    if (target?.closest("[data-tele-popovers]") || target?.closest("[data-tele-readout]")) return
+
+    if (editMode) {
+      viewport.focus({preventScroll: true})
+      return
+    }
+
+    cameraAnim?.cancel()
     dragging = true
     movedDuringDrag = false
     dragStartX = event.clientX
     dragStartY = event.clientY
-    panStartX = panX
-    panStartY = panY
-    canvas.setPointerCapture(event.pointerId)
+    panStartX = camera.panX
+    panStartY = camera.panY
+    viewport.setPointerCapture(event.pointerId)
     callbacks.onDragState?.(true)
   }
 
   const onPointerMove = (event: PointerEvent) => {
-    const rect = canvas.getBoundingClientRect()
-    const sx = event.clientX - rect.left
-    const sy = event.clientY - rect.top
+    if (editMode) {
+      if (pressCandidate) {
+        pressCandidate.curX = event.clientX
+        pressCandidate.curY = event.clientY
+        if (Math.hypot(event.clientX - pressCandidate.startX, event.clientY - pressCandidate.startY) > LONG_PRESS_SLOP) {
+          cancelPressCandidate()
+        }
+        return
+      }
+      if (linkDrag) {
+        const rect = viewport.getBoundingClientRect()
+        const worldPt = viewportToWorld(event.clientX - rect.left, event.clientY - rect.top)
+        linkDrag.worldX = worldPt.x
+        linkDrag.worldY = worldPt.y
+        linkDrag.target = findTargetCardAt(event.clientX, event.clientY, linkDrag.from.id)
+        syncVisualStates()
+      }
+      return
+    }
 
     if (dragging) {
       const dx = event.clientX - dragStartX
       const dy = event.clientY - dragStartY
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) movedDuringDrag = true
-      panX = panStartX + dx
-      panY = panStartY + dy
-      return
-    }
-
-    const hit = hitTest(sx, sy)
-    const nextId = hit ? hit.id : null
-    if (nextId !== hoverNodeId) {
-      hoverNodeId = nextId
-      canvas.style.cursor = nextId ? "pointer" : "grab"
-      callbacks.onFocusNode(nextId ?? selectedNodeId)
-      emitLock()
+      camera.panX = panStartX + dx
+      camera.panY = panStartY + dy
+      applyCamera()
     }
   }
 
   const onPointerUp = (event: PointerEvent) => {
+    if (editMode) {
+      if (linkDrag) {
+        const finished = linkDrag
+        if (viewport.hasPointerCapture(finished.pointerId)) {
+          try {
+            viewport.releasePointerCapture(finished.pointerId)
+          } catch {
+            // Ignore
+          }
+        }
+        const finalTarget =
+          finished.target ?? findTargetCardAt(event.clientX, event.clientY, finished.from.id)
+        linkDrag = null
+        callbacks.onLinkDragState?.(false)
+        suppressNextClick = true
+        window.setTimeout(() => {
+          suppressNextClick = false
+        }, 120)
+
+        if (finalTarget) {
+          pendingLink = {from: finished.from, to: finalTarget}
+          const pa = nodePorts.get(finished.from.id)
+          const pb = nodePorts.get(finalTarget.id)
+          const sa = pa ? worldToViewport(pa.outPt) : {x: vpWidth * 0.5, y: vpHeight * 0.5}
+          const sb = pb ? worldToViewport(pb.inPt) : {x: vpWidth * 0.5, y: vpHeight * 0.5}
+          callbacks.onLinkDraft?.({
+            from: finished.from,
+            to: finalTarget,
+            screenX: (sa.x + sb.x) * 0.5,
+            screenY: (sa.y + sb.y) * 0.5,
+          })
+        } else {
+          pendingLink = null
+        }
+        syncVisualStates()
+        return
+      }
+
+      if (pressCandidate) {
+        cancelPressCandidate()
+      }
+      return
+    }
+
     if (dragging) {
       dragging = false
-      if (canvas.hasPointerCapture(event.pointerId)) {
-        canvas.releasePointerCapture(event.pointerId)
+      if (viewport.hasPointerCapture(event.pointerId)) {
+        viewport.releasePointerCapture(event.pointerId)
       }
       callbacks.onDragState?.(false)
     }
-    if (movedDuringDrag) return
-    const rect = canvas.getBoundingClientRect()
-    const hit = hitTest(event.clientX - rect.left, event.clientY - rect.top)
-    if (hit) {
-      selectedNodeId = hit.id
-      callbacks.onFocusNode(hit.id)
-      emitLock()
-      if (hit.href && callbacks.onNavigate) {
-        callbacks.onNavigate(hit.href, Boolean(hit.patch))
-      }
+  }
+
+  const onPointerCancel = () => {
+    clearEditInteractions()
+    if (dragging) {
+      dragging = false
+      callbacks.onDragState?.(false)
     }
   }
 
-  const onPointerLeave = () => {
-    if (!dragging && hoverNodeId !== null) {
-      hoverNodeId = null
-      callbacks.onFocusNode(selectedNodeId)
-      emitLock()
+  const onViewportClick = (event: MouseEvent) => {
+    if (!editMode) return
+    if (suppressNextClick) {
+      suppressNextClick = false
+      return
     }
+    const target = event.target as Element | null
+    if (
+      target?.closest("[data-recon-card]") ||
+      target?.closest("[data-recon-edge]") ||
+      target?.closest("[data-recon-hop]") ||
+      target?.closest("[data-tele-popovers]") ||
+      target?.closest("[data-tele-readout]")
+    ) {
+      return
+    }
+    selectedEdgeId = null
+    pendingLink = null
+    callbacks.onCanvasDismiss?.()
+    syncVisualStates()
   }
 
   const onWheel = (event: WheelEvent) => {
+    if (editMode) return
     event.preventDefault()
-    const rect = canvas.getBoundingClientRect()
+    cameraAnim?.cancel()
+    const rect = viewport.getBoundingClientRect()
     const mx = event.clientX - rect.left
     const my = event.clientY - rect.top
-    const before = screenToWorld(mx, my)
+    const before = viewportToWorld(mx, my)
     const factor = event.deltaY < 0 ? 1.12 : 0.89
-    zoom = clamp(zoom * factor, 0.65, 2.4)
-    const after = worldToScreen(before)
-    panX += mx - after.x
-    panY += my - after.y
+    camera.zoom = clamp(camera.zoom * factor, 0.45, 2.2)
+    camera.panX = mx - before.x * camera.zoom
+    camera.panY = my - before.y * camera.zoom
+    applyCamera()
   }
 
-  canvas.addEventListener("pointerdown", onPointerDown)
-  canvas.addEventListener("pointermove", onPointerMove)
-  canvas.addEventListener("pointerup", onPointerUp)
-  canvas.addEventListener("pointerleave", onPointerLeave)
-  canvas.addEventListener("wheel", onWheel, {passive: false})
-  rebuildStreaks()
+  viewport.addEventListener("pointerdown", onPointerDown)
+  viewport.addEventListener("pointermove", onPointerMove)
+  viewport.addEventListener("pointerup", onPointerUp)
+  viewport.addEventListener("pointercancel", onPointerCancel)
+  viewport.addEventListener("click", onViewportClick)
+  viewport.addEventListener("wheel", onWheel, {passive: false})
 
-  const drawRadarBackdrop = (c: CanvasRenderingContext2D) => {
-    c.save()
-    // Subtle left & right concentric radar scope circles (echoing Still #2)
-    const leftCenter = worldToScreen({x: layout.hopXs[0] ?? 68, y: height * 0.52})
-    const rightCenter = worldToScreen({x: layout.hopXs[layout.hopCount] ?? width - 90, y: height * 0.48})
-    const baseR = Math.min(width, height) * 0.36 * zoom
-
-    c.strokeStyle = rgba(palette.grid, 0.95)
-    c.lineWidth = 1
-    for (const mult of [0.58, 1.0]) {
-      c.beginPath()
-      c.arc(leftCenter.x, leftCenter.y, baseR * mult, 0, Math.PI * 2)
-      c.stroke()
-    }
-    c.beginPath()
-    c.arc(rightCenter.x, rightCenter.y, baseR * 0.82, 0, Math.PI * 2)
-    c.stroke()
-
-    // Vertical dashed hop columns
-    c.setLineDash([2, 5])
-    c.strokeStyle = rgba(palette.inkDim, 0.25)
-    for (let h = 0; h <= layout.hopCount; h++) {
-      const sp = worldToScreen({x: layout.hopXs[h] ?? 0, y: 0})
-      c.beginPath()
-      c.moveTo(sp.x, 30)
-      c.lineTo(sp.x, height - 22)
-      c.stroke()
-    }
-    c.setLineDash([])
-
-    // Hop labels along top
-    c.font = `500 9px ${palette.monoFont}`
-    c.fillStyle = rgba(palette.inkDim, 0.92)
-    c.textAlign = "center"
-    c.textBaseline = "top"
-    for (let h = 0; h <= layout.hopCount; h++) {
-      const sp = worldToScreen({x: layout.hopXs[h] ?? 0, y: 0})
-      if (sp.x < 12 || sp.x > width - 12) continue
-      c.fillText(`HOP ${h}`, sp.x, 12)
-    }
-    c.restore()
-  }
-
-  const drawNodeGlyph = (
-    c: CanvasRenderingContext2D,
-    node: ChainGraphNode,
-    sx: number,
-    sy: number,
-    active: boolean,
-  ) => {
-    const col = toneColor(palette, node.tone)
-    c.save()
-    switch (node.kind) {
-      case "claim": {
-        c.strokeStyle = rgba(palette.ink, active ? 0.95 : 0.72)
-        c.lineWidth = 1.2
-        c.beginPath()
-        c.arc(sx, sy, 9.5, 0, Math.PI * 2)
-        c.stroke()
-        c.strokeStyle = rgba(col, 0.85)
-        c.beginPath()
-        c.arc(sx, sy, 5.5, 0, Math.PI * 2)
-        c.stroke()
-        c.fillStyle = rgba(palette.ink, 0.96)
-        c.beginPath()
-        c.arc(sx, sy, 2.2, 0, Math.PI * 2)
-        c.fill()
-        break
-      }
-      case "evidence": {
-        const s = active ? 7 : 5.5
-        c.fillStyle = rgba(col, 0.94)
-        c.fillRect(sx - s * 0.5, sy - s * 0.5, s, s)
-        break
-      }
-      case "series": {
-        const r = active ? 6 : 4.8
-        c.translate(sx, sy)
-        c.rotate(Math.PI / 4)
-        c.strokeStyle = rgba(col, 0.95)
-        c.lineWidth = 1.4
-        c.fillStyle = rgba(palette.bg, 1)
-        c.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4)
-        c.strokeRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4)
-        break
-      }
-      case "supports":
-      case "disputes": {
-        const r = active ? 6.5 : 5.2
-        c.strokeStyle = rgba(col, 0.45)
-        c.lineWidth = 1
-        c.beginPath()
-        c.arc(sx, sy, r + 3.5, 0, Math.PI * 2)
-        c.stroke()
-        c.fillStyle = rgba(col, 0.96)
-        c.beginPath()
-        c.moveTo(sx, sy - r)
-        c.lineTo(sx + r * 0.9, sy + r * 0.75)
-        c.lineTo(sx - r * 0.9, sy + r * 0.75)
-        c.closePath()
-        c.fill()
-        break
-      }
-      case "chain": {
-        c.strokeStyle = rgba(col, 0.92)
-        c.lineWidth = 1.25
-        c.strokeRect(sx - 5, sy - 5, 10, 10)
-        c.fillStyle = rgba(col, 0.9)
-        c.fillRect(sx - 2, sy - 2, 4, 4)
-        break
-      }
-      default: {
-        // Point node: open circle with center dot
-        c.fillStyle = rgba(palette.bg, 1)
-        c.strokeStyle = rgba(palette.ink, active ? 0.96 : 0.72)
-        c.lineWidth = 1.25
-        c.beginPath()
-        c.arc(sx, sy, active ? 5.2 : 4.2, 0, Math.PI * 2)
-        c.fill()
-        c.stroke()
-        c.fillStyle = rgba(col, 0.9)
-        c.beginPath()
-        c.arc(sx, sy, 1.5, 0, Math.PI * 2)
-        c.fill()
-      }
-    }
-    c.restore()
-  }
-
-  const drawEdge = (
-    c: CanvasRenderingContext2D,
-    edge: ChainGraphEdge,
-    a: Point2D,
-    b: Point2D,
-    isHit: boolean,
-    anyFocus: boolean,
-  ) => {
-    const col = toneColor(palette, edge.tone)
-    const alpha = anyFocus ? (isHit ? 0.78 : 0.1) : 0.28
-    c.save()
-    if (edge.relation === "contradicts" || edge.relation === "stance_disputes") {
-      c.setLineDash([4, 4])
-    } else if (edge.relation === "related") {
-      c.setLineDash([2, 3])
-    }
-    c.strokeStyle = rgba(isHit ? col : palette.inkMuted, alpha)
-    c.lineWidth = isHit ? 1.45 : 0.9
-    c.beginPath()
-    c.moveTo(a.x, a.y)
-    c.lineTo(b.x, b.y)
-    c.stroke()
-    c.restore()
-  }
+  // Initial mount build
+  buildSlicesDom()
+  measureGeometry()
+  rebuildCurvesDom()
+  syncVisualStates()
+  fitCamera(true)
+  vgpuIsland.mount()
 
   return {
     updateData(next: unknown) {
       payload = next as ChainPayload
       selectedNodeId = payload.selected_id
-      layout = computeChainLayout(payload, width, height)
-      rebuildStreaks()
+      if (selectedEdgeId && !payload.edges.some(e => e.id === selectedEdgeId)) {
+        selectedEdgeId = null
+      }
+      pendingLink = null
+
+      const nextIds = new Set(payload.nodes.map(n => n.id))
+      const addedIds = payload.nodes.filter(n => !knownNodeIds.has(n.id)).map(n => n.id)
+      knownNodeIds = nextIds
+
+      buildSlicesDom()
+      measureGeometry()
+      rebuildCurvesDom()
+      syncVisualStates()
+      if (!editMode) {
+        fitCamera(false)
+      } else {
+        applyCamera()
+      }
+      scope.methods.sweepArrival(addedIds)
       emitLock()
     },
 
     setMode(_mode: string) {
-      // Single canonical layered causal mode
+      // Single canonical UImodel layered causal view
+    },
+
+    setEditMode(editing: boolean) {
+      if (editMode === editing) return
+      editMode = editing
+      if (dragging) {
+        dragging = false
+        callbacks.onDragState?.(false)
+      }
+      clearEditInteractions()
+      buildSlicesDom()
+      measureGeometry()
+      rebuildCurvesDom()
+      syncVisualStates()
+      fitCamera(false)
+      emitLock()
+    },
+
+    zoomBy(factor: number) {
+      const cx = vpWidth * 0.5
+      const cy = vpHeight * 0.5
+      const before = viewportToWorld(cx, cy)
+      const nextZoom = clamp(camera.zoom * factor, 0.45, 2.2)
+      const nextPanX = cx - before.x * nextZoom
+      const nextPanY = cy - before.y * nextZoom
+      scope.methods.moveCamera(nextPanX, nextPanY, nextZoom)
+    },
+
+    panBy(dx: number, dy: number) {
+      const nextPanX = clamp(camera.panX + dx, -contentWidth * camera.zoom, vpWidth)
+      const nextPanY = clamp(camera.panY + dy, -contentHeight * camera.zoom, vpHeight)
+      scope.methods.moveCamera(nextPanX, nextPanY, camera.zoom)
+    },
+
+    clearDrafts() {
+      pendingLink = null
+      selectedEdgeId = null
+      syncVisualStates()
+    },
+
+    getViewportState() {
+      return {panX: camera.panX, panY: camera.panY, zoom: camera.zoom}
     },
 
     setFocus(id: string | null) {
       railFocusId = id
       emitLock()
+      syncVisualStates()
     },
 
     fit() {
-      panX = 0
-      panY = 0
-      zoom = 1
+      fitCamera(false)
     },
 
     resize(w: number, h: number) {
-      width = Math.max(240, w)
-      height = Math.max(200, h)
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
-      layout = computeChainLayout(payload, width, height)
+      vpWidth = Math.max(240, w)
+      vpHeight = Math.max(220, h)
+      measureGeometry()
+      rebuildCurvesDom()
+      syncVisualStates()
+      if (camera.panX === 0 && camera.panY === 0) {
+        fitCamera(true)
+      } else {
+        applyCamera()
+      }
     },
 
-    render(_timeMs: number, dtSec: number, paused: boolean) {
-      if (!ctx) return
-      const reduced = prefersReducedMotion()
-      if (!paused && !reduced) {
-        simTime += dtSec
-        for (const s of streaks) {
-          s.t = (s.t + s.speed * dtSec) % 1
-        }
-      }
+    render() {
+      // Demand-driven via Anime.js v5 + vGPU island (zero idle CPU/GPU frames).
+    },
 
-      ctx.save()
-      ctx.scale(dpr, dpr)
-      ctx.fillStyle = rgba(palette.bg, 1)
-      ctx.fillRect(0, 0, width, height)
+    pauseIsland() {
+      vgpuIsland.pause()
+    },
 
-      drawRadarBackdrop(ctx)
-
-      const focusId = activeFocusId()
-      const lineage = focusId ? collectLineage(focusId) : null
-
-      // 1. Causal vectors
-      for (const edge of payload.edges) {
-        const pa = layout.positions.get(edge.from)
-        const pb = layout.positions.get(edge.to)
-        if (!pa || !pb) continue
-        const sa = worldToScreen(pa)
-        const sb = worldToScreen(pb)
-        drawEdge(ctx, edge, sa, sb, Boolean(lineage?.edges.has(edge.id)), Boolean(lineage))
-      }
-
-      // 2. Directional luminous comet streaks moving cause -> effect (zero gradient allocations/frame)
-      ctx.lineWidth = lineage ? 2 : 1.5
-      for (const s of streaks) {
-        const edge = payload.edges[s.edgeIdx]
-        if (!edge) continue
-        if (lineage && !lineage.edges.has(edge.id)) continue
-        const pa = layout.positions.get(edge.from)
-        const pb = layout.positions.get(edge.to)
-        if (!pa || !pb) continue
-        const sa = worldToScreen(pa)
-        const sb = worldToScreen(pb)
-        const headT = s.t
-        const tailT = Math.max(0, headT - s.length)
-        const midT = (tailT + headT) * 0.5
-        const x0 = lerp(sa.x, sb.x, tailT)
-        const y0 = lerp(sa.y, sb.y, tailT)
-        const xm = lerp(sa.x, sb.x, midT)
-        const ym = lerp(sa.y, sb.y, midT)
-        const x1 = lerp(sa.x, sb.x, headT)
-        const y1 = lerp(sa.y, sb.y, headT)
-        const col = toneColor(palette, edge.tone)
-
-        ctx.strokeStyle = rgba(col, lineage ? 0.36 : 0.26)
-        ctx.beginPath()
-        ctx.moveTo(x0, y0)
-        ctx.lineTo(xm, ym)
-        ctx.stroke()
-
-        ctx.strokeStyle = rgba(col, lineage ? 0.94 : 0.78)
-        ctx.beginPath()
-        ctx.moveTo(xm, ym)
-        ctx.lineTo(x1, y1)
-        ctx.stroke()
-
-        ctx.fillStyle = rgba(palette.ink, 0.92)
-        ctx.beginPath()
-        ctx.arc(x1, y1, 1.4, 0, Math.PI * 2)
-        ctx.fill()
-      }
-
-      // 3. Geometric node glyphs & concise mono labels
-      for (const pos of layout.positions.values()) {
-        const {node} = pos
-        const sp = worldToScreen(pos)
-        const isLocked = node.id === focusId
-        const isLineage = !lineage || lineage.nodes.has(node.id)
-
-        ctx.save()
-        ctx.globalAlpha = isLineage ? 1 : 0.28
-        drawNodeGlyph(ctx, node, sp.x, sp.y, isLocked)
-
-        const showLabel =
-          !isLocked &&
-          (node.kind === "claim" ||
-            node.kind === "supports" ||
-            node.kind === "disputes" ||
-            payload.nodes.length <= 16 ||
-            zoom >= 1.15)
-
-        if (showLabel) {
-          ctx.font = `400 9.5px ${palette.monoFont}`
-          ctx.fillStyle = rgba(palette.inkMuted, 0.9)
-          ctx.textBaseline = "bottom"
-          if (node.kind === "supports" || node.kind === "disputes") {
-            ctx.textAlign = "left"
-            ctx.fillStyle = rgba(toneColor(palette, node.tone), 0.96)
-            ctx.fillText(`${node.badge} ${node.label}`, sp.x + 12, sp.y + 4)
-          } else {
-            ctx.textAlign = "center"
-            ctx.fillText(node.label, clamp(sp.x, 42, width - 42), sp.y - 10)
-          }
-        }
-        ctx.restore()
-
-        // Sharp optical target lock + inverted tag badge + label + X/Y telemetry on focused/selected node
-        if (isLocked) {
-          const col = toneColor(palette, node.tone)
-          drawCornerBrackets(ctx, sp.x - 16, sp.y - 13, 32, 26, 6, rgba(col, 0.96), 1.4)
-          const badgeFont = `600 8.5px ${palette.monoFont}`
-          const badgeY = clamp(sp.y - 33, 28, height - 60)
-          const preferLeft = sp.x > width - 160
-          ctx.save()
-          ctx.font = `500 9.5px ${palette.monoFont}`
-          const titleW = Math.ceil(ctx.measureText(node.label).width)
-          const estBadgeW = node.code.length * 6 + 12
-          const badgeX = preferLeft
-            ? clamp(sp.x + 16 - estBadgeW - titleW - 6, 10, width - estBadgeW - 10)
-            : clamp(sp.x - 16, 10, width - estBadgeW - titleW - 14)
-          const bw = drawTagBadge(
-            ctx,
-            badgeX,
-            badgeY,
-            node.code,
-            rgba(col, 0.96),
-            rgba(palette.bg, 1),
-            badgeFont,
-          )
-          ctx.fillStyle = rgba(palette.ink, 0.98)
-          ctx.textAlign = "left"
-          ctx.textBaseline = "middle"
-          ctx.fillText(node.label, badgeX + bw + 6, badgeY + 7.5)
-
-          ctx.font = `400 8px ${palette.monoFont}`
-          ctx.fillStyle = rgba(palette.inkMuted, 0.9)
-          ctx.textAlign = "left"
-          ctx.textBaseline = "top"
-          const rx = String(Math.round(sp.x)).padStart(4, "0")
-          const ry = String(Math.round(sp.y)).padStart(4, "0")
-          const coordX = clamp(sp.x - 16, 10, width - 86)
-          ctx.fillText(`X+${rx} Y+${ry}`, coordX, sp.y + 16)
-          ctx.restore()
-        }
-      }
-
-      // 4. Compact telemetry readout strip bottom-right inside viewport (clear of top HOP headers)
-      ctx.save()
-      ctx.font = `400 8.5px ${palette.monoFont}`
-      ctx.fillStyle = rgba(palette.inkDim, 0.9)
-      ctx.textAlign = "right"
-      ctx.textBaseline = "bottom"
-      ctx.fillText(`ZOOM ${zoom.toFixed(2)}  PHASE ${simTime.toFixed(1)}S`, width - 14, height - 10)
-      ctx.restore()
-
-      ctx.restore()
+    resumeIsland() {
+      vgpuIsland.resume()
     },
 
     destroy() {
-      canvas.removeEventListener("pointerdown", onPointerDown)
-      canvas.removeEventListener("pointermove", onPointerMove)
-      canvas.removeEventListener("pointerup", onPointerUp)
-      canvas.removeEventListener("pointerleave", onPointerLeave)
-      canvas.removeEventListener("wheel", onWheel)
+      clearEditInteractions()
+      cameraAnim?.cancel()
+      drawAnim?.cancel()
+      pulseAnim?.cancel()
+      vgpuIsland.destroy()
+      scope.revert()
+      viewport.removeEventListener("pointerdown", onPointerDown)
+      viewport.removeEventListener("pointermove", onPointerMove)
+      viewport.removeEventListener("pointerup", onPointerUp)
+      viewport.removeEventListener("pointercancel", onPointerCancel)
+      viewport.removeEventListener("click", onViewportClick)
+      viewport.removeEventListener("wheel", onWheel)
     },
   }
 }
+
+export {BASE, FAST}

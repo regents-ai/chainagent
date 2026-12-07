@@ -21,12 +21,16 @@ export type TelemetryPalette = {
 }
 
 export type LockInfo = {
+  id?: string
+  rawId?: string | null
+  kind?: string
   code: string
   title: string
   meta?: string
   tone: Tone
   href?: string | null
   patch?: boolean
+  archivable?: boolean
 }
 
 export type PipelineStageMeta = {
@@ -109,6 +113,8 @@ export type ChainGraphNode = {
 
 export type ChainGraphEdge = {
   id: string
+  raw_id?: string | null
+  editable?: boolean
   from: string
   to: string
   relation: string
@@ -118,10 +124,12 @@ export type ChainGraphEdge = {
 export type ChainPayload = {
   kind: "chain"
   sample: boolean
+  editable?: boolean
   title: string
   root_label: string
   selected_id: string | null
   hops: number
+  hop_dates?: Record<string, string>
   nodes: ChainGraphNode[]
   edges: ChainGraphEdge[]
   discovered: Array<{
@@ -198,6 +206,11 @@ export type LakePayload = {
 export type StageRenderer = {
   updateData: (payload: unknown) => void
   setMode: (mode: string) => void
+  setEditMode?: (editing: boolean) => void
+  zoomBy?: (factor: number) => void
+  panBy?: (dx: number, dy: number) => void
+  clearDrafts?: () => void
+  getViewportState?: () => {panX: number; panY: number; zoom: number}
   setFocus: (id: string | null) => void
   fit: () => void
   resize: (width: number, height: number) => void

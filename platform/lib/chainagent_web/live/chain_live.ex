@@ -78,7 +78,19 @@ defmodule ChainagentWeb.ChainLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Chain, Market, MarketPrice, Revision, Series, TakeScaffold}
+
+  alias Chainagent.Research.{
+    Chain,
+    Conflict,
+    Market,
+    MarketPrice,
+    NodeLibrary,
+    Refused,
+    Revision,
+    Series,
+    TakeScaffold
+  }
+
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.{Canvas, ChainParts, TakeWorkbench, TelemetryStage}
@@ -109,6 +121,13 @@ defmodule ChainagentWeb.ChainLive do
     {"other", "Other", :none}
   ]
   @unchanged "That couldn’t be changed. Try again."
+  @recon_relations %{
+    "led_to" => :led_to,
+    "supports" => :supports,
+    "contradicts" => :contradicts,
+    "related" => :related,
+    "bears_on" => :bears_on
+  }
   @modes %{reporting: "Reporting", thesis: "Thesis", prediction: "Prediction"}
   @views [%{value: "timeline", label: "Timeline"}, %{value: "canvas", label: "Canvas"}]
   @layer_load [:owner_person, :links, nodes: [:reading, citations: :source]]
@@ -135,6 +154,8 @@ defmodule ChainagentWeb.ChainLive do
        layers: nil,
        full?: false,
        editable?: false,
+       library: NodeLibrary.list_for_actor(nil),
+       recon_notice: nil,
        opened: %{},
        said: %{}
      )}
@@ -247,6 +268,178 @@ defmodule ChainagentWeb.ChainLive do
       when event in ~w(confirm detach hide unhide),
       do: {:noreply, attachment_change(socket, id, attachment_action(event))}
 
+  def handle_event("recon_create_node", params, socket) do
+    {:noreply,
+     with_editable_chain(socket, fn chain, actor ->
+       attrs = %{
+         kind: :point,
+         title: params |> Map.get("title", "") |> to_string() |> String.trim(),
+         comment: blank_to_nil(params["comment"]),
+         event_on: parse_iso_date(params["event_on"]),
+         importance: parse_importance(params["importance"]),
+         expected_revision: chain.revision,
+         reason: "Added on causal graph"
+       }
+
+       case Research.add_node(chain.id, attrs, actor: actor) do
+         {:ok, node} ->
+           socket |> read() |> assign(:recon_notice, {"ok", ~s(Added "#{node.title}".)})
+
+         {:error, error} ->
+           recon_failure(socket, error)
+       end
+     end)}
+  end
+
+  def handle_event("recon_agent_node", %{"prompt" => prompt} = params, socket) do
+    {:noreply,
+     with_editable_chain(socket, fn chain, actor ->
+       event_on = parse_iso_date(params["event_on"])
+
+       with {:ok, attrs} <-
+              NodeLibrary.synthesize_node_from_prompt(to_string(prompt), chain,
+                event_on: event_on
+              ),
+            {:ok, node} <-
+              Research.add_node(
+                chain.id,
+                Map.merge(attrs, %{
+                  expected_revision: chain.revision,
+                  reason: "Created via voice or agent prompt"
+                }),
+                actor: actor
+              ) do
+         socket |> read() |> assign(:recon_notice, {"ok", ~s(Agent created "#{node.title}".)})
+       else
+         {:error, :empty_prompt} ->
+           assign(socket, :recon_notice, {"error", "Speak or type what the node should say."})
+
+         {:error, error} ->
+           recon_failure(socket, error)
+       end
+     end)}
+  end
+
+  def handle_event(
+        "recon_create_link",
+        %{"from_node_id" => from_id, "to_node_id" => to_id, "relation" => rel_str},
+        socket
+      ) do
+    {:noreply,
+     with_editable_chain(socket, fn chain, actor ->
+       case Map.fetch(@recon_relations, rel_str) do
+         {:ok, relation} ->
+           attrs = %{
+             from_node_id: from_id,
+             to_node_id: to_id,
+             relation: relation,
+             expected_revision: chain.revision,
+             reason: "Linked on causal graph"
+           }
+
+           case Research.add_link(chain.id, attrs, actor: actor) do
+             {:ok, _link} ->
+               socket |> read() |> assign(:recon_notice, {"ok", "Line added."})
+
+             {:error, error} ->
+               recon_failure(socket, error)
+           end
+
+         :error ->
+           assign(socket, :recon_notice, {"error", "Choose a valid line type."})
+       end
+     end)}
+  end
+
+  def handle_event("recon_delete_link", %{"link_id" => link_id}, socket) do
+    {:noreply,
+     with_editable_chain(socket, fn chain, actor ->
+       case Enum.find(chain.links || [], &(&1.id == link_id)) do
+         nil ->
+           socket |> read() |> assign(:recon_notice, {"error", "That line is already gone."})
+
+         link ->
+           case Research.remove_link(
+                  link,
+                  %{expected_revision: chain.revision, reason: "Removed on causal graph"},
+                  actor: actor
+                ) do
+             :ok ->
+               socket |> read() |> assign(:recon_notice, {"ok", "Line deleted."})
+
+             {:error, error} ->
+               recon_failure(socket, error)
+           end
+       end
+     end)}
+  end
+
+  def handle_event("recon_archive_node", %{"node_id" => node_id}, socket) do
+    {:noreply,
+     with_editable_chain(socket, fn chain, actor ->
+       case NodeLibrary.archive_chain_node(chain, node_id, actor) do
+         {:ok, saved} ->
+           socket
+           |> read()
+           |> assign(:recon_notice, {"ok", ~s(Archived "#{saved.title}" to your Node Library.)})
+
+         {:error, :not_found} ->
+           socket |> read() |> assign(:recon_notice, {"error", "That node is already gone."})
+
+         {:error, error} ->
+           recon_failure(socket, error)
+       end
+     end)}
+  end
+
+  def handle_event(
+        "recon_restore_library_node",
+        %{"source" => source, "id" => id} = params,
+        socket
+      ) do
+    {:noreply,
+     with_editable_chain(socket, fn chain, actor ->
+       event_on = parse_iso_date(params["event_on"])
+
+       case NodeLibrary.restore_node(chain, source, id, event_on, actor) do
+         {:ok, node} ->
+           socket
+           |> read()
+           |> assign(:recon_notice, {"ok", ~s(Added "#{node.title}" from your Node Library.)})
+
+         {:error, :not_found} ->
+           assign(socket, :recon_notice, {"error", "Library node not found."})
+
+         {:error, error} ->
+           recon_failure(socket, error)
+       end
+     end)}
+  end
+
+  def handle_event("recon_remove_library_node", %{"library_node_id" => id}, socket) do
+    {:noreply,
+     with_editable_chain(socket, fn _chain, actor ->
+       case Research.get_library_node(id, actor: actor) do
+         {:ok, nil} ->
+           assign(socket, :library, NodeLibrary.list_for_actor(actor))
+
+         {:ok, entry} ->
+           case Research.remove_library_node(entry, actor: actor) do
+             :ok ->
+               socket
+               |> assign(:library, NodeLibrary.list_for_actor(actor))
+               |> assign(:recon_notice, {"ok", "Removed from your Node Library."})
+
+             {:error, error} ->
+               recon_failure(socket, error)
+           end
+
+         {:error, error} ->
+           recon_failure(socket, error)
+       end
+     end)}
+  end
+
   @impl true
   def handle_async({Read, _name, _generation} = name, result, socket),
     do: {:noreply, Read.settle(socket, name, result)}
@@ -287,12 +480,7 @@ defmodule ChainagentWeb.ChainLive do
     {lake, lake_more?} = lake(assigns, on)
     closes = market_days(chain, assigns.closes)
 
-    telemetry_chain =
-      if chain.nodes != [] do
-        TelemetryViews.chain_payload(chain, attached, assigns.node_id, assigns.hidden,
-          to_path: &chain_path(assigns, &1)
-        )
-      end
+    telemetry_chain = build_telemetry_chain(chain, attached, assigns)
 
     assigns =
       assign(assigns,
@@ -431,6 +619,10 @@ defmodule ChainagentWeb.ChainLive do
         :if={@telemetry_chain}
         id="chain-telemetry"
         payload={@telemetry_chain}
+        editable?={@editable?}
+        library={@library}
+        recon_notice={@recon_notice}
+        target={@myself}
       />
 
       <div class="chain-body">
@@ -1266,15 +1458,26 @@ defmodule ChainagentWeb.ChainLive do
 
     case socket.assigns.chain.value do
       %Chain{} = chain ->
+        can_edit? = editable?(actor, chain)
+
         socket
-        |> assign(:editable?, editable?(actor, chain))
+        |> assign(:editable?, can_edit?)
+        |> assign(
+          :library,
+          if(can_edit?,
+            do: NodeLibrary.list_for_actor(actor),
+            else: NodeLibrary.list_for_actor(nil)
+          )
+        )
         |> read_closes(chain.market, ChainPicture.dates(chain))
         |> read_series(chain)
         |> ShellLive.cites(chain)
         |> layer()
 
       _gone ->
-        assign(socket, :editable?, false)
+        socket
+        |> assign(:editable?, false)
+        |> assign(:library, NodeLibrary.list_for_actor(nil))
     end
   end
 
@@ -1370,6 +1573,83 @@ defmodule ChainagentWeb.ChainLive do
 
   defp editable?(%Human{} = actor, %Chain{} = chain), do: Research.can_edit_chain?(actor, chain)
   defp editable?(_actor, _chain), do: false
+
+  defp build_telemetry_chain(%{nodes: []}, _attached, %{editable?: false}), do: nil
+
+  defp build_telemetry_chain(chain, attached, assigns) do
+    TelemetryViews.chain_payload(chain, attached, assigns.node_id, assigns.hidden,
+      to_path: &chain_path(assigns, &1),
+      editable?: assigns.editable?
+    )
+  end
+
+  defp with_editable_chain(
+         %{
+           assigns: %{
+             editable?: true,
+             actor: %Human{} = actor,
+             chain: %Read{value: %Chain{} = chain}
+           }
+         } =
+           _socket,
+         fun
+       ),
+       do: fun.(chain, actor)
+
+  defp with_editable_chain(socket, _fun), do: socket
+
+  defp recon_failure(socket, error) do
+    case recon_refusal_code(error) do
+      :conflict ->
+        socket
+        |> read()
+        |> assign(:recon_notice, {"error", "The chain changed in another view. Try again."})
+
+      code when is_atom(code) and not is_nil(code) ->
+        assign(socket, :recon_notice, {"error", ChainParts.refusal(code) || @unchanged})
+
+      _other ->
+        assign(socket, :recon_notice, {"error", @unchanged})
+    end
+  end
+
+  defp recon_refusal_code(errors) do
+    errors
+    |> List.wrap()
+    |> Enum.find_value(fn
+      %Conflict{} -> :conflict
+      %Refused{code: code} -> code
+      %{errors: inner} -> recon_refusal_code(inner)
+      _other -> nil
+    end)
+  end
+
+  defp parse_iso_date(raw) when is_binary(raw) do
+    case Date.from_iso8601(String.trim(raw)) do
+      {:ok, date} -> date
+      _invalid -> nil
+    end
+  end
+
+  defp parse_iso_date(_other), do: nil
+
+  defp parse_importance(raw) when is_integer(raw) and raw in 1..5, do: raw
+
+  defp parse_importance(raw) when is_binary(raw) do
+    case Integer.parse(String.trim(raw)) do
+      {n, ""} when n in 1..5 -> n
+      _other -> 3
+    end
+  end
+
+  defp parse_importance(_other), do: 3
+
+  defp blank_to_nil(nil), do: nil
+
+  defp blank_to_nil(raw) do
+    trimmed = raw |> to_string() |> String.trim()
+    if trimmed == "", do: nil, else: trimmed
+  end
 
   # What a chain node opens on: the chain it refers to as its revision pinned
   # here recorded it, read as the reader, with each source it cites, and each

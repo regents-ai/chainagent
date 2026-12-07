@@ -100,4 +100,25 @@
   --tele-support: #5fd68d;
   --tele-dispute: #ee6c65;
   --tele-particle: #dceaf5;
+
+  /* Chain Recon UImodel pill-card & time-slice palette (theme-adaptive light/dark) */
+  --recon-ground: light-dark(#f8f8f7, #0b0e12);
+  --recon-surface: light-dark(#ffffff, #12171e);
+  --recon-surface-muted: light-dark(#efefec, #19212b);
+  --recon-surface-hover: light-dark(#f5f5f3, #1c2530);
+  --recon-border: light-dark(#e5e5e2, #252f3b);
+  --recon-border-strong: light-dark(#cfcfca, #3a4859);
+  --recon-ink: light-dark(#141619, #edf2f7);
+  --recon-ink-muted: light-dark(#646971, #92a0ae);
+  --recon-ink-dim: light-dark(#9da3ad, #566473);
+  --recon-curve: light-dark(#c5cbd4, #3a4a5e);
+  --recon-open: light-dark(#ea8c1f, #f0a442);
+  --recon-fact: light-dark(#0e7490, #4cc2cf);
+  --recon-fact-bg: light-dark(#e0f2fe, #0e2a33);
+  --recon-support: light-dark(#16a34a, #4ade80);
+  --recon-support-bg: light-dark(#dcfce7, #102a1d);
+  --recon-dispute: light-dark(#dc2626, #f87171);
+  --recon-dispute-bg: light-dark(#fee2e2, #2f1519);
+  --recon-chain: light-dark(#7c3aed, #a78bfa);
+  --recon-chain-bg: light-dark(#ede9fe, #231a3a);
 }

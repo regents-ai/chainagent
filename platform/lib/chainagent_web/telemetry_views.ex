@@ -169,16 +169,19 @@ defmodule ChainagentWeb.TelemetryViews do
     all_nodes = [root_node | inner_nodes] ++ attached_nodes
     edges = build_chain_edges(nodes, links, top_attached, node_hops)
     total_hops = if attached_nodes == [], do: max_inner_hop, else: attached_hop
+    hop_dates = build_hop_dates(nodes, node_hops, total_hops)
     discovered = build_discovered_rail(inner_nodes ++ attached_nodes)
     counts = count_chain_node_kinds(inner_nodes)
 
     %{
       kind: "chain",
       sample: false,
+      editable: Keyword.get(opts, :editable?, false),
       title: "CHAIN.RECON // causal.layered",
       root_label: truncate_slug(chain.title || "chain", 26),
       selected_id: selected_id,
       hops: total_hops,
+      hop_dates: hop_dates,
       nodes: all_nodes,
       edges: edges,
       discovered: discovered,
@@ -1214,10 +1217,154 @@ defmodule ChainagentWeb.TelemetryViews do
         {n.id, hop}
       end)
     else
-      ordered
-      |> Map.new(fn n ->
-        {n.id, min(Map.get(raw_hops, n.id, 1), 4)}
+      linked_ids =
+        Enum.reduce(valid_links, MapSet.new(), fn l, acc ->
+          acc |> MapSet.put(l.from_node_id) |> MapSet.put(l.to_node_id)
+        end)
+
+      linked_hops =
+        Map.new(ordered, fn n -> {n.id, min(Map.get(raw_hops, n.id, 1), 6)} end)
+
+      place_unlinked_nodes_by_date(ordered, linked_ids, linked_hops)
+    end
+  end
+
+  defp place_unlinked_nodes_by_date(ordered, linked_ids, linked_hops) do
+    linked_nodes = Enum.filter(ordered, &MapSet.member?(linked_ids, &1.id))
+    anchor_dates = Enum.reduce(linked_nodes, %{}, &record_anchor_date(&1, &2, linked_hops))
+
+    max_linked_hop =
+      linked_nodes
+      |> Enum.map(&Map.get(linked_hops, &1.id, 1))
+      |> Enum.max(fn -> 1 end)
+
+    if map_size(anchor_dates) == 0 do
+      place_undated_or_unlinked(ordered, linked_hops)
+    else
+      max_anchor_date = anchor_dates |> Map.values() |> Enum.max(Date)
+
+      Map.new(ordered, fn n ->
+        {n.id,
+         resolve_node_hop(
+           n,
+           linked_ids,
+           linked_hops,
+           anchor_dates,
+           max_anchor_date,
+           max_linked_hop
+         )}
       end)
+    end
+  end
+
+  defp record_anchor_date(node, acc, linked_hops) do
+    case node_day(node) do
+      %Date{} = day ->
+        hop = Map.get(linked_hops, node.id, 1)
+        Map.update(acc, hop, day, &earliest_date(day, &1))
+
+      nil ->
+        acc
+    end
+  end
+
+  defp earliest_date(day, current), do: if(Date.before?(day, current), do: day, else: current)
+
+  defp resolve_node_hop(node, linked_ids, linked_hops, anchor_dates, max_anchor_date, max_hop) do
+    if MapSet.member?(linked_ids, node.id) do
+      Map.get(linked_hops, node.id, 1)
+    else
+      hop_for_unlinked_date(node_day(node), anchor_dates, max_anchor_date, max_hop)
+    end
+  end
+
+  defp place_undated_or_unlinked(ordered, linked_hops) do
+    distinct_days =
+      ordered
+      |> Enum.map(&node_day/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.sort(Date)
+
+    case distinct_days do
+      [_, _ | _] ->
+        day_to_hop =
+          distinct_days
+          |> Enum.with_index(1)
+          |> Map.new(fn {day, idx} -> {day, min(idx, 6)} end)
+
+        Map.new(ordered, &{&1.id, hop_from_day(&1, day_to_hop, linked_hops)})
+
+      _single_or_none ->
+        linked_hops
+    end
+  end
+
+  defp hop_from_day(node, day_to_hop, linked_hops) do
+    case node_day(node) do
+      %Date{} = day -> Map.get(day_to_hop, day, 1)
+      nil -> Map.get(linked_hops, node.id, 1)
+    end
+  end
+
+  defp hop_for_unlinked_date(nil, _anchor_dates, _max_date, _max_hop), do: 1
+
+  defp hop_for_unlinked_date(%Date{} = day, anchor_dates, max_anchor_date, max_linked_hop) do
+    if Date.after?(day, max_anchor_date) do
+      min(max_linked_hop + 1, 6)
+    else
+      anchor_dates
+      |> Enum.min_by(fn {hop, anchor_day} -> {abs(Date.diff(day, anchor_day)), hop} end)
+      |> elem(0)
+    end
+  end
+
+  defp build_hop_dates(nodes, node_hops, total_hops) do
+    by_hop =
+      Enum.reduce(nodes, %{}, fn n, acc ->
+        case node_day(n) do
+          %Date{} = day ->
+            hop = Map.get(node_hops, n.id, 1)
+            Map.update(acc, hop, [day], &[day | &1])
+
+          nil ->
+            acc
+        end
+      end)
+
+    today = Date.utc_today()
+
+    base_day =
+      nodes
+      |> Enum.map(&node_day/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.min(Date, fn -> today end)
+
+    last_day =
+      nodes
+      |> Enum.map(&node_day/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.max(Date, fn -> today end)
+
+    next_hop = min(max(total_hops, 1) + 1, 6)
+
+    for hop <- 0..next_hop, into: %{} do
+      date =
+        cond do
+          hop == 0 ->
+            base_day
+
+          days = Map.get(by_hop, hop) ->
+            Enum.min(days, Date)
+
+          hop > total_hops ->
+            Date.add(last_day, 1)
+
+          true ->
+            Date.add(base_day, max(hop - 1, 0))
+        end
+
+      {Integer.to_string(hop), Date.to_iso8601(date)}
     end
   end
 
@@ -1230,7 +1377,7 @@ defmodule ChainagentWeb.TelemetryViews do
 
     {hops, enqueue} =
       Enum.reduce(next_ids, {hops, []}, fn target, {acc, q} ->
-        candidate = min(current_hop + 1, 4)
+        candidate = min(current_hop + 1, 6)
         existing = Map.get(acc, target, 0)
 
         if candidate > existing and not MapSet.member?(visited, {id, target}) do
@@ -1327,6 +1474,8 @@ defmodule ChainagentWeb.TelemetryViews do
       |> Enum.map(fn {node, idx} ->
         %{
           id: "anc-#{idx}",
+          raw_id: nil,
+          editable: false,
           from: "claim",
           to: node.id,
           relation: "anchor",
@@ -1338,8 +1487,12 @@ defmodule ChainagentWeb.TelemetryViews do
       valid_links
       |> Enum.with_index(1)
       |> Enum.map(fn {link, idx} ->
+        raw_id = Map.get(link, :id)
+
         %{
           id: "lnk-#{idx}",
+          raw_id: raw_id,
+          editable: not is_nil(raw_id),
           from: link.from_node_id,
           to: link.to_node_id,
           relation: Atom.to_string(link.relation),
@@ -1366,6 +1519,8 @@ defmodule ChainagentWeb.TelemetryViews do
 
         %{
           id: "att-e-#{idx}",
+          raw_id: nil,
+          editable: false,
           from: source_id,
           to: "att-#{att.id}",
           relation: "stance_#{att.stance}",

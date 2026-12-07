@@ -255,7 +255,8 @@ defmodule Chainagent.MixProject do
         # FoundSeries), and the owner check (`Chain.Owned`) on Chain, Node and Market.
         # Scrollable Feed and Follows add four: the Research domain's two new resources (Follow
         # and FeedEntry) and their generic actions (`ActivityAgent`).
-        "xref graph --label compile-connected --fail-above 96",
+        # Node Library adds one: the Research domain's new resource (`LibraryNode`).
+        "xref graph --label compile-connected --fail-above 97",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",
