@@ -13481,3 +13481,9 @@ Tests only; no code changed.
 - Added Citation Quotes (`quote`, `quote_status`, `quote_checked_at` on `research_citations`), pure deterministic `QuoteMatch`, asynchronous verification on `:source_reads` reusing in-memory `SourcePage` text, UI/agent parity, and `"Unbacked"` badges only on failed supplied quotes.
 - Added Scrollable Feed, Follows, and Your call (`research_follows`, `research_feed_entries`, transactional `after_action` writers, instant privacy policies, `Everyone`/`Following`/`Top` tabs, `phx-viewport-bottom` streaming, inline `Supports`/`Disputes`/`Skip`, and `stream_list`, `stream_following`, `follows_mine`, `follows_add`, `follows_remove` parity across HTTP, MCP, WebMCP, and CLI).
 - Added the offline-committed 200-item Jev Scorecard dataset (`platform/priv/scorecard/lake_items.json`) and standalone local evaluation runner (`platform/scripts/jev_scorecard.exs`).
+
+## 2026-12-07 — Agent Docs Sync, Dynamic WebMCP Count, and Markdown Feed/Lake Parity
+
+- Wired live WebMCP tool counts from `priv/tool_manifest.json` (`AgentTools.count/0`, `Capabilities.webmcp_count/0`, and `{{webmcp_count}}` in `PublicDocuments`) across the home page, `/llms.txt`, `/about.md`, `/docs.md`, `api.md`, `skill.md`, `plugins/chainagent/skills/chainagent-use/SKILL.md`, and `README.md`, replacing stale `58` counts with the live `63` WebMCP tools and documenting Lake search (`q`), Citation Quotes, chronological Feed/Follows, `regents-cli >= 2.0.1`, and public unauthenticated MCP connectors.
+- Added `## Recent Activity` (chronological public stream entries) to `/feed.md` and `?q=` trigram word search support to `/lake.md` in `ChainagentWeb.Plugs.MarkdownNegotiation`.
+- Added `render_async(view)` in `ChainsPagesTest` to eliminate an async editor mount race under parallel test load, added WebMCP count drift-guard tests, and marked the four shipped `v44` items in `docs/backlog.md`.

@@ -39,10 +39,15 @@ millions of items in cloud storage; the Lake is far smaller), its test dataset (
 calls and email), and graph search in the manner of HippoRAG 2 (worth another look once
 Subjects exists).
 
-## Chosen
+## Chosen (Shipped in v44, `f2c8c169`)
 
-Build order: Feed, Quotes, Lake search, Scorecard. Each is an ordinary release by
-Chainagent's owning lane.
+All four items below shipped on 6 Dec 2026 in `v44`:
+1. **Feed**: chronological `research_feed_entries` stream (`Everyone`, `Following`, `Top`), `research_follows`, inline **Your call**, published Takes only (decision A1), instant visibility enforcement via Ash policies, and full agent parity (`stream_list`, `stream_following`, `follows_mine`, `follows_add`, `follows_remove`).
+2. **Quotes**: optional citation `quote` verified asynchronously on `:source_reads` via pure passage matching without storing page bodies, keeping legacy unquoted citations neutral (decision A2) and marking mismatched supplied quotes `Unbacked`.
+3. **Lake search**: concurrent PostgreSQL `pg_trgm` GIN indexes on `title`, `publisher`, `excerpt`, and `summary`, plus `:q` search across `/lake`, HTTP, MCP, WebMCP, and CLI.
+4. **Scorecard**: 200 curated public Lake items (`platform/priv/scorecard/lake_items.json`) and standalone local runner (`platform/scripts/jev_scorecard.exs`).
+
+Historical design specs kept below for reference:
 
 ### 1. Feed
 

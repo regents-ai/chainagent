@@ -45,6 +45,7 @@ defmodule ChainagentWeb.ChainsPagesTest do
     assert has_element?(view, "#chain-edit")
 
     {:ok, view, _html} = live(signed_in(owner_account), editor)
+    render_async(view)
     assert has_element?(view, "#lookup-form")
 
     ResearchFixtures.evidence!(chain.id, owner)

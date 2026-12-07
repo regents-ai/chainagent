@@ -290,6 +290,10 @@ defmodule ChainagentWeb.Capabilities do
   @spec hosted_tools() :: [atom()]
   def hosted_tools, do: @hosted
 
+  @doc "The number of site-scoped WebMCP browser tools registered on every page."
+  @spec webmcp_count() :: pos_integer()
+  def webmcp_count, do: length(@webmcp)
+
   @may @source["operations"] |> Enum.map(& &1["may"]) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
   @doc "What a paired agent may do on this site, in its person's words, a line each."

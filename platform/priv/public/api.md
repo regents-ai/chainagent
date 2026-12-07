@@ -17,7 +17,8 @@ The response includes the starting cash, final equity and number of simulated tr
 | Method and endpoint | Result |
 | --- | --- |
 | `GET /api/v1/chains` | Published claims and their evidence. Use the returned pagination cursor for the next page. |
-| `GET /api/v1/lake` | Incoming public sources with their classification and supporting reason. |
+| `GET /api/v1/lake` | Incoming public sources with their classification, supporting reason, and optional `?q=` word search. |
+| `GET /api/v1/stream` | Newest-first chronological activity stream of public Chains, Chain moves, published Takes, and public Data feeds. |
 | `GET /api/v1/takes` | Published paper forecasts. Retrieve a Take by ID to inspect its evidence and receipts. |
 | `GET /api/v1/buzz` | The public discussion and critiques of paper forecasts. |
 
@@ -27,7 +28,7 @@ These reads require no signature when the product is open. The [complete API spe
 
 The [Chainagent MCP setup guide]({{origin}}/docs/mcp) includes a client configuration for both public servers and their official Registry listings.
 
-For public data, add `{{origin}}/mcp/research` as a Streamable HTTP server in your MCP client. Call `chains_list` with `{"input":{"limit":1}}` to get the latest published chain, or use `lake_list` to filter the evidence by date or label. Pass a Lake item’s `id` as `{"input":{"source":"<id>"}}` to `sources_get` to see the stored evidence and its published citing chains. If you have a URL, call `sources_find` with `{"input":{"url":"https://example.org/report"}}`. Both tools read the stored record. An unknown URL returns `source: null`. The [research server card]({{origin}}/mcp/research/server-card) describes the connection.
+For public data, add `{{origin}}/mcp/research` as a Streamable HTTP server in your MCP client. Call `chains_list` with `{"input":{"limit":1}}` to get the latest published chain, `stream_list` to read the chronological Feed stream, or `lake_list` to filter or search (`q`) the evidence by date, label, or words. Pass a Lake item’s `id` as `{"input":{"source":"<id>"}}` to `sources_get` to see the stored evidence and its published citing chains. If you have a URL, call `sources_find` with `{"input":{"url":"https://example.org/report"}}`. Both tools read the stored record. An unknown URL returns `source: null`. The [research server card]({{origin}}/mcp/research/server-card) describes the connection.
 
 For help, add `{{origin}}/mcp/docs` and call `chainagent_docs_search` with `{"input":{"query":"pairing","limit":3}}`. Pass a result path to `chainagent_docs_read` to read the full guide. The [documentation server card]({{origin}}/mcp/docs/server-card) describes this connector.
 

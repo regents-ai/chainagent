@@ -87,6 +87,33 @@ defmodule Chainagent.Research.FeedStreamAndFollowsTest do
     assert html =~ "Harbour recovery"
     assert html =~ "Maritime Bulletins"
 
+    # Markdown negotiation on /feed and /lake?q= reflects public stream entries and search.
+    feed_md =
+      build_conn()
+      |> put_req_header("accept", "text/markdown")
+      |> get("/feed")
+      |> response(200)
+
+    assert feed_md =~ "## Recent Activity"
+    assert feed_md =~ "Harbour recovery"
+    assert feed_md =~ "Maritime Bulletins"
+
+    lake_md_hit =
+      build_conn()
+      |> put_req_header("accept", "text/markdown")
+      |> get("/lake?q=Harbour")
+      |> response(200)
+
+    assert lake_md_hit =~ "Harbour reopens"
+
+    lake_md_miss =
+      build_conn()
+      |> put_req_header("accept", "text/markdown")
+      |> get("/lake?q=nonexistenttokenxyz")
+      |> response(200)
+
+    refute lake_md_miss =~ "Harbour reopens"
+
     # Follow Alice via Feed button.
     chain_entry = Enum.find(entries, &(&1.kind == :chain and &1.chain.id == chain.id))
     view |> element("#follow-person-#{chain_entry.id}") |> render_click()

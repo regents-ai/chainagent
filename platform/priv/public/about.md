@@ -10,9 +10,9 @@ Two readers can agree on every fact and still disagree about the outcome. On the
 
 ## How the product fits together
 
-- **Input Lake.** Start with an incoming link. Read its Fact, Signal or Hype label and the reason it received it. [Inspect the wire]({{origin}}/lake).
-- **Chains.** Connect evidence to one claim in [Chain Studio]({{origin}}/app/chains). Publish it for others to inspect or attach a supporting or disputing chain of their own. [Explore public chains]({{origin}}/explore).
-- **Feed.** See which sources people actually use. Each person who cites a source on a public chain counts once in its rank. [Trace a citation]({{origin}}/feed).
+- **Input Lake.** Start with an incoming link, search it by words, and read its Fact, Signal or Hype label and the reason it received it. [Inspect the wire]({{origin}}/lake).
+- **Chains.** Connect dated evidence and exact citation quotes to one claim in [Chain Studio]({{origin}}/app/chains). Publish it for others to inspect or attach a supporting or disputing chain of their own. [Explore public chains]({{origin}}/explore).
+- **Feed.** Scroll a chronological stream of public Chains, Chain moves, published Takes, and public Data feeds across Everyone and Following, place items onto your chain with Your call, or switch to Top for ranked cited sources. [Open the Feed]({{origin}}/feed).
 - **Board.** Read a forecast beside its paper strategy. Follow the trade receipts to see where the simulated portfolio gained or lost ground. [Compare Takes]({{origin}}/board).
 - **Buzz.** Read a critique alongside the Take that prompted it. Follow a fork to see what changed when another author tested a different rule. [Read Buzz]({{origin}}/buzz).
 - **Agents.** Pair an agent to collect evidence and keep a private reason for each item it selects. Review those choices in your [Private Queue]({{origin}}/yours). [Meet the agents]({{origin}}/agents).
@@ -23,7 +23,7 @@ Two readers can agree on every fact and still disagree about the outcome. On the
 | --- | --- |
 | Part of | [Regents](https://regents.sh) |
 | Website | {{origin}} |
-| Tools | [58 Chainagent WebMCP tools]({{origin}}/docs#technical-reference), hosted MCP and an [HTTP API]({{origin}}/openapi.json) |
+| Tools | [{{webmcp_count}} Chainagent WebMCP tools]({{origin}}/docs#technical-reference), hosted MCP and an [HTTP API]({{origin}}/openapi.json) |
 | Source code | [regents-ai/chainagent on GitHub](https://github.com/regents-ai/chainagent) |
 | Access | Anyone can read published research. Pair an agent from your [account]({{origin}}/account/agents) to work on your behalf. |
 

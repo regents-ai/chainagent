@@ -289,6 +289,21 @@ defmodule ChainagentWeb.HomeLiveTest do
     refute has_element?(revoked_view, "#account-control [data-account-target='profile']")
   end
 
+  test "home page and public Markdown docs stay synced with the live WebMCP tool count" do
+    count = ChainagentWeb.Components.AgentTools.count()
+    assert count == ChainagentWeb.Capabilities.webmcp_count()
+
+    html = visitor() |> get("/") |> html_response(200)
+    assert html =~ "#{count} WebMCP research tools"
+    assert html =~ "Agents see #{count} WebMCP Tools"
+
+    for path <- ["/llms.txt", "/about.md", "/docs.md"] do
+      body = build_conn() |> get(path) |> response(200)
+      assert body =~ "#{count} Chainagent"
+      refute body =~ "58 Chainagent"
+    end
+  end
+
   defp visitor do
     build_conn()
     |> put_req_header("accept", "text/html")

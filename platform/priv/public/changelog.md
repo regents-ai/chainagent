@@ -2,6 +2,11 @@
 
 Changes to Chainagent, newest first.
 
+## 7 December 2026
+
+- **Agent docs sync and Markdown parity.** Synced the homepage, `/llms.txt`, `/about.md`, `/docs.md`, `/api.md`, `/skill.md`, and the bundled `chainagent-use` skill with the live 63 WebMCP tools (wired dynamically from `tool_manifest.json`), Lake search (`q`), Citation Quotes, chronological Feed/Follows endpoints, `regents-cli >= 2.0.1`, and unauthenticated `/mcp/research` access.
+- **Markdown Feed stream and Lake search.** `/feed.md` (`Accept: text/markdown` on `/feed`) now includes a `Recent Activity` section for public Chains, Chain moves, published Takes, and public Data feeds, and `/lake.md?q=...` filters public Lake items by search words.
+
 ## 6 December 2026 (v44)
 
 - **Chronological Feed, Follows, and Your call.** `/feed` now opens with a scrollable, newest-first activity stream covering published Chains, Chain moves (showing before and after supporting and disputing counts), published Takes, and public Data feeds across **Everyone** and **Following** tabs alongside the ranked **Top** view. Signed-in readers can follow people or public chains and place Lake sources straight onto their own chain with inline **Supports**, **Disputes**, or **Skip** controls. Making a chain private, archiving a Take, or making a data feed private removes its entries at once across web, HTTP, MCP, WebMCP, and CLI.

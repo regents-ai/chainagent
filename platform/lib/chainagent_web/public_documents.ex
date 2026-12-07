@@ -756,6 +756,7 @@ defmodule ChainagentWeb.PublicDocuments do
     )
     |> String.replace("{{auth_connector}}", auth_connector())
     |> String.replace("{{key_facts}}", @key_facts)
+    |> String.replace("{{webmcp_count}}", Integer.to_string(Capabilities.webmcp_count()))
     |> String.replace("{{supported_host}}", String.trim_trailing(@sources["supported-host"]))
     |> String.replace("{{what_you_can_do}}", what_you_can_do())
     |> String.replace("{{tool_summary}}", Capabilities.summary_table())

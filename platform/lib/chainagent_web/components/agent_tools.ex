@@ -38,6 +38,10 @@ defmodule ChainagentWeb.Components.AgentTools do
   @count "#{length(@tools)} WebMCP Tools"
   @label "Agents see #{@count}"
 
+  @doc "The number of site-scoped WebMCP tools rendered in the navigation dialog."
+  @spec count() :: pos_integer()
+  def count, do: length(@tools)
+
   @markdown """
   # Chainagent: #{@label}
 
