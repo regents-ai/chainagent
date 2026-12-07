@@ -22,7 +22,7 @@ defmodule ChainagentWeb.ExploreLive do
   alias Chainagent.Research
   alias Chainagent.Research.{Node, Source, SourceUrl}
   alias ChainagentWeb.Components.{ChainParts, TelemetryStage}
-  alias ChainagentWeb.{Motion, Read, ShowcaseParts, TelemetryViews}
+  alias ChainagentWeb.{Read, ShowcaseParts, TelemetryViews}
   alias Regent.Primitives
 
   @page 24
@@ -149,8 +149,6 @@ defmodule ChainagentWeb.ExploreLive do
         id="explore-stats"
         class="board-stats"
         aria-label="Totals for the chains shown"
-        phx-hook="MotionCount"
-        data-variant={Motion.standard("count")}
       >
         <div :for={{label, value} <- @stats}>
           <dt>{label}</dt><dd><Primitives.figure value={to_string(value)} /></dd>

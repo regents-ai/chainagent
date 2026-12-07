@@ -9,7 +9,7 @@ defmodule ChainagentWeb.ActivityLive do
 
   import ChainagentWeb.Components.PageHead
 
-  alias ChainagentWeb.{Motion, Read}
+  alias ChainagentWeb.Read
   alias Regent.Primitives
 
   attr :account, :map, default: nil
@@ -59,15 +59,10 @@ defmodule ChainagentWeb.ActivityLive do
           :if={@notifications.value not in [nil, []]}
           id="activity-list"
           class="activity-list"
-          phx-hook="MotionList"
-          data-layout-id="activity-list"
-          data-children="li"
-          data-variant={Motion.standard("list")}
         >
           <li
             :for={notification <- @notifications.value}
             id={"activity-#{notification.id}"}
-            data-layout-id={"activity-#{notification.id}"}
             data-unread={to_string(is_nil(notification.read_at))}
           >
             <.link patch={notification.path}>

@@ -56,6 +56,7 @@
 
 :root {
   --font-family-display: "Chainagent Display", system-ui, sans-serif;
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Sub-step spacing tokens derived from the 8px scale for compact controls and chips. */
   --space-2xs: calc(var(--space-1) / 4);

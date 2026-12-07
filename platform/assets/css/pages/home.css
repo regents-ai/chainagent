@@ -601,7 +601,7 @@ a.home-intake__channel {
 }
 .home-journey .chain-pic__layer {
   grid-area: 1 / 1;
-  transition: opacity 300ms var(--ease-out), visibility 300ms;
+  transition: opacity var(--duration-slow) var(--ease-out), visibility var(--duration-slow);
 }
 .home-journey .chain-pic__detail { opacity: 0; visibility: hidden; }
 /* Without the scroll's own motion, each chapter shows its picture at once. */

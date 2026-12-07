@@ -684,7 +684,13 @@
   color: var(--board-muted);
   font: .8rem/1.2 inherit;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
+.board-reply-button:active, .board-reply-cancel:active { transform: scale(var(--active-scale)); }
 .board-reply-button svg { width: .85rem; height: .85rem; }
 .board-tag--take, .board-tag--chain {
   display: inline-flex;
@@ -701,7 +707,7 @@
   background: var(--color-success-tint);
   color: var(--color-positive-text);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .feed-entry__body h3 a:hover {
     text-decoration: underline;
     text-underline-offset: .18em;
@@ -841,7 +847,7 @@
   color: var(--ash-ink);
   border: 1px solid var(--color-accent-border);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .explore-cta--primary:hover {
     background: var(--color-accent-solid-hover);
     border-color: var(--color-accent-solid-hover);
@@ -1002,7 +1008,13 @@
   color: var(--ash-ink);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
+.inventory-discover-btn:active { transform: scale(var(--active-scale)); }
 .inventory-drawer__submit {
   display: flex;
   align-items: flex-end;
@@ -1116,7 +1128,13 @@
   font-size: .84rem;
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
+.inventory-toggle:active { transform: scale(var(--active-scale)); }
 .inventory-toggle svg,
 .inventory-chip-btn svg,
 .inventory-lock-pill svg {
@@ -1143,7 +1161,13 @@
   font-weight: var(--font-weight-medium);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
+.inventory-chip-btn:active { transform: scale(var(--active-scale)); }
 .inventory-chip-btn--quiet {
   color: var(--board-muted);
 }
@@ -1214,7 +1238,7 @@
 .inventory-empty p {
   margin: 0;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .inventory-discover-btn:hover,
   .inventory-chip-btn:hover {
     border-color: var(--board-indigo);

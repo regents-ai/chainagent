@@ -573,8 +573,6 @@ defmodule ChainagentWeb.HomeLive do
             <ul
               id="home-tiles"
               class="home-tiles"
-              phx-hook="MotionCascade"
-              data-variant={Motion.standard("grid")}
             >
               <li :for={c <- @others} class="home-tile-card">
                 <ChainParts.tile id={"home-#{c.id}"} chain={c} href={~p"/chains/#{c.id}"}>

@@ -16,7 +16,7 @@ export const squish = (el: Element) =>
   })
 
 export const nope = (el: Element) =>
-  play(el, {x: [0, -7, 6, -4, 2, 0], duration: 380, ease: "inOut(2)"})
+  play(el, {x: [0, -7, 6, -4, 2, 0], duration: 260, ease: EASE_OUT})
 
 // Something was refused. Unlike a press, the shake plays however the refused
 // thing was asked for, because it is the answer, not decoration.

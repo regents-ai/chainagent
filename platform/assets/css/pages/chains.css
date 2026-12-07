@@ -627,7 +627,7 @@ a.chain-node__title {
     overflow-y: auto;
     overscroll-behavior: contain;
     transform: translateY(0);
-    transition: transform var(--duration-slow) var(--ease-out);
+    transition: transform var(--duration-slow) var(--ease-drawer);
   }
 
   @starting-style {
@@ -643,7 +643,15 @@ a.chain-node__title {
 
 @media (prefers-reduced-motion: reduce) {
   .chain-inspector {
-    transition: none;
+    transform: none;
+    opacity: 1;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-inspector {
+      opacity: 0;
+    }
   }
 }
 
@@ -1621,7 +1629,7 @@ a.chain-node__title {
     overflow-y: auto;
     overscroll-behavior: contain;
     transform: translateY(0);
-    transition: transform var(--duration-slow) var(--ease-out);
+    transition: transform var(--duration-slow) var(--ease-drawer);
   }
 
   @starting-style {
@@ -1637,7 +1645,15 @@ a.chain-node__title {
 
 @media (prefers-reduced-motion: reduce) {
   .chain-attach__panel {
-    transition: none;
+    transform: none;
+    opacity: 1;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .chain-attach__panel {
+      opacity: 0;
+    }
   }
 }
 
@@ -3054,6 +3070,7 @@ a.chain-node__title {
     margin-block-end: var(--space-2);
   }
   .feed-follow-btn {
+    flex-shrink: 0;
     margin-inline-start: auto;
     padding: var(--space-0) var(--space-2);
     border: 1px solid var(--color-border-subtle);
@@ -3061,7 +3078,12 @@ a.chain-node__title {
     background: transparent;
     color: var(--ash-ink);
     font-size: var(--type-caption-size);
+    white-space: nowrap;
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
   }
   .feed-follow-btn[aria-pressed="true"] {
     background: var(--color-surface-sunken);
@@ -3080,14 +3102,22 @@ a.chain-node__title {
   .feed-call__source { font-size: var(--type-body-sm-size); }
   .feed-call__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
   .feed-call__btn {
+    flex-shrink: 0;
     padding: var(--space-0) var(--space-2);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     color: var(--ash-ink);
     font-size: var(--type-caption-size);
+    white-space: nowrap;
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
   }
+  .feed-follow-btn:active,
+  .feed-call__btn:active { transform: scale(var(--active-scale)); }
   .feed-call__btn--quiet { color: var(--ash-quiet); background: transparent; }
   @media (hover: hover) and (pointer: fine) {
     .feed-follow-btn:hover,

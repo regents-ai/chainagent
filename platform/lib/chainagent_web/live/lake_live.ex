@@ -30,7 +30,6 @@ defmodule ChainagentWeb.LakeLive do
   alias ChainagentWeb.{
     AgentShowcase,
     FormErrors,
-    Motion,
     Read,
     ShowcaseParts,
     TelemetryViews,
@@ -354,8 +353,6 @@ defmodule ChainagentWeb.LakeLive do
         :if={@counts.value && !@showcase?}
         id="lake-counts"
         class="lake-counts board-stats"
-        phx-hook="MotionCount"
-        data-variant={Motion.standard("count")}
       >
         <div class="lake-count">
           <dt>Arrived</dt>

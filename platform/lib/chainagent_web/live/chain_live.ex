@@ -951,16 +951,11 @@ defmodule ChainagentWeb.ChainLive do
     <ol
       id={"#{@id}-items"}
       class="chain-bearing__items"
-      phx-hook="MotionList"
-      data-layout-id={"#{@id}-items"}
-      data-children=".chain-bearing__item"
-      data-variant={Motion.standard("list")}
     >
       <li
         :for={keep <- elem(@read.value, 0)}
         id={"bearing-#{keep.id}"}
         class="chain-bearing__item"
-        data-layout-id={"bearing-#{keep.id}"}
       >
         <div class="chain-bearing__head">
           <.link navigate={~p"/sources/#{keep.source.id}"} class="chain-bearing__title">

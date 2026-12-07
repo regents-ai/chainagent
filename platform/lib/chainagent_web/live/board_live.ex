@@ -7,7 +7,7 @@ defmodule ChainagentWeb.BoardLive do
 
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{BoardSnapshot, Operations, Portfolio, Strategy, Take}
-  alias ChainagentWeb.{AgentShowcase, Motion, PublicDocuments, Read, ShowcaseParts}
+  alias ChainagentWeb.{AgentShowcase, PublicDocuments, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads}
 
   @board_modes ~w(all discussion takes)
@@ -532,8 +532,6 @@ defmodule ChainagentWeb.BoardLive do
         :if={@takes.value && !@sample? && @mode != "discussion"}
         id="board-stats"
         class="board-stats"
-        phx-hook="MotionCount"
-        data-variant={Motion.standard("count")}
       >
         <div>
           <dt>Published Takes</dt><dd><Regent.Primitives.figure value={to_string(@take_count)} /></dd>

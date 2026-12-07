@@ -79,9 +79,14 @@ export function press(event: MouseEvent) {
     return
   }
 
-  // Shared CTAs already answered on pointer-down, with a stationary hit area.
-  if (!control.matches(CTA))
-    squish(control.querySelector("[data-press-label]") ?? control)
+  // Native buttons and `.rg-button` CTAs already provide instant compositor-only
+  // `:active` press feedback in CSS (`app.css`, `regent_ui/primitives.css`).
+  // Only wallet buttons with `[data-press-label]` use JS squish so the button's
+  // outer hit area stays stationary while the label squishes.
+  if (!control.matches(CTA)) {
+    const label = control.querySelector("[data-press-label]")
+    if (label) squish(label)
+  }
 
   if (control.getAttribute("aria-expanded") !== "true") return
   const panel = event.target.ownerDocument.getElementById(control.getAttribute("aria-controls") ?? "")

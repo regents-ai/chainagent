@@ -7,7 +7,7 @@
  * made from the keyboard, or with less motion asked for, is simply there.
  */
 import {animate, spring, utils, type JSAnimation} from "animejs"
-import {EASE_IN_OUT, FAST, SLOW, byPointer, lastInputByPointer, still} from "./shared"
+import {BASE, EASE_IN_OUT, FAST, byPointer, lastInputByPointer, still} from "./shared"
 import type {Hook} from "../../hook_composition"
 
 // The leading edge springs as the design system names it; the trailing edge
@@ -201,7 +201,7 @@ function linkTabs(hook: TravelHook) {
     animate(tab, {
       "--rg-travel-x": "0px",
       "--rg-travel-scale": 1,
-      duration: SLOW,
+      duration: BASE,
       ease: EASE_IN_OUT,
       onComplete: () => {
         tab.style.removeProperty("--rg-travel-x")

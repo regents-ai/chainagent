@@ -59,7 +59,7 @@ defmodule ChainagentWeb.YoursLive do
   alias Chainagent.Research.{Lake, Slice}
   alias ChainagentWeb.Canvas.FeedPicture
   alias ChainagentWeb.Components.{Canvas, ChainParts, Edition, River}
-  alias ChainagentWeb.{FeedChains, LakeLive, Motion, Read, TimeZone}
+  alias ChainagentWeb.{FeedChains, LakeLive, Read, TimeZone}
   alias ChainagentWeb.Live.Session
   alias Phoenix.LiveView.JS
   alias Regent.{Icons, Primitives}
@@ -413,8 +413,6 @@ defmodule ChainagentWeb.YoursLive do
         :if={@actor && @counts.value}
         id="yours-counts"
         class="lake-counts"
-        phx-hook="MotionCount"
-        data-variant={Motion.standard("count")}
       >
         <div
           :for={{name, label} <- [arrived: "Arrived", kept: "Kept", placed: "Placed", loose: "Loose"]}
@@ -489,8 +487,6 @@ defmodule ChainagentWeb.YoursLive do
         <p
           id="yours-status-counts"
           class="edition-status__counts"
-          phx-hook="MotionCount"
-          data-variant={Motion.standard("count")}
         >
           <span>
             <Primitives.figure
@@ -624,8 +620,6 @@ defmodule ChainagentWeb.YoursLive do
         <h2
           id={"yours-group-#{label}-title"}
           class="yours-group__title"
-          phx-hook="MotionCount"
-          data-variant={Motion.standard("count")}
         >
           {name} <Primitives.figure value={Integer.to_string(length(keeps))} />
         </h2>
