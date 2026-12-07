@@ -30,7 +30,7 @@
   gap: var(--space-2);
 }
 
-/* Every item on these pages is a card on the surface, a step off the page. */
+/* Every item on these pages sits flat on a tone-stepped surface with a quiet hairline. */
 .board-page :is(.board-card, .chain-tiles > li, .lake-item, .edition-card) {
   min-width: 0;
   padding: clamp(var(--space-2), 2vw, var(--space-3));
@@ -38,7 +38,7 @@
   color: var(--ash-ink);
   border: 1px solid var(--board-edge);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .board-page :is(.chain-tile__claim, .lake-item__title) { font-size: 1.18rem; text-decoration: none; }
@@ -130,11 +130,11 @@
 .board-page .lake-counts [data-label="hype"] dd { color: var(--board-hype); }
 .board-page .lake-bring {
   max-width: none;
-  padding: clamp(var(--space-2), 2vw, var(--space-3));
+  padding: var(--space-1-5) var(--space-2);
   border: 1px solid var(--board-edge);
   border-radius: var(--radius-lg);
   background: var(--board-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 .feed-item .lake-item__head { justify-content: start; }
 .feed-item .lake-item__title { flex-basis: 10rem; }

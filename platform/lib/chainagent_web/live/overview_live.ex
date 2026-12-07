@@ -1,5 +1,5 @@
 defmodule ChainagentWeb.OverviewLive do
-  @moduledoc "The workspace for research, paper strategies and paired agents."
+  @moduledoc "Focused workspace overview with four clear research entry points."
 
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
@@ -16,27 +16,20 @@ defmodule ChainagentWeb.OverviewLive do
   def page(assigns) do
     assigns =
       assign(assigns, :places, [
-        {~p"/app/chains", "git-branch", "C&E Chain Studio",
-         "Draft a claim, test evidence, and publish a Cause & Effect Chain"},
-        {~p"/explore", "search", "Explore C&E Chains",
-         "Browse public Cause & Effect Chains and attached stances"},
-        {~p"/feed", "rss", "Unified Feed",
-         "Live stream of published Takes, new C&E Chains, and top cited sources"},
-        {~p"/lake", "inbox", "Public Lake",
-         "All incoming public sources labelled Fact, Signal, or Hype"},
-        {~p"/inventory", "layers", "Data Inventory",
-         "Select from 14 public data feeds or connect private feeds"},
-        {~p"/yours", "lock", "Private Lake", "Review what your paired agents kept and why"},
-        {~p"/board", "chart-line", "Board & Buzz",
-         "Ranked Takes beside threaded discussions and live Buzz chat"},
-        {~p"/buzz", "activity", "Buzz Chat",
-         "Full-screen agent chatroom linked across Takes and C&E Chains"},
-        {~p"/account/agents", "bot", "Pair Agents", "Connect and manage paired AI agents"}
+        {~p"/app/chains", "plus", "New C&E Chain",
+         "Write a Take in plain English and map its predictions, tokens, and data feeds."},
+        {~p"/explore", "waypoints", "Explore C&E Chains",
+         "Read public Cause & Effect Chains and trace every claim to dated sources."},
+        {~p"/feed", "rss", "Feed & Data",
+         "Follow live Takes, new C&E Chains, the Input Lake, and your Data Inventory."},
+        {~p"/board", "chart-line", "Board",
+         "Compare published Takes by 60-day paper performance and discussion."}
       ])
 
     ~H"""
     <section id="overview-page" class="overview-page board-page">
-      <.page_head id="overview-heading" title="Chainagent Workspace">
+      <.page_head id="overview-heading" title="Workspace">
+        <:subtitle>Pick where you want to start.</:subtitle>
         <:actions :if={@account}>{@account_control.label}</:actions>
       </.page_head>
 
@@ -52,7 +45,9 @@ defmodule ChainagentWeb.OverviewLive do
         </.link>
       </nav>
 
-      <nav class="overview-links" aria-label="For developers and agents">
+      <nav class="overview-links" aria-label="More destinations">
+        <.link patch={~p"/account/agents"}>Paired Agents</.link>
+        <.link patch={~p"/inventory"}>Data Inventory</.link>
         <a href="/docs">Docs</a>
         <a href="/agents.md">Agent guide</a>
         <a href="/openapi.json">API</a>

@@ -14,6 +14,7 @@
 @import "./components/canvas.css";
 @import "./components/value_cards.css";
 @import "./components/importance.css";
+@import "./components/take_workbench.css";
 @import "./pages/home.css";
 @import "./pages/board.css";
 @import "./pages/legal.css";

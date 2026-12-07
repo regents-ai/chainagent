@@ -6,7 +6,6 @@ defmodule ChainagentWeb.Components.SiteChrome do
     {"C&E Chains", "/explore"},
     {"Feed", "/feed"},
     {"Board", "/board"},
-    {"Docs", "/docs"},
     {"Agents", "/agents"}
   ]
 
@@ -88,11 +87,11 @@ defmodule ChainagentWeb.Components.SiteChrome do
       <div class="site-footer__details">
         <nav aria-label="Site links">
           <a href="/app">Workspace</a>
-          <a href="/about">About</a>
           <a href="/docs">Docs</a>
           <a href={repository_url()} target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="/changelog">Changelog</a>
-          <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+          <a href="/about">About</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
         </nav>
         <small>{site_footer_credit()}</small>
       </div>

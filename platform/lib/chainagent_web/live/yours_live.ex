@@ -352,15 +352,9 @@ defmodule ChainagentWeb.YoursLive do
     <article id="yours-page" class="account-page board-page lake-page yours-page">
       <.page_head title="Private Lake">
         <:subtitle>
-          Your private data sources and paired agent review queue. Approve, move, or remove links your agents kept from the Public Lake before they reach a public Cause &amp; Effect Chain.
+          Private sources and evidence kept by your paired agents.
         </:subtitle>
-        <:tip>
-          Review the evidence your paired agents kept for each C&amp;E Chain. Their reasons stay private.
-        </:tip>
         <:actions>
-          <.link patch={~p"/inventory?add=1"} class="explore-cta explore-cta--secondary">
-            <Icons.icon name="rss" />Data Inventory
-          </.link>
           <Edition.switch :if={@actor} id="yours-switch" view={@view} myself={@myself} />
         </:actions>
       </.page_head>

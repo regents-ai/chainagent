@@ -86,7 +86,8 @@ defmodule ChainagentWeb.Components.AgentTools do
       data-agent-tools-open
     >
       <Regent.Icons.icon name="terminal" class="agent-tools-button__icon" />
-      <span class="agent-tools-button__lead">Agents see</span> {@count}<span class="agent-tools-button__unit">WebMCP Tools</span>
+      <span class="agent-tools-button__count">{@count}</span>
+      <span class="agent-tools-button__unit">tools</span>
     </button>
     """
   end

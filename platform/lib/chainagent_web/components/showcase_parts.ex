@@ -49,7 +49,11 @@ defmodule ChainagentWeb.ShowcaseParts do
         action="Build in Studio"
         href={~p"/app/chains"}
       />
-      <dl id="lake-counts" class="lake-counts board-stats" aria-label="Sample arrivals by label">
+      <dl
+        id="lake-counts"
+        class="lake-counts lake-summary-strip"
+        aria-label="Sample arrivals by label"
+      >
         <div :for={{name, count} <- @totals} class="lake-count" data-label={String.downcase(name)}>
           <dt>{name}</dt><dd>{count}</dd>
         </div>

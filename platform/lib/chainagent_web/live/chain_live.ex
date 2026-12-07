@@ -78,10 +78,10 @@ defmodule ChainagentWeb.ChainLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Chain, Market, MarketPrice, Revision, Series}
+  alias Chainagent.Research.{Chain, Market, MarketPrice, Revision, Series, TakeScaffold}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
-  alias ChainagentWeb.Components.{Canvas, ChainParts, TelemetryStage}
+  alias ChainagentWeb.Components.{Canvas, ChainParts, TakeWorkbench, TelemetryStage}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.{Motion, Read, ShellLive, TelemetryViews}
   alias Regent.{Icons, Primitives}
@@ -303,7 +303,8 @@ defmodule ChainagentWeb.ChainLive do
         picture: picture(assigns, list, lake, price(chain.market, closes)),
         layer_groups: layer_groups(list),
         lake_more?: lake_more?,
-        telemetry_chain: telemetry_chain
+        telemetry_chain: telemetry_chain,
+        impact: TakeScaffold.analyze_chain(chain)
       )
 
     ~H"""
@@ -422,11 +423,20 @@ defmodule ChainagentWeb.ChainLive do
         </button>
       </div>
 
-      <TelemetryStage.chain_stage
+      <TakeWorkbench.chain_impact id="chain-impact" impact={@impact} />
+
+      <details
         :if={@telemetry_chain}
-        id="chain-telemetry"
-        payload={@telemetry_chain}
-      />
+        id="chain-telemetry-jit"
+        class="jit-drawer"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      >
+        <summary>Signal graph</summary>
+        <TelemetryStage.chain_stage
+          id="chain-telemetry"
+          payload={@telemetry_chain}
+        />
+      </details>
 
       <div class="chain-body">
         <div id="chain-views" class="chain-views">

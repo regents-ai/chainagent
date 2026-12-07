@@ -332,23 +332,32 @@ defmodule ChainagentWeb.FeedLive do
     <article id="feed-page" class="account-page feed-page board-page">
       <.page_head title="Feed">
         <:subtitle>
-          Live feed of published Takes, recent public Cause &amp; Effect Chains, C&amp;E Chain moves, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
+          Live stream of published Takes, Cause &amp; Effect Chains, and cited sources.
         </:subtitle>
-        <:tip>
-          Follow people or public C&amp;E Chains for a focused stream, place Lake items directly onto your C&amp;E Chain with Your call, or browse Top cited sources.
-        </:tip>
         <:actions>
           <Tour.start_button for="feed-tour" />
-          <a href={~p"/feed.json"} class="board-feed-link">Subscribe</a>
-          <Edition.switch id="feed-switch" view={@view} myself={@myself} />
+          <a href={~p"/feed.json"} class="board-feed-link">RSS / JSON</a>
+          <Edition.switch
+            :if={@show_sources?}
+            id="feed-switch"
+            view={@view}
+            myself={@myself}
+          />
         </:actions>
       </.page_head>
 
-      <TelemetryStage.pipeline_stage
+      <details
         :if={@view == :list and @telemetry_pipeline}
-        id="feed-telemetry"
-        payload={@telemetry_pipeline}
-      />
+        id="feed-telemetry-jit"
+        class="jit-drawer"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      >
+        <summary>Signal map</summary>
+        <TelemetryStage.pipeline_stage
+          id="feed-telemetry"
+          payload={@telemetry_pipeline}
+        />
+      </details>
 
       <div id="feed-tabs" class="board-pills feed-tabs" role="tablist" aria-label="Feed tabs">
         <button

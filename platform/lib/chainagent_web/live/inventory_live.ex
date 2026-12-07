@@ -456,11 +456,8 @@ defmodule ChainagentWeb.InventoryLive do
     <article id="inventory-page" class="account-page board-page explore-page inventory-page">
       <.page_head title="Data Inventory">
         <:subtitle>
-          Choose public data feeds to pull into your research pipeline, or connect your own private RSS, Atom, JSON, or GitHub feeds. Private feeds stay scoped to your account and paired agents.
+          Choose public feeds or connect private RSS, Atom, JSON, or GitHub feeds.
         </:subtitle>
-        <:tip>
-          Curated public feeds plus your own private data feeds pulled automatically on schedule or on demand. Private entries never enter the Public Lake.
-        </:tip>
         <:actions>
           <button
             id="inventory-add-private-cta"
@@ -473,30 +470,8 @@ defmodule ChainagentWeb.InventoryLive do
           >
             <Icons.icon name="plus" />Add Private Feed
           </button>
-          <.link navigate={~p"/lake"} class="explore-cta explore-cta--secondary">
-            <Icons.icon name="inbox" />Public Lake
-          </.link>
         </:actions>
       </.page_head>
-
-      <dl id="inventory-stats" class="board-stats">
-        <div>
-          <dt>Public Catalog</dt>
-          <dd><Primitives.figure value={Integer.to_string(@catalog_count)} /></dd>
-        </div>
-        <div>
-          <dt>Selected Public</dt>
-          <dd><Primitives.figure value={Integer.to_string(@selected_public_count)} /></dd>
-        </div>
-        <div>
-          <dt>Private Feeds</dt>
-          <dd><Primitives.figure value={Integer.to_string(length(@private_feeds))} /></dd>
-        </div>
-        <div>
-          <dt>Pulled Items</dt>
-          <dd><Primitives.figure value={Integer.to_string(@total_items)} /></dd>
-        </div>
-      </dl>
 
       <details
         open={@drawer_open?}
@@ -635,37 +610,43 @@ defmodule ChainagentWeb.InventoryLive do
             </p>
           </div>
           <div class="inventory-bulk-actions">
-            <div
-              id="inventory-agent-export"
-              class="board-copy"
-              role="group"
-              aria-label="Copy feeds for your agent"
+            <details
+              class="jit-agent-copy"
+              phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
             >
-              <Primitives.copy_button
-                id="inventory-copy-md"
-                text={@export_markdown}
-                variant="quiet"
-                aria-label="Copy selected feeds as Markdown"
+              <summary class="jit-agent-copy__trigger">Export</summary>
+              <div
+                id="inventory-agent-export"
+                class="board-copy"
+                role="group"
+                aria-label="Copy feeds for your agent"
               >
-                Copy MD
-              </Primitives.copy_button>
-              <Primitives.copy_button
-                id="inventory-copy-json"
-                text={@export_json}
-                variant="quiet"
-                aria-label="Copy selected feeds as JSON"
-              >
-                Copy JSON
-              </Primitives.copy_button>
-              <Primitives.copy_button
-                id="inventory-copy-curl"
-                text={@export_curl}
-                variant="quiet"
-                aria-label="Copy Markdown curl command"
-              >
-                curl
-              </Primitives.copy_button>
-            </div>
+                <Primitives.copy_button
+                  id="inventory-copy-md"
+                  text={@export_markdown}
+                  variant="quiet"
+                  aria-label="Copy selected feeds as Markdown"
+                >
+                  Copy MD
+                </Primitives.copy_button>
+                <Primitives.copy_button
+                  id="inventory-copy-json"
+                  text={@export_json}
+                  variant="quiet"
+                  aria-label="Copy selected feeds as JSON"
+                >
+                  Copy JSON
+                </Primitives.copy_button>
+                <Primitives.copy_button
+                  id="inventory-copy-curl"
+                  text={@export_curl}
+                  variant="quiet"
+                  aria-label="Copy Markdown curl command"
+                >
+                  curl
+                </Primitives.copy_button>
+              </div>
+            </details>
             <button
               id="inventory-select-starter"
               type="button"
@@ -673,7 +654,7 @@ defmodule ChainagentWeb.InventoryLive do
               phx-click="select_starter"
               phx-target={@myself}
             >
-              Select starter pack (4)
+              Starter pack (4)
             </button>
             <button
               :if={@selected_public_count > 0}
