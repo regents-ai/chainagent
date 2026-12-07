@@ -5,16 +5,18 @@ defmodule ChainagentWeb.ProductSurfacesTest do
   alias ChainagentWeb.{Capabilities, ProductMetadata, PublicDocuments}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, Reading}
 
-  test "all four records offer a named hosted call, a public HTTP command and a prompt" do
+  test "all records offer a matching public /mcp/research or signed /mcp call, HTTP command, and prompt" do
     id = Ecto.UUID.generate()
     take_id = Ecto.UUID.generate()
 
-    for {kind, tool, input, path} <- [
-          {:chain, "chains_get", %{"chain" => id}, "/api/v1/chains/#{id}"},
-          {:source, "sources_get", %{"source" => id}, "/api/v1/sources/#{id}"},
-          {:take, "takes_get", %{"id" => id}, "/api/v1/takes/#{id}"},
+    for {kind, tool, input, path, expected_label, expected_endpoint} <- [
+          {:chains, "chains_list", %{}, "/api/v1/chains", "Public MCP", "/mcp/research"},
+          {:source, "sources_get", %{"source" => id}, "/api/v1/sources/#{id}", "Public MCP",
+           "/mcp/research"},
+          {:chain, "chains_get", %{"chain" => id}, "/api/v1/chains/#{id}", "Signed MCP", "/mcp"},
+          {:take, "takes_get", %{"id" => id}, "/api/v1/takes/#{id}", "Signed MCP", "/mcp"},
           {:buzz, "buzz_list", %{"take_id" => take_id, "limit" => 100},
-           "/api/v1/buzz?limit=100&take_id=#{take_id}"}
+           "/api/v1/buzz?limit=100&take_id=#{take_id}", "Signed MCP", "/mcp"}
         ] do
       html =
         render_component(&AgentCopy.controls/1,
@@ -23,11 +25,23 @@ defmodule ChainagentWeb.ProductSurfacesTest do
           record: %{id: id, take_id: take_id}
         )
 
-      buttons = html |> LazyHTML.from_fragment() |> LazyHTML.query("#copy button")
+      fragment = LazyHTML.from_fragment(html)
+      buttons = LazyHTML.query(fragment, "#copy button")
       [http, json, prompt] = LazyHTML.attribute(buttons, "data-copy-text")
       assert http == "curl -fsS '#{PublicDocuments.url(path)}'"
-      assert prompt =~ id
+      if kind != :chains, do: assert(prompt =~ id)
       assert String.to_existing_atom(tool) in Capabilities.hosted_tools()
+
+      mcp_btn = LazyHTML.query(fragment, "#copy-mcp")
+      mcp_text = mcp_btn |> LazyHTML.text() |> String.trim()
+      assert String.starts_with?(mcp_text, expected_label)
+      assert LazyHTML.attribute(mcp_btn, "data-mcp-endpoint") == [expected_endpoint]
+      [title] = LazyHTML.attribute(mcp_btn, "title")
+      assert title =~ expected_endpoint
+
+      if expected_endpoint == "/mcp" do
+        refute title =~ "/mcp/research"
+      end
 
       assert %{
                "method" => "tools/call",

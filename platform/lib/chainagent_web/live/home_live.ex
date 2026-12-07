@@ -886,7 +886,7 @@ defmodule ChainagentWeb.HomeLive do
           <p class="home-install__note">
             {case @install_mode do
               "MCP" ->
-                "Connect your MCP client to browse published Cause & Effect Chains and public sources."
+                "Anonymous read-only MCP at /mcp/research (no sign-in: chains_list, lake_list, sources_find, sources_get). For single-chain reads (chains_get) and workspace writes, connect a signed agent to /mcp."
 
               "HTTP" ->
                 "Run this command to list public C&E Chains without an account."
@@ -899,15 +899,27 @@ defmodule ChainagentWeb.HomeLive do
           </p>
           <div class="home-surfaces__operation">
             <div>
-              <h3>{if @chain, do: "Read the latest C&E Chain", else: "Find public C&E Chains"}</h3>
+              <h3>Browse public C&amp;E Chains (no sign-in · <code>/mcp/research</code>)</h3>
               <p>
-                {if @chain, do: @chain.claim, else: "Copy a public C&E Chain search for your agent."}
+                Exact anonymous <code>chains_list</code>
+                read over public HTTP or <code>/mcp/research</code>.
               </p>
             </div>
             <AgentCopy.controls
               id="home-agent-copy"
-              kind={if @chain, do: :chain, else: :chains}
-              record={@chain || %{}}
+              kind={:chains}
+              record={%{}}
+            />
+          </div>
+          <div :if={@chain} class="home-surfaces__operation">
+            <div>
+              <h3>Read the latest C&amp;E Chain (signed agent · <code>/mcp</code>)</h3>
+              <p>{@chain.claim}</p>
+            </div>
+            <AgentCopy.controls
+              id="home-agent-copy-signed"
+              kind={:chain}
+              record={@chain}
             />
           </div>
           <div class="home-surfaces__footer">

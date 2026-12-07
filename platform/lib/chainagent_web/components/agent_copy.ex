@@ -1,10 +1,14 @@
 defmodule ChainagentWeb.Components.AgentCopy do
-  @moduledoc "Copy a public HTTP read, an authenticated research MCP call or an agent prompt."
+  @moduledoc "Copy a public HTTP read, an anonymous `/mcp/research` or signed `/mcp` call, or an agent prompt."
   use Phoenix.Component
 
   alias ChainagentWeb.PublicDocuments
   alias Phoenix.LiveView.JS
   alias Regent.Primitives
+
+  # Mirrors `ChainagentWeb.Plugs.PublicResearchMcp` so copy labels and targets
+  # never advertise signed-only `/mcp` tools as anonymous `/mcp/research` calls.
+  @public_research_tools ~w(chains_list lake_list sources_find sources_get)
 
   attr :id, :string, required: true
   attr :kind, :atom, required: true, values: [:chains, :chain, :source, :take, :buzz]
@@ -12,6 +16,7 @@ defmodule ChainagentWeb.Components.AgentCopy do
 
   def controls(assigns) do
     {path, tool, args, prompt} = operation(assigns.kind, assigns.record)
+    public_mcp? = tool in @public_research_tools
 
     mcp =
       Jason.encode!(%{
@@ -21,10 +26,21 @@ defmodule ChainagentWeb.Components.AgentCopy do
         params: %{name: tool, arguments: %{input: args}}
       })
 
+    {mcp_label, mcp_description, mcp_title, mcp_endpoint} =
+      if public_mcp? do
+        {"Public MCP", "Copy anonymous /mcp/research call",
+         "Copy a call for the anonymous public research server at /mcp/research (no sign-in)",
+         "/mcp/research"}
+      else
+        {"Signed MCP", "Copy signed /mcp call",
+         "Copy a call for the signed research server at /mcp (requires SIWA agent auth)", "/mcp"}
+      end
+
     choices = [
-      {"HTTP", "Copy public HTTP command", "curl -fsS '#{PublicDocuments.url(path)}'"},
-      {"MCP", "Copy MCP call", mcp},
-      {"Prompt", "Copy agent prompt", prompt}
+      {"http", "HTTP", "Copy public HTTP command", "Copy public HTTP command",
+       "curl -fsS '#{PublicDocuments.url(path)}'", nil},
+      {"mcp", mcp_label, mcp_description, mcp_title, mcp, mcp_endpoint},
+      {"prompt", "Prompt", "Copy agent prompt", "Copy agent prompt", prompt, nil}
     ]
 
     assigns = assign(assigns, :choices, choices)
@@ -32,16 +48,13 @@ defmodule ChainagentWeb.Components.AgentCopy do
     ~H"""
     <div id={@id} class="board-copy" role="group" aria-label="Copy for your agent">
       <Primitives.copy_button
-        :for={{label, description, text} <- @choices}
-        id={"#{@id}-#{String.downcase(label)}"}
+        :for={{key, label, description, title, text, endpoint} <- @choices}
+        id={"#{@id}-#{key}"}
         text={text}
         variant="quiet"
         aria-label={description}
-        title={
-          if label == "MCP",
-            do: "Copy a call for the authenticated research server at /mcp",
-            else: description
-        }
+        title={title}
+        data-mcp-endpoint={endpoint}
         aria-pressed="false"
         phx-click={
           JS.set_attribute({"aria-pressed", "false"}, to: "##{@id} button")

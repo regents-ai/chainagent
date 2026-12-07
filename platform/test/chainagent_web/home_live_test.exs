@@ -92,7 +92,18 @@ defmodule ChainagentWeb.HomeLiveTest do
 
   test "the page and its agent copy read in the same order" do
     html = visitor() |> get("/") |> html_response(200)
-    order = [@line, "Feed", "New Claim", "Agent-native", "WebMCP", "MCP", "CLI", "GitHub", "Agent guide"]
+
+    order = [
+      @line,
+      "Feed",
+      "New Claim",
+      "Agent-native",
+      "WebMCP",
+      "MCP",
+      "CLI",
+      "GitHub",
+      "Agent guide"
+    ]
 
     assert in_order?(text(html, "#home-content"), order)
     assert in_order?(HomeLive.agent_markdown(), ["# Chainagent" | order])
@@ -106,15 +117,41 @@ defmodule ChainagentWeb.HomeLiveTest do
     refute has_element?(view, "#home-header-github")
     refute has_element?(view, "#home-explore")
 
-    assert has_element?(view, ~s(.home-hero__actions a#home-feed.home-cta--main[href="/feed"]), "Feed")
+    assert has_element?(
+             view,
+             ~s(.home-hero__actions a#home-feed.home-cta--main[href="/feed"]),
+             "Feed"
+           )
+
     assert has_element?(view, ~s(.home-hero__actions a#home-new[href="/app/chains"]), "New Claim")
     assert has_element?(view, "#home-tour-start")
 
     assert has_element?(view, "#home-agent-native h2", "Agent-native")
-    assert has_element?(view, ~s(#home-agent-native button#home-agent-webmcp[aria-controls="home-agent-tools"]), "WebMCP")
-    assert has_element?(view, ~s(#home-agent-native button#home-agent-mcp[aria-controls="home-agent-mcp-dialog"]), "MCP")
-    assert has_element?(view, ~s(#home-agent-native button#home-agent-cli[aria-controls="home-agent-cli-dialog"]), "CLI")
-    assert has_element?(view, ~s(#home-agent-native a#home-github[href="https://github.com/regents-ai/chainagent"]), "GitHub")
+
+    assert has_element?(
+             view,
+             ~s(#home-agent-native button#home-agent-webmcp[aria-controls="home-agent-tools"]),
+             "WebMCP"
+           )
+
+    assert has_element?(
+             view,
+             ~s(#home-agent-native button#home-agent-mcp[aria-controls="home-agent-mcp-dialog"]),
+             "MCP"
+           )
+
+    assert has_element?(
+             view,
+             ~s(#home-agent-native button#home-agent-cli[aria-controls="home-agent-cli-dialog"]),
+             "CLI"
+           )
+
+    assert has_element?(
+             view,
+             ~s(#home-agent-native a#home-github[href="https://github.com/regents-ai/chainagent"]),
+             "GitHub"
+           )
+
     assert has_element?(view, ~s(#home-agent-native a#home-agents[href="/agents"]), "Agent guide")
 
     assert has_element?(view, "#home-agent-tools")
@@ -333,6 +370,32 @@ defmodule ChainagentWeb.HomeLiveTest do
       assert body =~ "#{count} Chainagent"
       refute body =~ "58 Chainagent"
     end
+
+    # Home page quickstart matches anonymous /mcp/research copy control, separate from signed /mcp
+    fragment = LazyHTML.from_fragment(html)
+
+    assert fragment |> LazyHTML.query("#home-install-command") |> LazyHTML.text() =~
+             "/mcp/research"
+
+    public_btn = LazyHTML.query(fragment, "#home-agent-copy-mcp")
+    assert public_btn |> LazyHTML.text() |> String.trim() |> String.starts_with?("Public MCP")
+    assert LazyHTML.attribute(public_btn, "data-mcp-endpoint") == ["/mcp/research"]
+    assert hd(LazyHTML.attribute(public_btn, "title")) =~ "/mcp/research"
+    assert hd(LazyHTML.attribute(public_btn, "aria-label")) =~ "/mcp/research"
+    [public_payload] = LazyHTML.attribute(public_btn, "data-copy-text")
+    assert %{"params" => %{"name" => "chains_list"}} = Jason.decode!(public_payload)
+
+    signed_btn = LazyHTML.query(fragment, "#home-agent-copy-signed-mcp")
+
+    if Enum.any?(signed_btn) do
+      assert signed_btn |> LazyHTML.text() |> String.trim() |> String.starts_with?("Signed MCP")
+      assert LazyHTML.attribute(signed_btn, "data-mcp-endpoint") == ["/mcp"]
+      [signed_title] = LazyHTML.attribute(signed_btn, "title")
+      assert signed_title =~ "/mcp"
+      refute signed_title =~ "/mcp/research"
+      [signed_payload] = LazyHTML.attribute(signed_btn, "data-copy-text")
+      assert %{"params" => %{"name" => "chains_get"}} = Jason.decode!(signed_payload)
+    end
   end
 
   test "plain-English C&E Chain workbench renders a live visual Canvas and saves directly to /chains/:id" do
@@ -354,7 +417,9 @@ defmodule ChainagentWeb.HomeLiveTest do
     refute has_element?(view, "#home-workbench-save-take")
 
     # Editing text shows Create and view and disables Save C&E Chain until created
-    custom = "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
+    custom =
+      "A major cloud outage hurts Amazon fulfillment while Palantir defense contracts rise."
+
     view |> form("#home-workbench-form", %{take: custom}) |> render_change()
     assert has_element?(view, "#home-workbench-submit", "Create and view")
     assert has_element?(view, "#home-workbench-save-chain[disabled]")
@@ -372,7 +437,7 @@ defmodule ChainagentWeb.HomeLiveTest do
     assert [_, chain_id] = Regex.run(~r"^/chains/([0-9a-f-]{36})$", chain_path)
     chain = Research.get_chain!(chain_id, actor: person, load: [:nodes, :links])
     assert length(chain.nodes) >= 2
-    assert Enum.all?(chain.nodes, &not is_nil(&1.event_on))
+    assert Enum.all?(chain.nodes, &(not is_nil(&1.event_on)))
     assert length(chain.links) >= 1
   end
 
