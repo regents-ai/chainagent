@@ -77,11 +77,13 @@ check-required-fixes:
 	&& gh api -H "Accept: application/vnd.github.raw" "$(TEMPLATE)/contents/platform/scripts/check_required_fixes.exs?ref=$$rev" > _build/check_required_fixes.exs \
 	&& gh api -H "Accept: application/vnd.github.raw" "$(TEMPLATE)/contents/security/required-fixes.json?ref=$$rev" > _build/required-fixes.json \
 	&& elixir _build/check_required_fixes.exs "ash-template $$rev" < _build/required-fixes.json
-# The command description check is regents-cli's own checker at the commit pinned
-# here, run by uv straight from GitHub. Move the pin in a commit.
-REGENTS_CLI_REV := 9d3bd2b93e8def68242b67847392b54ee63ca3ab
+# Latest published regents-cli release tag commit (checked by check-siwa-latest).
+REGENTS_CLI_REV := 921c42498e5c51a6990ad49521988a78b2acf4ff
+# regents-cli 2.x switched to live MCP discovery and retired check_commands; pin
+# the last 1.x checker revision to keep validating cli/commands.json against OpenAPI.
+REGENTS_CLI_CHECK_REV := 9d3bd2b93e8def68242b67847392b54ee63ca3ab
 check-cli:
-	uv run --no-project --with "regents-cli[check] @ git+https://github.com/regents-ai/regents-cli@$(REGENTS_CLI_REV)" \
+	uv run --no-project --with "regents-cli[check] @ git+https://github.com/regents-ai/regents-cli@$(REGENTS_CLI_CHECK_REV)" \
 	  python -m regents_cli.check_commands cli/commands.json platform/priv/public/openapi.json platform/priv/public/api-contract.openapiv3.yaml
 .PHONY: check-plugin
 check-plugin:

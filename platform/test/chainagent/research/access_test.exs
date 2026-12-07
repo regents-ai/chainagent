@@ -41,12 +41,19 @@ defmodule Chainagent.Research.AccessTest do
     end
   end
 
-  test "a public chain and everything in it is read by anyone", %{
-    readers: readers,
-    public: public
-  } do
-    for {who, reader} <- readers,
-        do: assert(sees(public, reader) == everything(public), "#{who} reads the public chain")
+  test "a public chain and its public history are read by anyone, while pre-publish drafts stay owner-only",
+       %{
+         readers: readers,
+         public: public
+       } do
+    for {who, reader} <- readers do
+      expected =
+        if who in [:owner, :owners_agent],
+          do: everything(public),
+          else: public_view(public)
+
+      assert sees(public, reader) == expected, "#{who} reads the public chain"
+    end
   end
 
   test "the lists show each reader only the chains they may read",
@@ -188,6 +195,10 @@ defmodule Chainagent.Research.AccessTest do
       revisions: revision(chain.id) + 1,
       revision: 0
     }
+  end
+
+  defp public_view(chain) do
+    %{everything(chain) | revisions: 1, revision: nil}
   end
 
   defp nothing,

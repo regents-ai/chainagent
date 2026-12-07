@@ -6,6 +6,7 @@ Changes to Chainagent, newest first.
 
 - **Agent docs sync and Markdown parity.** Synced the homepage, `/llms.txt`, `/about.md`, `/docs.md`, `/api.md`, `/skill.md`, and the bundled `chainagent-use` skill with the live 63 WebMCP tools (wired dynamically from `tool_manifest.json`), Lake search (`q`), Citation Quotes, chronological Feed/Follows endpoints, `regents-cli >= 2.0.1`, and unauthenticated `/mcp/research` access.
 - **Markdown Feed stream and Lake search.** `/feed.md` (`Accept: text/markdown` on `/feed`) now includes a `Recent Activity` section for public Chains, Chain moves, published Takes, and public Data feeds, and `/lake.md?q=...` filters public Lake items by search words.
+- **Security and CLI pin updates.** Upgraded Ash to `3.39.2` to close `EEF-CVE-2026-137446` and updated the verified `regents-cli` release pin to `2.0.1`.
 
 ## 6 December 2026 (v44)
 
