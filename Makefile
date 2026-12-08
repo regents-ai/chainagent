@@ -78,7 +78,7 @@ check-required-fixes:
 	&& gh api -H "Accept: application/vnd.github.raw" "$(TEMPLATE)/contents/security/required-fixes.json?ref=$$rev" > _build/required-fixes.json \
 	&& elixir _build/check_required_fixes.exs "ash-template $$rev" < _build/required-fixes.json
 # Latest published regents-cli release tag commit (checked by check-siwa-latest).
-REGENTS_CLI_REV := 921c42498e5c51a6990ad49521988a78b2acf4ff
+REGENTS_CLI_REV := 65992d5cf8000d1155ab437772340f7d39632756
 # regents-cli 2.x switched to live MCP discovery and retired check_commands; pin
 # the last 1.x checker revision to keep validating cli/commands.json against OpenAPI.
 REGENTS_CLI_CHECK_REV := 9d3bd2b93e8def68242b67847392b54ee63ca3ab

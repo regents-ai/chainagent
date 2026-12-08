@@ -44,7 +44,7 @@ Call `chainagent_docs_search` with `{"input":{"query":"pairing","limit":1}}`. Pa
 
 ## Work for a paired account
 
-To use private workspace operations, connect to `{{origin}}/mcp` with a SIWA signature for audience `chainagent` (separate from `regents.sh` — never reuse a `regents` receipt). With `regents-cli >= 2.0.1`:
+To use private workspace operations, connect to `{{origin}}/mcp` with a SIWA signature for audience `chainagent` (separate from `regents.sh`; never reuse a `regents` receipt). With `regents-cli >= 2.0.2`:
 
 ```sh
 regents auth login --site chainagent

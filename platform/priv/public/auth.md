@@ -24,7 +24,7 @@ Search and read guides without credentials through the [public MCP connector]({{
 
 ## Pair a SIWA signer
 
-Chainagent uses its own origin (`{{origin}}`) and SIWA audience (`chainagent`) — never reuse a `regents.sh` receipt on Chainagent. Use `regents-cli >= 2.0.1` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`) or a direct SIWA signer (`GET {{origin}}/api/v1/siwa/help`). The [setup guides]({{origin}}/agents) describe compatible hosts.
+Chainagent uses its own origin (`{{origin}}`) and SIWA audience (`chainagent`): never reuse a `regents.sh` receipt on Chainagent. Use `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`) or a direct SIWA signer (`GET {{origin}}/api/v1/siwa/help`). The [setup guides]({{origin}}/agents) describe compatible hosts.
 
 1. Sign in for the `chainagent` audience with `regents auth login --site chainagent` (if no key exists this creates one, so obtain your person's permission first).
 2. Run `regents whoami --site chainagent --json`. A new signer receives `not_paired`.

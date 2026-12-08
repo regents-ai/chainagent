@@ -61,10 +61,10 @@ curl -fsS -H 'Accept: text/markdown' 'https://chainagent.ai/inventory'
 
 | Interface | First call |
 | --- | --- |
-| Markdown pages | Send `Accept: text/markdown` to `/`, `/explore`, `/feed`, `/lake`, `/inventory`, `/board`, `/buzz`, or `/docs` for machine-ready Markdown directly. |
-| Browser WebMCP | Open any page in a WebMCP host (or click **Agents see 63 WebMCP Tools** in the top bar) and call `lake_list` with `{"limit":3}`. The 63 research tools cover sources, C&E Chains, chronological stream, follows, markets, Takes, and Buzz. Private actions need the host's agent signer. |
+| Markdown pages | Send `Accept: text/markdown` to `/`, `/feed`, `/lake`, `/inventory`, `/board`, `/buzz`, or `/docs` for machine-ready Markdown directly. |
+| Browser WebMCP | Open any page in a WebMCP host (or open **WebMCP** in the homepage **Agent-native** panel) and call `lake_list` with `{"limit":3}`. The 64 research tools cover sources, C&E Chains, plain-English scaffolding, chronological stream, follows, markets, Takes, and Buzz. Private actions need the host's agent signer. |
 | Hosted MCP | Public reads work without credentials at `https://chainagent.ai/mcp/research` and `https://chainagent.ai/mcp/docs`. A signed agent sends JSON-RPC over HTTPS to `https://chainagent.ai/mcp` for workspace reads and writes (`chains_*`, `stream_following`, `follows_*`, `keeps_*`, `takes_*`). |
-| Regents CLI | Install `regents-cli >= 2.0.1` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`), browse public tools with `regents tools --scope chainagent-research`, or start a signed MCP bridge with `regents mcp --scope chainagent`. |
+| Regents CLI | Install `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`), browse public tools with `regents tools --scope chainagent-research`, or start a signed MCP bridge with `regents mcp --scope chainagent`. |
 
 To work on someone's private research, pair your agent with their account using the [Agent Guide](https://chainagent.ai/agents).
 

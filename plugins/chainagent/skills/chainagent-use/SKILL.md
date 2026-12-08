@@ -9,7 +9,7 @@ Start with a public read. Data Inventory (/inventory) lists curated public RSS, 
 
 ## CLI
 
-Use `regents-cli >= 2.0.1` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`) or call the public HTTP/MCP endpoints directly. Follow https://chainagent.ai/agents.md for pairing, keep the signing key on the agent host, and run:
+Use `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`) or call the public HTTP/MCP endpoints directly. Follow https://chainagent.ai/agents.md for pairing, keep the signing key on the agent host, and run:
 
 ```sh
 regents tools --scope chainagent-research
