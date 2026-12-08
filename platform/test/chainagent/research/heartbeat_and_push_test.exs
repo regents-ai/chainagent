@@ -492,6 +492,36 @@ defmodule Chainagent.Research.HeartbeatAndPushTest do
     assert Enum.any?(dispatches, &(&1.event_type == "push.alert" and &1.headline =~ "HYPE"))
   end
 
+  test "Polymarket sports/esports filter rejects Counter-Strike and ATP tennis while keeping macro and crypto markets" do
+    alias Chainagent.Research.Polymarket
+
+    assert Polymarket.sports_or_esports?(%{
+             slug: "cs2-tdp-bar2-2026-12-07",
+             name: "Counter-Strike: Turma do Pagode vs BARCA (BO3) - ESL Challenger League"
+           })
+
+    assert Polymarket.sports_or_esports?(%{
+             slug: "atp-moriya-bax-2026-12-07",
+             name: "Nonthaburi 3: Hiroki Moriya vs Florent Bax"
+           })
+
+    assert Polymarket.sports_or_esports?(%{
+             publisher: "Polymarket",
+             url: "https://polymarket.com/market/cs2-tdp-bar2-2026-12-07?day=2026-12-08",
+             title: "Polymarket: Counter-Strike: Turma do Pagode vs BARCA (BO3)"
+           })
+
+    refute Polymarket.sports_or_esports?(%{
+             slug: "tesla-spacex-merger-2026",
+             name: "Tesla and SpaceX merger officially announced by December?"
+           })
+
+    refute Polymarket.sports_or_esports?(%{
+             slug: "fed-rate-cut-december",
+             name: "Will the Fed cut rates by 25 bps in December?"
+           })
+  end
+
   defp restore_env(app, key, nil), do: Application.delete_env(app, key)
   defp restore_env(app, key, value), do: Application.put_env(app, key, value)
 end

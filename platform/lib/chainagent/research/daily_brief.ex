@@ -13,7 +13,7 @@ defmodule Chainagent.Research.DailyBrief do
   require Ash.Query
 
   alias Chainagent.Research
-  alias Chainagent.Research.{LiveQuotes, Source, WatchlistMatcher}
+  alias Chainagent.Research.{LiveQuotes, Polymarket, Source, WatchlistMatcher}
 
   @default_limit 24
   @window_hours 72
@@ -65,6 +65,7 @@ defmodule Chainagent.Research.DailyBrief do
 
     enriched =
       raw_sources
+      |> Enum.reject(&Polymarket.sports_or_esports?/1)
       |> dedupe_sources()
       |> Enum.map(&enrich_source(&1, watchlist, my_chains, default_chain_id, now))
       |> filter_query(query_str)

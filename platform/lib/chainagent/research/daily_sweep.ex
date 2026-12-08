@@ -189,13 +189,13 @@ defmodule Chainagent.Research.DailySweep do
   defp gather_polymarket_movers(now) do
     day = DateTime.to_date(now) |> Date.to_iso8601()
 
-    case Polymarket.top_movers(limit: 24) do
+    case Polymarket.top_movers(limit: 80) do
       {:ok, markets} ->
         LiveQuotes.put_cache(:pm_movers, markets)
 
         candidates =
           markets
-          |> Enum.reject(&sports_market?/1)
+          |> Enum.reject(&Polymarket.sports_or_esports?/1)
           |> Enum.filter(fn m ->
             abs(m.change_24h_pts) >= @pm_min_move_pts or m.volume_24h_usd >= @pm_min_volume_usd
           end)
@@ -292,15 +292,6 @@ defmodule Chainagent.Research.DailySweep do
 
     "Hyperliquid #{q.symbol}-USD perp mark #{MarketPrice.figure(q.mark_px, :usd)} " <>
       "(#{q.change_24h_pct}% 24h), annualized funding #{fund}% APR, 24h notional volume $#{vol_m}M."
-  end
-
-  defp sports_market?(%{slug: slug, name: name}) do
-    s = String.downcase("#{slug} #{name}")
-
-    Regex.match?(
-      ~r/\b(nfl|nba|mlb|nhl|ncaa|ufc|fifa|vs\.|super bowl|world series|premier league)\b/,
-      s
-    )
   end
 
   defp count_recent_sources do

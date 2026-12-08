@@ -395,6 +395,46 @@ defmodule Chainagent.Research.Polymarket do
 
   defp parse_float_num(_), do: 0.0
 
+  @doc """
+  Returns true when a Polymarket market or Lake source is a sports or esports match
+  rather than a macro, crypto, tech, finance, or policy catalyst market.
+  """
+  @sports_slug_prefixes ~w(
+    cs2- csgo- atp- wta- itf- lol- dota- val- valorant- nba- wnba- nfl- nhl- mlb-
+    ncaa- cbb- cfb- ufc- mma- epl- ucl- uel- f1- tennis- soccer- football- esports-
+    cricket- ipl- golf- pga- boxing- nascar- bun- lal- ser- lig1- mls- khl-
+  )
+  @sports_re ~r/\b(vs\.?|versus|nfl|nba|wnba|mlb|nhl|ncaa|ufc|fifa|atp|wta|itf|cs2|csgo|counter-strike|dota|valorant|league of legends|esl|bo3|bo5|playoffs|challenger league|super bowl|world series|premier league|champions league|europa league|bundesliga|la liga|serie a|ligue 1|grand slam|wimbledon|roland garros|cricket|ipl|pga|nascar|boxing|mma|esports|moneyline|spread)\b/i
+
+  @spec sports_or_esports?(map()) :: boolean()
+  def sports_or_esports?(%{slug: slug, name: name}) do
+    slug_low = String.downcase(to_string(slug || ""))
+    text = "#{slug_low} #{name}"
+
+    Enum.any?(@sports_slug_prefixes, &String.starts_with?(slug_low, &1)) or
+      Regex.match?(@sports_re, text)
+  end
+
+  def sports_or_esports?(%{publisher: pub, url: url, title: title}) do
+    if String.downcase(to_string(pub || "")) == "polymarket" do
+      slug_part =
+        url
+        |> to_string()
+        |> URI.parse()
+        |> Map.get(:path)
+        |> to_string()
+        |> String.split("/", trim: true)
+        |> List.last()
+        |> to_string()
+
+      sports_or_esports?(%{slug: slug_part, name: title || ""})
+    else
+      false
+    end
+  end
+
+  def sports_or_esports?(_), do: false
+
   defp hourly(points) do
     points
     |> Enum.sort_by(& &1.at)

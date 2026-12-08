@@ -149,7 +149,7 @@ defmodule Chainagent.Research.LiveQuotes do
   def polymarket_movers do
     cached(:pm_movers, fn ->
       try do
-        case Polymarket.top_movers(limit: 24) do
+        case Polymarket.top_movers(limit: 80) do
           {:ok, list} -> list
           _ -> []
         end
@@ -207,7 +207,7 @@ defmodule Chainagent.Research.LiveQuotes do
 
     pm_markers =
       polymarket_movers()
-      |> Enum.reject(&sports_market?/1)
+      |> Enum.reject(&Polymarket.sports_or_esports?/1)
       |> Enum.sort_by(&{abs(&1.change_24h_pts), &1.volume_24h_usd}, :desc)
       |> Enum.take(4)
       |> Enum.map(&format_pm_marker/1)
@@ -400,7 +400,7 @@ defmodule Chainagent.Research.LiveQuotes do
       []
     else
       polymarket_movers()
-      |> Enum.reject(&sports_market?/1)
+      |> Enum.reject(&Polymarket.sports_or_esports?/1)
       |> Enum.map(fn m ->
         m_tokens =
           m.name
@@ -418,15 +418,6 @@ defmodule Chainagent.Research.LiveQuotes do
       |> Enum.take(limit)
       |> Enum.map(fn {_overlap, m} -> format_pm_marker(m) end)
     end
-  end
-
-  defp sports_market?(%{slug: slug, name: name}) do
-    s = String.downcase("#{slug} #{name}")
-
-    Regex.match?(
-      ~r/\b(nfl|nba|mlb|nhl|ncaa|ufc|fifa|vs\.|super bowl|world series|premier league)\b/,
-      s
-    )
   end
 
   defp cached(key, loader) do
