@@ -348,6 +348,7 @@ defmodule ChainagentWeb.Router do
     pipe_through :open_api
     get "/sandbox/simulate", SandboxController, :simulate
     get "/health", HealthController, :status
+    get "/stats/daily", HealthController, :daily_stats
     get "/about", PublicPagesController, :document, assigns: %{document: "/about"}
     get "/docs", PublicPagesController, :document, assigns: %{document: "/docs"}
   end

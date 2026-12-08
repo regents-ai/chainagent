@@ -36,4 +36,10 @@ defmodule ChainagentWeb.HealthController do
       })
     end
   end
+
+  def daily_stats(conn, _params) do
+    conn
+    |> put_resp_header("cache-control", "public, max-age=300")
+    |> json(Chainagent.DailyStats.snapshot())
+  end
 end
