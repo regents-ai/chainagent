@@ -64,6 +64,7 @@ defmodule Chainagent.Research do
   alias Chainagent.ToolDescriptions
 
   alias Chainagent.Research.{
+    AgentHeartbeat,
     AlertDelivery,
     AlertRule,
     Attachment,
@@ -79,6 +80,8 @@ defmodule Chainagent.Research do
     Market,
     MarketPrice,
     Node,
+    PushDispatch,
+    PushSubscription,
     Revision,
     SignalTool,
     Source,
@@ -353,6 +356,46 @@ defmodule Chainagent.Research do
       define :record_alert_delivery, action: :record
     end
 
+    resource PushSubscription do
+      define :list_my_push_subscriptions, action: :mine
+      define :list_active_push_subscriptions, action: :active
+      define :get_push_subscription, action: :read, get_by: [:id], not_found_error?: false
+
+      define :get_push_subscription_by_token,
+        action: :by_unsubscribe_token,
+        args: [:token],
+        not_found_error?: false
+
+      define :get_push_subscription_by_hash,
+        action: :by_destination_hash,
+        args: [:hash],
+        not_found_error?: false
+
+      define :create_push_subscription, action: :subscribe
+      define :reactivate_push_subscription, action: :reactivate
+      define :verify_push_subscription, action: :verify
+      define :set_push_subscription_status, action: :set_status
+      define :record_push_sent, action: :record_sent
+      define :remove_push_subscription, action: :remove
+    end
+
+    resource PushDispatch do
+      define :list_my_push_dispatches, action: :mine
+      define :list_subscription_dispatches, action: :for_subscription, args: [:subscription_id]
+      define :record_push_dispatch, action: :record
+    end
+
+    resource AgentHeartbeat do
+      define :list_my_agent_heartbeats, action: :mine
+
+      define :get_agent_heartbeat,
+        action: :by_agent_id,
+        args: [:agent_id],
+        not_found_error?: false
+
+      define :record_agent_heartbeat, action: :checkin
+    end
+
     resource SignalTool
   end
 
@@ -398,12 +441,16 @@ defmodule Chainagent.Research do
           {:stream_list, FeedEntry, :read_activity},
           {:stream_following, FeedEntry, :read_following_activity},
           {:stream_daily_signals, SignalTool, :stream_daily_signals},
+          {:stream_heartbeat, SignalTool, :stream_heartbeat},
+          {:stream_heartbeat_checkin, SignalTool, :stream_heartbeat_checkin},
           {:chains_route_signal, SignalTool, :chains_route_signal},
           {:markets_live, SignalTool, :markets_live},
           {:lake_watchlist_mine, SignalTool, :lake_watchlist_mine},
           {:lake_watchlist_add, SignalTool, :lake_watchlist_add},
           {:markets_alerts_mine, SignalTool, :markets_alerts_mine},
           {:markets_alerts_create, SignalTool, :markets_alerts_create},
+          {:markets_push_subscribe, SignalTool, :markets_push_subscribe},
+          {:markets_push_mine, SignalTool, :markets_push_mine},
           {:follows_mine, Follow, :my_follows},
           {:follows_add, Follow, :agent_follow},
           {:follows_remove, Follow, :agent_unfollow},
@@ -455,6 +502,7 @@ defmodule Chainagent.Research do
              :sources_find,
              :sources_get,
              :stream_daily_signals,
+             :stream_heartbeat,
              :markets_live
            ] do
           annotations(

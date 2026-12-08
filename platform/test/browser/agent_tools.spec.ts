@@ -3,7 +3,7 @@ import {expect, test} from "./support/test"
 
 test.use({permissions: ["clipboard-read", "clipboard-write"]})
 
-test("Agents see 71 WebMCP Tools, filter them, and copy the full catalog", async ({page}) => {
+test("Agents see 75 WebMCP Tools, filter them, and copy the full catalog", async ({page}) => {
   let opened = () => {}
   const open = new Promise<void>(resolve => (opened = resolve))
   await page.routeWebSocket(/\/live\/websocket/, async socket => {
@@ -16,14 +16,14 @@ test("Agents see 71 WebMCP Tools, filter them, and copy the full catalog", async
   const button = page.locator("#home-agent-webmcp")
   await expect(button).toHaveAccessibleName("WebMCP")
   await button.click()
-  const dialog = page.getByRole("dialog", {name: "Agents see 71 WebMCP Tools"})
+  const dialog = page.getByRole("dialog", {name: "Agents see 75 WebMCP Tools"})
   const tools = dialog.locator(".code-card__tool")
   const visible = dialog.locator(".code-card__tool:visible")
   const chip = (label: string) => dialog.getByRole("button", {name: label, exact: true})
 
   await expect(dialog).toBeVisible()
-  await expect(chip("All 71")).toHaveAttribute("aria-pressed", "true")
-  await expect(visible).toHaveCount(71)
+  await expect(chip("All 75")).toHaveAttribute("aria-pressed", "true")
+  await expect(visible).toHaveCount(75)
   const names = await tools.locator("code").allTextContents()
   expect(names.filter(name => /^(rooms|notes|dms|agents)_/.test(name))).toEqual([])
   await expect(dialog.getByRole("button", {name: "Copy all Regents WebMCP tools"})).toHaveCount(0)
@@ -34,11 +34,11 @@ test("Agents see 71 WebMCP Tools, filter them, and copy the full catalog", async
   await expect(dialog).toBeVisible()
   await expect(chip("Chains 34")).toHaveAttribute("aria-pressed", "true")
 
-  for (const [category, count] of Object.entries({Chains: 34, Takes: 11, Stream: 3, Follows: 3, Lake: 6, Keeps: 4, Sources: 3, Markets: 5, Buzz: 2})) {
+  for (const [category, count] of Object.entries({Chains: 34, Takes: 11, Stream: 5, Follows: 3, Lake: 6, Keeps: 4, Sources: 3, Markets: 7, Buzz: 2})) {
     const filter = chip(`${category} ${count}`)
     await filter.click()
     await expect(filter).toHaveAttribute("aria-pressed", "true")
-    await expect(tools).toHaveCount(71)
+    await expect(tools).toHaveCount(75)
     const prefix = category.toLowerCase() + "_"
     const expected = names.filter(name => name.startsWith(prefix) ||
       (category === "Takes" && ["strategies_run", "portfolios_performance"].includes(name)))
@@ -52,27 +52,27 @@ test("Agents see 71 WebMCP Tools, filter them, and copy the full catalog", async
     {answer: "copied", shown: "Copied", said: "Copied"},
   ])
   const markdown = await page.evaluate(() => navigator.clipboard.readText())
-  expect(markdown.startsWith("# Chainagent: Agents see 71 WebMCP Tools\n\n")).toBe(true)
+  expect(markdown.startsWith("# Chainagent: Agents see 75 WebMCP Tools\n\n")).toBe(true)
   expect([...markdown.matchAll(/^`(.+)`$/gm)].map(match => match[1])).toEqual(names)
 
-  await chip("All 71").click()
-  await expect(visible).toHaveCount(71)
+  await chip("All 75").click()
+  await expect(visible).toHaveCount(75)
 
   const search = dialog.locator("[data-agent-tools-search]")
   await search.fill("buzz")
   await expect(visible.locator("code")).toHaveText(["takes_get", "takes_publish", "buzz_list", "buzz_post"])
-  await expect(dialog.locator("[data-agent-tools-count]")).toHaveText("4 of 71 tools")
+  await expect(dialog.locator("[data-agent-tools-count]")).toHaveText("4 of 75 tools")
 
   await search.fill("buzz_")
   await expect(visible.locator("code")).toHaveText(["buzz_list", "buzz_post"])
-  await expect(dialog.locator("[data-agent-tools-count]")).toHaveText("2 of 71 tools")
+  await expect(dialog.locator("[data-agent-tools-count]")).toHaveText("2 of 75 tools")
 
   await search.fill("no-matching-tool-xyz")
   await expect(visible).toHaveCount(0)
   await expect(dialog.locator("[data-agent-tools-empty]")).toBeVisible()
 
   await search.fill("")
-  await expect(visible).toHaveCount(71)
+  await expect(visible).toHaveCount(75)
 })
 
 test("MCP and CLI modals copy agent setup text and show package URLs", async ({page}) => {

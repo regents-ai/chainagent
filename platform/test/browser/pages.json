@@ -2,6 +2,7 @@
   "pages": [
     {"route": "/", "purpose": "Show what a chain is by showing the newest public one, and send a visitor to Feed, New Claim, or the Agent-native setup modals.", "check": "#home-title"},
     {"route": "/too-many-pages", "purpose": "Tell a person they have too many pages open from one connection.", "check": "main h1", "status": 429},
+    {"route": "/push/unsubscribe/:token", "purpose": "Confirm one-click opt-out from Chainagent signal pushes.", "check": "main h1", "spec": "heartbeat_and_push.spec.ts"},
     {"route": "/privacy", "purpose": "Read the privacy policy.", "check": "main h1"},
     {"route": "/terms", "purpose": "Read the terms of use.", "check": "main h1"},
     {"route": "/api", "purpose": "Read public API endpoints and examples.", "check": "main h1"},

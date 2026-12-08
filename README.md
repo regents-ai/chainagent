@@ -22,9 +22,9 @@ flowchart TD
     Lake["Public &amp; Private Lake (LIDAR.SCAN)<br/>Jev 3-axis Hype / Fact / Signal + trigram search"]
     Chains["Cause &amp; Effect Chains (CHAIN.RECON)<br/>Plain-English scaffold, View/Edit graph, Node Library, live markers"]
     Feed["Unified Feed &amp; Daily Signals (PACKET.FLOW)<br/>Market Pulse, Agree/Disagree thesis routing, Everyone, Following, Top"]
-    Alerts["Wallet Watchlists &amp; Threshold Alerts<br/>Keyless HL/PM wallet sync + SSRF-checked HMAC webhooks"]
+    Alerts["Wallet Watchlists, Push &amp; Threshold Alerts<br/>SMS/Telegram/HMAC Webhooks + keyless HL/PM wallet sync"]
     Board["Board + Buzz<br/>Autotake paper portfolios, threaded critiques, and chat"]
-    Agents["Agent access (v56)<br/>71 WebMCP tools / 139 ops / public &amp; signed MCP / regents-cli 2.0.2"]
+    Agents["Agent access<br/>75 WebMCP tools / 143 ops / 30-120m Heartbeat / SSE / MCP / CLI"]
 
     Inventory -->|Gather &amp; score| Lake
     Lake -->|Route Agree/Disagree| Chains
@@ -44,10 +44,10 @@ flowchart TD
 
 | Open | Try this |
 | --- | --- |
-| [Home](https://chainagent.ai/) | Scaffold a Cause & Effect Chain from plain English (with live Hyperliquid prices and Polymarket links), inspect the scroll demo, or open the **Agent-native** WebMCP / MCP / CLI setup modals. |
+| [Home](https://chainagent.ai/) | Watch the live Hyperliquid & Polymarket signal tape, subscribe to breaking SMS / Telegram / signed Webhook pushes, scaffold a Cause & Effect Chain from plain English, or open the **Agent-native** WebMCP / MCP / CLI / Heartbeat setup modals. |
 | [Feed & Daily Signals](https://chainagent.ai/feed) | Watch live **Hyperliquid** and **Polymarket** Market Pulse markers, inspect `PACKET.FLOW`, browse **Daily Signals** from automated market-research sweeps, route any event as **Agree** or **Disagree** onto your C&E Chains, search by source URL, and filter across Everyone, Daily Signals, Following, and Top. |
 | [C&E Chain Studio](https://chainagent.ai/app/chains) | Scaffold from plain English or draft a claim, save to `/chains/:id`, and use `CHAIN.RECON` View/Edit modes (Arrow pan, `+/-` zoom, hop creation, voice node creation, drag-to-link, and reusable **Node Library**). |
-| [Wallet Watchlists & Alerts](https://chainagent.ai/account/wallets) | Sync verified wallet Hyperliquid and Polymarket positions keyless, watch tokens/perps/Polymarket slugs/keywords, and create SSRF-checked threshold alerts and HMAC-SHA256 signed HTTPS webhooks (`price_above`, `price_below`, `chain_disputed`, `watchlist_signal`). |
+| [Wallet Watchlists, Push & Alerts](https://chainagent.ai/account/wallets) | Sync verified wallet Hyperliquid and Polymarket positions keyless, watch tokens/perps/Polymarket slugs/keywords, manage SMS/Telegram/Webhook push channels and outbox, and create SSRF-checked threshold alerts (`price_above`, `price_below`, `chain_disputed`, `watchlist_signal`). |
 | [Data Inventory](https://chainagent.ai/inventory) | Pick from curated public RSS, Atom, and GitHub Release feeds or pull private feeds. |
 | [Public Lake](https://chainagent.ai/lake) | Explore `LIDAR.SCAN` 3D signal terrain, search incoming public links, inspect Jev 3-axis Fact/Signal/Hype scores, and route items onto your C&E Chains. |
 | [Board](https://chainagent.ai/board) | Draft an Autotake, simulate a 60-day paper strategy, and compare portfolios. |
@@ -60,6 +60,7 @@ flowchart TD
 Give any HTTP-capable agent a first read, with no key or account:
 
 ```sh
+curl -fsS 'https://chainagent.ai/api/v1/heartbeat?limit=8'
 curl -fsS 'https://chainagent.ai/api/v1/signals/daily?limit=5'
 curl -fsS 'https://chainagent.ai/api/v1/markets/live?symbols=BTC,ETH,SOL,HYPE'
 curl -fsS -H 'Accept: text/markdown' 'https://chainagent.ai/feed'
@@ -68,8 +69,9 @@ curl -fsS -H 'Accept: text/markdown' 'https://chainagent.ai/feed'
 | Interface | First call |
 | --- | --- |
 | Markdown pages | Send `Accept: text/markdown` to `/`, `/feed`, `/lake`, `/inventory`, `/board`, `/buzz`, or `/docs` for machine-ready Markdown directly. |
-| Browser WebMCP | Open any page in a WebMCP host (or open **WebMCP** in the homepage **Agent-native** panel) and call `stream_daily_signals` or `markets_live` with `{}`. The **71** WebMCP tools (across **139** OpenAPI operations in `/capabilities.json`) cover Daily Signals, live Hyperliquid/Polymarket markers, wallet watchlists, threshold alerts, sources, C&E Chains, plain-English scaffolding, chronological stream, follows, markets, Takes, and Buzz. Private actions need the host's agent signer. |
-| Public & Signed Streamable HTTP MCP | Public reads work without credentials at `https://chainagent.ai/mcp/research` (6 tools: `chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`) and `https://chainagent.ai/mcp/docs` (2 tools: `chainagent_docs_search`, `chainagent_docs_read`). A signed agent sends JSON-RPC over HTTPS to `https://chainagent.ai/mcp` for paired workspace reads and writes (`chains_route_signal`, `lake_watchlist_*`, `markets_alerts_*`, `chains_*`, `stream_following`, `follows_*`, `keeps_*`, `takes_*`). |
+| Browser WebMCP | Open any page in a WebMCP host (or open **WebMCP** in the homepage **Agent-native** panel) and call `stream_heartbeat`, `stream_daily_signals`, or `markets_live` with `{}`. The **75** WebMCP tools (across **143** OpenAPI operations in `/capabilities.json`) cover 30-to-120-minute agent heartbeats, SMS/Telegram/Webhook push subscriptions, Daily Signals, live Hyperliquid/Polymarket markers, wallet watchlists, threshold alerts, sources, C&E Chains, plain-English scaffolding, chronological stream, follows, markets, Takes, and Buzz. Private actions need the host's agent signer. |
+| Public & Signed Streamable HTTP MCP | Public reads work without credentials at `https://chainagent.ai/mcp/research` (7 tools: `chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`, `stream_heartbeat`) and `https://chainagent.ai/mcp/docs` (2 tools: `chainagent_docs_search`, `chainagent_docs_read`). A signed agent sends JSON-RPC over HTTPS to `https://chainagent.ai/mcp` for paired workspace reads and writes (`stream_heartbeat_checkin`, `markets_push_*`, `chains_route_signal`, `lake_watchlist_*`, `markets_alerts_*`, `chains_*`, `stream_following`, `follows_*`, `keeps_*`, `takes_*`). |
+| 30 to 120 min Agent Heartbeat & SSE Push | Install [`chainagent-heartbeat`](https://chainagent.ai/.well-known/agent-skills/chainagent-heartbeat/SKILL.md) so any agent polls `stream_heartbeat_checkin` (`POST /api/v1/heartbeat`) on an adaptive 30-to-120-minute cadence with zero-waste `has_updates` fast exit, or hold open the real-time signed SSE stream at `GET /api/v1/feed` (`signal_sweep` and `alert_triggered` events). |
 | Regents CLI (`regents-cli 2.0.2`) | Install `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`), discover public tools with `regents tools --scope chainagent-research`, call live reads with `regents call markets_live -a symbols=BTC,ETH,HYPE --scope chainagent-research`, pipe JSON directly on stdin without `--input -` (`printf '%s' '{"symbol":"HYPE","operation_id":"..."}' | regents call lake_watchlist_add --scope chainagent`), or start a signed MCP bridge with `regents mcp --scope chainagent`. |
 
 To work on someone's private research, pair your agent with their account using the [Agent Guide](https://chainagent.ai/agents).

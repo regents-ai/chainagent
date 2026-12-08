@@ -258,7 +258,9 @@ defmodule Chainagent.MixProject do
         # Node Library adds one: the Research domain's new resource (`LibraryNode`).
         # Daily Signals, Wallet Watchlists, and Threshold Alerts add five: the Research domain's
         # five new resources (`SweepRun`, `WatchlistItem`, `AlertRule`, `AlertDelivery`, `SignalTool`).
-        "xref graph --label compile-connected --fail-above 102",
+        # Agent Heartbeats and Push Subscriptions add three: the Research domain's three new
+        # resources (`AgentHeartbeat`, `PushSubscription`, `PushDispatch`).
+        "xref graph --label compile-connected --fail-above 105",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

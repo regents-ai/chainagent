@@ -5,7 +5,17 @@ defmodule ChainagentWeb.HomeLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Lake, MarketPrice, Slice, TakeScaffold}
+
+  alias Chainagent.Research.{
+    DailyBrief,
+    Lake,
+    LiveQuotes,
+    MarketPrice,
+    PushDispatcher,
+    Slice,
+    TakeScaffold
+  }
+
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.{AgentCopy, AgentTools, Canvas, ChainParts, HomePicture}
   alias ChainagentWeb.Components.{Shell, SiteChrome, TakeWorkbench, Tour}
@@ -27,7 +37,13 @@ defmodule ChainagentWeb.HomeLive do
       target: "#home-agent-native",
       title: "Agent-native",
       text:
-        "Open WebMCP, MCP, or CLI setup modals for copyable agent prompts and packages, or jump to GitHub and the Agent guide."
+        "Open WebMCP, MCP, CLI, or Heartbeat setup modals for copyable agent prompts, packages, and 30 to 120 min loops."
+    },
+    %{
+      target: "#home-hook",
+      title: "Live tape & pushes",
+      text:
+        "Watch live Hyperliquid and Polymarket movers and subscribe to breaking SMS, Telegram, or signed webhook pushes."
     },
     %{
       target: "#home-journey-stage",
@@ -47,12 +63,15 @@ defmodule ChainagentWeb.HomeLive do
 
   # The site's one line, on the page and in the agent copy.
   @line "Build a cause & effect chain."
-  @subtitle "Your chains are a factory for filtering signal into takes and alpha on the market."
+  @subtitle "Live Hyperliquid & Polymarket movers mapped to cause & effect theses. Pushed to your phone by text and polled by your AI agents every 30 min."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
   @install_modes ~w(MCP HTTP Skill)
   @views ~w(simple detailed)
   @sides %{"supports" => :supports, "disputes" => :disputes, "skip" => :skip}
+  @push_channels ~w(sms webhook telegram)
+  @push_cadences ~w(breaking every_2h daily)
+  @push_topic_options ~w(BTC ETH SOL HYPE POLYMARKET)
 
   defp quickstart("MCP"), do: PublicDocuments.url("/mcp/research")
   defp quickstart("HTTP"), do: "curl -fsS '#{PublicDocuments.url("/api/v1/chains")}'"
@@ -75,7 +94,11 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Agent-native
 
-    Agents can use Chainagent over [WebMCP](#{PublicDocuments.url("/capabilities.json")}), [MCP](#{PublicDocuments.url("/docs/mcp")}), or [CLI](#{PublicDocuments.url("/agents.md")}). [GitHub](#{SiteChrome.repository_url()}) · [Agent guide](#{PublicDocuments.url("/agents")})
+    Agents can use Chainagent over [WebMCP](#{PublicDocuments.url("/capabilities.json")}), [MCP](#{PublicDocuments.url("/docs/mcp")}), [CLI](#{PublicDocuments.url("/agents.md")}), or a 30 to 120 minute [Heartbeat loop](#{PublicDocuments.url("/.well-known/agent-skills/chainagent-heartbeat/SKILL.md")}). [GitHub](#{SiteChrome.repository_url()}) · [Agent guide](#{PublicDocuments.url("/agents")})
+
+    ## Live signal tape & push alerts
+
+    Track live Hyperliquid perps, Polymarket catalyst odds, and ranked Daily Signals, or subscribe to instant SMS, Telegram, and signed HTTPS webhook pushes directly from the homepage.
 
     ## Cause & Effect Chain
 
@@ -120,6 +143,8 @@ defmodule ChainagentWeb.HomeLive do
 
     default_take = hd(TakeScaffold.starters()).take
     scaffold = TakeScaffold.build(default_take, include_db_markets?: true)
+    hook_pulse = LiveQuotes.pulse([])
+    hook_signals = DailyBrief.list(limit: 2).events
 
     {:ok,
      socket
@@ -137,7 +162,17 @@ defmodule ChainagentWeb.HomeLive do
        take_text: default_take,
        scaffold: scaffold,
        excluded_steps: MapSet.new(),
-       save_notice: nil
+       save_notice: nil,
+       hook_pulse: hook_pulse,
+       hook_signals: hook_signals,
+       push_channel: "sms",
+       push_cadence: "breaking",
+       push_topics: [],
+       push_destination: "",
+       push_verify_input: "",
+       push_result: nil,
+       push_error: nil,
+       push_notice: nil
      )
      |> assign_journey()
      |> read()
@@ -256,6 +291,131 @@ defmodule ChainagentWeb.HomeLive do
 
   def handle_event("reset_scaffold_steps", _params, socket),
     do: {:noreply, assign(socket, :excluded_steps, MapSet.new())}
+
+  def handle_event("push_channel", %{"channel" => channel}, socket)
+      when channel in @push_channels do
+    {:noreply, assign(socket, push_channel: channel, push_error: nil, push_notice: nil)}
+  end
+
+  def handle_event("push_cadence", %{"cadence" => cadence}, socket)
+      when cadence in @push_cadences do
+    {:noreply, assign(socket, push_cadence: cadence, push_error: nil)}
+  end
+
+  def handle_event("push_topic", %{"topic" => "ALL"}, socket) do
+    {:noreply, assign(socket, push_topics: [])}
+  end
+
+  def handle_event("push_topic", %{"topic" => topic}, socket)
+      when topic in @push_topic_options do
+    current = socket.assigns.push_topics
+
+    next =
+      if topic in current,
+        do: List.delete(current, topic),
+        else: current ++ [topic]
+
+    {:noreply, assign(socket, push_topics: next)}
+  end
+
+  def handle_event("push_subscribe", %{"destination" => dest}, socket) do
+    actor = human_actor(socket)
+
+    params = %{
+      "channel" => socket.assigns.push_channel,
+      "destination" => dest,
+      "cadence" => socket.assigns.push_cadence,
+      "topics" => socket.assigns.push_topics
+    }
+
+    case PushDispatcher.subscribe(params, actor, rate_key: push_rate_key(socket, actor)) do
+      {:ok, result} ->
+        notice =
+          if result.subscription.status == :active,
+            do: "Push channel active. Your first live signal push is shown below.",
+            else: "Live preview generated. Enter the 6-digit code to activate ongoing pushes."
+
+        {:noreply,
+         assign(socket,
+           push_destination: "",
+           push_verify_input: "",
+           push_result: result,
+           push_error: nil,
+           push_notice: notice
+         )}
+
+      {:error, :rate_limited} ->
+        {:noreply,
+         assign(socket,
+           push_error: "Too many signup attempts right now. Try again shortly.",
+           push_notice: nil
+         )}
+
+      {:error, :already_claimed} ->
+        {:noreply,
+         assign(socket,
+           push_error: "That destination is already linked to an account. Manage it in Wallets.",
+           push_notice: nil
+         )}
+
+      {:error, msg} when is_binary(msg) ->
+        {:noreply, assign(socket, push_error: msg, push_notice: nil)}
+
+      {:error, _other} ->
+        {:noreply,
+         assign(socket,
+           push_error: "Could not save that push destination. Check the format and try again.",
+           push_notice: nil
+         )}
+    end
+  end
+
+  def handle_event(
+        "push_verify",
+        %{"code" => code},
+        %{assigns: %{push_result: %{subscription: sub} = res}} = socket
+      ) do
+    case PushDispatcher.verify(sub.id, code) do
+      {:ok, verified} ->
+        {:noreply,
+         assign(socket,
+           push_result: %{res | subscription: verified, verify_code_preview: nil},
+           push_verify_input: "",
+           push_error: nil,
+           push_notice: "Confirmed. #{verified.destination_masked} is now active."
+         )}
+
+      {:error, _reason} ->
+        {:noreply,
+         assign(socket,
+           push_error: "That confirmation code did not match. Try again.",
+           push_notice: nil
+         )}
+    end
+  end
+
+  def handle_event(
+        "push_test",
+        _params,
+        %{assigns: %{push_result: %{subscription: sub} = res}} = socket
+      ) do
+    case PushDispatcher.send_test(sub) do
+      {:ok, dispatch} ->
+        {:noreply,
+         assign(socket,
+           push_result: %{res | dispatch: dispatch},
+           push_error: nil,
+           push_notice: "Fresh live signal push generated."
+         )}
+
+      {:error, _} ->
+        {:noreply, assign(socket, push_error: "Could not send a test push right now.")}
+    end
+  end
+
+  def handle_event("push_reset", _params, socket) do
+    {:noreply, assign(socket, push_result: nil, push_error: nil, push_notice: nil)}
+  end
 
   def handle_event("save_scaffold_chain", _params, socket) do
     view = TakeScaffold.apply_exclusions(socket.assigns.scaffold, socket.assigns.excluded_steps)
@@ -408,9 +568,20 @@ defmodule ChainagentWeb.HomeLive do
                 >
                   CLI
                 </button>
+                <span class="home-agent__sep" aria-hidden="true">|</span>
+                <button
+                  id="home-agent-heartbeat"
+                  type="button"
+                  class="home-agent__protocol"
+                  aria-haspopup="dialog"
+                  aria-controls="home-agent-heartbeat-dialog"
+                  data-agent-tools-open
+                >
+                  Heartbeat
+                </button>
               </div>
               <p class="home-agent__hint">
-                Open any surface for copyable agent setup text and package links.
+                Open any surface for copyable agent text, packages, or 30 to 120 min Heartbeat automation.
               </p>
             </div>
 
@@ -439,6 +610,232 @@ defmodule ChainagentWeb.HomeLive do
               </.link>
             </div>
           </aside>
+        </section>
+
+        <section id="home-hook" class="home-section home-hook" aria-labelledby="home-hook-title">
+          <div class="home-hook__grid">
+            <div class="home-hook__tape">
+              <div class="home-hook__head">
+                <h2 id="home-hook-title">Live signal tape</h2>
+                <.link navigate={~p"/feed"} class="home-text-link">Open Feed &rarr;</.link>
+              </div>
+
+              <p class="home-hook__lead">
+                Every 15 minutes Chainagent sweeps curated feeds, Hyperliquid perp moves, and Polymarket odds, scores Fact vs. Signal vs. Hype, and maps winners and losers onto C&amp;E Chains.
+              </p>
+
+              <div
+                :if={@hook_pulse.hyperliquid != [] or @hook_pulse.polymarket != []}
+                class="home-hook__tickers"
+              >
+                <a
+                  :for={m <- Enum.take(@hook_pulse.hyperliquid, 4)}
+                  href={m.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="home-hook__ticker"
+                >
+                  <span class="home-hook__ticker-sym">{m.label}</span>
+                  <span class="home-hook__ticker-px">{m.price_text}</span>
+                  <span :if={m.delta_text} class={"home-hook__delta home-hook__delta--#{m.delta_dir}"}>
+                    {m.delta_text}
+                  </span>
+                </a>
+                <a
+                  :for={m <- Enum.take(@hook_pulse.polymarket, 2)}
+                  href={m.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="home-hook__ticker home-hook__ticker--pm"
+                >
+                  <span class="home-hook__ticker-sym">PM</span>
+                  <span class="home-hook__ticker-label">{m.label}</span>
+                  <span class="home-hook__ticker-px">{m.price_text}</span>
+                </a>
+              </div>
+
+              <ul :if={@hook_signals != []} class="home-hook__signals">
+                <li :for={ev <- @hook_signals} class="home-hook__signal">
+                  <span class="home-hook__signal-pub">{ev.source.publisher || "Daily Sweep"}</span>
+                  <.link navigate={~p"/sources/#{ev.source.id}"} class="home-hook__signal-title">
+                    {ev.source.title}
+                  </.link>
+                </li>
+              </ul>
+
+              <dl class="home-hook__facts">
+                <div>
+                  <dt>Agent loop</dt>
+                  <dd>30 to 120 min adaptive Heartbeat</dd>
+                </div>
+                <div>
+                  <dt>Push channels</dt>
+                  <dd>Text (SMS), Telegram &amp; signed Webhooks</dd>
+                </div>
+                <div>
+                  <dt>Live venues</dt>
+                  <dd>Hyperliquid perps &amp; Polymarket odds</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div id="home-push-capture" class="home-hook__push">
+              <div class="home-hook__push-head">
+                <h3>Get breaking signal texts &amp; agent pushes</h3>
+                <p>
+                  Enter your mobile number, agent webhook, or Telegram to get breaking moves pushed automatically.
+                </p>
+              </div>
+
+              <div class="home-push__channels" role="group" aria-label="Push channel">
+                <button
+                  :for={
+                    {val, label} <- [
+                      {"sms", "Text (SMS)"},
+                      {"webhook", "Agent Webhook"},
+                      {"telegram", "Telegram"}
+                    ]
+                  }
+                  id={"home-push-ch-#{val}"}
+                  type="button"
+                  class="home-push__pill"
+                  aria-pressed={to_string(@push_channel == val)}
+                  phx-click="push_channel"
+                  phx-value-channel={val}
+                >
+                  {label}
+                </button>
+              </div>
+
+              <form id="home-push-form" class="home-push__form" phx-submit="push_subscribe">
+                <label class="visually-hidden" for="home-push-destination">
+                  {push_destination_label(@push_channel)}
+                </label>
+                <input
+                  id="home-push-destination"
+                  type={if @push_channel == "webhook", do: "url", else: "text"}
+                  name="destination"
+                  value={@push_destination}
+                  placeholder={push_destination_placeholder(@push_channel)}
+                  autocomplete={if @push_channel == "sms", do: "tel", else: "off"}
+                  required
+                />
+                <button id="home-push-submit" type="submit" class="home-push__submit">
+                  Get signal pushes
+                </button>
+              </form>
+
+              <div class="home-push__options">
+                <div class="home-push__chips" role="group" aria-label="Topics">
+                  <button
+                    type="button"
+                    class="home-push__chip"
+                    aria-pressed={to_string(@push_topics == [])}
+                    phx-click="push_topic"
+                    phx-value-topic="ALL"
+                  >
+                    All movers
+                  </button>
+                  <button
+                    :for={topic <- ["BTC", "ETH", "SOL", "HYPE", "POLYMARKET"]}
+                    type="button"
+                    class="home-push__chip"
+                    aria-pressed={to_string(topic in @push_topics)}
+                    phx-click="push_topic"
+                    phx-value-topic={topic}
+                  >
+                    {if topic == "POLYMARKET", do: "Polymarket", else: topic}
+                  </button>
+                </div>
+
+                <div class="home-push__cadence" role="group" aria-label="Push cadence">
+                  <button
+                    :for={
+                      {val, label} <- [
+                        {"breaking", "Breaking (30m)"},
+                        {"every_2h", "Every 2h"},
+                        {"daily", "Daily"}
+                      ]
+                    }
+                    type="button"
+                    class="home-push__chip"
+                    aria-pressed={to_string(@push_cadence == val)}
+                    phx-click="push_cadence"
+                    phx-value-cadence={val}
+                  >
+                    {label}
+                  </button>
+                </div>
+              </div>
+
+              <p :if={@push_channel == "sms"} class="home-push__consent">
+                Free signal alerts. Double opt-in. Reply STOP anytime to opt out.
+              </p>
+
+              <p :if={@push_error} id="home-push-error" class="home-push__error" role="alert">
+                {@push_error}
+              </p>
+
+              <p :if={@push_notice} id="home-push-notice" class="home-push__notice" role="status">
+                {@push_notice}
+              </p>
+
+              <div :if={@push_result} id="home-push-result" class="home-push__result">
+                <div class="home-push__result-meta">
+                  <strong>{@push_result.subscription.destination_masked}</strong>
+                  <span class="home-push__status">
+                    {push_status_label(@push_result.subscription.status)}
+                  </span>
+                </div>
+
+                <div id="home-push-preview" class="home-push__bubble">
+                  <p>{@push_result.dispatch.message_body}</p>
+                </div>
+
+                <form
+                  :if={@push_result.subscription.status == :pending}
+                  id="home-push-verify"
+                  class="home-push__verify"
+                  phx-submit="push_verify"
+                >
+                  <label class="visually-hidden" for="home-push-verify-code">
+                    6-digit confirmation code
+                  </label>
+                  <input
+                    id="home-push-verify-code"
+                    type="text"
+                    name="code"
+                    value={@push_verify_input}
+                    inputmode="numeric"
+                    maxlength="6"
+                    placeholder="6-digit code"
+                    required
+                  />
+                  <button id="home-push-verify-submit" type="submit" class="home-push__verify-btn">
+                    Confirm
+                  </button>
+                  <span :if={@push_result.verify_code_preview} class="home-push__preview-hint">
+                    Outbox preview code: <code>{@push_result.verify_code_preview}</code>
+                  </span>
+                </form>
+
+                <div class="home-push__result-actions">
+                  <button type="button" class="home-push__link-btn" phx-click="push_test">
+                    Refresh live sample
+                  </button>
+                  <a
+                    href={~p"/push/unsubscribe/#{@push_result.subscription.unsubscribe_token}"}
+                    class="home-push__link-btn"
+                  >
+                    Unsubscribe
+                  </a>
+                  <button type="button" class="home-push__link-btn" phx-click="push_reset">
+                    Add another
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section
@@ -947,6 +1344,7 @@ defmodule ChainagentWeb.HomeLive do
       <AgentTools.dialog id="home-agent-tools" />
       <AgentTools.mcp_dialog id="home-agent-mcp-dialog" />
       <AgentTools.cli_dialog id="home-agent-cli-dialog" />
+      <AgentTools.heartbeat_dialog id="home-agent-heartbeat-dialog" />
       <Tour.tour id="home-tour" name="home" steps={@tour} />
     </div>
     """
@@ -1055,6 +1453,22 @@ defmodule ChainagentWeb.HomeLive do
     do: Human.for_account(account)
 
   defp human_actor(_socket), do: nil
+
+  defp push_rate_key(_socket, %{human_account_id: id}), do: "human:#{id}"
+  defp push_rate_key(socket, _nil), do: "home:#{socket.id}"
+
+  defp push_destination_label("webhook"), do: "Public HTTPS webhook URL"
+  defp push_destination_label("telegram"), do: "Telegram chat ID or @username"
+  defp push_destination_label(_), do: "Mobile phone number"
+
+  defp push_destination_placeholder("webhook"), do: "https://your-agent.example/hooks/chainagent"
+  defp push_destination_placeholder("telegram"), do: "@yourhandle or chat ID"
+  defp push_destination_placeholder(_), do: "+1 415 555 0199"
+
+  defp push_status_label(:active), do: "Active"
+  defp push_status_label(:pending), do: "Pending confirmation"
+  defp push_status_label(:paused), do: "Paused"
+  defp push_status_label(_), do: "Unsubscribed"
 
   # The chain's canvas as a still picture, each card opening the chain's page at
   # that node, each Series' line through its market's closes once read.

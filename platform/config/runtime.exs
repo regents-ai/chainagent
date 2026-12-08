@@ -260,6 +260,20 @@ if jev_endpoint = System.get_env("OPENROUTER_DECISIONS_URL") do
   end
 end
 
+# Optional outbound push providers for SMS (Twilio) and Telegram (Bot API).
+# When omitted, SMS and Telegram dispatches record clean outbox previews while
+# signed HTTPS agent webhooks deliver live immediately.
+if twilio_sid = System.get_env("TWILIO_ACCOUNT_SID") do
+  config :chainagent, :twilio,
+    account_sid: String.trim(twilio_sid),
+    auth_token: String.trim(System.get_env("TWILIO_AUTH_TOKEN", "")),
+    from_number: String.trim(System.get_env("TWILIO_FROM_NUMBER", ""))
+end
+
+if telegram_token = System.get_env("TELEGRAM_BOT_TOKEN") do
+  config :chainagent, :telegram, bot_token: String.trim(telegram_token)
+end
+
 # Production must say out loud whether the product surfaces are open, and any
 # value but "on" or "off" stops the boot.
 app_surfaces? =

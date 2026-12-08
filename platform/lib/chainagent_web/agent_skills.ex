@@ -14,7 +14,7 @@ defmodule ChainagentWeb.AgentSkills do
   @root Path.expand("../../../skills", __DIR__)
   @plugin_root Path.expand("../../../plugins/chainagent", __DIR__)
   @product_root Path.join(@plugin_root, "skills")
-  @products ~w(chainagent-use chainagent-daily-sweep chainagent-autotake-loop)
+  @products ~w(chainagent-use chainagent-heartbeat chainagent-daily-sweep chainagent-autotake-loop)
   @build ~w(ash-stack ash-backend ash-data ash-frontend ash-security ash-testing ash-webmcp ash-signals elixir-stack animejs onchain-buttons chain-events payments discussions)
   @base "/.well-known/agent-skills"
   @schema "https://schemas.agentskills.io/discovery/0.2.0/schema.json"

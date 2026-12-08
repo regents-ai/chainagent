@@ -13,7 +13,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{AlertEvaluator, LiveQuotes, MarketPrice, WalletSync}
+  alias Chainagent.Research.{AlertEvaluator, LiveQuotes, MarketPrice, PushDispatcher, WalletSync}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -42,6 +42,14 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
        my_chains: [],
        rules: [],
        deliveries: [],
+       push_subs: [],
+       push_dispatches: [],
+       push_channel: "sms",
+       push_cadence: "breaking",
+       push_destination: "",
+       push_topics: "",
+       push_secret: "",
+       push_preview_codes: %{},
        symbol_input: "",
        kind_input: "token",
        rule_kind: "price_below",
@@ -267,6 +275,128 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
        |> load_owner_data()}
     else
       _ -> {:noreply, assign(socket, error: "Could not delete that alert.", notice: nil)}
+    end
+  end
+
+  def handle_event("change_push_form", params, socket) do
+    {:noreply,
+     assign(socket,
+       push_channel: params["channel"] || socket.assigns.push_channel,
+       push_cadence: params["cadence"] || socket.assigns.push_cadence,
+       push_destination: params["destination"] || socket.assigns.push_destination,
+       push_topics: params["topics"] || socket.assigns.push_topics,
+       push_secret: params["signing_secret"] || socket.assigns.push_secret
+     )}
+  end
+
+  def handle_event("create_push", params, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    case PushDispatcher.subscribe(params, actor) do
+      {:ok, %{subscription: sub, verify_code_preview: preview_code}} ->
+        codes =
+          if preview_code,
+            do: Map.put(socket.assigns.push_preview_codes, sub.id, preview_code),
+            else: socket.assigns.push_preview_codes
+
+        msg =
+          if sub.status == :active,
+            do: "Push channel #{sub.destination_masked} saved and active.",
+            else:
+              "Push channel #{sub.destination_masked} saved. Enter the 6-digit confirmation code below."
+
+        {:noreply,
+         socket
+         |> assign(
+           push_destination: "",
+           push_topics: "",
+           push_secret: "",
+           push_preview_codes: codes,
+           notice: msg,
+           error: nil
+         )
+         |> load_owner_data()}
+
+      {:error, :rate_limited} ->
+        {:noreply,
+         assign(socket, error: "Too many push signup attempts. Try again shortly.", notice: nil)}
+
+      {:error, msg} when is_binary(msg) ->
+        {:noreply, assign(socket, error: msg, notice: nil)}
+
+      {:error, _err} ->
+        {:noreply,
+         assign(socket,
+           error: "Could not save that push channel. Check the destination format.",
+           notice: nil
+         )}
+    end
+  end
+
+  def handle_event(
+        "verify_push",
+        %{"subscription_id" => id, "code" => code},
+        %{assigns: %{actor: actor}} = socket
+      )
+      when not is_nil(actor) do
+    with {:ok, sub} when not is_nil(sub) <- Research.get_push_subscription(id, actor: actor),
+         {:ok, verified} <- PushDispatcher.verify(sub.id, code) do
+      {:noreply,
+       socket
+       |> assign(
+         push_preview_codes: Map.delete(socket.assigns.push_preview_codes, sub.id),
+         notice: "Confirmed #{verified.destination_masked}. Push alerts are now active.",
+         error: nil
+       )
+       |> load_owner_data()}
+    else
+      _ -> {:noreply, assign(socket, error: "Invalid confirmation code.", notice: nil)}
+    end
+  end
+
+  def handle_event("test_push", %{"id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    with {:ok, sub} when not is_nil(sub) <- Research.get_push_subscription(id, actor: actor),
+         {:ok, _dispatch} <- PushDispatcher.send_test(sub) do
+      {:noreply,
+       socket
+       |> assign(
+         notice: "Dispatched live test push to #{sub.destination_masked}.",
+         error: nil
+       )
+       |> load_owner_data()}
+    else
+      _ -> {:noreply, assign(socket, error: "Could not send a test push.", notice: nil)}
+    end
+  end
+
+  def handle_event("toggle_push", %{"id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    with {:ok, sub} when not is_nil(sub) <- Research.get_push_subscription(id, actor: actor),
+         next_status <- if(sub.status == :active, do: :paused, else: :active),
+         {:ok, updated} <-
+           Research.set_push_subscription_status(sub, %{status: next_status}, actor: actor) do
+      {:noreply,
+       socket
+       |> assign(
+         notice: "#{updated.destination_masked} is now #{updated.status}.",
+         error: nil
+       )
+       |> load_owner_data()}
+    else
+      _ -> {:noreply, assign(socket, error: "Could not update that push channel.", notice: nil)}
+    end
+  end
+
+  def handle_event("remove_push", %{"id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    with {:ok, sub} when not is_nil(sub) <- Research.get_push_subscription(id, actor: actor),
+         :ok <- Research.remove_push_subscription(sub, actor: actor) do
+      {:noreply,
+       socket
+       |> assign(notice: "Removed push channel #{sub.destination_masked}.", error: nil)
+       |> load_owner_data()}
+    else
+      _ -> {:noreply, assign(socket, error: "Could not remove that push channel.", notice: nil)}
     end
   end
 
@@ -510,6 +640,185 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
             </ul>
           </div>
         </section>
+
+        <section
+          id="account-push-channels"
+          class="account-panel push-channels-panel"
+          aria-labelledby={"#{@id}-push-title"}
+        >
+          <header class="watchlist-panel__head">
+            <div>
+              <h2 id={"#{@id}-push-title"}>Push Channels (SMS, Telegram &amp; Agent Webhooks)</h2>
+              <p class="board-meta">
+                Receive breaking Hyperliquid, Polymarket, and C&amp;E Chain signal pushes by text message, Telegram, or HMAC-signed HTTPS webhook.
+              </p>
+            </div>
+          </header>
+
+          <form
+            id={"#{@id}-push-form"}
+            class="alert-rule-form"
+            phx-change="change_push_form"
+            phx-submit="create_push"
+            phx-target={@myself}
+          >
+            <div class="alert-rule-form__grid">
+              <label class="alert-field">
+                <span>Channel</span>
+                <select name="channel">
+                  <option value="sms" selected={@push_channel == "sms"}>Text (SMS)</option>
+                  <option value="webhook" selected={@push_channel == "webhook"}>
+                    Agent Webhook (HTTPS)
+                  </option>
+                  <option value="telegram" selected={@push_channel == "telegram"}>Telegram</option>
+                </select>
+              </label>
+
+              <label class="alert-field alert-field--wide">
+                <span>Destination</span>
+                <input
+                  id={"#{@id}-push-destination"}
+                  type={if @push_channel == "webhook", do: "url", else: "text"}
+                  name="destination"
+                  value={@push_destination}
+                  placeholder={push_placeholder(@push_channel)}
+                  maxlength="2048"
+                  required
+                />
+              </label>
+
+              <label class="alert-field">
+                <span>Cadence</span>
+                <select name="cadence">
+                  <option value="breaking" selected={@push_cadence == "breaking"}>
+                    Breaking (30m cooldown)
+                  </option>
+                  <option value="every_2h" selected={@push_cadence == "every_2h"}>
+                    Every 2 hours
+                  </option>
+                  <option value="daily" selected={@push_cadence == "daily"}>Daily brief</option>
+                </select>
+              </label>
+
+              <label class="alert-field">
+                <span>Topics (optional, comma-separated)</span>
+                <input
+                  type="text"
+                  name="topics"
+                  value={@push_topics}
+                  placeholder="BTC, ETH, HYPE (blank = all)"
+                  maxlength="120"
+                />
+              </label>
+
+              <label :if={@push_channel == "webhook"} class="alert-field">
+                <span>HMAC signing secret (optional)</span>
+                <input
+                  type="password"
+                  name="signing_secret"
+                  value={@push_secret}
+                  placeholder="Signs X-Chainagent-Signature"
+                  maxlength="128"
+                  autocomplete="new-password"
+                />
+              </label>
+            </div>
+
+            <div class="alert-rule-form__actions">
+              <Primitives.button id={"#{@id}-push-submit"} type="submit">
+                Add push channel
+              </Primitives.button>
+            </div>
+          </form>
+
+          <p :if={@push_subs == []} id={"#{@id}-push-empty"} class="board-meta">
+            No push channels configured yet. Add an SMS number, Telegram chat, or agent webhook above.
+          </p>
+
+          <ul :if={@push_subs != []} id={"#{@id}-push-list"} class="alert-rules">
+            <li :for={sub <- @push_subs} id={"#{@id}-push-#{sub.id}"} class="alert-rule">
+              <div class="alert-rule__info">
+                <strong class="alert-rule__name">
+                  {push_channel_label(sub.channel)} · {sub.destination_masked}
+                </strong>
+                <span class="board-meta">
+                  {push_cadence_label(sub.cadence)}
+                  <span :if={sub.topics != []}> · Topics: {Enum.join(sub.topics, ", ")}</span>
+                  · Status: {sub.status} · Sent: {sub.sent_count}
+                </span>
+
+                <form
+                  :if={sub.status == :pending}
+                  class="push-verify-inline"
+                  phx-submit="verify_push"
+                  phx-target={@myself}
+                >
+                  <input type="hidden" name="subscription_id" value={sub.id} />
+                  <input
+                    type="text"
+                    name="code"
+                    inputmode="numeric"
+                    maxlength="6"
+                    placeholder="6-digit code"
+                    required
+                  />
+                  <button type="submit" class="alert-rule__btn">Confirm</button>
+                  <span :if={Map.get(@push_preview_codes, sub.id)} class="board-meta">
+                    Preview code: <code>{Map.get(@push_preview_codes, sub.id)}</code>
+                  </span>
+                </form>
+              </div>
+              <div class="alert-rule__actions">
+                <button
+                  id={"#{@id}-push-test-#{sub.id}"}
+                  type="button"
+                  class="alert-rule__btn"
+                  phx-click="test_push"
+                  phx-value-id={sub.id}
+                  phx-target={@myself}
+                >
+                  Test push
+                </button>
+                <button
+                  :if={sub.status in [:active, :paused]}
+                  id={"#{@id}-push-toggle-#{sub.id}"}
+                  type="button"
+                  class="alert-rule__btn"
+                  phx-click="toggle_push"
+                  phx-value-id={sub.id}
+                  phx-target={@myself}
+                >
+                  {if sub.status == :active, do: "Pause", else: "Resume"}
+                </button>
+                <button
+                  id={"#{@id}-push-remove-#{sub.id}"}
+                  type="button"
+                  class="alert-rule__btn alert-rule__btn--danger"
+                  phx-click="remove_push"
+                  phx-value-id={sub.id}
+                  phx-target={@myself}
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          </ul>
+
+          <div :if={@push_dispatches != []} id={"#{@id}-push-outbox"} class="alert-deliveries">
+            <h3>Push outbox</h3>
+            <ul class="alert-deliveries__list">
+              <li :for={d <- Enum.take(@push_dispatches, 6)} class="alert-delivery">
+                <span class={[
+                  "alert-delivery__status",
+                  "alert-delivery__status--#{push_status_tone(d.status)}"
+                ]}>
+                  {push_dispatch_label(d)}
+                </span>
+                <span class="alert-delivery__headline">{d.message_body}</span>
+              </li>
+            </ul>
+          </div>
+        </section>
       </div>
     </div>
     """
@@ -725,6 +1034,8 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
       watchlist: unwrap_list(Research.list_my_watchlist(actor: actor)),
       rules: unwrap_list(Research.list_my_alert_rules(actor: actor)),
       deliveries: unwrap_list(Research.list_my_alert_deliveries(actor: actor)),
+      push_subs: unwrap_list(Research.list_my_push_subscriptions(actor: actor)),
+      push_dispatches: unwrap_list(Research.list_my_push_dispatches(actor: actor)),
       my_chains: my_chains,
       rule_chain_id:
         socket.assigns.rule_chain_id || (List.first(my_chains) && List.first(my_chains).id)
@@ -794,6 +1105,31 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
   defp delivery_label(%{delivery_status: :pending}), do: "Queued"
   defp delivery_label(%{delivery_status: :failed}), do: "Failed"
   defp delivery_label(_), do: "In-app"
+
+  defp push_placeholder("webhook"), do: "https://your-agent.example/hooks/chainagent"
+  defp push_placeholder("telegram"), do: "@yourhandle or chat ID"
+  defp push_placeholder(_), do: "+1 415 555 0199"
+
+  defp push_channel_label(:sms), do: "SMS"
+  defp push_channel_label(:telegram), do: "Telegram"
+  defp push_channel_label(:webhook), do: "Webhook"
+
+  defp push_cadence_label(:breaking), do: "Breaking (30m)"
+  defp push_cadence_label(:every_2h), do: "Every 2h"
+  defp push_cadence_label(:daily), do: "Daily"
+
+  defp push_status_tone(:sent), do: :sent
+  defp push_status_tone(:failed), do: :failed
+  defp push_status_tone(:queued), do: :pending
+  defp push_status_tone(_), do: :in_app
+
+  defp push_dispatch_label(%{status: :sent, http_status: code}) when is_integer(code),
+    do: "Sent #{code}"
+
+  defp push_dispatch_label(%{status: :sent}), do: "Sent"
+  defp push_dispatch_label(%{status: :preview}), do: "Preview"
+  defp push_dispatch_label(%{status: :queued}), do: "Queued"
+  defp push_dispatch_label(%{status: :failed}), do: "Failed"
 
   defp parse_decimal(str) when is_binary(str) do
     case Decimal.parse(str) do

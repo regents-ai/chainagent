@@ -17363,6 +17363,379 @@
           }
         }
       }
+    },
+    "/api/v1/heartbeat": {
+      "get": {
+        "operationId": "getAgentHeartbeat",
+        "summary": "Poll public 30-to-120-minute agent heartbeat digest",
+        "description": "Return a lightweight delta digest of new Daily Signals and live Hyperliquid/Polymarket movers since your cursor, with has_updates fast-exit flag and adaptive recommended_next_poll_seconds (1800 to 7200).",
+        "security": [],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "Optional ISO-8601 cursor timestamp from your previous heartbeat.",
+            "schema": {
+              "type": "string",
+              "maxLength": 48
+            }
+          },
+          {
+            "name": "symbols",
+            "in": "query",
+            "required": false,
+            "description": "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum new signals to return, 1 to 20; 8 when left out.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Heartbeat delta digest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatDigest"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "checkinAgentHeartbeat",
+        "summary": "Check in paired agent heartbeat and read watchlist/dispute delta",
+        "description": "Record a paired agent's 30-to-120-minute heartbeat check-in, advance its saved cursor, and return personalized watchlist signal matches, unread alerts, disputed C&E Chains, concrete action_items, and adaptive recommended_next_poll_seconds. Needs a pairing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "since": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "description": "Optional ISO-8601 cursor timestamp; defaults to this agent's saved cursor."
+                  },
+                  "cadence_minutes": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 120,
+                    "description": "Preferred polling interval in minutes (30 to 120)."
+                  },
+                  "client_name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "Optional agent harness name (e.g. claude-code, codex, openclaw, cron)."
+                  },
+                  "signals_routed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 500,
+                    "description": "Optional count of signals this agent routed since the previous check-in."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "Maximum new signals to include, 1 to 20; 10 when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paired agent heartbeat check-in digest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatDigest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/subscribe": {
+      "post": {
+        "operationId": "subscribePushChannel",
+        "summary": "Subscribe an SMS, Telegram, or signed HTTPS webhook push channel",
+        "description": "Subscribe your person's mobile number (SMS), Telegram chat, or a public HTTPS agent webhook to breaking or scheduled Chainagent signal pushes. Keep operation_id when retrying. Needs a pairing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "channel",
+                  "destination",
+                  "operation_id"
+                ],
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "sms",
+                      "telegram",
+                      "webhook"
+                    ],
+                    "description": "Push channel: sms, telegram, or webhook."
+                  },
+                  "destination": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2048,
+                    "description": "E.164 mobile number (+14155550199), Telegram chat ID/@handle, or public https:// webhook URL."
+                  },
+                  "cadence": {
+                    "type": "string",
+                    "enum": [
+                      "breaking",
+                      "every_2h",
+                      "daily"
+                    ],
+                    "description": "breaking (30m cooldown), every_2h, or daily; breaking when left out."
+                  },
+                  "topics": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "Optional comma-separated tickers or topics (e.g. BTC,ETH,HYPE,POLYMARKET)."
+                  },
+                  "signing_secret": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature for webhooks."
+                  },
+                  "operation_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable UUID for idempotent retry."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate retry with same operation_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushChannelEnvelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Push channel subscribed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushChannelEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "operation_id conflict or destination claimed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid destination or channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/mine": {
+      "post": {
+        "operationId": "listMyPushChannels",
+        "summary": "List your person's push channels and outbox dispatches",
+        "description": "List your person's SMS, Telegram, and HTTPS webhook push subscriptions (masked destinations) and recent push dispatches. Needs a pairing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Push channels and dispatches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushChannelsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -23326,6 +23699,120 @@
           },
           "rule": {
             "$ref": "#/components/schemas/AlertRule"
+          }
+        }
+      },
+      "HeartbeatDigest": {
+        "type": "object",
+        "required": [
+          "protocol",
+          "checked_at",
+          "cursor",
+          "has_updates",
+          "recommended_next_poll_seconds"
+        ],
+        "properties": {
+          "protocol": {
+            "type": "string"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cursor": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_updates": {
+            "type": "boolean"
+          },
+          "recommended_next_poll_seconds": {
+            "type": "integer"
+          },
+          "recommended_next_poll_minutes": {
+            "type": "integer"
+          },
+          "recommended_next_poll_reason": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "market_pulse": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "new_signals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "action_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "PushChannelEnvelope": {
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "subscription": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "welcome_dispatch": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "PushChannelsResponse": {
+        "type": "object",
+        "required": [
+          "subscriptions",
+          "dispatches"
+        ],
+        "properties": {
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "dispatches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
           }
         }
       }

@@ -13,15 +13,17 @@ defmodule Chainagent.Research.SignalsAgent do
 
   alias Chainagent.Research.{
     DailyBrief,
+    Heartbeat,
     LiveQuotes,
     MarketPrice,
+    PushDispatcher,
     SignalRouter,
     WalletSync
   }
 
   alias ChainagentWeb.{FormErrors, Plugs.AgentWallet}
 
-  @public_ops ~w(stream_daily_signals markets_live)a
+  @public_ops ~w(stream_daily_signals markets_live stream_heartbeat)a
   @system %System{}
 
   @doc "Ash action runner entry point used by `Chainagent.Research.SignalTool`."
@@ -66,6 +68,10 @@ defmodule Chainagent.Research.SignalsAgent do
        hyperliquid: Enum.map(pulse.hyperliquid, &serialize_marker/1),
        polymarket: Enum.map(pulse.polymarket, &serialize_marker/1)
      }}
+  end
+
+  def run(:stream_heartbeat, params, _actor) do
+    {:ok, 200, Heartbeat.public_digest(params)}
   end
 
   def run(op, params, actor) do
@@ -142,6 +148,68 @@ defmodule Chainagent.Research.SignalsAgent do
       run_idempotent(actor, "markets_alerts_create", op_id, fp, fn ->
         do_create_alert(actor, attrs)
       end)
+    end
+  end
+
+  defp run_authed(:stream_heartbeat_checkin, params, actor) do
+    case Heartbeat.agent_checkin(actor, params) do
+      {:ok, digest} ->
+        {:ok, 200, digest}
+
+      {:error, _err} ->
+        refusal(500, "heartbeat_unavailable", "Could not record agent heartbeat check-in.")
+    end
+  end
+
+  defp run_authed(:markets_push_mine, _params, actor) do
+    subs =
+      case Research.list_my_push_subscriptions(actor: actor) do
+        {:ok, list} -> Enum.map(list, &serialize_push_subscription/1)
+        _ -> []
+      end
+
+    dispatches =
+      case Research.list_my_push_dispatches(actor: actor) do
+        {:ok, list} -> Enum.map(list, &serialize_push_dispatch/1)
+        _ -> []
+      end
+
+    {:ok, 200, %{subscriptions: subs, dispatches: dispatches}}
+  end
+
+  defp run_authed(:markets_push_subscribe, params, actor) do
+    with {:ok, op_id} <- require_uuid(params["operation_id"], "operation_id"),
+         {:ok, channel} <- require_push_channel(params["channel"]),
+         {:ok, dest} <- require_non_empty(params["destination"], "destination") do
+      fp = %{channel: channel, destination: dest, cadence: params["cadence"] || "breaking"}
+
+      run_idempotent(actor, "markets_push_subscribe", op_id, fp, fn ->
+        do_push_subscribe(actor, params)
+      end)
+    end
+  end
+
+  defp do_push_subscribe(actor, params) do
+    case PushDispatcher.subscribe(params, actor) do
+      {:ok, %{subscription: sub, dispatch: dispatch}} ->
+        {:ok, 201,
+         %{
+           outcome: "accepted",
+           subscription: serialize_push_subscription(sub),
+           welcome_dispatch: serialize_push_dispatch(dispatch)
+         }}
+
+      {:error, :rate_limited} ->
+        refusal(429, "rate_limited", "Too many push channel signups. Try again later.")
+
+      {:error, :already_claimed} ->
+        refusal(409, "destination_claimed", "That push destination belongs to another account.")
+
+      {:error, msg} when is_binary(msg) ->
+        refusal(422, "invalid_push", msg)
+
+      {:error, _err} ->
+        refusal(422, "invalid_push", "Push subscription was refused.")
     end
   end
 
@@ -237,7 +305,11 @@ defmodule Chainagent.Research.SignalsAgent do
   defp execute_and_record(principal, capability, op_id, fp, fun) do
     case fun.() do
       {:ok, status, body} ->
-        result_id = body[:keep_id] || get_in(body, [:item, :id]) || get_in(body, [:rule, :id])
+        result_id =
+          body[:keep_id] ||
+            get_in(body, [:item, :id]) ||
+            get_in(body, [:rule, :id]) ||
+            get_in(body, [:subscription, :id])
 
         _ =
           Agents.record_operation(
@@ -396,6 +468,40 @@ defmodule Chainagent.Research.SignalsAgent do
       inserted_at: iso(d.inserted_at)
     }
   end
+
+  defp serialize_push_subscription(sub) do
+    %{
+      id: sub.id,
+      channel: Atom.to_string(sub.channel),
+      destination_masked: sub.destination_masked,
+      cadence: Atom.to_string(sub.cadence),
+      topics: sub.topics || [],
+      status: Atom.to_string(sub.status),
+      sent_count: sub.sent_count,
+      last_sent_at: iso(sub.last_sent_at),
+      inserted_at: iso(sub.inserted_at)
+    }
+  end
+
+  defp serialize_push_dispatch(d) do
+    %{
+      id: d.id,
+      subscription_id: d.subscription_id,
+      channel: Atom.to_string(d.channel),
+      event_type: d.event_type,
+      headline: d.headline,
+      message_body: d.message_body,
+      status: Atom.to_string(d.status),
+      http_status: d.http_status,
+      sent_at: iso(d.sent_at),
+      inserted_at: iso(d.inserted_at)
+    }
+  end
+
+  defp require_push_channel(ch) when ch in ["sms", "telegram", "webhook"], do: {:ok, ch}
+
+  defp require_push_channel(_),
+    do: refusal(422, "invalid_push", "channel must be sms, telegram, or webhook.")
 
   defp normalize_filter(f) when f in ["all", "signal", "fact", "movers"], do: f
   defp normalize_filter(_), do: "all"

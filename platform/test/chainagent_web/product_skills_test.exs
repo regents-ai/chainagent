@@ -3,7 +3,7 @@ defmodule ChainagentWeb.ProductSkillsTest do
 
   alias ChainagentWeb.PublicPagesController
 
-  @names ~w(chainagent-use chainagent-daily-sweep chainagent-autotake-loop)
+  @names ~w(chainagent-use chainagent-heartbeat chainagent-daily-sweep chainagent-autotake-loop)
   @base "/.well-known/agent-skills"
 
   setup do

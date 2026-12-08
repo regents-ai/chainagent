@@ -40,6 +40,31 @@ defmodule ChainagentWeb.SignalsController do
     )
   end
 
+  def heartbeat(conn, params) do
+    respond(conn, SignalsAgent.run(:stream_heartbeat, params, nil))
+  end
+
+  def heartbeat_checkin(conn, _params) do
+    respond(
+      conn,
+      SignalsAgent.run(:stream_heartbeat_checkin, conn.body_params, conn.assigns[:actor])
+    )
+  end
+
+  def push_subscribe(conn, _params) do
+    respond(
+      conn,
+      SignalsAgent.run(:markets_push_subscribe, conn.body_params, conn.assigns[:actor])
+    )
+  end
+
+  def push_mine(conn, _params) do
+    respond(
+      conn,
+      SignalsAgent.run(:markets_push_mine, conn.body_params, conn.assigns[:actor])
+    )
+  end
+
   defp respond(conn, {:ok, status, body}), do: conn |> put_status(status) |> json(body)
   defp respond(conn, {:error, status, body}), do: conn |> put_status(status) |> json(body)
 end

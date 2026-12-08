@@ -22,9 +22,10 @@ defmodule ChainagentWeb.AgentsPanel do
 
   require Logger
 
+  alias Chainagent.Actors.Human
   alias Chainagent.Agents.ActivityReading
-  alias ChainagentWeb.AccountSite
-  alias ChainagentWeb.Capabilities
+  alias Chainagent.Research
+  alias ChainagentWeb.{AccountSite, Capabilities, PublicDocuments}
   alias ChainagentWeb.Live.Session
   alias Regent.Primitives, as: P
   alias RegentAgents.{Harness, HumanBacking, PairedAgent, Person}
@@ -37,7 +38,7 @@ defmodule ChainagentWeb.AgentsPanel do
       {:ok,
        socket
        |> Session.check_component_lease(&take_account/2)
-       |> assign(detail: nil, notice: nil, name_error: nil)}
+       |> assign(detail: nil, notice: nil, name_error: nil, heartbeats: [])}
 
   @impl true
   def update(%{agents_changed: true}, socket), do: {:ok, read_agents(socket)}
@@ -221,6 +222,49 @@ defmodule ChainagentWeb.AgentsPanel do
           </Regent.Account.agent_detail>
         </:footer>
       </Regent.Account.agents>
+
+      <section
+        id={"#{@id}-heartbeats"}
+        class="account-panel agent-heartbeats"
+        aria-labelledby={"#{@id}-heartbeats-title"}
+      >
+        <header class="agent-heartbeats__head">
+          <div>
+            <h2 id={"#{@id}-heartbeats-title"}>Agent Heartbeats (30 to 120 min)</h2>
+            <p class="board-meta">
+              Paired agents call <code>stream_heartbeat_checkin</code>
+              every 30 to 120 minutes to match new Hyperliquid, Polymarket, and Lake signals against your watchlist and C&amp;E Chains.
+            </p>
+          </div>
+          <P.copy_button
+            id={"#{@id}-heartbeat-copy"}
+            variant="secondary"
+            text={heartbeat_setup_prompt()}
+          >
+            Copy 30m Heartbeat prompt
+          </P.copy_button>
+        </header>
+
+        <p :if={@heartbeats == []} class="board-meta">
+          No heartbeat check-ins recorded yet. Paste the prompt above into Claude Code, Codex, OpenClaw, or cron, or read the <a href="/.well-known/agent-skills/chainagent-heartbeat/SKILL.md">Heartbeat skill</a>.
+        </p>
+
+        <ul :if={@heartbeats != []} class="agent-heartbeats__list">
+          <li :for={hb <- @heartbeats} id={"#{@id}-hb-#{hb.id}"} class="agent-heartbeat">
+            <div class="agent-heartbeat__main">
+              <strong>{hb.client_name || "Paired agent"}</strong>
+              <span class="agent-heartbeat__cadence">Every {hb.cadence_minutes}m</span>
+              <span class="board-meta">
+                {hb.check_in_count} check-ins · {hb.signals_seen} seen · {hb.signals_routed} routed
+              </span>
+            </div>
+            <div class="agent-heartbeat__times">
+              <span>Last: {RegentFormat.relative_time(hb.last_checked_at, @now)}</span>
+              <span>Next due: {RegentFormat.relative_time(hb.next_due_at, @now)}</span>
+            </div>
+          </li>
+        </ul>
+      </section>
     </div>
     """
   end
@@ -310,9 +354,12 @@ defmodule ChainagentWeb.AgentsPanel do
           :unavailable
       end
 
+    heartbeats = read_heartbeats(socket.assigns.account)
+
     socket =
       assign(socket,
         agents: agents,
+        heartbeats: heartbeats,
         site: site(socket.assigns.account, agents),
         now: DateTime.utc_now()
       )
@@ -321,6 +368,25 @@ defmodule ChainagentWeb.AgentsPanel do
       %{agent: %{id: id}} -> show_agent(socket, id)
       nil -> socket
     end
+  end
+
+  defp read_heartbeats(nil), do: []
+
+  defp read_heartbeats(account) do
+    case Research.list_my_agent_heartbeats(actor: Human.for_account(account)) do
+      {:ok, list} when is_list(list) -> list
+      _ -> []
+    end
+  end
+
+  defp heartbeat_setup_prompt do
+    origin = PublicDocuments.url("")
+
+    """
+    Follow #{origin}/.well-known/agent-skills/chainagent-heartbeat/SKILL.md every 30 to 120 minutes.
+    Call stream_heartbeat_checkin (POST #{origin}/api/v1/heartbeat). If has_updates is false, exit immediately. Otherwise route high-confidence watchlist matches via chains_route_signal and respect recommended_next_poll_seconds.
+    """
+    |> String.trim()
   end
 
   defp site(account, agents) when is_list(agents),

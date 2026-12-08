@@ -23,6 +23,7 @@ defmodule Chainagent.Feed do
 
   alias Chainagent.Actors.Agent
   alias Chainagent.Dms
+  alias Chainagent.Research.PushDispatcher
   alias Chainagent.Rooms.Message, as: RoomMessage
 
   @enforce_keys [:actor, :rooms]
@@ -62,10 +63,12 @@ defmodule Chainagent.Feed do
   @doc "The topics the feed listens on."
   @spec topics(t()) :: [String.t()]
   def topics(%__MODULE__{actor: actor}) do
-    [RoomMessage.every_room_topic() | person_topics(actor)]
+    [RoomMessage.every_room_topic(), PushDispatcher.signals_topic() | person_topics(actor)]
   end
 
-  defp person_topics(%Agent{pairing: :active, human_account_id: id}), do: [Dms.topic(id)]
+  defp person_topics(%Agent{pairing: :active, human_account_id: id}),
+    do: [Dms.topic(id), PushDispatcher.alerts_topic(id)]
+
   defp person_topics(_actor), do: []
 
   @doc "The events one notice on the feed's topics makes, and the feed after it."
@@ -86,6 +89,14 @@ defmodule Chainagent.Feed do
       MapSet.member?(feed.rooms, post.room) -> {:ok, [room_post(post)], feed}
       true -> {:ok, [], feed}
     end
+  end
+
+  def heard(feed, %{topic: "research:signals", event: "sweep_complete", payload: sweep}) do
+    {:ok, [signal_sweep_event(sweep)], feed}
+  end
+
+  def heard(feed, %{topic: "research:alerts:" <> _, event: "alert_triggered", payload: alert}) do
+    {:ok, [alert_triggered_event(alert)], feed}
   end
 
   def heard(feed, %{topic: _, event: _, payload: _}), do: {:ok, [], feed}
@@ -194,6 +205,27 @@ defmodule Chainagent.Feed do
         |> RoomMessage.author()
         |> Map.put(:kind, if(post.agent_id, do: "agent", else: "person")),
       read: "GET /api/v1/rooms/#{post.room}/messages/#{post.id}"
+    }
+  end
+
+  defp signal_sweep_event(sweep) do
+    %{
+      kind: "signal_sweep",
+      id: sweep.id,
+      at: sweep.at,
+      items_gathered: sweep.items_gathered,
+      read: "GET /api/v1/heartbeat"
+    }
+  end
+
+  defp alert_triggered_event(alert) do
+    %{
+      kind: "alert_triggered",
+      id: alert.id,
+      at: alert.at,
+      rule_id: alert.rule_id,
+      event_type: alert.event_type,
+      read: "POST /api/v1/alerts/mine"
     }
   end
 end

@@ -27,6 +27,7 @@ defmodule Chainagent.Research.DailySweep do
     LiveQuotes,
     MarketPrice,
     Polymarket,
+    PushDispatcher,
     Source
   }
 
@@ -122,20 +123,24 @@ defmodule Chainagent.Research.DailySweep do
         "#{total_gathered} new events (#{pm_count} Polymarket, #{hl_count} Hyperliquid), " <>
         "#{scored_today} Jev-scored today, #{alerts_triggered} alerts fired."
 
-    Research.complete_sweep_run(
-      sweep,
-      %{
-        checkpoint: Map.put(checkpoint, "done", true),
-        sources_checked: streams_checked + 2,
-        items_gathered: total_gathered,
-        items_scored: scored_today,
-        polymarket_movers: pm_count,
-        hyperliquid_movers: hl_count,
-        alerts_triggered: alerts_triggered,
-        summary: String.slice(summary, 0, 480)
-      },
-      actor: @system
-    )
+    with {:ok, completed} <-
+           Research.complete_sweep_run(
+             sweep,
+             %{
+               checkpoint: Map.put(checkpoint, "done", true),
+               sources_checked: streams_checked + 2,
+               items_gathered: total_gathered,
+               items_scored: scored_today,
+               polymarket_movers: pm_count,
+               hyperliquid_movers: hl_count,
+               alerts_triggered: alerts_triggered,
+               summary: String.slice(summary, 0, 480)
+             },
+             actor: @system
+           ) do
+      _ = PushDispatcher.fanout_sweep(completed, now)
+      {:ok, completed}
+    end
   end
 
   defp bootstrap_starter_streams do

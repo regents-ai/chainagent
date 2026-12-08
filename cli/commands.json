@@ -4781,6 +4781,144 @@
           "description": "Stable UUID for idempotent retry."
         }
       ]
+    },
+    {
+      "command": "stream heartbeat",
+      "description": "Poll a lightweight 30-to-120-minute delta digest of new Daily Signals and live Hyperliquid/Polymarket movers with has_updates and recommended_next_poll_seconds.",
+      "operation_id": "getAgentHeartbeat",
+      "webmcp": "stream_heartbeat",
+      "method": "GET",
+      "path": "/api/v1/heartbeat",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "since",
+          "type": "string",
+          "in": "query",
+          "field": "since",
+          "description": "Optional ISO-8601 cursor timestamp from your previous heartbeat."
+        },
+        {
+          "name": "symbols",
+          "type": "string",
+          "in": "query",
+          "field": "symbols",
+          "description": "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "in": "query",
+          "field": "limit",
+          "description": "Maximum new signals to return, 1 to 20; 8 when left out."
+        }
+      ]
+    },
+    {
+      "command": "stream heartbeat-checkin",
+      "description": "Check in a paired agent on a 30-to-120-minute loop, advance its saved cursor, and return watchlist matches, unread alerts, disputed chains, and concrete action_items.",
+      "operation_id": "checkinAgentHeartbeat",
+      "webmcp": "stream_heartbeat_checkin",
+      "method": "POST",
+      "path": "/api/v1/heartbeat",
+      "authority": "paired_agent",
+      "effect": "write",
+      "flags": [
+        {
+          "name": "since",
+          "type": "string",
+          "in": "body",
+          "field": "since",
+          "description": "Optional ISO-8601 cursor timestamp; defaults to this agent's saved cursor."
+        },
+        {
+          "name": "cadence-minutes",
+          "type": "integer",
+          "in": "body",
+          "field": "cadence_minutes",
+          "description": "Preferred polling interval in minutes (30 to 120)."
+        },
+        {
+          "name": "client-name",
+          "type": "string",
+          "in": "body",
+          "field": "client_name",
+          "description": "Optional agent harness name (e.g. claude-code, codex, openclaw, cron)."
+        },
+        {
+          "name": "signals-routed",
+          "type": "integer",
+          "in": "body",
+          "field": "signals_routed",
+          "description": "Optional count of signals this agent routed since the previous check-in."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "in": "body",
+          "field": "limit",
+          "description": "Maximum new signals to include, 1 to 20; 10 when left out."
+        }
+      ]
+    },
+    {
+      "command": "markets push-subscribe",
+      "description": "Subscribe your person's mobile number (SMS), Telegram chat, or public HTTPS agent webhook to Chainagent signal pushes. Pipe JSON on stdin.",
+      "operation_id": "subscribePushChannel",
+      "webmcp": "markets_push_subscribe",
+      "method": "POST",
+      "path": "/api/v1/push/subscribe",
+      "authority": "paired_agent",
+      "effect": "write",
+      "stdin_fields": [
+        {
+          "field": "channel",
+          "type": "string",
+          "required": true,
+          "description": "Push channel: sms, telegram, or webhook."
+        },
+        {
+          "field": "destination",
+          "type": "string",
+          "required": true,
+          "description": "E.164 mobile number (+14155550199), Telegram chat ID/@handle, or public https:// webhook URL."
+        },
+        {
+          "field": "cadence",
+          "type": "string",
+          "required": false,
+          "description": "breaking (30m cooldown), every_2h, or daily; breaking when left out."
+        },
+        {
+          "field": "topics",
+          "type": "string",
+          "required": false,
+          "description": "Optional comma-separated tickers or topics (e.g. BTC,ETH,HYPE,POLYMARKET)."
+        },
+        {
+          "field": "signing_secret",
+          "type": "string",
+          "required": false,
+          "description": "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature for webhooks."
+        },
+        {
+          "field": "operation_id",
+          "type": "uuid",
+          "required": true,
+          "description": "Stable UUID for idempotent retry."
+        }
+      ]
+    },
+    {
+      "command": "markets push-mine",
+      "description": "List your person's SMS, Telegram, and HTTPS webhook push channels and recent outbox dispatches.",
+      "operation_id": "listMyPushChannels",
+      "webmcp": "markets_push_mine",
+      "method": "POST",
+      "path": "/api/v1/push/mine",
+      "authority": "paired_agent",
+      "effect": "read"
     }
   ]
 }

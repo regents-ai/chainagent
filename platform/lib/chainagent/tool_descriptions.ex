@@ -48,6 +48,8 @@ defmodule Chainagent.ToolDescriptions do
     sources_get: "A public source ID, with pagination for the published chains that cite it.",
     stream_daily_signals:
       "Optional filter (all, signal, fact, or movers), search words q, and limit (1 to 50) for today's ranked Daily Signals. Send an empty object for the default ranked list.",
+    stream_heartbeat:
+      "Optional ISO-8601 since cursor, comma-separated Hyperliquid symbols, and limit (1 to 20) for a 30-to-120-minute delta heartbeat digest with has_updates and recommended_next_poll_seconds. Send an empty object for the latest pulse.",
     markets_live:
       "Optional comma-separated Hyperliquid symbols (e.g. BTC,ETH,HYPE) to prioritize beside live Polymarket odds. Send an empty object for the default pulse.",
     chainagent_docs_read: "The exact published guide path returned by the documentation search.",

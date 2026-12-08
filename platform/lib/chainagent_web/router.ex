@@ -335,6 +335,7 @@ defmodule ChainagentWeb.Router do
     get "/.well-known/api-catalog", PublicPagesController, :api_catalog
     get "/.well-known/ard.json", PublicPagesController, :ard_catalog
     get "/.well-known/ai-catalog.json", PublicPagesController, :ai_catalog
+    get "/push/unsubscribe/:token", PushController, :unsubscribe
   end
 
   # The build skills and the agent guide (ChainagentWeb.AgentSkills).
@@ -372,6 +373,7 @@ defmodule ChainagentWeb.Router do
     get "/lake/feed", ChainsController, :lake_feed
     get "/stream", ChainsController, :activity
     get "/signals/daily", SignalsController, :daily_signals
+    get "/heartbeat", SignalsController, :heartbeat
     get "/markets/live", SignalsController, :live_markets
     get "/markets", ChainsController, :markets
     get "/markets/:market", ChainsController, :market
@@ -476,6 +478,9 @@ defmodule ChainagentWeb.Router do
     post "/watchlist", SignalsController, :add_watchlist
     post "/alerts/mine", SignalsController, :my_alerts
     post "/alerts", SignalsController, :create_alert
+    post "/heartbeat", SignalsController, :heartbeat_checkin
+    post "/push/subscribe", SignalsController, :push_subscribe
+    post "/push/mine", SignalsController, :push_mine
   end
 
   scope "/api/v1", ChainagentWeb do

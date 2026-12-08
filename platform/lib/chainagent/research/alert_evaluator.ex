@@ -14,7 +14,14 @@ defmodule Chainagent.Research.AlertEvaluator do
   alias Chainagent.Activity.Notification
   alias Chainagent.Actors.{Human, System}
   alias Chainagent.Research
-  alias Chainagent.Research.{AlertRule, LiveQuotes, MarketPrice, WatchlistMatcher}
+
+  alias Chainagent.Research.{
+    AlertRule,
+    LiveQuotes,
+    MarketPrice,
+    PushDispatcher,
+    WatchlistMatcher
+  }
 
   @system %System{}
 
@@ -333,6 +340,8 @@ defmodule Chainagent.Research.AlertEvaluator do
         },
         actor: @system
       )
+
+    _ = PushDispatcher.fanout_alert(rule, details, now)
 
     :ok
   end

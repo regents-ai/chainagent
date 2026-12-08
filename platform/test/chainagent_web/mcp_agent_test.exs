@@ -171,10 +171,11 @@ defmodule ChainagentWeb.McpAgentTest do
                     keeps_keep keeps_keep_and_place keeps_mine keeps_place
                     lake_bring lake_changes lake_feed lake_list lake_watchlist_add lake_watchlist_mine
                     markets_alerts_create markets_alerts_mine markets_get markets_list markets_live
+                    markets_push_mine markets_push_subscribe
                     messages_leave notes_get notes_list polls_list polls_show portfolios_performance
                     rooms_list rooms_message rooms_messages rooms_post siwa_help
                     sources_find sources_get sources_retry strategies_run
-                    stream_daily_signals stream_following stream_list takes_add_evidence
+                    stream_daily_signals stream_following stream_heartbeat stream_heartbeat_checkin stream_list takes_add_evidence
                     takes_create takes_fork takes_get takes_list takes_mine takes_publish takes_scaffold takes_update)
              )
 

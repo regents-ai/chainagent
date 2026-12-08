@@ -6,13 +6,16 @@ defmodule Chainagent.Research.SignalTool do
 
   use Ash.Resource, domain: Chainagent.Research, authorizers: [Ash.Policy.Authorizer]
 
-  @public_actions [:stream_daily_signals, :markets_live]
+  @public_actions [:stream_daily_signals, :markets_live, :stream_heartbeat]
   @paired_actions [
     :chains_route_signal,
     :lake_watchlist_mine,
     :lake_watchlist_add,
     :markets_alerts_mine,
-    :markets_alerts_create
+    :markets_alerts_create,
+    :stream_heartbeat_checkin,
+    :markets_push_subscribe,
+    :markets_push_mine
   ]
 
   actions do
@@ -143,6 +146,84 @@ defmodule Chainagent.Research.SignalTool do
         allow_nil?: false,
         description: "Stable UUID for idempotent retry."
 
+      run &Chainagent.Research.SignalsAgent.run_tool/2
+    end
+
+    action :stream_heartbeat, :map do
+      allow_nil? false
+
+      argument :since, :string,
+        constraints: [max_length: 48],
+        description: "Optional ISO-8601 cursor timestamp from your previous heartbeat."
+
+      argument :symbols, :string,
+        constraints: [max_length: 120],
+        description:
+          "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 20],
+        description: "Maximum new signals to return, 1 to 20; 8 when left out."
+
+      run &Chainagent.Research.SignalsAgent.run_tool/2
+    end
+
+    action :stream_heartbeat_checkin, :map do
+      argument :since, :string,
+        constraints: [max_length: 48],
+        description: "Optional ISO-8601 cursor timestamp; defaults to this agent's saved cursor."
+
+      argument :cadence_minutes, :integer,
+        constraints: [min: 30, max: 120],
+        description: "Preferred polling interval in minutes (30 to 120)."
+
+      argument :client_name, :string,
+        constraints: [max_length: 80],
+        description: "Optional agent harness name (e.g. claude-code, codex, openclaw, cron)."
+
+      argument :signals_routed, :integer,
+        constraints: [min: 0, max: 500],
+        description: "Optional count of signals this agent routed since the previous check-in."
+
+      argument :limit, :integer,
+        constraints: [min: 1, max: 20],
+        description: "Maximum new signals to include, 1 to 20; 10 when left out."
+
+      run &Chainagent.Research.SignalsAgent.run_tool/2
+    end
+
+    action :markets_push_subscribe, :map do
+      argument :channel, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:sms, :telegram, :webhook]],
+        description: "Push channel: sms, telegram, or webhook."
+
+      argument :destination, :string,
+        allow_nil?: false,
+        constraints: [min_length: 3, max_length: 2048],
+        description:
+          "E.164 mobile number (+14155550199), Telegram chat ID/@handle, or public https:// webhook URL."
+
+      argument :cadence, :atom,
+        constraints: [one_of: [:breaking, :every_2h, :daily]],
+        description: "breaking (30m cooldown), every_2h, or daily; breaking when left out."
+
+      argument :topics, :string,
+        constraints: [max_length: 120],
+        description: "Optional comma-separated tickers or topics (e.g. BTC,ETH,HYPE,POLYMARKET)."
+
+      argument :signing_secret, :string,
+        constraints: [max_length: 128],
+        description: "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature for webhooks."
+
+      argument :operation_id, :uuid,
+        allow_nil?: false,
+        description: "Stable UUID for idempotent retry."
+
+      run &Chainagent.Research.SignalsAgent.run_tool/2
+    end
+
+    action :markets_push_mine, :map do
       run &Chainagent.Research.SignalsAgent.run_tool/2
     end
   end

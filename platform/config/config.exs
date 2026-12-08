@@ -113,7 +113,9 @@ config :chainagent, Oban,
       # Durable daily market-research sweep (feeds + Polymarket + Hyperliquid movers).
       {"*/15 * * * *", Chainagent.Research.Workers.DailySweep},
       # Threshold alerts and SSRF-safe webhook evaluator.
-      {"*/5 * * * *", Chainagent.Research.Workers.EvaluateAlerts}
+      {"*/5 * * * *", Chainagent.Research.Workers.EvaluateAlerts},
+      # Scheduled 2-hour and daily SMS/Telegram/Webhook push digest fan-out.
+      {"0 */2 * * *", Chainagent.Research.Workers.PushDigest}
     ]
   ],
   pruner: [max_age: {7, :days}],
@@ -259,7 +261,8 @@ config :chainagent, :limits,
   wallet_read: [limit: 30, window_seconds: 60],
   autotake_take: [limit: 30, window_seconds: 60],
   autotake_strategy: [limit: 30, window_seconds: 60],
-  autotake_buzz: [limit: 30, window_seconds: 60]
+  autotake_buzz: [limit: 30, window_seconds: 60],
+  push_subscribe: [limit: 20, window_seconds: 3600]
 
 # The build /capabilities.json names. Only a deployed image has one (config/runtime.exs).
 config :chainagent, :build, %{commit: nil, release: nil}

@@ -622,8 +622,17 @@ defmodule ChainagentWeb.FeedLive do
               Run sweep
             </button>
             <.link :if={@actor} navigate={~p"/account/wallets"} class="signal-daily__manage">
-              Watchlist &amp; Alerts →
+              Watchlist, Push &amp; Alerts →
             </.link>
+            <.link :if={!@actor} href="/#home-hook" class="signal-daily__manage">
+              Get signal texts →
+            </.link>
+            <a
+              href="/.well-known/agent-skills/chainagent-heartbeat/SKILL.md"
+              class="signal-daily__manage"
+            >
+              30m Agent Heartbeat
+            </a>
           </div>
         </header>
 

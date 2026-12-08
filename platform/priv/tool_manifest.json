@@ -5058,6 +5058,170 @@
       "authentication": "siwa_per_request",
       "availability": "available",
       "operation_id_field": "operation_id"
+    },
+    {
+      "name": "stream_heartbeat",
+      "title": "Poll public 30-to-120-minute agent heartbeat digest",
+      "description": "Poll a lightweight delta digest of new Daily Signals and live Hyperliquid/Polymarket movers since your cursor, with has_updates fast-exit flag and adaptive recommended_next_poll_seconds (1800 to 7200). Public, read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "maxLength": 48,
+            "description": "Optional ISO-8601 cursor timestamp from your previous heartbeat."
+          },
+          "symbols": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum new signals to return, 1 to 20; 8 when left out."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "GET /api/v1/heartbeat",
+      "scope": "site",
+      "operation_id": "getAgentHeartbeat",
+      "authentication": "public",
+      "availability": "available"
+    },
+    {
+      "name": "stream_heartbeat_checkin",
+      "title": "Check in paired agent heartbeat and read watchlist/dispute delta",
+      "description": "Record a paired agent's 30-to-120-minute heartbeat check-in, advance its saved cursor, and return personalized watchlist signal matches, unread alerts, disputed C&E Chains, concrete action_items, and adaptive recommended_next_poll_seconds. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "maxLength": 48,
+            "description": "Optional ISO-8601 cursor timestamp; defaults to this agent's saved cursor."
+          },
+          "cadence_minutes": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 120,
+            "description": "Preferred polling interval in minutes (30 to 120)."
+          },
+          "client_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Optional agent harness name (e.g. claude-code, codex, openclaw, cron)."
+          },
+          "signals_routed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Optional count of signals this agent routed since the previous check-in."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Maximum new signals to include, 1 to 20; 10 when left out."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": false
+      },
+      "route": "POST /api/v1/heartbeat",
+      "scope": "site",
+      "operation_id": "checkinAgentHeartbeat",
+      "authentication": "siwa_per_request",
+      "availability": "available"
+    },
+    {
+      "name": "markets_push_subscribe",
+      "title": "Subscribe an SMS, Telegram, or signed webhook push channel",
+      "description": "Subscribe your person's mobile number (SMS), Telegram chat, or a public HTTPS agent webhook to breaking or scheduled Chainagent signal pushes. Keep operation_id when retrying. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "sms",
+              "telegram",
+              "webhook"
+            ],
+            "description": "Push channel: sms, telegram, or webhook."
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2048,
+            "description": "E.164 mobile number (+14155550199), Telegram chat ID/@handle, or public https:// webhook URL."
+          },
+          "cadence": {
+            "type": "string",
+            "enum": [
+              "breaking",
+              "every_2h",
+              "daily"
+            ],
+            "description": "breaking (30m cooldown), every_2h, or daily; breaking when left out."
+          },
+          "topics": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Optional comma-separated tickers or topics (e.g. BTC,ETH,HYPE,POLYMARKET)."
+          },
+          "signing_secret": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature for webhooks."
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable UUID for idempotent retry."
+          }
+        },
+        "required": [
+          "channel",
+          "destination",
+          "operation_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": true
+      },
+      "route": "POST /api/v1/push/subscribe",
+      "scope": "site",
+      "operation_id": "subscribePushChannel",
+      "authentication": "siwa_per_request",
+      "availability": "available",
+      "operation_id_field": "operation_id"
+    },
+    {
+      "name": "markets_push_mine",
+      "title": "List your person's push channels and outbox dispatches",
+      "description": "List your person's SMS, Telegram, and HTTPS webhook push subscriptions (masked destinations) and recent push dispatches. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "POST /api/v1/push/mine",
+      "scope": "site",
+      "operation_id": "listMyPushChannels",
+      "authentication": "siwa_per_request",
+      "availability": "available"
     }
   ],
   "audience": "chainagent",

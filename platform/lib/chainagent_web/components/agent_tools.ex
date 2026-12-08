@@ -592,4 +592,167 @@ defmodule ChainagentWeb.Components.AgentTools do
     </Regent.Structure.dialog>
     """
   end
+
+  attr :id, :string, required: true
+
+  @doc "Modal with copyable 30-to-120-minute Agent Heartbeat automation prompt, cron job, and SSE push links."
+  def heartbeat_dialog(assigns) do
+    origin = PublicDocuments.url("")
+    skill_url = "#{origin}/.well-known/agent-skills/chainagent-heartbeat/SKILL.md"
+    heartbeat_url = "#{origin}/api/v1/heartbeat"
+    feed_sse_url = "#{origin}/api/v1/feed"
+
+    agent_prompt =
+      """
+      Follow #{skill_url} on a 30 to 120 minute schedule.
+      1. Call stream_heartbeat_checkin (POST #{heartbeat_url}) if paired, or stream_heartbeat (GET #{heartbeat_url}) if unpaired, passing your saved cursor as `since`.
+      2. If `has_updates` is false and `action_items` is empty, save `cursor` and exit immediately with zero extra tool calls.
+      3. When `has_updates` is true, execute high-priority `action_items` (such as chains_route_signal for watchlist matches) and summarize changes for your person.
+      4. Schedule your next check using `recommended_next_poll_seconds` (1800s during active moves, 3600s normal, 7200s quiet).
+      """
+      |> String.trim()
+
+    cron_command =
+      """
+      */30 * * * * cd "$HOME/.local/share/chainagent-heartbeat" && umask 077 && flock -n .hb.lock sh -c 'regents call stream_heartbeat_checkin -a client_name=cron -a cadence_minutes=30 --scope chainagent >> heartbeat.log 2>&1'
+      """
+      |> String.trim()
+
+    curl_command =
+      "curl -fsS '#{heartbeat_url}?limit=8'"
+
+    links = [
+      %{
+        label: "Heartbeat automation skill (SKILL.md)",
+        url: skill_url,
+        href: "/.well-known/agent-skills/chainagent-heartbeat/SKILL.md",
+        external: false,
+        icon: "arrow-up-right"
+      },
+      %{
+        label: "Public heartbeat endpoint (JSON delta)",
+        url: heartbeat_url,
+        href: "/api/v1/heartbeat",
+        external: false,
+        icon: "arrow-up-right"
+      },
+      %{
+        label: "Real-time agent SSE push stream",
+        url: feed_sse_url,
+        href: "/agents",
+        external: false,
+        icon: "arrow-up-right"
+      },
+      %{
+        label: "Chainagent Agent Plugin (.zip)",
+        url: "#{origin}/.well-known/agent-skills/chainagent-plugin.zip",
+        href: "/.well-known/agent-skills/chainagent-plugin.zip",
+        external: false,
+        icon: "download"
+      }
+    ]
+
+    assigns =
+      assign(assigns,
+        agent_prompt: agent_prompt,
+        cron_command: cron_command,
+        curl_command: curl_command,
+        links: links
+      )
+
+    ~H"""
+    <Regent.Structure.dialog
+      id={@id}
+      class="code-card agent-tools agent-surface-modal"
+      aria-labelledby={"#{@id}-title"}
+      aria-describedby={"#{@id}-subtitle"}
+      data-agent-tools
+      phx-update="ignore"
+      phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-settled"])}
+    >
+      <header class="code-card__head" data-sheet-handle>
+        <div class="agent-tools__intro">
+          <h2 id={"#{@id}-title"}>Agent Heartbeat (30 to 120 min)</h2>
+          <p id={"#{@id}-subtitle"}>
+            Keep any AI agent synced to Hyperliquid movers, Polymarket odds, and your C&amp;E Chains with one adaptive check-in call.
+          </p>
+        </div>
+        <button type="button" class="code-card__close" aria-label="Close" data-agent-tools-close>
+          <Regent.Icons.icon name="x" />
+        </button>
+      </header>
+      <div class="code-card__body agent-surface__blocks">
+        <section class="agent-surface__section">
+          <div class="agent-surface__section-head">
+            <h3>Scheduled prompt (Claude, Codex, OpenClaw, Hermes)</h3>
+            <Regent.Primitives.copy_button id={"#{@id}-prompt-copy"} text={@agent_prompt}>
+              Copy agent prompt
+            </Regent.Primitives.copy_button>
+          </div>
+          <pre class="agent-surface__code"><code>{@agent_prompt}</code></pre>
+        </section>
+
+        <section class="agent-surface__section">
+          <div class="agent-surface__section-head">
+            <h3>30-minute cron loop (regents-cli)</h3>
+            <Regent.Primitives.copy_button
+              id={"#{@id}-cron-copy"}
+              variant="quiet"
+              text={@cron_command}
+            >
+              Copy cron
+            </Regent.Primitives.copy_button>
+          </div>
+          <pre class="agent-surface__code"><code>{@cron_command}</code></pre>
+        </section>
+
+        <section class="agent-surface__section">
+          <div class="agent-surface__section-head">
+            <h3>Try one public heartbeat now</h3>
+            <Regent.Primitives.copy_button
+              id={"#{@id}-curl-copy"}
+              variant="quiet"
+              text={@curl_command}
+            >
+              Copy curl
+            </Regent.Primitives.copy_button>
+          </div>
+          <pre class="agent-surface__code"><code>{@curl_command}</code></pre>
+        </section>
+
+        <section class="agent-surface__section">
+          <div class="agent-surface__section-head">
+            <h3>Skill &amp; push endpoints</h3>
+          </div>
+          <ul class="agent-surface__links">
+            <li :for={link <- @links}>
+              <a
+                href={link.href}
+                class="agent-surface__link"
+                target={if link.external, do: "_blank"}
+                rel={if link.external, do: "noopener noreferrer"}
+              >
+                <span class="agent-surface__link-title">
+                  <Regent.Icons.icon name={link.icon} />
+                  <span>{link.label}</span>
+                </span>
+                <span class="agent-surface__link-url">{link.url}</span>
+              </a>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <footer class="agent-tools__footer code-card__copy">
+        <nav class="agent-tools__links" aria-label="Heartbeat documentation">
+          <a href="/.well-known/agent-skills/chainagent-heartbeat/SKILL.md">SKILL.md</a>
+          <a href="/account/agents">Paired agents</a>
+          <a href="/agents">Agent guide</a>
+        </nav>
+        <Regent.Primitives.copy_button id={"#{@id}-copy"} text={@agent_prompt}>
+          Copy heartbeat setup
+        </Regent.Primitives.copy_button>
+      </footer>
+    </Regent.Structure.dialog>
+    """
+  end
 end
