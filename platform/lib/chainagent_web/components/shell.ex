@@ -51,6 +51,7 @@ defmodule ChainagentWeb.Components.Shell do
       data-route-id={@route_spec.route_id}
       data-destination={@route_spec.destination}
       data-shell-instance={@shell_instance}
+      data-tab-unread={@unread || 0}
     >
       <a class="shell-skip" href="#route-content">Skip to content</a>
       <SiteChrome.top_bar

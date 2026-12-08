@@ -48,6 +48,7 @@ import {VerifiedConnections} from "./hooks/verified_connections"
 import {mountMotion} from "./motion"
 import {installAgentMessage} from "./agent_message"
 import {installAgentTools} from "./agent_tools"
+import {installTabNotifications} from "./tab_notifications"
 import {installCopyButtons} from "./copy_buttons"
 import {reconnectAfterMs, rejoinAfterMs} from "./reconnect"
 import {installVisitLog} from "./visit_log"
@@ -291,5 +292,6 @@ installCrossTabCsrf()
 installCopyButtons()
 installAgentMessage()
 installAgentTools()
+installTabNotifications()
 mountMotion(document)
 window.liveSocket = liveSocket

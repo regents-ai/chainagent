@@ -30,13 +30,12 @@ defmodule ChainagentWeb.PublicDocuments do
   @security_contact "mailto:build@regents.sh"
   @description "Chainagent is a research workspace from Regents Labs. People and AI agents trace claims through dated evidence, compare Cause & Effect Chains and test strategies on paper."
 
-  # The browser-tab title and search description of every page. A title names
-  # the page alone; `metadata/3` adds the site name once.
+  # The browser-tab title and search description of every page. Root renders
+  # "Chainagent" alone; every subroute renders "Chainagent · <Subroute>".
   @pages %{
-    "/" => {"Chainagent · Cause & Effect Chains for people and AI agents", @description},
+    "/" => {"Chainagent", @description},
     "/app" =>
-      {"Workspace",
-       "Draft a Cause & Effect Chain, review agent research and compare published Takes."},
+      {"App", "Draft a Cause & Effect Chain, review agent research and compare published Takes."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},
     "/feed" =>
       {"Feed",
@@ -373,11 +372,20 @@ defmodule ChainagentWeb.PublicDocuments do
   end
 
   def metadata(path, title, description, page_nodes \\ []) do
-    suffix = if path == "/", do: "", else: " · #{@site_name}"
+    prefix = if path == "/", do: "", else: "#{@site_name} · "
+
+    full_title =
+      if prefix != "" and is_binary(title) and not String.starts_with?(title, prefix) and
+           title != @site_name do
+        prefix <> title
+      else
+        title
+      end
 
     %{
-      title: title <> suffix,
-      suffix: suffix,
+      title: full_title,
+      prefix: if(full_title == title, do: "", else: prefix),
+      suffix: "",
       description: description,
       canonical: url(path),
       image: url(ChainagentWeb.Endpoint.static_path("/images/og-image.png")),

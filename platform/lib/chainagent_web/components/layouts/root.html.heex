@@ -58,11 +58,11 @@
       name="privy-bridge-src"
       content={ChainagentWeb.Endpoint.static_path("/assets/js/privy_bridge.js")}
     />
-    <.live_title suffix={metadata.suffix}>{@page_title}</.live_title>
-    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href={~p"/favicon.ico"} />
-    <link rel="icon" type="image/png" sizes="32x32" href={~p"/favicon-32.png?v=3"} />
-    <link rel="icon" type="image/svg+xml" sizes="any" href={~p"/favicon.svg?v=3"} />
-    <link rel="apple-touch-icon" href={~p"/apple-touch-icon.png"} />
+    <.live_title prefix={metadata.prefix}>{@page_title}</.live_title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href={~p"/favicon.svg?v=4"} />
+    <link rel="icon" type="image/png" sizes="32x32" href={~p"/favicon-32.png?v=4"} />
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href={~p"/favicon.ico?v=4"} />
+    <link rel="apple-touch-icon" href={~p"/apple-touch-icon.png?v=4"} />
     <meta
       :if={@theme}
       name="theme-color"
