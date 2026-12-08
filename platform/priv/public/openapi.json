@@ -16612,6 +16612,757 @@
           }
         }
       }
+    },
+    "/api/v1/signals/daily": {
+      "get": {
+        "operationId": "listDailySignals",
+        "summary": "List ranked Daily Signals from market-research sweeps",
+        "description": "List today's ranked Daily Signals gathered from curated feeds, Polymarket odds movers, and Hyperliquid perp movers, scored with Jev's 3-axis Hype/Fact/Signal rubric and enriched with live price markers. No sign-in; changes nothing.",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "Filter mode: all, signal, fact, or movers.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "signal",
+                "fact",
+                "movers"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Optional search words across title, summary, publisher, and matched tickers.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Events to return, 1 to 50; 24 when left out.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked daily signals, category counts, and latest sweep status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailySignalsPage"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/markets/live": {
+      "get": {
+        "operationId": "listLiveMarkets",
+        "summary": "Read live Hyperliquid and Polymarket price markers",
+        "description": "Fetch live Hyperliquid perpetual mark prices, 24h percentage deltas, funding rates, and active Polymarket prediction odds. No sign-in; changes nothing.",
+        "parameters": [
+          {
+            "name": "symbols",
+            "in": "query",
+            "required": false,
+            "description": "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE.",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live Hyperliquid and Polymarket markers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveMarketsPulse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chains/{chain}/signals": {
+      "post": {
+        "operationId": "routeChainSignal",
+        "summary": "Send a Daily Signal onto a C&E Chain as agree or disagree",
+        "description": "Route a Daily Signal or Lake source onto one of your person's C&E Chains as agree (supports) or disagree (contradicts), creating and placing the evidence node and evaluating dispute alerts. Keep operation_id when retrying. Needs a pairing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chain",
+            "in": "path",
+            "required": true,
+            "description": "Your person's target C&E Chain UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_id",
+                  "stance",
+                  "operation_id"
+                ],
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Daily Signal or Lake source UUID to send onto the C&E Chain."
+                  },
+                  "stance": {
+                    "type": "string",
+                    "enum": [
+                      "agree",
+                      "disagree"
+                    ],
+                    "description": "agree (supports) or disagree (contradicts)."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 280,
+                    "description": "Optional private one-line reason kept on your person's Keep."
+                  },
+                  "operation_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable UUID for idempotent retry."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate retry with same operation_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalRouteEnvelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Signal routed and placed on the C&E Chain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalRouteEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target C&E Chain not found for your person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "operation_id already used for a different change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid signal routing input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/watchlist/mine": {
+      "post": {
+        "operationId": "listMyWatchlist",
+        "summary": "List your person's private wallet watchlist",
+        "description": "List your person's watched tokens, Hyperliquid perps, Polymarket markets, and keywords with live mark prices. Pass sync_wallet: true to refresh positions from verified wallets first. Needs a pairing; changes nothing unless sync_wallet is true.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "sync_wallet": {
+                    "type": "boolean",
+                    "description": "When true, syncs your person's verified wallet Hyperliquid & Polymarket positions before listing."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your person's private watchlist items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/watchlist": {
+      "post": {
+        "operationId": "addWatchlistItem",
+        "summary": "Add an asset or keyword to your person's watchlist",
+        "description": "Add a token ticker, Hyperliquid perpetual symbol, Polymarket slug, or keyword to your person's private watchlist for Daily Signals matching and alerts. Keep operation_id when retrying. Needs a pairing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "symbol",
+                  "operation_id"
+                ],
+                "properties": {
+                  "symbol": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "Token ticker (ETH), Hyperliquid coin (HYPE), Polymarket slug, or keyword."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "token",
+                      "perp",
+                      "polymarket",
+                      "keyword"
+                    ],
+                    "description": "token, perp, polymarket, or keyword; token when left out."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 140,
+                    "description": "Optional private note."
+                  },
+                  "operation_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable UUID for idempotent retry."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate retry with same operation_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistChangeEnvelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Watchlist item added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistChangeEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "operation_id already used for a different change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid watchlist input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alerts/mine": {
+      "post": {
+        "operationId": "listMyAlerts",
+        "summary": "List your person's threshold alert rules and webhook deliveries",
+        "description": "List your person's private price, Polymarket odds, chain-dispute, and watchlist-signal alert rules along with recent webhook delivery receipts. Needs a pairing; changes nothing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your person's alert rules and recent deliveries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alerts": {
+      "post": {
+        "operationId": "createAlertRule",
+        "summary": "Create a threshold alert rule with optional HTTPS webhook",
+        "description": "Create a threshold alert on Hyperliquid mark prices, Polymarket odds, C&E Chain dispute counts, or Jev signal scores, with optional signed public HTTPS webhook delivery. Keep operation_id when retrying. Needs a pairing.",
+        "security": [
+          {
+            "siwaProof": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind",
+                  "threshold",
+                  "operation_id"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "Short label for this alert rule."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "price_above",
+                      "price_below",
+                      "chain_disputed",
+                      "watchlist_signal"
+                    ],
+                    "description": "price_above, price_below, chain_disputed, or watchlist_signal."
+                  },
+                  "venue": {
+                    "type": "string",
+                    "enum": [
+                      "hyperliquid",
+                      "polymarket",
+                      "chain",
+                      "lake"
+                    ],
+                    "description": "hyperliquid, polymarket, chain, or lake."
+                  },
+                  "symbol": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "Hyperliquid ticker, Polymarket slug, or watchlist symbol."
+                  },
+                  "chain_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Target C&E Chain UUID when kind is chain_disputed."
+                  },
+                  "threshold": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "description": "Decimal threshold value (e.g. 1350 for USD, 65 for %, 2 for disputes, 67 for Jev signal)."
+                  },
+                  "webhook_url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Optional public https:// webhook endpoint for signed JSON alert deliveries."
+                  },
+                  "signing_secret": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature."
+                  },
+                  "operation_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Stable UUID for idempotent retry."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Duplicate retry with same operation_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleEnvelope"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Alert rule created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRuleEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Agent not paired or person not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "operation_id already used for a different change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid alert rule or refused webhook URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22068,6 +22819,513 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "LivePriceMarker": {
+        "type": "object",
+        "required": [
+          "id",
+          "venue",
+          "label",
+          "price"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "hyperliquid",
+              "polymarket"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "raw_price": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "delta": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "funding": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "LiveMarketsPulse": {
+        "type": "object",
+        "required": [
+          "hyperliquid",
+          "polymarket"
+        ],
+        "properties": {
+          "hyperliquid": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LivePriceMarker"
+            }
+          },
+          "polymarket": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LivePriceMarker"
+            }
+          }
+        }
+      },
+      "DailySignalEvent": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "title",
+          "url",
+          "rank_score",
+          "tickers",
+          "market_mover",
+          "price_markers"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hype_score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fact_score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal_score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "suspect_combo": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rank_score": {
+            "type": "integer"
+          },
+          "tickers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "market_mover": {
+            "type": "boolean"
+          },
+          "price_markers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LivePriceMarker"
+            }
+          }
+        }
+      },
+      "DailySignalsPage": {
+        "type": "object",
+        "required": [
+          "events",
+          "counts",
+          "sweep"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailySignalEvent"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "sweep": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "SignalRouteEnvelope": {
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "chain_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keep_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "node_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "bearing": {
+            "type": "string",
+            "enum": [
+              "supports",
+              "contradicts"
+            ]
+          }
+        }
+      },
+      "WatchlistItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "symbol",
+          "kind",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "perp",
+              "polymarket",
+              "keyword"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "wallet_sync"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "live_price": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inserted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WatchlistPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchlistItem"
+            }
+          },
+          "wallet_sync": {
+            "type": "object"
+          }
+        }
+      },
+      "WatchlistChangeEnvelope": {
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "item": {
+            "$ref": "#/components/schemas/WatchlistItem"
+          }
+        }
+      },
+      "AlertRule": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "venue",
+          "threshold",
+          "enabled",
+          "has_webhook",
+          "trigger_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price_above",
+              "price_below",
+              "chain_disputed",
+              "watchlist_signal"
+            ]
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "hyperliquid",
+              "polymarket",
+              "chain",
+              "lake"
+            ]
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chain_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "threshold": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "has_webhook": {
+            "type": "boolean"
+          },
+          "trigger_count": {
+            "type": "integer"
+          },
+          "last_triggered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_delivery_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AlertDelivery": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule_id",
+          "event_type",
+          "headline",
+          "delivery_status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "delivery_status": {
+            "type": "string"
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "delivered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "inserted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AlertsPage": {
+        "type": "object",
+        "required": [
+          "rules",
+          "deliveries"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertRule"
+            }
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertDelivery"
+            }
+          }
+        }
+      },
+      "AlertRuleEnvelope": {
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/AlertRule"
           }
         }
       }

@@ -256,7 +256,9 @@ defmodule Chainagent.MixProject do
         # Scrollable Feed and Follows add four: the Research domain's two new resources (Follow
         # and FeedEntry) and their generic actions (`ActivityAgent`).
         # Node Library adds one: the Research domain's new resource (`LibraryNode`).
-        "xref graph --label compile-connected --fail-above 97",
+        # Daily Signals, Wallet Watchlists, and Threshold Alerts add five: the Research domain's
+        # five new resources (`SweepRun`, `WatchlistItem`, `AlertRule`, `AlertDelivery`, `SignalTool`).
+        "xref graph --label compile-connected --fail-above 102",
         "ash.codegen --check",
         "usage_rules.sync --check",
         "chainagent.route_handoff --check",

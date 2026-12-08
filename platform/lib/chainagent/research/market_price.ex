@@ -26,7 +26,7 @@ defmodule Chainagent.Research.MarketPrice do
     attribute :price, :decimal,
       allow_nil?: false,
       public?: true,
-      constraints: [min: 0, max: 100, precision: 5, scale: 2]
+      constraints: [min: 0, precision: 16, scale: 4]
   end
 
   relationships do
@@ -82,10 +82,43 @@ defmodule Chainagent.Research.MarketPrice do
     end
   end
 
-  @doc "A price as every page and item shows it: to one place, with its unit, such as \"41.5%\"."
-  @spec figure(Decimal.t()) :: String.t()
-  def figure(%Decimal{} = price) do
+  @doc "A price as every page and item shows it: percentage by default, or USD when `:usd` is given."
+  @spec figure(Decimal.t(), :percent | :usd) :: String.t()
+  def figure(price, unit \\ :percent)
+
+  def figure(%Decimal{} = price, :percent) do
     (price |> Decimal.round(1) |> Decimal.normalize() |> Decimal.to_string(:normal)) <> "%"
+  end
+
+  def figure(%Decimal{} = price, :usd) do
+    f = Decimal.to_float(price)
+
+    cond do
+      f >= 1_000 ->
+        "$" <> format_thousands(f, 2)
+
+      f >= 1 ->
+        "$" <> :erlang.float_to_binary(f, decimals: 2)
+
+      true ->
+        "$" <> :erlang.float_to_binary(f, decimals: 4)
+    end
+  end
+
+  defp format_thousands(val, decimals) do
+    [int_part, frac_part] =
+      val |> :erlang.float_to_binary(decimals: decimals) |> String.split(".")
+
+    formatted_int =
+      int_part
+      |> String.graphemes()
+      |> Enum.reverse()
+      |> Enum.chunk_every(3)
+      |> Enum.map(&Enum.reverse/1)
+      |> Enum.reverse()
+      |> Enum.map_join(",", &Enum.join/1)
+
+    formatted_int <> "." <> frac_part
   end
 
   @doc """

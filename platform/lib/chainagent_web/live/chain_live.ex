@@ -82,18 +82,20 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Research.{
     Chain,
     Conflict,
+    LiveQuotes,
     Market,
     MarketPrice,
     NodeLibrary,
     Refused,
     Revision,
     Series,
-    TakeScaffold
+    TakeScaffold,
+    WatchlistMatcher
   }
 
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
-  alias ChainagentWeb.Components.{Canvas, ChainParts, TakeWorkbench, TelemetryStage}
+  alias ChainagentWeb.Components.{Canvas, ChainParts, SignalParts, TakeWorkbench, TelemetryStage}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.{Motion, Read, ShellLive, TelemetryViews}
   alias Regent.{Icons, Primitives}
@@ -448,6 +450,15 @@ defmodule ChainagentWeb.ChainLive do
   defp take_account(socket, account),
     do: assign(socket, account: account, actor: Human.for_account(account))
 
+  defp load_actor_watchlist(nil), do: []
+
+  defp load_actor_watchlist(actor) do
+    case Research.list_my_watchlist(actor: actor) do
+      {:ok, list} -> list
+      _ -> []
+    end
+  end
+
   @impl true
   def render(%{chain: %Read{value: %Chain{} = chain}} = assigns) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
@@ -481,6 +492,10 @@ defmodule ChainagentWeb.ChainLive do
     closes = market_days(chain, assigns.closes)
 
     telemetry_chain = build_telemetry_chain(chain, attached, assigns)
+    impact = TakeScaffold.analyze_chain(chain)
+    live_markers = LiveQuotes.markers_for_chain(chain, impact)
+    watchlist = load_actor_watchlist(assigns.actor)
+    watchlist_matches = WatchlistMatcher.match_chain(chain, watchlist, impact)
 
     assigns =
       assign(assigns,
@@ -492,7 +507,9 @@ defmodule ChainagentWeb.ChainLive do
         layer_groups: layer_groups(list),
         lake_more?: lake_more?,
         telemetry_chain: telemetry_chain,
-        impact: TakeScaffold.analyze_chain(chain)
+        impact: impact,
+        live_markers: live_markers,
+        watchlist_matches: watchlist_matches
       )
 
     ~H"""
@@ -561,6 +578,23 @@ defmodule ChainagentWeb.ChainLive do
       </p>
       <ChainParts.private_notice :if={@shown_chain.visibility == :private} id="chain-private" />
       <p :if={@shown_chain.description} class="chain-description">{@shown_chain.description}</p>
+
+      <SignalParts.live_markers_strip
+        id="chain-live-markers"
+        markers={@live_markers}
+        watchlist_matches={@watchlist_matches}
+      />
+
+      <.live_component
+        :if={@actor && @lease}
+        module={ChainagentWeb.WatchlistAlertsLive}
+        id="chain-alerts"
+        mode={:chain}
+        lease={@lease}
+        account={@account}
+        chain={@shown_chain}
+        live_markers={@live_markers}
+      />
 
       <section
         :if={@market}

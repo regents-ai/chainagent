@@ -40,6 +40,7 @@ defmodule Chainagent.Application do
         # Each reader stores its first reading as it starts, so every key is
         # there before the endpoint below serves a page.
         Chainagent.SharedReading,
+        Chainagent.Research.LiveQuotes,
         Chainagent.Agents.ActivityReading,
         # The wallet of each connected app's own identity, asked for once.
         Chainagent.Agents.HostedAddress,

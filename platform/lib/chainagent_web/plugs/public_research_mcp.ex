@@ -6,11 +6,18 @@ defmodule ChainagentWeb.Plugs.PublicResearchMcp do
   def init(_opts) do
     AshAi.Mcp.Router.init(
       otp_app: :chainagent,
-      tools: [:chains_list, :lake_list, :sources_find, :sources_get],
+      tools: [
+        :chains_list,
+        :lake_list,
+        :sources_find,
+        :sources_get,
+        :stream_daily_signals,
+        :markets_live
+      ],
       mcp_resources: [:published_chains, :current_lake],
       mcp_name: "chainagent-research",
       instructions:
-        "Browse published chains with chains_list and public evidence with lake_list. Use sources_get for a source ID or sources_find for a URL to read the stored source and its published citing chains. For private work or writes, follow /auth.md.",
+        "Browse published chains with chains_list, public evidence with lake_list, ranked daily research events with stream_daily_signals, and live Hyperliquid/Polymarket price markers with markets_live. Use sources_get for a source ID or sources_find for a URL to read the stored source and its published citing chains. For private work or writes, follow /auth.md.",
       tool_definition_transformer: &Chainagent.ToolDescriptions.describe_public_input/3,
       tool_argument_transformer: &ChainagentWeb.ToolErrors.check_input/3,
       allowed_origins: &(&1 == ChainagentWeb.Endpoint.url())

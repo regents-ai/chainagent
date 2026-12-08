@@ -4545,6 +4545,242 @@
           "description": "Stable UUID for idempotent retry."
         }
       ]
+    },
+    {
+      "command": "stream daily-signals",
+      "description": "List today's ranked Daily Signals from automated market-research sweeps across curated feeds, Polymarket odds movers, and Hyperliquid perp movers, scored with Jev's 3-axis Hype/Fact/Signal rubric.",
+      "operation_id": "listDailySignals",
+      "webmcp": "stream_daily_signals",
+      "method": "GET",
+      "path": "/api/v1/signals/daily",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "filter",
+          "type": "string",
+          "in": "query",
+          "field": "filter",
+          "enum": [
+            "all",
+            "signal",
+            "fact",
+            "movers"
+          ],
+          "description": "Optional filter: all, signal, fact, or movers."
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "in": "query",
+          "field": "q",
+          "description": "Optional search words across title, summary, publisher, and matched tickers."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "in": "query",
+          "field": "limit",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Events to return, 1 to 50; 24 when left out."
+        }
+      ]
+    },
+    {
+      "command": "markets live",
+      "description": "Read live Hyperliquid perp mark prices, 24h deltas, funding APRs, and active Polymarket odds.",
+      "operation_id": "listLiveMarkets",
+      "webmcp": "markets_live",
+      "method": "GET",
+      "path": "/api/v1/markets/live",
+      "authority": "public",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "symbols",
+          "type": "string",
+          "in": "query",
+          "field": "symbols",
+          "description": "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE."
+        }
+      ]
+    },
+    {
+      "command": "chains route-signal <chain>",
+      "description": "Route a Daily Signal or Lake source onto one of your person's C&E Chains as agree (supports) or disagree (contradicts). Pipe JSON on stdin.",
+      "operation_id": "routeChainSignal",
+      "webmcp": "chains_route_signal",
+      "method": "POST",
+      "path": "/api/v1/chains/{chain}/signals",
+      "authority": "paired_agent",
+      "effect": "write",
+      "arguments": [
+        {
+          "name": "chain",
+          "type": "uuid",
+          "in": "path",
+          "field": "chain",
+          "description": "Your person's target C&E Chain UUID."
+        }
+      ],
+      "stdin_fields": [
+        {
+          "field": "source_id",
+          "type": "uuid",
+          "required": true,
+          "description": "The Daily Signal or Lake source UUID to send onto the C&E Chain."
+        },
+        {
+          "field": "stance",
+          "type": "string",
+          "required": true,
+          "description": "agree (supports) or disagree (contradicts)."
+        },
+        {
+          "field": "reason",
+          "type": "string",
+          "required": false,
+          "description": "Optional private one-line reason kept on your person's Keep."
+        },
+        {
+          "field": "operation_id",
+          "type": "uuid",
+          "required": true,
+          "description": "Stable UUID for idempotent retry."
+        }
+      ]
+    },
+    {
+      "command": "lake watchlist-mine",
+      "description": "List your person's private wallet watchlist with live mark prices. Pass --sync-wallet to refresh verified wallet Hyperliquid and Polymarket positions first.",
+      "operation_id": "listMyWatchlist",
+      "webmcp": "lake_watchlist_mine",
+      "method": "POST",
+      "path": "/api/v1/watchlist/mine",
+      "authority": "paired_agent",
+      "effect": "read",
+      "flags": [
+        {
+          "name": "sync-wallet",
+          "type": "boolean",
+          "in": "body",
+          "field": "sync_wallet",
+          "description": "When true, syncs verified wallet Hyperliquid & Polymarket positions before listing."
+        }
+      ]
+    },
+    {
+      "command": "lake watchlist-add",
+      "description": "Add a token ticker, Hyperliquid coin, Polymarket slug, or keyword to your person's private watchlist. Pipe JSON on stdin.",
+      "operation_id": "addWatchlistItem",
+      "webmcp": "lake_watchlist_add",
+      "method": "POST",
+      "path": "/api/v1/watchlist",
+      "authority": "paired_agent",
+      "effect": "write",
+      "stdin_fields": [
+        {
+          "field": "symbol",
+          "type": "string",
+          "required": true,
+          "description": "Token ticker (ETH), Hyperliquid coin (HYPE), Polymarket slug, or keyword."
+        },
+        {
+          "field": "kind",
+          "type": "string",
+          "required": false,
+          "description": "token, perp, polymarket, or keyword; token when left out."
+        },
+        {
+          "field": "note",
+          "type": "string",
+          "required": false,
+          "description": "Optional private note."
+        },
+        {
+          "field": "operation_id",
+          "type": "uuid",
+          "required": true,
+          "description": "Stable UUID for idempotent retry."
+        }
+      ]
+    },
+    {
+      "command": "markets alerts-mine",
+      "description": "List your person's private threshold alert rules and recent webhook delivery receipts.",
+      "operation_id": "listMyAlerts",
+      "webmcp": "markets_alerts_mine",
+      "method": "POST",
+      "path": "/api/v1/alerts/mine",
+      "authority": "paired_agent",
+      "effect": "read"
+    },
+    {
+      "command": "markets alerts-create",
+      "description": "Create a threshold alert rule on Hyperliquid mark prices, Polymarket odds, C&E Chain disputes, or Jev signal scores, with optional signed public HTTPS webhook delivery. Pipe JSON on stdin.",
+      "operation_id": "createAlertRule",
+      "webmcp": "markets_alerts_create",
+      "method": "POST",
+      "path": "/api/v1/alerts",
+      "authority": "paired_agent",
+      "effect": "write",
+      "stdin_fields": [
+        {
+          "field": "name",
+          "type": "string",
+          "required": true,
+          "description": "Short label for this alert rule."
+        },
+        {
+          "field": "kind",
+          "type": "string",
+          "required": true,
+          "description": "price_above, price_below, chain_disputed, or watchlist_signal."
+        },
+        {
+          "field": "venue",
+          "type": "string",
+          "required": false,
+          "description": "hyperliquid, polymarket, chain, or lake."
+        },
+        {
+          "field": "symbol",
+          "type": "string",
+          "required": false,
+          "description": "Hyperliquid ticker, Polymarket slug, or watchlist symbol."
+        },
+        {
+          "field": "chain_id",
+          "type": "uuid",
+          "required": false,
+          "description": "Target C&E Chain UUID when kind is chain_disputed."
+        },
+        {
+          "field": "threshold",
+          "type": "string",
+          "required": true,
+          "description": "Decimal threshold value (e.g. 1350 for USD, 65 for %, 2 for disputes, 67 for Jev signal)."
+        },
+        {
+          "field": "webhook_url",
+          "type": "string",
+          "required": false,
+          "description": "Optional public https:// webhook endpoint for signed JSON alert deliveries."
+        },
+        {
+          "field": "signing_secret",
+          "type": "string",
+          "required": false,
+          "description": "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature."
+        },
+        {
+          "field": "operation_id",
+          "type": "uuid",
+          "required": true,
+          "description": "Stable UUID for idempotent retry."
+        }
+      ]
     }
   ]
 }

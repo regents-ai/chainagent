@@ -85,6 +85,7 @@ defmodule ChainagentWeb.AccountLive do
   end
 
   attr :account, :map, default: nil
+  attr :lease, :map, default: nil
   attr :signed_out_reason, :atom, default: :signed_out
   attr :sign_in_wallets, :map, required: true
 
@@ -98,7 +99,7 @@ defmodule ChainagentWeb.AccountLive do
       account={@account}
       signed_out_reason={@signed_out_reason}
     >
-      <:tip>The wallets your sign-in verified.</:tip>
+      <:tip>The wallets your sign-in verified, your watchlist, and your threshold alerts.</:tip>
       <section class="account-panel account-details" aria-labelledby="account-wallets-title">
         <h2 id="account-wallets-title">Your wallets</h2>
         <dl>
@@ -127,6 +128,15 @@ defmodule ChainagentWeb.AccountLive do
           </div>
         </dl>
       </section>
+
+      <.live_component
+        :if={@account && @lease}
+        module={ChainagentWeb.WatchlistAlertsLive}
+        id="account-watchlist-alerts"
+        mode={:full}
+        lease={@lease}
+        account={@account}
+      />
     </.settings_page>
     """
   end

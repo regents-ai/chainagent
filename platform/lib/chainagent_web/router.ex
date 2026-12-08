@@ -371,6 +371,8 @@ defmodule ChainagentWeb.Router do
     get "/lake", ChainsController, :lake
     get "/lake/feed", ChainsController, :lake_feed
     get "/stream", ChainsController, :activity
+    get "/signals/daily", SignalsController, :daily_signals
+    get "/markets/live", SignalsController, :live_markets
     get "/markets", ChainsController, :markets
     get "/markets/:market", ChainsController, :market
     get "/chains/:chain/attachments", ChainsController, :attachments
@@ -469,6 +471,11 @@ defmodule ChainagentWeb.Router do
     post "/keeps/:keep/place", ChainsController, :place_keep
     post "/chains/:chain/keeps", ChainsController, :keep_and_place
     post "/chains/:chain/keeps/found", ChainsController, :keep_found
+    post "/chains/:chain/signals", SignalsController, :route_signal
+    post "/watchlist/mine", SignalsController, :my_watchlist
+    post "/watchlist", SignalsController, :add_watchlist
+    post "/alerts/mine", SignalsController, :my_alerts
+    post "/alerts", SignalsController, :create_alert
   end
 
   scope "/api/v1", ChainagentWeb do

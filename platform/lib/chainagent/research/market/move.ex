@@ -53,23 +53,40 @@ defmodule Chainagent.Research.Market.Move do
   defp as_of(market, at),
     do: Research.market_price_as_of(market.id, DateTime.truncate(at, :second), actor: %System{})
 
+  defp large?(%Market{venue: :hyperliquid} = market, before, latest) do
+    if Decimal.positive?(before.price) do
+      pct =
+        latest.price
+        |> Decimal.sub(before.price)
+        |> Decimal.abs()
+        |> Decimal.div(before.price)
+        |> Decimal.mult(100)
+
+      Decimal.compare(pct, Market.large_move_points(market.venue)) != :lt
+    else
+      false
+    end
+  end
+
   defp large?(market, before, latest) do
     moved = latest.price |> Decimal.sub(before.price) |> Decimal.abs()
     Decimal.compare(moved, Market.large_move_points(market.venue)) != :lt
   end
 
   defp item(market, url, before, latest, now) do
+    unit = market.unit || :percent
+
     move =
-      "#{market.outcome} moved from #{MarketPrice.figure(before.price)} " <>
-        "to #{MarketPrice.figure(latest.price)} in a day"
+      "#{market.outcome} moved from #{MarketPrice.figure(before.price, unit)} " <>
+        "to #{MarketPrice.figure(latest.price, unit)} in a day"
 
     %{
       url: url,
       title: title(market.name, move),
       publisher: Market.venue_name(market.venue),
       excerpt:
-        "#{market.outcome} was #{MarketPrice.figure(before.price)} at #{time(before.hour)} " <>
-          "and #{MarketPrice.figure(latest.price)} at #{time(latest.hour)}, " <>
+        "#{market.outcome} was #{MarketPrice.figure(before.price, unit)} at #{time(before.hour)} " <>
+          "and #{MarketPrice.figure(latest.price, unit)} at #{time(latest.hour)}, " <>
           "on #{Market.venue_name(market.venue)}.",
       published_at: now,
       published_on: DateTime.to_date(now),

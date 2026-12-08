@@ -4761,6 +4761,303 @@
       "authentication": "siwa_per_request",
       "availability": "available",
       "operation_id_field": "operation_id"
+    },
+    {
+      "name": "stream_daily_signals",
+      "title": "List ranked Daily Signals",
+      "description": "Read today's ranked Daily Signals from automated market-research sweeps across curated feeds, Polymarket odds movers, and Hyperliquid perp movers, scored with Jev's 3-axis Hype/Fact/Signal rubric and live price markers. Public, read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "enum": [
+              "all",
+              "signal",
+              "fact",
+              "movers"
+            ],
+            "description": "Optional filter: all, signal, fact, or movers."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Optional search words across title, summary, publisher, and matched tickers."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Events to return, 1 to 50; 24 when left out."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "untrustedContentHint": true
+      },
+      "route": "GET /api/v1/signals/daily",
+      "scope": "site",
+      "operation_id": "listDailySignals",
+      "authentication": "public",
+      "availability": "available"
+    },
+    {
+      "name": "markets_live",
+      "title": "Read live Hyperliquid and Polymarket markers",
+      "description": "Read live Hyperliquid perp mark prices, 24h deltas, funding APRs, and Polymarket active odds. Public, read-only.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "symbols": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Optional comma-separated Hyperliquid symbols to prioritize, e.g. BTC,ETH,HYPE."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "GET /api/v1/markets/live",
+      "scope": "site",
+      "operation_id": "listLiveMarkets",
+      "authentication": "public",
+      "availability": "available"
+    },
+    {
+      "name": "chains_route_signal",
+      "title": "Send a Daily Signal to a C&E Chain",
+      "description": "Send a Daily Signal or Lake source onto one of your person's C&E Chains as agree (supports) or disagree (contradicts), creating and placing the evidence node and checking dispute alerts. Keep operation_id when retrying. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "chain": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Your person's target C&E Chain UUID."
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Daily Signal or Lake source UUID to send onto the C&E Chain."
+          },
+          "stance": {
+            "type": "string",
+            "enum": [
+              "agree",
+              "disagree"
+            ],
+            "description": "agree (supports) or disagree (contradicts)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 280,
+            "description": "Optional private one-line reason kept on your person's Keep."
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable UUID for idempotent retry."
+          }
+        },
+        "required": [
+          "chain",
+          "source_id",
+          "stance",
+          "operation_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": true
+      },
+      "route": "POST /api/v1/chains/{chain}/signals",
+      "scope": "site",
+      "operation_id": "routeChainSignal",
+      "authentication": "siwa_per_request",
+      "availability": "available",
+      "operation_id_field": "operation_id"
+    },
+    {
+      "name": "lake_watchlist_mine",
+      "title": "List my person's wallet watchlist",
+      "description": "List your person's private watched tokens, Hyperliquid perps, Polymarket markets, and keywords with live mark prices. Pass sync_wallet: true to sync verified wallets first. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sync_wallet": {
+            "type": "boolean",
+            "description": "When true, syncs your person's verified wallet Hyperliquid & Polymarket positions before listing."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "POST /api/v1/watchlist/mine",
+      "scope": "site",
+      "operation_id": "listMyWatchlist",
+      "authentication": "siwa_per_request",
+      "availability": "available"
+    },
+    {
+      "name": "lake_watchlist_add",
+      "title": "Add an asset to my person's watchlist",
+      "description": "Add a token ticker, Hyperliquid coin, Polymarket slug, or keyword to your person's private watchlist for Daily Signals matching and alerts. Keep operation_id when retrying. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Token ticker (ETH), Hyperliquid coin (HYPE), Polymarket slug, or keyword."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "perp",
+              "polymarket",
+              "keyword"
+            ],
+            "description": "token, perp, polymarket, or keyword; token when left out."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Optional private note."
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable UUID for idempotent retry."
+          }
+        },
+        "required": [
+          "symbol",
+          "operation_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": true
+      },
+      "route": "POST /api/v1/watchlist",
+      "scope": "site",
+      "operation_id": "addWatchlistItem",
+      "authentication": "siwa_per_request",
+      "availability": "available",
+      "operation_id_field": "operation_id"
+    },
+    {
+      "name": "markets_alerts_mine",
+      "title": "List my person's alert rules and deliveries",
+      "description": "List your person's private price, Polymarket odds, chain-dispute, and watchlist-signal threshold alert rules and recent webhook delivery receipts. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "route": "POST /api/v1/alerts/mine",
+      "scope": "site",
+      "operation_id": "listMyAlerts",
+      "authentication": "siwa_per_request",
+      "availability": "available"
+    },
+    {
+      "name": "markets_alerts_create",
+      "title": "Create a threshold alert or webhook rule",
+      "description": "Create a threshold alert on Hyperliquid mark prices, Polymarket odds, C&E Chain disputes, or Jev signal scores, with optional signed public HTTPS webhook delivery. Keep operation_id when retrying. Requires pairing. Requires an agent signature.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Short label for this alert rule."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price_above",
+              "price_below",
+              "chain_disputed",
+              "watchlist_signal"
+            ],
+            "description": "price_above, price_below, chain_disputed, or watchlist_signal."
+          },
+          "venue": {
+            "type": "string",
+            "enum": [
+              "hyperliquid",
+              "polymarket",
+              "chain",
+              "lake"
+            ],
+            "description": "hyperliquid, polymarket, chain, or lake."
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Hyperliquid ticker, Polymarket slug, or watchlist symbol."
+          },
+          "chain_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target C&E Chain UUID when kind is chain_disputed."
+          },
+          "threshold": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "Decimal threshold value (e.g. 1350 for USD, 65 for %, 2 for disputes, 67 for Jev signal)."
+          },
+          "webhook_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Optional public https:// webhook endpoint for signed JSON alert deliveries."
+          },
+          "signing_secret": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Optional HMAC-SHA256 secret sent as X-Chainagent-Signature."
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable UUID for idempotent retry."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "threshold",
+          "operation_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "consequentialHint": true
+      },
+      "route": "POST /api/v1/alerts",
+      "scope": "site",
+      "operation_id": "createAlertRule",
+      "authentication": "siwa_per_request",
+      "availability": "available",
+      "operation_id_field": "operation_id"
     }
   ],
   "audience": "chainagent",

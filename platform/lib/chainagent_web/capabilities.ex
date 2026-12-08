@@ -280,7 +280,7 @@ defmodule ChainagentWeb.Capabilities do
            )
 
   @guide_tools Enum.map(AshAi.Info.tools(Chainagent.Guides), &Atom.to_string(&1.name))
-  @public_research_tools ~w(chains_list lake_list sources_find sources_get)
+  @public_research_tools ~w(chains_list lake_list sources_find sources_get stream_daily_signals markets_live)
   @hosted for row <- @operations,
               name = row.interfaces.hosted_mcp,
               name not in @guide_tools,

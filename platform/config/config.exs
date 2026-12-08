@@ -109,7 +109,11 @@ config :chainagent, Oban,
       {"@hourly", Chainagent.IndexNow, queue: :default},
       # One line for each kind of shared reading a producer rereads on notice.
       {"* * * * *", Chainagent.SharedReading.Heal, args: %{kind: "room_activity"}},
-      {"* * * * *", Chainagent.SharedReading.Heal, args: %{kind: "points_board"}}
+      {"* * * * *", Chainagent.SharedReading.Heal, args: %{kind: "points_board"}},
+      # Durable daily market-research sweep (feeds + Polymarket + Hyperliquid movers).
+      {"*/15 * * * *", Chainagent.Research.Workers.DailySweep},
+      # Threshold alerts and SSRF-safe webhook evaluator.
+      {"*/5 * * * *", Chainagent.Research.Workers.EvaluateAlerts}
     ]
   ],
   pruner: [max_age: {7, :days}],
@@ -206,7 +210,7 @@ config :chainagent, :streams,
 config :chainagent, :markets,
   collect_every_minutes: 60,
   history_days: 90,
-  large_move_points: [polymarket: 10]
+  large_move_points: [polymarket: 10, hyperliquid: 5]
 
 # A chain owner's lookup (Chainagent.Research.Lookup): one model call with web
 # search finds at most `results` dated events for the words, through OpenRouter.

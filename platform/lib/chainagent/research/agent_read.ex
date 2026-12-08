@@ -258,7 +258,7 @@ defmodule Chainagent.Research.AgentRead do
              DateTime.new!(from, ~T[00:00:00]),
              DateTime.new!(Date.add(to, 1), ~T[00:00:00])
            ) do
-      {:ok, %{market: market(market), prices: Enum.map(prices, &price/1)}}
+      {:ok, %{market: market(market), prices: Enum.map(prices, &price(&1, market.unit))}}
     else
       {:ok, nil} -> refuse("market_not_found")
       {:error, error} -> {:error, error}
@@ -533,13 +533,15 @@ defmodule Chainagent.Research.AgentRead do
   defp person(person), do: Map.take(person, [:name, :wallet, :ens_name, :picture])
 
   defp chain(chain, closes) do
+    unit = chain.market && chain.market.unit
+
     chain
     |> tile()
     |> Map.merge(%{
       description: chain.description,
       inserted_at: chain.inserted_at,
       market: chain.market && market(chain.market),
-      nodes: Enum.map(chain.nodes, &node_row(&1, closes)),
+      nodes: Enum.map(chain.nodes, &node_row(&1, closes, unit)),
       links: Enum.map(chain.links, &link_row/1),
       spine: chain.spine
     })
@@ -564,7 +566,7 @@ defmodule Chainagent.Research.AgentRead do
       else: refuse("invalid_range")
   end
 
-  defp node_row(node, closes) do
+  defp node_row(node, closes, unit) do
     %{
       id: node.id,
       kind: node.kind,
@@ -577,7 +579,7 @@ defmodule Chainagent.Research.AgentRead do
       referenced_chain_id: node.referenced_chain_id,
       referenced_revision: node.referenced_revision,
       referenced_chain: node.referenced_chain && referenced(node.referenced_chain),
-      market_price: node.event_on && closes[node.event_on] && price(closes[node.event_on]),
+      market_price: node.event_on && closes[node.event_on] && price(closes[node.event_on], unit),
       series: series(node),
       citations: Enum.map(node.citations, &citation/1)
     }
@@ -586,13 +588,13 @@ defmodule Chainagent.Research.AgentRead do
   defp series(%{kind: :series} = node) do
     Map.merge(
       %{market: market(node.market), start_on: node.event_on, rise: node.rise},
-      reading(node.reading)
+      reading(node.reading, node.market.unit)
     )
   end
 
   defp series(_node), do: nil
 
-  defp reading(nil),
+  defp reading(nil, _unit),
     do: %{
       start_price: nil,
       start_hour: nil,
@@ -603,9 +605,12 @@ defmodule Chainagent.Research.AgentRead do
       strength: 0
     }
 
-  defp reading(reading) do
+  defp reading(reading, unit) do
     reading
     |> Map.take([:start_price, :start_hour, :latest_price, :latest_hour, :move, :strength])
+    |> Map.update(:start_price, nil, &format_price(&1, unit))
+    |> Map.update(:latest_price, nil, &format_price(&1, unit))
+    |> Map.update(:move, nil, &format_price(&1, unit))
     |> Map.put(:reading, reading.side)
   end
 
@@ -620,12 +625,15 @@ defmodule Chainagent.Research.AgentRead do
       unit: market.unit,
       state: market.state,
       ends_at: market.ends_at,
-      latest_price: market.latest_price,
+      latest_price: format_price(market.latest_price, market.unit),
       latest_hour: market.latest_hour
     }
   end
 
-  defp price(price), do: %{hour: price.hour, price: price.price}
+  defp price(price, unit), do: %{hour: price.hour, price: format_price(price.price, unit)}
+
+  defp format_price(%Decimal{} = d, :percent), do: Decimal.round(d, 2)
+  defp format_price(val, _unit), do: val
 
   defp referenced(chain) do
     %{

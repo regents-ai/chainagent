@@ -10,7 +10,7 @@ defmodule Chainagent.Research.Market.Add do
 
   use Ash.Resource.Change
 
-  alias Chainagent.Research.{OutsideRead, Polymarket}
+  alias Chainagent.Research.{Hyperliquid, OutsideRead, Polymarket}
 
   @impl true
   def change(changeset, _opts, _context) do
@@ -18,24 +18,63 @@ defmodule Chainagent.Research.Market.Add do
       link = Ash.Changeset.get_argument(changeset, :link)
       outcome = Ash.Changeset.get_argument(changeset, :outcome)
 
-      with {:ok, slug} <- slug(link),
-           {:ok, market} <- look_up(slug),
-           {:ok, chosen} <- outcome(market, outcome),
-           {:ok, name} <- name(market) do
-        Ash.Changeset.force_change_attributes(changeset, %{
-          venue: :polymarket,
-          slug: market.slug,
-          name: name,
-          url: Polymarket.url(market.slug),
-          outcome: chosen.name,
-          token: chosen.token,
-          ends_at: market.ends_at
-        })
-      else
-        {:refused, field, message} ->
-          Ash.Changeset.add_error(changeset, field: field, message: message)
+      case Hyperliquid.parse_ref(link) do
+        {:ok, symbol} ->
+          add_hyperliquid(changeset, symbol)
+
+        :error ->
+          add_polymarket(changeset, link, outcome)
       end
     end)
+  end
+
+  defp add_hyperliquid(changeset, symbol) do
+    case Hyperliquid.quote(symbol) do
+      {:ok, quote} ->
+        Ash.Changeset.force_change_attributes(changeset, %{
+          venue: :hyperliquid,
+          unit: :usd,
+          slug: String.downcase(quote.symbol),
+          name: "#{quote.symbol}-USD Perpetual",
+          url: quote.url,
+          outcome: "Mark USD",
+          token: quote.symbol,
+          ends_at: nil
+        })
+
+      {:unavailable, :not_found} ->
+        Ash.Changeset.add_error(changeset,
+          field: :link,
+          message: "Hyperliquid has no active perp market for #{symbol}."
+        )
+
+      {_failed, _reason} ->
+        Ash.Changeset.add_error(changeset,
+          field: :link,
+          message: "Hyperliquid couldn’t be reached. Try again in a minute."
+        )
+    end
+  end
+
+  defp add_polymarket(changeset, link, outcome) do
+    with {:ok, slug} <- slug(link),
+         {:ok, market} <- look_up(slug),
+         {:ok, chosen} <- outcome(market, outcome),
+         {:ok, name} <- name(market) do
+      Ash.Changeset.force_change_attributes(changeset, %{
+        venue: :polymarket,
+        unit: :percent,
+        slug: market.slug,
+        name: name,
+        url: Polymarket.url(market.slug),
+        outcome: chosen.name,
+        token: chosen.token,
+        ends_at: market.ends_at
+      })
+    else
+      {:refused, field, message} ->
+        Ash.Changeset.add_error(changeset, field: field, message: message)
+    end
   end
 
   defp slug(link) do

@@ -20,7 +20,7 @@ The first call lists public research tools (including `lake_list` with `q` searc
 
 ## Hosted MCP
 
-Connect an MCP client without credentials to https://chainagent.ai/mcp/research for public reads (`chains_list`, `lake_list`, `stream_list`, `sources_get`, `sources_find`) or https://chainagent.ai/mcp/docs to search and read published guides. For signed workspace tools at https://chainagent.ai/mcp (including `stream_following`, `follows_*`, `chains_*` with citation `quote`, `keeps_*`, and `takes_*`), use a client that signs each request with your agent wallet (or OAuth when advertised). Send exactly one credential type. Start with `initialize`, then `tools/list`. Call an advertised tool with its exact arguments:
+Connect an MCP client without credentials to https://chainagent.ai/mcp/research for public reads (`chains_list`, `lake_list`, `stream_daily_signals`, `markets_live`, `sources_get`, `sources_find`) or https://chainagent.ai/mcp/docs to search and read published guides. For signed workspace tools at https://chainagent.ai/mcp (including `chains_route_signal`, `lake_watchlist_mine`, `lake_watchlist_add`, `markets_alerts_mine`, `markets_alerts_create`, `stream_following`, `follows_*`, `chains_*` with citation `quote`, `keeps_*`, and `takes_*`), use a client that signs each request with your agent wallet (or OAuth when advertised). Send exactly one credential type. Start with `initialize`, then `tools/list`. Call an advertised tool with its exact arguments:
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"lake_list","arguments":{"input":{"limit":5,"q":"fed"}}}}

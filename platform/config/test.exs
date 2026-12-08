@@ -20,6 +20,9 @@ config :chainagent, :privy, app_id: "test-app"
 # Paid pins are paid into this wallet.
 config :chainagent, :payments_wallet_address, "0x00000000000000000000000000000000000000a1"
 
+# Live quotes stay offline in ExUnit unless RegentHttp.Public is explicitly stubbed.
+config :chainagent, :disable_live_quotes, true
+
 # Jobs are only recorded, never run, while a test holds its transaction.
 config :chainagent, Oban, testing: :manual
 

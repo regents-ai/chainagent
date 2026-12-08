@@ -46,6 +46,7 @@ defmodule Chainagent.Research.Source.AskJev do
     |> Ash.Changeset.after_transaction(fn
       _changeset, {:ok, %{label: :signal} = source} ->
         StreamLead.Note.note_source(source)
+        Chainagent.Research.AlertEvaluator.evaluate_for_source(source)
         {:ok, source}
 
       _changeset, result ->

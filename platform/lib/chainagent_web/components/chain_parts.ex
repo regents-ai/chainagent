@@ -418,7 +418,7 @@ defmodule ChainagentWeb.Components.ChainParts do
         <Primitives.figure
           :if={@market.latest_price}
           id={"#{@id}-price"}
-          value={MarketPrice.figure(@market.latest_price)}
+          value={MarketPrice.figure(@market.latest_price, @market.unit || :percent)}
         />
         <span :if={@market.latest_hour} class="chain-market__note">
           {MarketPrice.hour(@market.latest_hour)}

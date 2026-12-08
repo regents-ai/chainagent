@@ -25,9 +25,11 @@ defmodule Chainagent.Research.Polymarket do
 
   @gamma "https://gamma-api.polymarket.com"
   @clob "https://clob.polymarket.com"
+  @data_api "https://data-api.polymarket.com"
   @json "application/json"
   @window_days 14
   @slug ~r/\A[a-z0-9][a-z0-9-]{0,199}\z/
+  @wallet_re ~r/\A0x[a-fA-F0-9]{40}\z/
 
   @type outcome :: %{name: String.t(), token: String.t()}
   @type market :: %{
@@ -223,6 +225,175 @@ defmodule Chainagent.Research.Polymarket do
   end
 
   defp percent(_other), do: :error
+
+  @doc """
+  Fetches a live quote for a single Polymarket market slug from Gamma, returning
+  live outcome probabilities (0..100%), 24h delta in percentage points, and 24h volume.
+  """
+  @spec live_quote(String.t()) :: {:ok, map()} | {:unavailable, atom()} | {:again, atom()}
+  def live_quote(slug) when is_binary(slug) do
+    url = @gamma <> "/markets?" <> URI.encode_query(slug: slug)
+
+    with {:ok, %{body: body}} <- OutsideRead.get(url, @json, :unnamed) do
+      case Jason.decode(body) do
+        {:ok, [found | _]} -> parse_live_market(found)
+        {:ok, []} -> {:unavailable, :not_found}
+        _ -> {:unavailable, :unreadable}
+      end
+    end
+  end
+
+  @doc """
+  Fetches active high-volume Polymarket markets from Gamma sorted by 24h volume and
+  returns live odds, 24h percentage-point delta, and volume.
+  """
+  @spec top_movers(keyword()) :: {:ok, [map()]} | {:unavailable, atom()} | {:again, atom()}
+  def top_movers(opts \\ []) do
+    limit = Keyword.get(opts, :limit, 24)
+
+    query =
+      URI.encode_query(
+        active: "true",
+        closed: "false",
+        order: "volume24hr",
+        ascending: "false",
+        limit: limit
+      )
+
+    with {:ok, %{body: body}} <- OutsideRead.get(@gamma <> "/markets?" <> query, @json, :unnamed) do
+      parse_top_movers(body)
+    end
+  end
+
+  defp parse_top_movers(body) do
+    case Jason.decode(body) do
+      {:ok, list} when is_list(list) -> {:ok, Enum.flat_map(list, &wrap_live_market/1)}
+      _ -> {:unavailable, :unreadable}
+    end
+  end
+
+  defp wrap_live_market(item) do
+    case parse_live_market(item) do
+      {:ok, market} -> [market]
+      _ -> []
+    end
+  end
+
+  @doc """
+  Keyless read of open Polymarket positions for a public 0x wallet via
+  `https://data-api.polymarket.com/positions`. Never sends credentials.
+  """
+  @spec user_positions(String.t()) :: {:ok, [map()]} | {:unavailable, atom()} | {:again, atom()}
+  def user_positions(wallet) when is_binary(wallet) do
+    clean = String.trim(wallet)
+
+    if Regex.match?(@wallet_re, clean) do
+      query = URI.encode_query(user: clean, sizeThreshold: "1", limit: "25")
+
+      case OutsideRead.get(@data_api <> "/positions?" <> query, @json, :unnamed) do
+        {:ok, %{body: body}} -> {:ok, parse_user_positions(body, clean)}
+        other -> other
+      end
+    else
+      {:unavailable, :invalid_wallet}
+    end
+  end
+
+  def user_positions(_), do: {:unavailable, :invalid_wallet}
+
+  defp parse_user_positions(body, wallet) do
+    case Jason.decode(body) do
+      {:ok, rows} when is_list(rows) ->
+        rows |> Enum.flat_map(&position_row(&1, wallet)) |> Enum.uniq_by(& &1.symbol)
+
+      _ ->
+        []
+    end
+  end
+
+  defp position_row(%{"slug" => slug} = row, wallet) when is_binary(slug) do
+    case plain_slug(slug) do
+      {:ok, valid_slug} ->
+        title = OutsideRead.line(row["title"], 90) || valid_slug
+        outcome = OutsideRead.line(row["outcome"], 24) || "Yes"
+
+        [
+          %{
+            symbol: valid_slug,
+            kind: :polymarket,
+            wallet_address: wallet,
+            note: "Polymarket #{outcome}: #{title}" |> String.slice(0, 140)
+          }
+        ]
+
+      :error ->
+        []
+    end
+  end
+
+  defp position_row(_row, _wallet), do: []
+
+  defp parse_live_market(%{"slug" => slug, "question" => question} = found)
+       when is_binary(slug) and is_binary(question) do
+    with {:ok, valid_slug} <- plain_slug(slug),
+         {:ok, names} <- listed(found["outcomes"]),
+         {:ok, prices} <- listed(found["outcomePrices"]),
+         true <- names != [] and length(names) == length(prices),
+         {:ok, yes_prob} <- parse_prob_percent(hd(prices)) do
+      delta_pts = parse_delta_pts(found["oneDayPriceChange"])
+      volume = parse_float_num(found["volume24hr"])
+
+      {:ok,
+       %{
+         slug: valid_slug,
+         venue: :polymarket,
+         unit: :percent,
+         name: OutsideRead.line(question, 220) || question,
+         outcome: hd(names),
+         price: yes_prob,
+         change_24h_pts: delta_pts,
+         volume_24h_usd: volume,
+         closed: found["closed"] == true,
+         url: url(valid_slug)
+       }}
+    else
+      _ -> {:unavailable, :unreadable}
+    end
+  end
+
+  defp parse_live_market(_), do: {:unavailable, :unreadable}
+
+  defp parse_prob_percent(str) when is_binary(str) do
+    case Decimal.parse(str) do
+      {dec, ""} -> percent(dec)
+      _ -> :error
+    end
+  end
+
+  defp parse_prob_percent(_), do: :error
+
+  defp parse_delta_pts(val) when is_number(val), do: Float.round(val * 100.0, 1)
+
+  defp parse_delta_pts(val) when is_binary(val) do
+    case Float.parse(val) do
+      {f, _} -> Float.round(f * 100.0, 1)
+      :error -> 0.0
+    end
+  end
+
+  defp parse_delta_pts(_), do: 0.0
+
+  defp parse_float_num(val) when is_float(val), do: val
+  defp parse_float_num(val) when is_integer(val), do: val * 1.0
+
+  defp parse_float_num(val) when is_binary(val) do
+    case Float.parse(val) do
+      {f, _} -> f
+      :error -> 0.0
+    end
+  end
+
+  defp parse_float_num(_), do: 0.0
 
   defp hourly(points) do
     points

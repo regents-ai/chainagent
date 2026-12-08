@@ -160,7 +160,7 @@ defmodule ChainagentWeb.McpAgentTest do
       ~w(add_evidence add_found_series add_link add_point add_reference add_series add_source
          attach attached_to attachments bearings confirm_stance create detach edit edit_node get
          hide_attachment keep_found list look_up mine my_attachments publish remove_link
-         remove_node remove_source revisions set_stance tie_market unhide_attachment unpublish
+         remove_node remove_source revisions route_signal set_stance tie_market unhide_attachment unpublish
          untie_market)
 
     assert Enum.map(result(listed)["tools"], & &1["name"]) ==
@@ -169,11 +169,12 @@ defmodule ChainagentWeb.McpAgentTest do
                  ~w(agents_edit_profile agents_get agents_profile buzz_list buzz_post
                     follows_add follows_mine follows_remove
                     keeps_keep keeps_keep_and_place keeps_mine keeps_place
-                    lake_bring lake_changes lake_feed lake_list markets_get markets_list
+                    lake_bring lake_changes lake_feed lake_list lake_watchlist_add lake_watchlist_mine
+                    markets_alerts_create markets_alerts_mine markets_get markets_list markets_live
                     messages_leave notes_get notes_list polls_list polls_show portfolios_performance
                     rooms_list rooms_message rooms_messages rooms_post siwa_help
                     sources_find sources_get sources_retry strategies_run
-                    stream_following stream_list takes_add_evidence
+                    stream_daily_signals stream_following stream_list takes_add_evidence
                     takes_create takes_fork takes_get takes_list takes_mine takes_publish takes_scaffold takes_update)
              )
 

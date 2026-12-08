@@ -8,7 +8,7 @@ defmodule ChainagentWeb.Components.AgentCopy do
 
   # Mirrors `ChainagentWeb.Plugs.PublicResearchMcp` so copy labels and targets
   # never advertise signed-only `/mcp` tools as anonymous `/mcp/research` calls.
-  @public_research_tools ~w(chains_list lake_list sources_find sources_get)
+  @public_research_tools ~w(chains_list lake_list sources_find sources_get stream_daily_signals markets_live)
 
   attr :id, :string, required: true
   attr :kind, :atom, required: true, values: [:chains, :chain, :source, :take, :buzz]

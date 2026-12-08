@@ -25,7 +25,7 @@ defmodule ChainagentWeb.LakeLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Lake, Slice, Source}
+  alias Chainagent.Research.{Lake, SignalRouter, Slice, Source, WatchlistMatcher}
 
   alias ChainagentWeb.{
     AgentShowcase,
@@ -36,7 +36,7 @@ defmodule ChainagentWeb.LakeLive do
     TimeZone
   }
 
-  alias ChainagentWeb.Components.{ChainParts, TelemetryStage}
+  alias ChainagentWeb.Components.{ChainParts, SignalParts, TelemetryStage}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -62,11 +62,19 @@ defmodule ChainagentWeb.LakeLive do
        sample_stream: nil,
        stream_list: %Read{},
        counts: %Read{},
-       items: %Read{}
+       items: %Read{},
+       my_chains: [],
+       watchlist: [],
+       signal_chains: %{},
+       routed_signals: %{}
      )}
   end
 
   @impl true
+  def update(%{refresh_watchlist: true}, socket) do
+    {:ok, load_actor_context(socket)}
+  end
+
   def update(%{public_activity: true}, socket) do
     empty? = socket.assigns.items.value == {[], nil} and Slice.current?(socket.assigns.slice)
     {:ok, if(empty?, do: read_slice(socket), else: socket)}
@@ -117,7 +125,7 @@ defmodule ChainagentWeb.LakeLive do
   defp take_account(socket, account), do: assign(socket, :actor, Human.for_account(account))
 
   defp take_actor(socket, actor),
-    do: socket |> assign(actor: actor, brought: nil) |> new_bring()
+    do: socket |> assign(actor: actor, brought: nil) |> new_bring() |> load_actor_context()
 
   defp new_bring(%{assigns: %{actor: nil}} = socket), do: assign(socket, :bring, nil)
 
@@ -170,6 +178,48 @@ defmodule ChainagentWeb.LakeLive do
   def handle_event("more", _params, socket) do
     {_shown, more} = socket.assigns.items.value
     {:noreply, read_items(socket, more)}
+  end
+
+  def handle_event("pick_signal_chain", %{"source_id" => src_id, "chain_id" => chain_id}, socket) do
+    if Enum.any?(socket.assigns.my_chains, &(&1.id == chain_id)) do
+      {:noreply,
+       assign(socket, :signal_chains, Map.put(socket.assigns.signal_chains, src_id, chain_id))}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("route_signal", %{"source" => src_id, "stance" => "skip"}, socket) do
+    routed =
+      Map.put(socket.assigns.routed_signals, src_id, %{
+        bearing: :skipped,
+        chain_id: nil,
+        chain_title: nil
+      })
+
+    {:noreply, assign(socket, :routed_signals, routed)}
+  end
+
+  def handle_event(
+        "route_signal",
+        %{"source" => src_id, "chain" => chain_id, "stance" => stance},
+        %{assigns: %{actor: actor}} = socket
+      )
+      when not is_nil(actor) and stance in ["agree", "disagree"] do
+    case SignalRouter.route(actor, chain_id, src_id, stance) do
+      {:ok, %{chain: chain, bearing: bearing}} ->
+        routed =
+          Map.put(socket.assigns.routed_signals, src_id, %{
+            bearing: bearing,
+            chain_id: chain.id,
+            chain_title: chain.title
+          })
+
+        {:noreply, socket |> assign(:routed_signals, routed) |> load_actor_context()}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("bring_typed", %{"bring" => params}, socket),
@@ -441,6 +491,23 @@ defmodule ChainagentWeb.LakeLive do
             kind={:source}
             record={item}
           />
+          <SignalParts.thesis_router
+            :if={@actor && @my_chains != []}
+            id={"lake-router-#{item.id}"}
+            source_id={item.id}
+            actor={@actor}
+            my_chains={@my_chains}
+            selected_chain_id={
+              Map.get(@signal_chains, item.id) ||
+                WatchlistMatcher.suggest_chain(
+                  item,
+                  @my_chains,
+                  List.first(@my_chains) && List.first(@my_chains).id
+                )
+            }
+            routed={Map.get(@routed_signals, item.id)}
+            myself={@myself}
+          />
         </li>
       </ol>
 
@@ -544,6 +611,25 @@ defmodule ChainagentWeb.LakeLive do
         {:ok, {shown ++ page.results, more}}
       end
     end)
+  end
+
+  defp load_actor_context(%{assigns: %{actor: nil}} = socket),
+    do: assign(socket, my_chains: [], watchlist: [])
+
+  defp load_actor_context(%{assigns: %{actor: actor}} = socket) do
+    chains =
+      case Research.list_chains_by_owner(actor.human_account_id, page: [limit: 20], actor: actor) do
+        {:ok, %{results: list}} -> list
+        _ -> []
+      end
+
+    watchlist =
+      case Research.list_my_watchlist(actor: actor) do
+        {:ok, list} -> list
+        _ -> []
+      end
+
+    assign(socket, my_chains: chains, watchlist: watchlist)
   end
 
   defp blank_to_nil(query) when is_binary(query) do

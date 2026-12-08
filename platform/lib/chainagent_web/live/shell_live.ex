@@ -24,7 +24,7 @@ defmodule ChainagentWeb.ShellLive do
   alias Chainagent.Points.Board
   alias Chainagent.Polls.Vote
   alias Chainagent.PublicIdentity
-  alias Chainagent.Research.{Chain, Keep, Market, Source}
+  alias Chainagent.Research.{AlertRule, Chain, Keep, Market, Source, WatchlistItem}
   alias Chainagent.Rooms.{Like, Message, Mute, Room}
   alias ChainagentWeb.Components.Edition
 
@@ -517,6 +517,45 @@ defmodule ChainagentWeb.ShellLive do
     {:noreply, socket}
   end
 
+  def handle_info(%{topic: "research:watchlist:" <> _}, socket) do
+    case socket.assigns.route_spec.route_id do
+      :wallets ->
+        send_update(ChainagentWeb.WatchlistAlertsLive,
+          id: "account-watchlist-alerts",
+          refresh: true
+        )
+
+      :feed ->
+        send_update(FeedLive, id: "feed", refresh_watchlist: true)
+
+      :lake ->
+        send_update(LakeLive, id: "lake", refresh_watchlist: true)
+
+      _other ->
+        :ok
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_info(%{topic: "research:alerts:" <> _}, socket) do
+    case socket.assigns.route_spec.route_id do
+      :wallets ->
+        send_update(ChainagentWeb.WatchlistAlertsLive,
+          id: "account-watchlist-alerts",
+          refresh: true
+        )
+
+      :chain ->
+        send_update(ChainagentWeb.WatchlistAlertsLive, id: "chain-alerts", refresh: true)
+
+      _other ->
+        :ok
+    end
+
+    {:noreply, socket}
+  end
+
   # A source on screen was read, or asked to be read again: the page showing it
   # reads it again as its own reader. One still in the mailbox from a page just
   # left is dropped.
@@ -818,6 +857,7 @@ defmodule ChainagentWeb.ShellLive do
         <AccountLive.wallets
           :if={@route_spec.route_id == :wallets}
           signed_out_reason={@signed_out_reason}
+          lease={@session_lease}
           account={current_account(@access_context)}
           sign_in_wallets={@sign_in_wallets}
         />
@@ -872,6 +912,8 @@ defmodule ChainagentWeb.ShellLive do
     Phoenix.PubSub.subscribe(Chainagent.PubSub, RegentAgents.topic(account.privy_user_id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Keep.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Chain.owner_topic(account.id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, WatchlistItem.topic(account.id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, AlertRule.topic(account.id))
   end
 
   defp subscribe_to_own_topics(_access_context), do: :ok

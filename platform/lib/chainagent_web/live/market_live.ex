@@ -108,7 +108,7 @@ defmodule ChainagentWeb.MarketLive do
           :if={@shown_market.latest_price}
           id="market-price"
           class="market-page__price"
-          value={MarketPrice.figure(@shown_market.latest_price)}
+          value={MarketPrice.figure(@shown_market.latest_price, @shown_market.unit || :percent)}
         />
         <span :if={@shown_market.latest_hour} id="market-hour">
           {MarketPrice.hour(@shown_market.latest_hour)}
@@ -151,7 +151,7 @@ defmodule ChainagentWeb.MarketLive do
         <h2 id="market-prices-title">Price</h2>
         <Charts.line
           id="market-chart"
-          label={"#{@shown_market.outcome} (%)"}
+          label={"#{@shown_market.outcome} (#{if @shown_market.unit == :usd, do: "USD", else: "%"})"}
           phx-hook="MotionChart"
           series={series(@prices, @shown_market.outcome)}
           fill

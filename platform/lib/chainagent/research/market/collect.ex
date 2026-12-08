@@ -17,7 +17,7 @@ defmodule Chainagent.Research.Market.Collect do
 
   alias Chainagent.Actors.System
   alias Chainagent.Research
-  alias Chainagent.Research.{Market, Polymarket}
+  alias Chainagent.Research.{Hyperliquid, Market, Polymarket}
   alias Chainagent.Research.Market.Move
 
   @impl true
@@ -30,6 +30,7 @@ defmodule Chainagent.Research.Market.Collect do
         {:ok, %{closed: closed, prices: prices}} ->
           save(market, prices)
           Move.note(market, now)
+          _ = Chainagent.Research.AlertEvaluator.evaluate_all(now: now)
 
           changeset
           |> Ash.Changeset.force_change_attributes(%{
@@ -43,6 +44,11 @@ defmodule Chainagent.Research.Market.Collect do
           Ash.Changeset.force_change_attributes(changeset, %{checked_at: now, failure: reason})
       end
     end)
+  end
+
+  defp read(%Market{venue: :hyperliquid} = market, now) do
+    with {:ok, prices} <- Hyperliquid.candles(market.token, since(market, now), now),
+         do: {:ok, %{closed: false, prices: prices}}
   end
 
   defp read(market, now) do

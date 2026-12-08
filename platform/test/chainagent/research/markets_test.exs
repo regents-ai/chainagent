@@ -177,7 +177,7 @@ defmodule Chainagent.Research.MarketsTest do
     assert length(hours) == length(Enum.uniq(hours))
     assert length(prices) in (90 * 24 - 1)..(90 * 24 + 1)
     # The hour's last point stands; the hour under way may have only its first yet.
-    assert Enum.all?(Enum.drop(prices, -1), &(&1.price == Decimal.new("41.50")))
+    assert Enum.all?(Enum.drop(prices, -1), &Decimal.equal?(&1.price, Decimal.new("41.50")))
     assert DateTime.diff(DateTime.utc_now(), hd(hours), :day) in 89..90
 
     market = Ash.get!(Market, market.id, actor: admin)
@@ -191,7 +191,7 @@ defmodule Chainagent.Research.MarketsTest do
     collect()
     assert [_one] = asked_prices()
     assert length(prices(market)) in [length(prices), length(prices) + 1]
-    assert Enum.all?(Enum.drop(prices(market), -1), &(&1.price == Decimal.new("41.50")))
+    assert Enum.all?(Enum.drop(prices(market), -1), &Decimal.equal?(&1.price, Decimal.new("41.50")))
   end
 
   test "a failed read keeps no price and says why; paused and removed markets are not read; a closed one ends",

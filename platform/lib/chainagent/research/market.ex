@@ -85,7 +85,7 @@ defmodule Chainagent.Research.Market do
     attribute :venue, :atom,
       allow_nil?: false,
       public?: true,
-      constraints: [one_of: [:polymarket]]
+      constraints: [one_of: [:polymarket, :hyperliquid]]
 
     # The venue's own name for the market, and its question.
     attribute :slug, :string, allow_nil?: false, public?: true, constraints: [max_length: 200]
@@ -99,7 +99,7 @@ defmodule Chainagent.Research.Market do
       allow_nil?: false,
       default: :percent,
       public?: true,
-      constraints: [one_of: [:percent]]
+      constraints: [one_of: [:percent, :usd]]
 
     attribute :ends_at, :utc_datetime_usec, public?: true
 
@@ -169,7 +169,7 @@ defmodule Chainagent.Research.Market do
     create :add do
       accept []
       argument :link, :string, allow_nil?: false, constraints: [max_length: 2048]
-      argument :outcome, :string, allow_nil?: false, constraints: [max_length: 100]
+      argument :outcome, :string, default: "Yes", constraints: [max_length: 100]
       change Chainagent.Research.Market.Add
     end
 
@@ -317,6 +317,7 @@ defmodule Chainagent.Research.Market do
   @doc "The venue's name, as every page and item shows it."
   @spec venue_name(atom()) :: String.t()
   def venue_name(:polymarket), do: "Polymarket"
+  def venue_name(:hyperliquid), do: "Hyperliquid"
 
   @doc "A market's state, as every page shows it."
   @spec state_name(atom()) :: String.t()

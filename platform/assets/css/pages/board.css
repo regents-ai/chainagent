@@ -1315,3 +1315,352 @@
     color: var(--board-indigo);
   }
 }
+
+/* ---- Daily Signals, Live Hyperliquid/Polymarket Markers, Watchlist & Alerts ---- */
+
+.signal-pulse {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+  margin-block: var(--space-2);
+  padding: var(--space-1-25) var(--space-2);
+  border: 1px solid var(--board-edge);
+  border-radius: var(--radius-lg);
+  background: var(--board-surface);
+  overflow: hidden;
+}
+.signal-pulse__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+}
+.signal-pulse__group-label {
+  font-size: .75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--board-muted);
+  min-inline-size: 5.5rem;
+}
+.signal-markers {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+  margin-block: var(--space-2);
+}
+.signal-markers__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signal-markers__list--compact {
+  margin-block-start: var(--space-xs);
+}
+.signal-marker {
+  max-width: 100%;
+  min-width: 0;
+}
+.signal-marker__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-2xs) var(--space-1);
+  border: 1px solid var(--board-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--ash-ink);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  overflow: hidden;
+}
+.signal-marker[data-watched="true"] .signal-marker__link {
+  border-color: var(--color-accent-text);
+  background: var(--color-accent-tint);
+}
+.signal-marker__venue {
+  flex: none;
+  font-size: .7rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--board-muted);
+}
+.signal-marker__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: var(--font-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: min(14rem, 42vw);
+}
+.signal-marker__price {
+  flex: none;
+  font-weight: var(--font-weight-semibold);
+}
+.signal-marker__delta--up {
+  flex: none;
+  color: var(--color-positive-text);
+}
+.signal-marker__delta--down {
+  flex: none;
+  color: var(--color-negative-text);
+}
+.signal-marker__delta--flat,
+.signal-marker__funding {
+  flex: none;
+  color: var(--board-muted);
+  font-size: .74rem;
+}
+.signal-watchlist-match {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: .84rem;
+  color: var(--color-accent-text);
+}
+.signal-daily {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-3);
+}
+.signal-daily__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+.signal-daily__head h2 {
+  margin: 0 0 var(--space-2xs);
+}
+.signal-daily__head p {
+  margin: 0;
+}
+.signal-daily__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.signal-daily__manage {
+  font-size: .85rem;
+  color: var(--color-accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.signal-daily__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+.signal-daily__watchbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.signal-watchbar__form {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.signal-watchbar__form input {
+  inline-size: min(13rem, 55vw);
+  min-height: 2.1rem;
+  padding: var(--space-2xs) var(--space-1);
+  border: 1px solid var(--board-edge);
+  border-radius: var(--radius-sm);
+  background: var(--board-surface);
+  color: var(--ash-ink);
+  font-size: .82rem;
+}
+.signal-daily__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signal-card {
+  display: grid;
+  gap: var(--space-1);
+}
+.signal-card--watched {
+  border-inline-start: 3px solid var(--color-accent-text);
+}
+.signal-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-2);
+}
+.signal-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.signal-card__title {
+  margin: 0;
+  font-size: 1.08rem;
+}
+.signal-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+.signal-card__summary {
+  margin: 0;
+  color: var(--board-muted);
+  font-size: .88rem;
+  line-height: 1.45;
+}
+.signal-card__watch-tag {
+  font-size: .78rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-accent-text);
+}
+.signal-hfs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: .76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--board-muted);
+}
+.signal-hfs__suspect {
+  color: var(--color-caution-text);
+  font-weight: var(--font-weight-medium);
+}
+.signal-router {
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--board-edge);
+}
+.signal-router__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.signal-router__select {
+  flex: 1 1 13rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: var(--space-2xs) var(--space-1);
+  border: 1px solid var(--board-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--ash-ink);
+  font-size: .84rem;
+}
+.signal-router__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.signal-router__btn {
+  min-height: 2.25rem;
+  padding: var(--space-2xs) var(--space-1-25);
+  border: 1px solid var(--board-edge);
+  border-radius: var(--radius-sm);
+  background: var(--board-surface);
+  color: var(--ash-ink);
+  font-size: .82rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+.signal-router__btn--agree {
+  color: var(--color-positive-text);
+  border-color: var(--color-positive-text);
+}
+.signal-router__btn--disagree {
+  color: var(--color-negative-text);
+  border-color: var(--color-negative-text);
+}
+.signal-router__btn--skip {
+  color: var(--board-muted);
+}
+.signal-router__done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: .85rem;
+}
+.signal-router__stance--supports {
+  color: var(--color-positive-text);
+  font-weight: var(--font-weight-semibold);
+}
+.signal-router__stance--contradicts {
+  color: var(--color-negative-text);
+  font-weight: var(--font-weight-semibold);
+}
+.signal-router__stance--skipped {
+  color: var(--board-muted);
+}
+.signal-router__guest {
+  margin: 0;
+  font-size: .84rem;
+  color: var(--board-muted);
+}
+.signal-router__signin {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.signal-notice {
+  margin: 0;
+  padding: var(--space-1) var(--space-1-25);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+  font-size: .86rem;
+}
+.signal-notice--error {
+  background: var(--color-surface-sunken);
+  color: var(--color-negative-text);
+  border: 1px solid var(--color-negative-text);
+}
+.signal-daily__more {
+  display: flex;
+  justify-content: flex-start;
+}
+.take-token__live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: .8rem;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--ash-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .signal-marker__link:hover,
+  .signal-router__btn:hover {
+    background: var(--color-surface-hover);
+  }
+  .signal-card__title a:hover,
+  .signal-daily__manage:hover {
+    text-decoration: underline;
+  }
+}

@@ -19,7 +19,20 @@ defmodule ChainagentWeb.FeedLive do
   alias Chainagent.Actors.Human
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{BoardSnapshot, Portfolio, Strategy, Take}
-  alias Chainagent.Research.{Lake, Node, Slice, Source, SourceUrl}
+
+  alias Chainagent.Research.{
+    DailyBrief,
+    DailySweep,
+    Lake,
+    LiveQuotes,
+    Node,
+    SignalRouter,
+    Slice,
+    Source,
+    SourceUrl,
+    WalletSync
+  }
+
   alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts, TelemetryViews}
   alias ChainagentWeb.Canvas.FeedPicture
   alias ChainagentWeb.Live.Session
@@ -30,6 +43,7 @@ defmodule ChainagentWeb.FeedLive do
     ChainParts,
     Edition,
     River,
+    SignalParts,
     TelemetryStage,
     Tour
   }
@@ -85,7 +99,13 @@ defmodule ChainagentWeb.FeedLive do
     %{value: "week", label: "Week"}
   ]
   @size_names %{"hour" => :hour, "day" => :day, "week" => :week}
-  @tab_names %{"everyone" => :everyone, "following" => :following, "top" => :top}
+  @tab_names %{
+    "everyone" => :everyone,
+    "signals" => :signals,
+    "following" => :following,
+    "top" => :top
+  }
+  @daily_filters ~w(all signal fact movers watchlist)
 
   @impl true
   def mount(socket) do
@@ -93,6 +113,7 @@ defmodule ChainagentWeb.FeedLive do
      socket
      |> Session.check_component_lease(&take_account/2)
      |> assign(
+       account: nil,
        actor: nil,
        tab: :everyone,
        slice: Slice.at(:day, DateTime.utc_now()),
@@ -114,6 +135,16 @@ defmodule ChainagentWeb.FeedLive do
        followed_chains: MapSet.new(),
        follow_ids: %{},
        my_chains: [],
+       watchlist: [],
+       daily_filter: "all",
+       daily_events: [],
+       daily_counts: %{all: 0, signal: 0, fact: 0, movers: 0, watchlist: 0},
+       latest_sweep: nil,
+       market_pulse: %{hyperliquid: [], polymarket: []},
+       signal_chains: %{},
+       routed_signals: %{},
+       watch_input: "",
+       signal_notice: nil,
        call_chain_id: nil,
        called_entries: %{},
        view: :list,
@@ -147,6 +178,10 @@ defmodule ChainagentWeb.FeedLive do
     {:ok, if(empty?, do: read_slice(socket), else: socket)}
   end
 
+  def update(%{refresh_watchlist: true}, socket) do
+    {:ok, socket |> load_watchlist() |> load_daily_signals()}
+  end
+
   def update(%{labelled: %{id: id} = labelled}, socket) do
     {shown, more} = socket.assigns.items.value || {[], nil}
 
@@ -170,6 +205,7 @@ defmodule ChainagentWeb.FeedLive do
       assign(socket,
         id: id,
         lease: assigns[:lease],
+        account: assigns[:account],
         view: view,
         layers: Canvas.named(layers),
         full?: full?,
@@ -191,14 +227,15 @@ defmodule ChainagentWeb.FeedLive do
     socket =
       if socket.assigns.activity_loaded?,
         do: socket,
-        else: reset_activity(socket)
+        else: socket |> reset_activity() |> load_daily_signals()
 
     if socket.assigns.items.generation == 0,
       do: {:ok, read_slice(socket)},
       else: {:ok, read_chains(socket)}
   end
 
-  defp take_account(socket, account), do: take_actor(socket, Human.for_account(account))
+  defp take_account(socket, account),
+    do: socket |> assign(:account, account) |> take_actor(Human.for_account(account))
 
   defp take_actor(socket, nil) do
     tab = if socket.assigns.tab == :following, do: :everyone, else: socket.assigns.tab
@@ -211,8 +248,10 @@ defmodule ChainagentWeb.FeedLive do
       followed_chains: MapSet.new(),
       follow_ids: %{},
       my_chains: [],
+      watchlist: [],
       call_chain_id: nil
     )
+    |> load_daily_signals()
     |> then(&if(socket.assigns.tab == :following, do: reset_activity(&1), else: &1))
   end
 
@@ -221,6 +260,8 @@ defmodule ChainagentWeb.FeedLive do
     |> assign(:actor, actor)
     |> load_follows()
     |> load_my_chains()
+    |> load_watchlist()
+    |> load_daily_signals()
   end
 
   @impl true
@@ -237,10 +278,112 @@ defmodule ChainagentWeb.FeedLive do
         socket
       end
 
-    if tab in [:everyone, :following] and socket.assigns.view != :list do
+    if tab in [:everyone, :following, :signals] and socket.assigns.view != :list do
       {:noreply, push_patch(socket, to: ~p"/feed")}
     else
       {:noreply, socket}
+    end
+  end
+
+  def handle_event("daily_filter", %{"filter" => filter}, socket) when filter in @daily_filters do
+    {:noreply, socket |> assign(:daily_filter, filter) |> load_daily_signals()}
+  end
+
+  def handle_event("pick_signal_chain", %{"source_id" => src_id, "chain_id" => chain_id}, socket) do
+    if Enum.any?(socket.assigns.my_chains, &(&1.id == chain_id)) do
+      {:noreply,
+       assign(socket, :signal_chains, Map.put(socket.assigns.signal_chains, src_id, chain_id))}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("route_signal", %{"source" => src_id, "stance" => "skip"}, socket) do
+    routed =
+      Map.put(socket.assigns.routed_signals, src_id, %{
+        bearing: :skipped,
+        chain_id: nil,
+        chain_title: nil
+      })
+
+    {:noreply, assign(socket, :routed_signals, routed)}
+  end
+
+  def handle_event(
+        "route_signal",
+        %{"source" => src_id, "chain" => chain_id, "stance" => stance},
+        %{assigns: %{actor: actor}} = socket
+      )
+      when not is_nil(actor) and stance in ["agree", "disagree"] do
+    case SignalRouter.route(actor, chain_id, src_id, stance) do
+      {:ok, %{chain: chain, bearing: bearing}} ->
+        routed =
+          Map.put(socket.assigns.routed_signals, src_id, %{
+            bearing: bearing,
+            chain_id: chain.id,
+            chain_title: chain.title
+          })
+
+        {:noreply,
+         socket
+         |> assign(routed_signals: routed, signal_notice: nil)
+         |> load_my_chains()}
+
+      {:error, _reason} ->
+        {:noreply,
+         assign(socket, :signal_notice, "Could not route that signal right now. Try again.")}
+    end
+  end
+
+  def handle_event("quick_add_watch", %{"symbol" => sym}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    case Research.add_watchlist_item(%{symbol: sym, kind: :token, source: :manual}, actor: actor) do
+      {:ok, item} ->
+        {:noreply,
+         socket
+         |> assign(watch_input: "", signal_notice: "Added #{item.symbol} to your watchlist.")
+         |> load_watchlist()
+         |> load_daily_signals()}
+
+      {:error, _err} ->
+        {:noreply, assign(socket, :signal_notice, "Enter a valid ticker or short keyword.")}
+    end
+  end
+
+  def handle_event("sync_feed_wallets", _params, %{assigns: %{account: account}} = socket)
+      when not is_nil(account) do
+    {:ok, summary} = WalletSync.sync_account(account)
+
+    msg =
+      if summary.synced_count > 0 do
+        "Synced #{summary.synced_count} wallet position(s): #{Enum.join(summary.symbols, ", ")}."
+      else
+        "Checked #{summary.wallets_checked} wallet(s) on Hyperliquid & Polymarket."
+      end
+
+    {:noreply,
+     socket
+     |> assign(:signal_notice, msg)
+     |> load_watchlist()
+     |> load_daily_signals()}
+  end
+
+  def handle_event("run_daily_sweep", _params, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    opts =
+      if System.get_env("CHAINAGENT_WALK") == "true",
+        do: [trigger: :manual, bootstrap: false, skip_streams: true],
+        else: [trigger: :manual, bootstrap: true]
+
+    case DailySweep.run(opts) do
+      {:ok, run} ->
+        {:noreply,
+         socket
+         |> assign(:signal_notice, run.summary || "Daily market sweep completed.")
+         |> load_daily_signals()}
+
+      {:error, _} ->
+        {:noreply, assign(socket, :signal_notice, "Daily sweep could not finish right now.")}
     end
   end
 
@@ -405,6 +548,19 @@ defmodule ChainagentWeb.FeedLive do
           Everyone
         </button>
         <button
+          id="feed-tab-signals"
+          type="button"
+          role="tab"
+          aria-selected={to_string(@tab == :signals and @view == :list)}
+          aria-pressed={to_string(@tab == :signals and @view == :list)}
+          phx-click="tab"
+          phx-value-tab="signals"
+          phx-target={@myself}
+        >
+          Daily Signals
+          <span :if={@daily_counts.all > 0} class="feed-tab-count">{@daily_counts.all}</span>
+        </button>
+        <button
           :if={@actor}
           id="feed-tab-following"
           type="button"
@@ -430,6 +586,198 @@ defmodule ChainagentWeb.FeedLive do
           Top
         </button>
       </div>
+
+      <SignalParts.market_pulse
+        :if={@view == :list and is_nil(@link) and @tab in [:everyone, :signals]}
+        id="feed-market-pulse"
+        pulse={@market_pulse}
+      />
+
+      <section
+        :if={@show_daily_signals?}
+        id="feed-daily-signals"
+        class="signal-daily"
+        aria-labelledby="feed-daily-signals-title"
+      >
+        <header class="signal-daily__head">
+          <div>
+            <h2 id="feed-daily-signals-title">Daily Signals</h2>
+            <p class="board-meta">
+              Automated market research from feeds, Polymarket odds shifts, and Hyperliquid movers. Send any event as Agree or Disagree to any of your C&amp;E Chains.
+              <span :if={@latest_sweep && @latest_sweep.summary} id="feed-sweep-summary">
+                · {@latest_sweep.summary}
+              </span>
+            </p>
+          </div>
+          <div class="signal-daily__head-actions">
+            <button
+              :if={@actor}
+              id="feed-run-sweep"
+              type="button"
+              class="feed-follow-btn"
+              phx-click="run_daily_sweep"
+              phx-target={@myself}
+              phx-disable-with="Sweeping…"
+            >
+              Run sweep
+            </button>
+            <.link :if={@actor} navigate={~p"/account/wallets"} class="signal-daily__manage">
+              Watchlist &amp; Alerts →
+            </.link>
+          </div>
+        </header>
+
+        <p :if={@signal_notice} id="feed-signal-notice" class="signal-notice" role="status">
+          {@signal_notice}
+        </p>
+
+        <div class="signal-daily__controls">
+          <div
+            id="feed-daily-filters"
+            class="board-pills"
+            role="group"
+            aria-label="Daily signal filter"
+          >
+            <button
+              :for={{key, label, count} <- daily_filter_tabs(@daily_counts, @watchlist != [])}
+              id={"feed-daily-filter-#{key}"}
+              type="button"
+              aria-pressed={to_string(@daily_filter == key)}
+              phx-click="daily_filter"
+              phx-value-filter={key}
+              phx-target={@myself}
+            >
+              {label} <span class="feed-tab-count">{count}</span>
+            </button>
+          </div>
+
+          <div :if={@actor} class="signal-daily__watchbar">
+            <form
+              id="feed-quick-watch"
+              class="signal-watchbar__form"
+              phx-submit="quick_add_watch"
+              phx-target={@myself}
+            >
+              <label class="visually-hidden" for="feed-watch-symbol">Watch ticker</label>
+              <input
+                id="feed-watch-symbol"
+                type="text"
+                name="symbol"
+                value={@watch_input}
+                placeholder="+ Watch ticker (ETH, HYPE…)"
+                maxlength="40"
+              />
+              <button type="submit" class="feed-follow-btn">Watch</button>
+            </form>
+            <button
+              id="feed-sync-wallets"
+              type="button"
+              class="feed-follow-btn"
+              phx-click="sync_feed_wallets"
+              phx-target={@myself}
+              phx-disable-with="Syncing…"
+            >
+              Sync wallet
+            </button>
+          </div>
+        </div>
+
+        <Primitives.empty_state
+          :if={@visible_daily_events == []}
+          id="feed-daily-empty"
+          title={
+            if @daily_filter == "watchlist",
+              do: "No watchlist matches yet",
+              else: "No daily signals in this filter"
+          }
+        >
+          {if @daily_filter == "watchlist",
+            do:
+              "Add tickers above or click Sync wallet to match today's events against your holdings.",
+            else:
+              "Automated sweeps gather curated feeds, Polymarket odds shifts, and Hyperliquid movers every 15 minutes."}
+        </Primitives.empty_state>
+
+        <ol :if={@visible_daily_events != []} id="feed-daily-list" class="signal-daily__list">
+          <li
+            :for={ev <- @visible_daily_events}
+            id={"daily-signal-#{ev.id}"}
+            class={["board-card signal-card", ev.watchlist_matches != [] && "signal-card--watched"]}
+          >
+            <div class="signal-card__head">
+              <div class="signal-card__badges">
+                <ChainParts.lake_label id={"daily-label-#{ev.id}"} source={ev.source} states />
+                <SignalParts.hfs_scores source={ev.source} />
+                <span :if={ev.watchlist_matches != []} class="signal-card__watch-tag">
+                  Watchlist: {Enum.join(ev.watchlist_matches, " · ")}
+                </span>
+              </div>
+              <span class="board-meta">
+                {ChainParts.publisher(ev.source)}
+                <span :if={ev.source.published_at || ev.source.inserted_at}>
+                  · {DateTime.to_date(ev.source.published_at || ev.source.inserted_at)}
+                </span>
+              </span>
+            </div>
+
+            <h3 class="signal-card__title">
+              <.link navigate={~p"/sources/#{ev.source.id}"}>{ev.source.title}</.link>
+            </h3>
+            <p :if={ev.source.summary || ev.source.excerpt} class="signal-card__summary">
+              {ev.source.summary || ev.source.excerpt}
+            </p>
+
+            <ul
+              :if={ev.price_markers != []}
+              class="signal-markers__list signal-markers__list--compact"
+            >
+              <li :for={marker <- ev.price_markers} class="signal-marker" data-venue={marker.venue}>
+                <a
+                  href={marker.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="signal-marker__link"
+                >
+                  <span class="signal-marker__venue">{marker.venue_label}</span>
+                  <span class="signal-marker__label">{marker.label}</span>
+                  <span class="signal-marker__price">{marker.price_text}</span>
+                  <span
+                    :if={marker.delta_text}
+                    class={["signal-marker__delta", "signal-marker__delta--#{marker.delta_dir}"]}
+                  >
+                    {marker.delta_text}
+                  </span>
+                </a>
+              </li>
+            </ul>
+
+            <SignalParts.thesis_router
+              id={"daily-router-#{ev.id}"}
+              source_id={ev.source.id}
+              actor={@actor}
+              my_chains={@my_chains}
+              selected_chain_id={
+                Map.get(@signal_chains, ev.source.id) || ev.suggested_chain_id || @call_chain_id
+              }
+              routed={Map.get(@routed_signals, ev.source.id)}
+              myself={@myself}
+            />
+          </li>
+        </ol>
+
+        <div :if={@tab == :everyone and length(@daily_events) > 4} class="signal-daily__more">
+          <button
+            id="feed-open-all-signals"
+            type="button"
+            class="feed-follow-btn"
+            phx-click="tab"
+            phx-value-tab="signals"
+            phx-target={@myself}
+          >
+            Browse all {length(@daily_events)} Daily Signals →
+          </button>
+        </div>
+      </section>
 
       <section
         :if={@show_activity?}
@@ -1125,27 +1473,94 @@ defmodule ChainagentWeb.FeedLive do
     searching? = not is_nil(assigns.link)
     list? = assigns.view == :list
     following? = assigns.tab == :following and list?
+    signals_tab? = assigns.tab == :signals and list?
+    regular_feed? = not searching? and not signals_tab?
     has_activity? = assigns.activity_count > 0
 
     [
-      showcase?: not searching? and showcase? and not following?,
+      showcase?: regular_feed? and showcase? and not following?,
+      show_daily_signals?: show_daily_signals?(assigns, searching?, list?, signals_tab?),
+      visible_daily_events: visible_daily_events(assigns.daily_events, signals_tab?),
       show_activity?:
-        not searching? and
-          show_activity?(list?, following?, assigns.tab, has_activity?, assigns.stream_filter),
-      show_top_chrome?: not following?,
+        show_regular_activity?(regular_feed?, list?, following?, assigns, has_activity?),
+      show_top_chrome?: not following? and not signals_tab?,
       show_unified?:
-        not searching? and
-          show_unified?(
-            showcase?,
-            following?,
-            assigns.tab,
-            list?,
-            has_activity?,
-            assigns.stream_filter
-          ),
+        show_regular_unified?(regular_feed?, showcase?, following?, assigns, list?, has_activity?),
       show_sources?:
-        not searching? and show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
+        regular_feed? and show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
     ]
+  end
+
+  defp show_regular_activity?(false, _list?, _following?, _assigns, _has_activity?), do: false
+
+  defp show_regular_activity?(true, list?, following?, assigns, has_activity?),
+    do: show_activity?(list?, following?, assigns.tab, has_activity?, assigns.stream_filter)
+
+  defp show_regular_unified?(false, _sc?, _f?, _assigns, _list?, _ha?), do: false
+
+  defp show_regular_unified?(true, showcase?, following?, assigns, list?, has_activity?),
+    do:
+      show_unified?(
+        showcase?,
+        following?,
+        assigns.tab,
+        list?,
+        has_activity?,
+        assigns.stream_filter
+      )
+
+  defp show_daily_signals?(_assigns, true, _list?, _signals_tab?), do: false
+  defp show_daily_signals?(_assigns, _searching?, false, _signals_tab?), do: false
+  defp show_daily_signals?(_assigns, false, true, true), do: true
+
+  defp show_daily_signals?(assigns, false, true, false),
+    do: assigns.tab == :everyone and assigns.daily_events != [] and assigns.stream_filter == "all"
+
+  defp visible_daily_events(events, true), do: events
+  defp visible_daily_events(events, false), do: Enum.take(events, 4)
+
+  defp daily_filter_tabs(counts, has_watchlist?) do
+    base = [
+      {"all", "All", counts.all},
+      {"signal", "Signal", counts.signal},
+      {"fact", "Fact", counts.fact},
+      {"movers", "Market movers", counts.movers}
+    ]
+
+    if has_watchlist? or counts.watchlist > 0 do
+      base ++ [{"watchlist", "Watchlist matches", counts.watchlist}]
+    else
+      base
+    end
+  end
+
+  defp load_watchlist(%{assigns: %{actor: nil}} = socket), do: assign(socket, :watchlist, [])
+
+  defp load_watchlist(%{assigns: %{actor: actor}} = socket) do
+    case Research.list_my_watchlist(actor: actor) do
+      {:ok, list} -> assign(socket, :watchlist, list)
+      _ -> assign(socket, :watchlist, [])
+    end
+  end
+
+  defp load_daily_signals(socket) do
+    brief =
+      DailyBrief.list(
+        filter: socket.assigns.daily_filter,
+        limit: 24,
+        watchlist: socket.assigns.watchlist,
+        my_chains: socket.assigns.my_chains,
+        default_chain_id: socket.assigns.call_chain_id
+      )
+
+    watched_syms = Enum.map(socket.assigns.watchlist, & &1.symbol)
+
+    assign(socket,
+      daily_events: brief.events,
+      daily_counts: brief.counts,
+      latest_sweep: brief.sweep,
+      market_pulse: LiveQuotes.pulse(watched_syms)
+    )
   end
 
   defp show_activity?(false, _following?, _tab, _has_activity?, _filter), do: false

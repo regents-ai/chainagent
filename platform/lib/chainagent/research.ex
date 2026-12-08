@@ -64,6 +64,8 @@ defmodule Chainagent.Research do
   alias Chainagent.ToolDescriptions
 
   alias Chainagent.Research.{
+    AlertDelivery,
+    AlertRule,
     Attachment,
     Chain,
     Citation,
@@ -78,11 +80,14 @@ defmodule Chainagent.Research do
     MarketPrice,
     Node,
     Revision,
+    SignalTool,
     Source,
     Stream,
     StreamLead,
+    SweepRun,
     UserFeed,
-    UserFeedItem
+    UserFeedItem,
+    WatchlistItem
   }
 
   # The forms the pages add with name the chain or node they add to, as their
@@ -314,6 +319,41 @@ defmodule Chainagent.Research do
       define :save_library_node, action: :save
       define :remove_library_node, action: :remove
     end
+
+    resource SweepRun do
+      define :latest_sweep_run, action: :latest, not_found_error?: false
+      define :recent_sweep_runs, action: :recent
+      define :start_sweep_run, action: :start
+      define :checkpoint_sweep_run, action: :checkpoint_progress
+      define :complete_sweep_run, action: :complete
+      define :fail_sweep_run, action: :fail
+    end
+
+    resource WatchlistItem do
+      define :list_my_watchlist, action: :mine
+      define :get_watchlist_item, action: :read, get_by: [:id], not_found_error?: false
+      define :add_watchlist_item, action: :add
+      define :sync_watchlist_item, action: :sync_add
+      define :remove_watchlist_item, action: :remove
+    end
+
+    resource AlertRule do
+      define :list_my_alert_rules, action: :mine
+      define :list_active_alert_rules, action: :active
+      define :get_alert_rule, action: :read, get_by: [:id], not_found_error?: false
+      define :create_alert_rule, action: :create
+      define :toggle_alert_rule, action: :toggle
+      define :record_alert_trigger, action: :record_trigger
+      define :record_alert_delivery_status, action: :record_delivery_status
+      define :remove_alert_rule, action: :remove
+    end
+
+    resource AlertDelivery do
+      define :list_my_alert_deliveries, action: :mine
+      define :record_alert_delivery, action: :record
+    end
+
+    resource SignalTool
   end
 
   mcp_resources do
@@ -357,6 +397,13 @@ defmodule Chainagent.Research do
           {:lake_feed, Source, :read_feed},
           {:stream_list, FeedEntry, :read_activity},
           {:stream_following, FeedEntry, :read_following_activity},
+          {:stream_daily_signals, SignalTool, :stream_daily_signals},
+          {:chains_route_signal, SignalTool, :chains_route_signal},
+          {:markets_live, SignalTool, :markets_live},
+          {:lake_watchlist_mine, SignalTool, :lake_watchlist_mine},
+          {:lake_watchlist_add, SignalTool, :lake_watchlist_add},
+          {:markets_alerts_mine, SignalTool, :markets_alerts_mine},
+          {:markets_alerts_create, SignalTool, :markets_alerts_create},
           {:follows_mine, Follow, :my_follows},
           {:follows_add, Follow, :agent_follow},
           {:follows_remove, Follow, :agent_unfollow},
@@ -402,7 +449,14 @@ defmodule Chainagent.Research do
       tool name, resource, action do
         description ToolDescriptions.hosted(name)
 
-        if name in [:chains_list, :lake_list, :sources_find, :sources_get] do
+        if name in [
+             :chains_list,
+             :lake_list,
+             :sources_find,
+             :sources_get,
+             :stream_daily_signals,
+             :markets_live
+           ] do
           annotations(
             read_only_hint: true,
             destructive_hint: false,

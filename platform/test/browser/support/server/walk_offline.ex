@@ -133,11 +133,91 @@ defmodule Chainagent.WalkOffline do
       "question" => "Will the canal reopen by December, #{name}?",
       "closed" => false,
       "outcomes" => JSON.encode!(["Yes", "No"]),
+      "outcomePrices" => JSON.encode!(["0.585", "0.415"]),
+      "oneDayPriceChange" => 0.15,
+      "volume24hr" => 420_000,
       "clobTokenIds" => JSON.encode!(["walk-#{name}-yes", "walk-#{name}-no"]),
       "endDate" => "2026-12-31T12:00:00Z"
     }
 
     {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!([market])}}
+  end
+
+  def request(:get, "https://gamma-api.polymarket.com/markets?" <> query, _opts) do
+    params = URI.decode_query(query)
+
+    body =
+      case params["slug"] do
+        slug when is_binary(slug) and slug != "" ->
+          [
+            %{
+              "slug" => slug,
+              "question" => "Will #{slug} resolve Yes by year end?",
+              "active" => true,
+              "closed" => false,
+              "outcomes" => JSON.encode!(["Yes", "No"]),
+              "outcomePrices" => JSON.encode!(["0.62", "0.38"]),
+              "oneDayPriceChange" => 0.08,
+              "volume24hr" => 250_000
+            }
+          ]
+
+        _ ->
+          [
+            %{
+              "slug" => "walk-harbour",
+              "question" => "Will the north harbour reopen by December 31?",
+              "active" => true,
+              "closed" => false,
+              "outcomes" => JSON.encode!(["Yes", "No"]),
+              "outcomePrices" => JSON.encode!(["0.585", "0.415"]),
+              "oneDayPriceChange" => 0.15,
+              "volume24hr" => 850_000
+            },
+            %{
+              "slug" => "fed-rate-cut-december",
+              "question" => "Will the Fed cut rates by 25 bps in December?",
+              "active" => true,
+              "closed" => false,
+              "outcomes" => JSON.encode!(["Yes", "No"]),
+              "outcomePrices" => JSON.encode!(["0.71", "0.29"]),
+              "oneDayPriceChange" => 0.09,
+              "volume24hr" => 1_450_000
+            }
+          ]
+      end
+
+    {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!(body)}}
+  end
+
+  def request(:get, "https://data-api.polymarket.com/positions?" <> _query, _opts) do
+    positions = [
+      %{
+        "slug" => "fed-rate-cut-december",
+        "title" => "Will the Fed cut rates by 25 bps in December?",
+        "outcome" => "Yes",
+        "size" => 120.0
+      }
+    ]
+
+    {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!(positions)}}
+  end
+
+  def request(:post, "https://api.hyperliquid.xyz/info", opts) do
+    payload = opts |> Keyword.get(:body, "{}") |> IO.iodata_to_binary() |> JSON.decode!()
+    {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: JSON.encode!(hl_reply(payload))}}
+  end
+
+  def request(:post, "https://hooks.example.com/" <> _path, _opts) do
+    {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: ~s({"ok":true})}}
+  end
+
+  def request(:get, "https://app.hyperliquid.xyz/trade/" <> _symbol, _opts) do
+    {:ok, %{status: 200, headers: [{"content-type", "text/html"}], body: @page}}
+  end
+
+  def request(:get, "https://polymarket.com/" <> _path, _opts) do
+    {:ok, %{status: 200, headers: [{"content-type", "text/html"}], body: @page}}
   end
 
   def request(:get, "https://gamma-api.polymarket.com/public-search?" <> query, _opts) do
@@ -169,6 +249,48 @@ defmodule Chainagent.WalkOffline do
   end
 
   def request(method, url, _opts), do: refuse(method, URI.parse(url))
+
+  defp hl_reply(%{"type" => "metaAndAssetCtxs"}) do
+    universe = [
+      %{"name" => "BTC", "szDecimals" => 5, "maxLeverage" => 40},
+      %{"name" => "ETH", "szDecimals" => 4, "maxLeverage" => 25},
+      %{"name" => "SOL", "szDecimals" => 2, "maxLeverage" => 20},
+      %{"name" => "HYPE", "szDecimals" => 2, "maxLeverage" => 10},
+      %{"name" => "LINK", "szDecimals" => 1, "maxLeverage" => 10},
+      %{"name" => "AAVE", "szDecimals" => 2, "maxLeverage" => 10}
+    ]
+
+    ctxs = [
+      %{"markPx" => "96420.5", "prevDayPx" => "94200.0", "funding" => "0.000012", "dayNtlVlm" => "1450000000", "openInterest" => "82000"},
+      %{"markPx" => "3412.25", "prevDayPx" => "3510.0", "funding" => "0.000010", "dayNtlVlm" => "920000000", "openInterest" => "310000"},
+      %{"markPx" => "218.40", "prevDayPx" => "204.10", "funding" => "0.000018", "dayNtlVlm" => "510000000", "openInterest" => "1800000"},
+      %{"markPx" => "34.80", "prevDayPx" => "31.20", "funding" => "0.000025", "dayNtlVlm" => "310000000", "openInterest" => "4200000"},
+      %{"markPx" => "24.15", "prevDayPx" => "23.40", "funding" => "0.000009", "dayNtlVlm" => "120000000", "openInterest" => "2500000"},
+      %{"markPx" => "265.10", "prevDayPx" => "258.00", "funding" => "0.000011", "dayNtlVlm" => "95000000", "openInterest" => "420000"}
+    ]
+
+    [%{"universe" => universe}, ctxs]
+  end
+
+  defp hl_reply(%{"type" => "clearinghouseState"}) do
+    %{
+      "assetPositions" => [
+        %{"position" => %{"coin" => "ETH", "szi" => "2.5"}},
+        %{"position" => %{"coin" => "HYPE", "szi" => "-120.0"}}
+      ]
+    }
+  end
+
+  defp hl_reply(%{"type" => "spotClearinghouseState"}) do
+    %{"balances" => [%{"coin" => "USDC", "total" => "1200.0"}, %{"coin" => "SOL", "total" => "15.0"}]}
+  end
+
+  defp hl_reply(%{"type" => "candleSnapshot"}) do
+    now_ms = :os.system_time(:millisecond)
+    [%{"t" => now_ms - 3_600_000, "c" => "3412.25"}]
+  end
+
+  defp hl_reply(_), do: %{}
 
   defp feed do
     items =

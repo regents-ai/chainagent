@@ -7,7 +7,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias Chainagent.Research.TakeScaffold
+  alias Chainagent.Research.{LiveQuotes, TakeScaffold}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.Canvas
   alias ChainagentWeb.PublicDocuments
@@ -55,6 +55,9 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         )
       end
 
+    tokens_down = LiveQuotes.enrich_tokens(if(scaffold, do: scaffold.tokens_down, else: []))
+    tokens_up = LiveQuotes.enrich_tokens(if(scaffold, do: scaffold.tokens_up, else: []))
+
     assigns =
       assign(assigns,
         starters: starters,
@@ -62,6 +65,8 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         can_create?: can_create?,
         can_save?: can_save?,
         preview_picture: preview_picture,
+        tokens_down: tokens_down,
+        tokens_up: tokens_up,
         curl_cmd: curl_cmd,
         mcp_call: mcp_call
       )
@@ -238,34 +243,52 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           >
             <h3 id={"#{@id}-tokens-title"} class="take-panel__title">Affected onchain tokens</h3>
 
-            <div :if={@scaffold.tokens_down != []} id={"#{@id}-tokens-down"} class="take-token-group">
+            <div :if={@tokens_down != []} id={"#{@id}-tokens-down"} class="take-token-group">
               <p class="take-token-group__label take-token-group__label--down">Down ↓</p>
               <ul class="take-tokens">
                 <li
-                  :for={token <- @scaffold.tokens_down}
+                  :for={token <- @tokens_down}
                   class={["take-token", !token.active? && "take-token--muted"]}
                 >
                   <div class="take-token__head">
                     <span class="take-token__symbol">{token.symbol}</span>
                     <span class="take-token__name">{token.name}</span>
-                    <span class="take-token__venue">{token.venue}</span>
+                    <span :if={Map.get(token, :live_price)} class="take-token__live">
+                      {token.live_price}
+                      <span class={[
+                        "signal-marker__delta",
+                        "signal-marker__delta--#{token.live_delta_dir}"
+                      ]}>
+                        {token.live_delta}
+                      </span>
+                    </span>
+                    <span class="take-token__venue">{Map.get(token, :live_venue, token.venue)}</span>
                   </div>
                   <p class="take-token__why">{token.why}</p>
                 </li>
               </ul>
             </div>
 
-            <div :if={@scaffold.tokens_up != []} id={"#{@id}-tokens-up"} class="take-token-group">
+            <div :if={@tokens_up != []} id={"#{@id}-tokens-up"} class="take-token-group">
               <p class="take-token-group__label take-token-group__label--up">Up ↑</p>
               <ul class="take-tokens">
                 <li
-                  :for={token <- @scaffold.tokens_up}
+                  :for={token <- @tokens_up}
                   class={["take-token", !token.active? && "take-token--muted"]}
                 >
                   <div class="take-token__head">
                     <span class="take-token__symbol">{token.symbol}</span>
                     <span class="take-token__name">{token.name}</span>
-                    <span class="take-token__venue">{token.venue}</span>
+                    <span :if={Map.get(token, :live_price)} class="take-token__live">
+                      {token.live_price}
+                      <span class={[
+                        "signal-marker__delta",
+                        "signal-marker__delta--#{token.live_delta_dir}"
+                      ]}>
+                        {token.live_delta}
+                      </span>
+                    </span>
+                    <span class="take-token__venue">{Map.get(token, :live_venue, token.venue)}</span>
                   </div>
                   <p class="take-token__why">{token.why}</p>
                 </li>
@@ -408,6 +431,10 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
 
   @doc "Compact affected predictions, onchain tokens, and watching feeds panel for `/chains/:id`."
   def chain_impact(assigns) do
+    tokens_down = LiveQuotes.enrich_tokens(Enum.take(assigns.impact.tokens_down, 4))
+    tokens_up = LiveQuotes.enrich_tokens(Enum.take(assigns.impact.tokens_up, 4))
+    assigns = assign(assigns, tokens_down: tokens_down, tokens_up: tokens_up)
+
     ~H"""
     <section id={@id} class="chain-impact" aria-labelledby={"#{@id}-title"}>
       <header class="chain-impact__head">
@@ -419,27 +446,45 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
       <div class="take-impact">
         <div class="take-panel">
           <h3 class="take-panel__title">Onchain tokens</h3>
-          <div :if={@impact.tokens_down != []} class="take-token-group">
+          <div :if={@tokens_down != []} class="take-token-group">
             <p class="take-token-group__label take-token-group__label--down">Down ↓</p>
             <ul class="take-tokens">
-              <li :for={token <- Enum.take(@impact.tokens_down, 4)} class="take-token">
+              <li :for={token <- @tokens_down} class="take-token">
                 <div class="take-token__head">
                   <span class="take-token__symbol">{token.symbol}</span>
                   <span class="take-token__name">{token.name}</span>
-                  <span class="take-token__venue">{token.venue}</span>
+                  <span :if={Map.get(token, :live_price)} class="take-token__live">
+                    {token.live_price}
+                    <span class={[
+                      "signal-marker__delta",
+                      "signal-marker__delta--#{token.live_delta_dir}"
+                    ]}>
+                      {token.live_delta}
+                    </span>
+                  </span>
+                  <span class="take-token__venue">{Map.get(token, :live_venue, token.venue)}</span>
                 </div>
                 <p class="take-token__why">{token.why}</p>
               </li>
             </ul>
           </div>
-          <div :if={@impact.tokens_up != []} class="take-token-group">
+          <div :if={@tokens_up != []} class="take-token-group">
             <p class="take-token-group__label take-token-group__label--up">Up ↑</p>
             <ul class="take-tokens">
-              <li :for={token <- Enum.take(@impact.tokens_up, 4)} class="take-token">
+              <li :for={token <- @tokens_up} class="take-token">
                 <div class="take-token__head">
                   <span class="take-token__symbol">{token.symbol}</span>
                   <span class="take-token__name">{token.name}</span>
-                  <span class="take-token__venue">{token.venue}</span>
+                  <span :if={Map.get(token, :live_price)} class="take-token__live">
+                    {token.live_price}
+                    <span class={[
+                      "signal-marker__delta",
+                      "signal-marker__delta--#{token.live_delta_dir}"
+                    ]}>
+                      {token.live_delta}
+                    </span>
+                  </span>
+                  <span class="take-token__venue">{Map.get(token, :live_venue, token.venue)}</span>
                 </div>
                 <p class="take-token__why">{token.why}</p>
               </li>
