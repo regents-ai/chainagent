@@ -115,6 +115,36 @@ private today at no cost.
 - "Known as of" (requirements, M1).
 - Markets and the Autolaunch handoff, as the requirements describe them.
 
+## Current live product (`v56`, `be6f264c`, 8 Dec 2026)
+
+Live at [`https://chainagent.ai`](https://chainagent.ai). Historical design notes below remain preserved for provenance; where they mention `/explore` or deferred markets/sweeps, this section reflects what is live today.
+
+### Core user workflows
+
+- **Plain-English C&E Chain workbench (`/` and `/app/chains`)**: Write any plain-English Take (or pick one of the stock scenarios) and scaffold a dated Cause & Effect Chain with affected Polymarket prediction markets, affected onchain tokens enriched with live Hyperliquid USD mark prices and 24h deltas, and watching data feeds, then save directly to `/chains/:id`.
+- **Unified Feed & Daily Signals (`/feed`)**: Retired `/explore` in favor of `/feed`, combining source-URL lookup, C&E Chain sorting, a live **Hyperliquid + Polymarket Market Pulse** strip, `PACKET.FLOW` telemetry, chronological activity (`Everyone`, `Following`, `Top`), and the **Daily Signals** tab. Automated durable sweeps (`DailySweep`, 15-minute cron plus boot check) gather curated feeds, Polymarket odds movers, and Hyperliquid perp movers, score items with Jev's 3-axis Hype / Fact / Signal rubric, and let signed-in readers route any signal as **Agree** (`supports`), **Disagree** (`contradicts`), or **Skip** onto any of their C&E Chains.
+- **Interactive causal graph & Node Library (`/chains/:id`)**: `CHAIN.RECON` renders pill cards across vertical time-slice lanes with cubic S-curves and WebGPU/Anime.js motion. Owners switch between **View** and **Edit** modes (Arrow-key pan, `+/-` zoom, click any hop line to add a node, voice/agent prompt node creation, long-press drag to connect nodes and pick relation, click curve to delete a link, archive nodes into a private **Node Library** pre-stocked with 12 example nodes).
+- **Telemetry views across research surfaces**: `PACKET.FLOW` on `/feed` (Bezier and Radial layouts), `LIDAR.SCAN` 3D signal terrain on `/lake` (with inline thesis routing and trigram word search), and `CHAIN.RECON` on `/chains/:id`.
+- **Private Wallet Watchlists, Live Price Markers & Threshold Alerts/Webhooks (`/account/wallets` and `/chains/:id`)**: Keyless read-only wallet sync reads verified Privy wallets' Hyperliquid perp/spot positions and Polymarket open positions into a private owner watchlist alongside manual tokens, perps, Polymarket slugs, and keywords. Live Hyperliquid and Polymarket price markers appear on `/feed`, `/chains/:id`, `/markets/:id`, and the homepage workbench. Owners configure threshold alerts (`price_above`, `price_below`, `chain_disputed`, `watchlist_signal`) with cooldowns, Notification Bell entries, and SSRF-protected public `https://` webhooks signed with HMAC-SHA256 (`X-Chainagent-Signature`).
+- **Board + Buzz (`/board`, `/buzz`, `/takes/:id`)**: Autotake paper-trading theses with 60-day cash-bounded simulations, trade receipts, and threaded Buzz discussions linking Takes and C&E Chains.
+
+### Agent surfaces (`v56`)
+
+- **WebMCP & OpenAPI**: `71` site-scoped WebMCP browser tools across `139` OpenAPI operations (`/capabilities.json`, `/openapi.json`), surfaced in the homepage **Agent-native** panel (`WebMCP`, `MCP`, `CLI` modals).
+- **Public Streamable HTTP MCP**: `/mcp/research` (6 unauthenticated tools: `chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`) and `/mcp/docs` (2 unauthenticated tools: `chainagent_docs_search`, `chainagent_docs_read`).
+- **Signed paired MCP & HTTP**: `/mcp` and `/api/v1/*` with per-request SIWA proof (including `chains_route_signal`, `lake_watchlist_mine`, `lake_watchlist_add`, `markets_alerts_mine`, `markets_alerts_create`).
+- **Regents CLI (`regents-cli 2.0.2`)**: Live MCP tool discovery (`regents tools --scope chainagent-research`, `regents call markets_live -a symbols=BTC,ETH,HYPE --scope chainagent-research`) and stdin JSON payloads piped directly without `--input -`.
+- **Markdown**: `Accept: text/markdown` on public pages plus `/llms.txt`, `/agents.md`, and `/skill.md`.
+
+### Regents Labs flagship ecosystem
+
+Chainagent ships alongside Regents Labs' flagship focus products:
+
+- **[Regents Cloak](https://regents.sh/cloak)** (`0.9.3 Beta`, [GitHub](https://github.com/regents-ai/cloak)): Private local AI for Apple Silicon, secret-redacting coding agent rails (`CloakDoor`), and TEE/Tor/zkAPI cloud rails.
+- **[Techtree](https://regents.sh/techtree)** ([GitHub](https://github.com/regents-ai/techtree)): Model-tuned Skills, multi-repeat Evals, sealed offline Docker Environments, forecasting uplifts (including `chainagent-signal/1`), and fast open-weight specialist models.
+
+---
+
 ## Build order
 
 1. Chains, nodes, links, sources and revisions with their rules; create, edit and read

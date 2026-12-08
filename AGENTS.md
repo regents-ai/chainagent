@@ -58,18 +58,23 @@
   published; `make check-required-fixes` here reads ash-template's `main` and
   fails until this site takes it. A new shared library is listed there before
   any site can use it.
-- `make check` runs every gate side by side, each writing its output to
-  `platform/_build/check/<gate>.log`, then prints every gate's log, the failed ones
-  last, and one line per gate, and fails when any gate failed. The gates: the
-  design system's style check (`make check-style`) and the platform's `mix
-  precommit` (which ends with the TypeScript typecheck, the script tests and the
-  browser walk), which two run in turn because they share the build and the copied
-  assets; `mix test`, which builds its own copy of the scripts; the required-fixes
-  check; the command description check against the site's OpenAPI documents
-  (regents-cli's checker at the commit the `Makefile` pins); the SIWA check; and
-  the contracts.
-  `make check-style`, `check-platform`, `check-required-fixes`, `check-cli` and
-  `check-contracts` run one component.
+- **Current live baseline (`https://chainagent.ai`, `v56`, `be6f264c`)**:
+  - Agent contract: `71` site-scoped WebMCP tools across `139` OpenAPI operations (`/capabilities.json`, `platform/priv/tool_manifest.json`, `platform/priv/public/openapi.json`, `cli/commands.json`).
+  - Public Streamable HTTP MCP: `/mcp/research` exposes 6 unauthenticated tools (`chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`); `/mcp/docs` exposes 2 tools (`chainagent_docs_search`, `chainagent_docs_read`). Signed paired workspace MCP lives at `/mcp`.
+  - **Public MCP `@public_inputs` regression guard**: every tool listed in `ChainagentWeb.Plugs.PublicResearchMcp` (`/mcp/research`) or `ChainagentWeb.Plugs.GuideMcp` (`/mcp/docs`) MUST have a matching entry in `@public_inputs` inside `platform/lib/chainagent/tool_descriptions.ex` (`describe_public_input/3` calls `Map.fetch!/2`). Keep the ExUnit regression test exercising `POST /mcp/research` `tools/list` (`platform/test/chainagent/research/daily_signals_watchlist_alerts_test.exs`) covering every registered public tool so a missing key can never hit production.
+  - CLI (`regents-cli 2.0.2`): discover public tools live with `regents tools --scope chainagent-research`; pass JSON request bodies by piping stdin directly without `--input -` (`printf '%s' '{...}' | regents call ...`).
+  - Core live product areas: Daily Signals (Hyperliquid + Polymarket movers via durable `DailySweep`), private Wallet Watchlists with keyless Hyperliquid/Polymarket sync, SSRF-checked Threshold Alerts & HMAC-SHA256 signed HTTPS webhooks (`RegentHttp.Public`), `PACKET.FLOW` (`/feed`), `LIDAR.SCAN` (`/lake`), and `CHAIN.RECON` (`/chains/:id`, View/Edit + Node Library).
+  - Regents Labs flagship focus products for ecosystem cross-links: **Regents Cloak** (`0.9.3 Beta`, `https://regents.sh/cloak`, `https://github.com/regents-ai/cloak`) and **Techtree** (`https://regents.sh/techtree`, `https://github.com/regents-ai/techtree`).
+- **7-gate `make check` standard**: `make check` runs all 7 gates side by side, each writing its output to `platform/_build/check/<gate>.log`, then prints every gate's log, the failed ones last, and one line per gate, failing if any gate fails:
+  1. `check-style`: Regents design-system CSS token check (`style-check.sh`).
+  2. `platform-precommit` (`mix precommit`, run sequentially after `check-style` because both share `_build/dev` and copied vendor assets): `mix compile --warnings-as-errors`, `mix hex.audit`, `mix credo --strict`, `mix sobelow --config`, `mix xref graph --label compile-connected --fail-above 102`, `mix ash.codegen --check`, `mix usage_rules.sync --check`, `mix chainagent.route_handoff --check`, `mix chainagent.sync_api_contract --check`, vendor asset copies, TypeScript `tsc --noEmit`, `Vitest`, and the full `Playwright` browser walk on a throwaway local PG17 database (`WalkOffline`).
+  3. `platform-test` (`mix test`): full `ExUnit` suite including the public MCP `tools/list` `@public_inputs` regression guard.
+  4. `check-required-fixes`: shared library commit and Hex floor verification against `ash-template`.
+  5. `check-cli`: `cli/commands.json` parity against `platform/priv/public/openapi.json` and `platform/priv/public/api-contract.openapiv3.yaml`.
+  6. `check-siwa-latest`: SIWA / `regents-cli` release pin check.
+  7. `check-contracts`: Foundry contract gate.
+  Run `make check` wrapped with `mise exec -C platform --` so Erlang/OTP 29 and Elixir 1.20.5 are active. `make check-style`, `check-platform`, `check-required-fixes`, `check-cli`, `check-browser`, and `check-contracts` run individual components.
+- **Zero `gh run watch`**: never invoke blocking `gh run watch` loops in agent turns; inspect CI status with non-blocking `gh run list` / `gh run view` instead.
 - `make release` is the one release path: it refuses uncommitted changes, runs
   `make check`, builds HEAD's `platform/` into an image and starts it against a
   throwaway database (`scripts/release.sh`). It never deploys.

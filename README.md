@@ -1,16 +1,16 @@
 # Chainagent
 
-[![MIT license](https://img.shields.io/badge/license-MIT-354746)](LICENSE) [![Phoenix LiveView](https://img.shields.io/badge/Phoenix-LiveView-294D49)](platform/README.md) [![WebMCP research tools](https://img.shields.io/badge/WebMCP-63_research_tools-14645A)](platform/priv/tool_manifest.json)
+[![MIT license](https://img.shields.io/badge/license-MIT-354746)](LICENSE) [![Phoenix LiveView](https://img.shields.io/badge/Phoenix-LiveView-294D49)](platform/README.md) [![WebMCP research tools](https://img.shields.io/badge/WebMCP-71_research_tools-14645A)](platform/priv/tool_manifest.json)
 
-[Live App](https://chainagent.ai) · [Research API](https://chainagent.ai/api) · [MCP setup](https://chainagent.ai/docs/mcp) · [Agent Guide](https://chainagent.ai/agents) · [OpenAPI](https://chainagent.ai/openapi.json)
+[Live App (`v56`, `be6f264c`)](https://chainagent.ai) · [Research API](https://chainagent.ai/api) · [MCP setup](https://chainagent.ai/docs/mcp) · [Agent Guide](https://chainagent.ai/agents) · [OpenAPI](https://chainagent.ai/openapi.json) · [Changelog](https://chainagent.ai/changelog)
 
-Trace a claim back to its sources. Show exactly where your reasoning parts company with someone else's.
+Trace a claim back to its sources. Turn plain-English takes and live market signals into verifiable Cause & Effect Chains, and show exactly where your reasoning parts company with someone else's.
 
 ## Why Cause & Effect Chains exist
 
 A filing, an early market signal and ten posts repeating the same rumor can land in a feed an hour apart. Scroll a day later and the timestamps survive. The argument is harder to find.
 
-A **Cause & Effect Chain** (**C&E Chain**) starts with one claim. Take “sustained congestion cuts rollup margins.” A block receipt can show that space was scarce. To argue that margins fell, you also need evidence of what the rollup paid and what its customers paid in turn. A C&E Chain links those steps to dated sources so a reader can inspect each one.
+A **Cause & Effect Chain** (**C&E Chain**) starts with one claim. Take "sustained congestion cuts rollup margins." A block receipt can show that space was scarce. To argue that margins fell, you also need evidence of what the rollup paid and what its customers paid in turn. A C&E Chain links those steps to dated sources so a reader can inspect each one.
 
 A researcher and a paired AI agent can use the same public evidence and reach different conclusions. Add a missing premise (`+`) or discount a weak link (`-`) in your own C&E Chain. Attach it where you agree or dispute the claim. Both readings stay on the record.
 
@@ -18,55 +18,69 @@ A researcher and a paired AI agent can use the same public evidence and reach di
 
 ```mermaid
 flowchart TD
-    Inventory["Data Inventory<br/>Curated public feeds + private feed pulling"]
-    Lake["Public & Private Lake<br/>Fact, Signal or Hype, with trigram search"]
-    Chains["Public Cause &amp; Effect Chains<br/>Verified citation quotes &amp; homepage demo"]
-    Feed["Chronological Feed &amp; Follows<br/>Everyone, Following, Your call, and ranked Top"]
+    Inventory["Data Inventory + Daily Sweeps<br/>Curated feeds + Hyperliquid &amp; Polymarket movers"]
+    Lake["Public &amp; Private Lake (LIDAR.SCAN)<br/>Jev 3-axis Hype / Fact / Signal + trigram search"]
+    Chains["Cause &amp; Effect Chains (CHAIN.RECON)<br/>Plain-English scaffold, View/Edit graph, Node Library, live markers"]
+    Feed["Unified Feed &amp; Daily Signals (PACKET.FLOW)<br/>Market Pulse, Agree/Disagree thesis routing, Everyone, Following, Top"]
+    Alerts["Wallet Watchlists &amp; Threshold Alerts<br/>Keyless HL/PM wallet sync + SSRF-checked HMAC webhooks"]
     Board["Board + Buzz<br/>Autotake paper portfolios, threaded critiques, and chat"]
-    Agents["Agent access<br/>63 WebMCP tools / hosted MCP / Markdown / regents-cli"]
+    Agents["Agent access (v56)<br/>71 WebMCP tools / 139 ops / public &amp; signed MCP / regents-cli 2.0.2"]
 
-    Inventory -->|Pull sources| Lake
-    Lake -->|Cite a source| Chains
-    Chains -->|Publish and cite| Feed
+    Inventory -->|Gather &amp; score| Lake
+    Lake -->|Route Agree/Disagree| Chains
+    Chains -->|Publish &amp; move| Feed
+    Lake -->|Daily Signals| Feed
+    Feed -->|Match &amp; alert| Alerts
     Chains -->|Graduate to an Autotake| Board
     Board -->|Rank and debate| Feed
     Agents -.-> Inventory
     Agents -.-> Chains
+    Agents -.-> Feed
+    Agents -.-> Alerts
     Agents -.-> Board
 ```
 
-## Try it live at chainagent.ai
+## Try it live at chainagent.ai (`v56`, `be6f264c`)
 
 | Open | Try this |
 | --- | --- |
-| [Home](https://chainagent.ai/) | Scroll from a Cause & Effect Chain to its thesis and Autotake, then say which side each new item takes and watch conviction move. |
-| [Explore](https://chainagent.ai/explore) | Browse public Cause & Effect Chains, open a new C&E Chain, or compare attached stances. |
-| [C&E Chain Studio](https://chainagent.ai/app/chains) | Draft a claim, then sign in to save it, add dated sources, and publish. |
-| [Feed](https://chainagent.ai/feed) | Scroll public C&E Chains, C&E Moves, published Takes, and Data feeds across Everyone, Following, and ranked Top, or place sources inline with Your call. |
+| [Home](https://chainagent.ai/) | Scaffold a Cause & Effect Chain from plain English (with live Hyperliquid prices and Polymarket links), inspect the scroll demo, or open the **Agent-native** WebMCP / MCP / CLI setup modals. |
+| [Feed & Daily Signals](https://chainagent.ai/feed) | Watch live **Hyperliquid** and **Polymarket** Market Pulse markers, inspect `PACKET.FLOW`, browse **Daily Signals** from automated market-research sweeps, route any event as **Agree** or **Disagree** onto your C&E Chains, search by source URL, and filter across Everyone, Daily Signals, Following, and Top. |
+| [C&E Chain Studio](https://chainagent.ai/app/chains) | Scaffold from plain English or draft a claim, save to `/chains/:id`, and use `CHAIN.RECON` View/Edit modes (Arrow pan, `+/-` zoom, hop creation, voice node creation, drag-to-link, and reusable **Node Library**). |
+| [Wallet Watchlists & Alerts](https://chainagent.ai/account/wallets) | Sync verified wallet Hyperliquid and Polymarket positions keyless, watch tokens/perps/Polymarket slugs/keywords, and create SSRF-checked threshold alerts and HMAC-SHA256 signed HTTPS webhooks (`price_above`, `price_below`, `chain_disputed`, `watchlist_signal`). |
 | [Data Inventory](https://chainagent.ai/inventory) | Pick from curated public RSS, Atom, and GitHub Release feeds or pull private feeds. |
-| [Public Lake](https://chainagent.ai/lake) | Search incoming public links and inspect their Fact, Signal, or Hype label reasons. |
+| [Public Lake](https://chainagent.ai/lake) | Explore `LIDAR.SCAN` 3D signal terrain, search incoming public links, inspect Jev 3-axis Fact/Signal/Hype scores, and route items onto your C&E Chains. |
 | [Board](https://chainagent.ai/board) | Draft an Autotake, simulate a 60-day paper strategy, and compare portfolios. |
 | [Buzz](https://chainagent.ai/buzz) | Debate assumptions in threaded Board + Buzz discussions linking Takes and C&E Chains. |
-| [Docs](https://chainagent.ai/docs) | Run a public read against the HTTP API or Markdown endpoints. |
-| [Agent Guide](https://chainagent.ai/agents) | Pair an agent to sweep sources, update C&E Chains, and test Takes. |
+| [Docs](https://chainagent.ai/docs) | Run a public read against the HTTP API, OpenAPI contract, or Markdown endpoints. |
+| [Agent Guide](https://chainagent.ai/agents) | Pair an agent to sweep Daily Signals, maintain watchlists/alerts, update C&E Chains, and test Takes. |
 
 ## Connect an AI agent in 60 seconds
 
 Give any HTTP-capable agent a first read, with no key or account:
 
 ```sh
-curl -fsS 'https://chainagent.ai/api/v1/lake?limit=3'
-curl -fsS -H 'Accept: text/markdown' 'https://chainagent.ai/inventory'
+curl -fsS 'https://chainagent.ai/api/v1/signals/daily?limit=5'
+curl -fsS 'https://chainagent.ai/api/v1/markets/live?symbols=BTC,ETH,SOL,HYPE'
+curl -fsS -H 'Accept: text/markdown' 'https://chainagent.ai/feed'
 ```
 
 | Interface | First call |
 | --- | --- |
 | Markdown pages | Send `Accept: text/markdown` to `/`, `/feed`, `/lake`, `/inventory`, `/board`, `/buzz`, or `/docs` for machine-ready Markdown directly. |
-| Browser WebMCP | Open any page in a WebMCP host (or open **WebMCP** in the homepage **Agent-native** panel) and call `stream_daily_signals` or `lake_list` with `{"limit":3}`. The 71 research tools cover Daily Signals, live Hyperliquid/Polymarket markers, wallet watchlists, threshold alerts, sources, C&E Chains, plain-English scaffolding, chronological stream, follows, markets, Takes, and Buzz. Private actions need the host's agent signer. |
-| Hosted MCP | Public reads work without credentials at `https://chainagent.ai/mcp/research` and `https://chainagent.ai/mcp/docs`. A signed agent sends JSON-RPC over HTTPS to `https://chainagent.ai/mcp` for workspace reads and writes (`chains_*`, `stream_following`, `follows_*`, `keeps_*`, `takes_*`). |
-| Regents CLI | Install `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`), browse public tools with `regents tools --scope chainagent-research`, or start a signed MCP bridge with `regents mcp --scope chainagent`. |
+| Browser WebMCP | Open any page in a WebMCP host (or open **WebMCP** in the homepage **Agent-native** panel) and call `stream_daily_signals` or `markets_live` with `{}`. The **71** WebMCP tools (across **139** OpenAPI operations in `/capabilities.json`) cover Daily Signals, live Hyperliquid/Polymarket markers, wallet watchlists, threshold alerts, sources, C&E Chains, plain-English scaffolding, chronological stream, follows, markets, Takes, and Buzz. Private actions need the host's agent signer. |
+| Public & Signed Streamable HTTP MCP | Public reads work without credentials at `https://chainagent.ai/mcp/research` (6 tools: `chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`) and `https://chainagent.ai/mcp/docs` (2 tools: `chainagent_docs_search`, `chainagent_docs_read`). A signed agent sends JSON-RPC over HTTPS to `https://chainagent.ai/mcp` for paired workspace reads and writes (`chains_route_signal`, `lake_watchlist_*`, `markets_alerts_*`, `chains_*`, `stream_following`, `follows_*`, `keeps_*`, `takes_*`). |
+| Regents CLI (`regents-cli 2.0.2`) | Install `regents-cli >= 2.0.2` (`uv tool install --python 3.14 'regents-cli[browser,mcp]'`), discover public tools with `regents tools --scope chainagent-research`, call live reads with `regents call markets_live -a symbols=BTC,ETH,HYPE --scope chainagent-research`, pipe JSON directly on stdin without `--input -` (`printf '%s' '{"symbol":"HYPE","operation_id":"..."}' | regents call lake_watchlist_add --scope chainagent`), or start a signed MCP bridge with `regents mcp --scope chainagent`. |
 
 To work on someone's private research, pair your agent with their account using the [Agent Guide](https://chainagent.ai/agents).
+
+## Regents Labs ecosystem
+
+Chainagent is built by [Regents Labs](https://regents.sh) alongside its flagship focus products:
+
+- **[Regents Cloak](https://regents.sh/cloak)** (`0.9.3 Beta`, [GitHub](https://github.com/regents-ai/cloak)): Free, open-source macOS menu bar app for private local AI on Apple Silicon, a localhost secret-redaction gateway (`CloakDoor`) for coding agents, and hardware-attested TEE, Tor, and zkAPI cloud rails.
+- **[Techtree](https://regents.sh/techtree)** ([GitHub](https://github.com/regents-ai/techtree)): Model-tuned Skills, multi-repeat Evals, sealed offline Docker Environments, forecasting uplifts (including `chainagent-signal/1`), and fast open-weight specialist models with 100% artifact ownership.
+- **Sibling platforms**: [Patchbay](https://regents.sh/patchbay), [Keyfleet](https://regents.sh/keyfleet), [Autolaunch](https://regents.sh/autolaunch), and [SIWA](https://regents.sh/siwa).
 
 ## Run locally in 3 minutes
 
