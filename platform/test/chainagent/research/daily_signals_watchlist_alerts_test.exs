@@ -492,7 +492,21 @@ defmodule Chainagent.Research.DailySignalsWatchlistAlertsTest do
     assert Enum.any?(live_json["hyperliquid"], &(&1["id"] == "ETH"))
     assert Enum.any?(live_json["polymarket"], &(&1["id"] == "fed-rate-cut"))
 
-    # 3. Public /mcp/research calls stream_daily_signals and markets_live without auth
+    # 3. Public /mcp/research lists all 6 public tools and calls stream_daily_signals + markets_live without auth
+    list_rpc = %{"jsonrpc" => "2.0", "id" => 1, "method" => "tools/list"}
+
+    list_resp =
+      conn(:post, "/mcp/research", Jason.encode!(list_rpc))
+      |> Map.put(:remote_ip, from)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("accept", "application/json, text/event-stream")
+      |> @endpoint.call([])
+
+    assert list_resp.status == 200
+    listed_names = list_resp.resp_body |> Jason.decode!() |> get_in(["result", "tools"]) |> Enum.map(& &1["name"])
+    assert "stream_daily_signals" in listed_names
+    assert "markets_live" in listed_names
+
     for tool <- ["stream_daily_signals", "markets_live"] do
       rpc = %{
         "jsonrpc" => "2.0",

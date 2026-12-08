@@ -11,6 +11,8 @@ defmodule Chainagent.Research.LiveQuotes do
 
   use GenServer
 
+  alias Chainagent.Actors.System, as: SystemActor
+  alias Chainagent.Research
   alias Chainagent.Research.{Hyperliquid, MarketPrice, Polymarket}
 
   @table :chainagent_live_quotes
@@ -62,7 +64,40 @@ defmodule Chainagent.Research.LiveQuotes do
         ref -> ref
       end
 
+    if auto_bootstrap_sweep?() do
+      Process.send_after(self(), :maybe_enqueue_initial_sweep, 8_000)
+    end
+
     {:ok, %{table: table}}
+  end
+
+  @impl true
+  def handle_info(:maybe_enqueue_initial_sweep, state) do
+    maybe_enqueue_initial_sweep()
+    {:noreply, state}
+  end
+
+  defp auto_bootstrap_sweep? do
+    Phoenix.Endpoint.server?(:chainagent, ChainagentWeb.Endpoint) and
+      not Application.get_env(:chainagent, :disable_live_quotes, false) and
+      System.get_env("CHAINAGENT_WALK") != "true"
+  end
+
+  defp maybe_enqueue_initial_sweep do
+    recent? =
+      case Research.latest_sweep_run(actor: %SystemActor{}) do
+        {:ok, %{finished_at: %DateTime{} = at}} ->
+          DateTime.diff(DateTime.utc_now(), at, :second) < 900
+
+        _ ->
+          false
+      end
+
+    unless recent? do
+      _ = Chainagent.Research.Workers.DailySweep.new(%{trigger: "cron"}) |> Oban.insert()
+    end
+  rescue
+    _ -> :ok
   end
 
   @doc "Clears all cached live quotes (useful in tests)."

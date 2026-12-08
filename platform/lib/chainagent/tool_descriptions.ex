@@ -46,6 +46,10 @@ defmodule Chainagent.ToolDescriptions do
     sources_find:
       "A source URL to look up in public evidence, with pagination for its citing chains.",
     sources_get: "A public source ID, with pagination for the published chains that cite it.",
+    stream_daily_signals:
+      "Optional filter (all, signal, fact, or movers), search words q, and limit (1 to 50) for today's ranked Daily Signals. Send an empty object for the default ranked list.",
+    markets_live:
+      "Optional comma-separated Hyperliquid symbols (e.g. BTC,ETH,HYPE) to prioritize beside live Polymarket odds. Send an empty object for the default pulse.",
     chainagent_docs_read: "The exact published guide path returned by the documentation search.",
     chainagent_docs_search:
       "The words to search for in public guides and the maximum number of matches."
