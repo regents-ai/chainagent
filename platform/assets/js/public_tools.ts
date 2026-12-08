@@ -19,8 +19,8 @@ type Property = {type: "string" | "integer" | "object"; description?: string}
 
 type Schema = {
   type: "object"
-  properties: Record<string, Property>
-  required: string[]
+  properties?: Record<string, Property>
+  required?: string[]
   additionalProperties: false
 }
 
@@ -81,11 +81,15 @@ async function call(tool: string, path: string, signal: AbortSignal | undefined)
 async function reply(response: Response): Promise<Reply> {
   const answer = await response.json()
   if (response.ok) return {ok: true, status: response.status, data: answer}
+  const refusal: Refusal =
+    answer && typeof answer === "object" && "error" in answer && answer.error && typeof answer.error === "object"
+      ? (answer.error as Refusal)
+      : {code: "http_error", message: `The request failed with status ${response.status}.`}
   // Past a rate limit the agent is told how many seconds to wait.
   const retryAfter = Number(response.headers.get("retry-after"))
   return response.status === 429 && retryAfter > 0
-    ? {ok: false, status: response.status, retry_after: retryAfter, error: answer.error}
-    : {ok: false, status: response.status, error: answer.error}
+    ? {ok: false, status: response.status, retry_after: retryAfter, error: refusal}
+    : {ok: false, status: response.status, error: refusal}
 }
 
 // The browser does not check input against the schema, so each public call is
@@ -93,25 +97,27 @@ async function reply(response: Response): Promise<Reply> {
 // checks lengths and everything else again.
 function inputProblem(input: unknown, entry: Entry) {
   const schema = entry.input_schema
+  const properties = schema.properties ?? {}
+  const required = Array.isArray(schema.required) ? schema.required : []
   if (input === null || typeof input !== "object" || Array.isArray(input)) {
     return "Send an object of named fields."
   }
-  const unknown = Object.keys(input).find(key => !Object.hasOwn(schema.properties, key))
+  const unknown = Object.keys(input).find(key => !Object.hasOwn(properties, key))
   if (unknown) {
-    const fields = Object.keys(schema.properties)
+    const fields = Object.keys(properties)
     return fields.length
       ? `${unknown} is not a field of this tool; its fields are ${fields.join(", ")}.`
       : `${unknown} is not a field of this tool; it takes none.`
   }
-  const missing = schema.required.find(key => !Object.hasOwn(input, key))
+  const missing = required.find(key => !Object.hasOwn(input, key))
   if (missing) return `${missing} is required.`
   const values = input as Record<string, unknown>
   // Text with a lone surrogate has no address form; encoding it throws.
   const wrong = Object.keys(values).find(key =>
-    schema.properties[key].type === "integer"
+    properties[key].type === "integer"
       ? !Number.isInteger(values[key])
       : typeof values[key] !== "string" || /[\uD800-\uDFFF]/u.test(values[key] as string))
-  if (wrong && schema.properties[wrong].type === "integer") return `${wrong} must be a whole number.`
+  if (wrong && properties[wrong].type === "integer") return `${wrong} must be a whole number.`
   if (wrong) return typeof values[wrong] === "string" ? `${wrong} has a broken character.` : `${wrong} must be text.`
   // An empty path segment asks another address, and URL parsing drops "." and ".."
   // even when their dots are percent-encoded; the signed tools refuse the same three.
@@ -230,17 +236,31 @@ const tools: ModelContextTool[] = entries.map(entry => ({
   description: entry.description,
   inputSchema: entry.input_schema,
   annotations: entry.annotations,
-  async execute(input: unknown, {signal}: {signal?: AbortSignal}) {
-    if (entry.authentication === "siwa_per_request") return signed(entry, input as Record<string, unknown>, signal)
-    const problem = inputProblem(input, entry)
-    if (problem) return {ok: false, error: {code: "invalid_input", message: problem}}
-    if (signal?.aborted) {
-      return {ok: false, error: {code: "cancelled", message: "The call was cancelled before it was sent; nothing changed."}}
-    }
+  async execute(input: unknown, context?: {signal?: AbortSignal}) {
+    const signal = context?.signal
     try {
-      return await call(entry.name, publicPath(entry, input as Input), signal)
-    } catch (_error) {
-      return unanswered(entry, signal)
+      if (entry.authentication === "siwa_per_request") return await signed(entry, input as Record<string, unknown>, signal)
+      const problem = inputProblem(input, entry)
+      if (problem) return {ok: false, error: {code: "invalid_input", message: problem}}
+      if (signal?.aborted) {
+        return {ok: false, error: {code: "cancelled", message: "The call was cancelled before it was sent; nothing changed."}}
+      }
+      try {
+        return await call(entry.name, publicPath(entry, input as Input), signal)
+      } catch (_error) {
+        return unanswered(entry, signal)
+      }
+    } catch (error) {
+      report({name: "page.error", where: entry.name, outcome: "error"})
+      const message = error instanceof Error ? error.message : String(error)
+      return {
+        ok: false,
+        error: {
+          code: "tool_adapter_error",
+          message: `The browser tool adapter failed before sending: ${message}`,
+          hint: "Call the equivalent HTTP API or hosted MCP endpoint instead and report this fault.",
+        },
+      }
     }
   },
 }))

@@ -5083,6 +5083,7 @@
             "description": "Maximum new signals to return, 1 to 20; 8 when left out."
           }
         },
+        "required": [],
         "additionalProperties": false
       },
       "annotations": {
@@ -5130,6 +5131,7 @@
             "description": "Maximum new signals to include, 1 to 20; 10 when left out."
           }
         },
+        "required": [],
         "additionalProperties": false
       },
       "annotations": {
@@ -5212,6 +5214,7 @@
       "input_schema": {
         "type": "object",
         "properties": {},
+        "required": [],
         "additionalProperties": false
       },
       "annotations": {

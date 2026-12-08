@@ -117,3 +117,24 @@ test("the page sends exactly the request the signer signed, with its proof and n
   expect(await page.evaluate(() => (window as unknown as {signerAsked: unknown[]}).signerAsked.length)).toBe(1)
   expect(sent).toHaveLength(1)
 })
+
+test("public browser WebMCP tools including stream_heartbeat return a valid digest or structured error", async ({page}) => {
+  await open(page, "none")
+
+  const chains = await call(page, "chains_list", {limit: 1})
+  expect(chains).toMatchObject({ok: true, status: 200})
+
+  const lake = await call(page, "lake_list", {limit: 1})
+  expect(lake).toMatchObject({ok: true, status: 200})
+
+  const heartbeat = await call(page, "stream_heartbeat", {limit: 1})
+  expect(heartbeat).toMatchObject({
+    ok: true,
+    status: 200,
+    data: {protocol: "chainagent.heartbeat.v1"},
+  })
+
+  // Invalid inputs return a structured error instead of throwing UnknownError.
+  const invalid = await call(page, "stream_heartbeat", {limit: "bad"})
+  expect(invalid).toMatchObject({ok: false, error: {code: "invalid_input"}})
+})
