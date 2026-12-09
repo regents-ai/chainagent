@@ -149,7 +149,7 @@ defmodule ChainagentWeb.SourceLive do
         id="source-excerpt"
         class="source-excerpt"
       >
-        <p>{@shown_source.excerpt || @shown_source.summary}</p>
+        <p class="take-prose">{@shown_source.excerpt || @shown_source.summary}</p>
       </blockquote>
 
       <section id="source-about" class="chain-panel source-about" aria-labelledby="source-about-title">

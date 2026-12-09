@@ -19,8 +19,8 @@ defmodule ChainagentWeb.InventoryLive do
   alias Chainagent.Research
   alias Chainagent.Research.{DataCatalog, UserFeed}
   alias Chainagent.Research.Stream.Discover
+  alias ChainagentWeb.{Format, Read}
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.Read
   alias Regent.{Icons, Primitives}
 
   @views [
@@ -90,7 +90,9 @@ defmodule ChainagentWeb.InventoryLive do
        pulling_ids: MapSet.new(),
        discover_notice: nil,
        form_notice: nil,
-       action_notice: nil
+       action_notice: nil,
+       private_feeds_limit: 24,
+       items_limit: 24
      )}
   end
 
@@ -270,7 +272,8 @@ defmodule ChainagentWeb.InventoryLive do
     notice =
       if added == [],
         do: "All 4 starter feeds are already active in your Data Inventory.",
-        else: "Added #{length(added)} starter feeds to your Data Inventory."
+        else:
+          "Added #{Format.count(length(added), "starter feed", "starter feeds")} to your Data Inventory."
 
     {:noreply, socket |> assign(:action_notice, notice) |> read_inventory(actor)}
   end
@@ -294,6 +297,12 @@ defmodule ChainagentWeb.InventoryLive do
              action in ["pause_feed", "resume_feed", "remove_feed", "pull_feed"] do
     {:noreply, run_feed_action(socket, action, id, actor)}
   end
+
+  def handle_event("show_more_inventory", %{"section" => "private"}, socket),
+    do: {:noreply, update(socket, :private_feeds_limit, &(&1 + 24))}
+
+  def handle_event("show_more_inventory", %{"section" => "items"}, socket),
+    do: {:noreply, update(socket, :items_limit, &(&1 + 24))}
 
   def handle_event(_action, _params, socket), do: {:noreply, socket}
 
@@ -398,7 +407,7 @@ defmodule ChainagentWeb.InventoryLive do
        private_url: found.url,
        private_kind: Atom.to_string(found.kind),
        discover_notice:
-         "Found #{kind_label(found.kind)} (#{found.entries} items). Click Add private feed to start pulling."
+         "Found #{kind_label(found.kind)} (#{Format.count(found.entries, "item", "items")}). Click Add private feed to start pulling."
      )}
   end
 
@@ -482,19 +491,19 @@ defmodule ChainagentWeb.InventoryLive do
       <dl id="inventory-stats" class="board-stats">
         <div>
           <dt>Public Catalog</dt>
-          <dd><Primitives.figure value={Integer.to_string(@catalog_count)} /></dd>
+          <dd><Primitives.figure value={Format.int(@catalog_count)} /></dd>
         </div>
         <div>
           <dt>Selected Public</dt>
-          <dd><Primitives.figure value={Integer.to_string(@selected_public_count)} /></dd>
+          <dd><Primitives.figure value={Format.int(@selected_public_count)} /></dd>
         </div>
         <div>
           <dt>Private Feeds</dt>
-          <dd><Primitives.figure value={Integer.to_string(length(@private_feeds))} /></dd>
+          <dd><Primitives.figure value={Format.int(length(@private_feeds))} /></dd>
         </div>
         <div>
           <dt>Pulled Items</dt>
-          <dd><Primitives.figure value={Integer.to_string(@total_items)} /></dd>
+          <dd><Primitives.figure value={Format.int(@total_items)} /></dd>
         </div>
       </dl>
 
@@ -789,7 +798,7 @@ defmodule ChainagentWeb.InventoryLive do
 
         <ol :if={@private_feeds != []} id="inventory-private-list" class="inventory-private-list">
           <li
-            :for={feed <- @private_feeds}
+            :for={feed <- @private_feeds_shown}
             id={"private-feed-#{feed.id}"}
             class="board-card inventory-private-card"
           >
@@ -859,7 +868,7 @@ defmodule ChainagentWeb.InventoryLive do
               </div>
               <div>
                 <dt>Items</dt>
-                <dd>{feed.item_count}</dd>
+                <dd>{Format.int(feed.item_count)}</dd>
               </div>
               <div>
                 <dt>Status</dt>
@@ -868,6 +877,17 @@ defmodule ChainagentWeb.InventoryLive do
             </dl>
           </li>
         </ol>
+        <div :if={@private_feeds_more > 0} class="chain-more">
+          <Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_inventory"
+            phx-value-section="private"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@private_feeds_more)} remaining)
+          </Primitives.button>
+        </div>
       </section>
 
       <section
@@ -901,7 +921,7 @@ defmodule ChainagentWeb.InventoryLive do
 
         <ol :if={@items_list != []} id="inventory-items-list" class="inventory-items-list">
           <li
-            :for={item <- @items_list}
+            :for={item <- @items_shown}
             id={"inventory-item-#{item.id}"}
             class="board-card inventory-item"
           >
@@ -932,9 +952,20 @@ defmodule ChainagentWeb.InventoryLive do
                 {item.title}
               </a>
             </h3>
-            <p :if={item.summary} class="board-meta">{String.slice(item.summary, 0, 260)}</p>
+            <p :if={item.summary} class="board-meta">{Format.truncate(item.summary, 260)}</p>
           </li>
         </ol>
+        <div :if={@items_more > 0} class="chain-more">
+          <Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_inventory"
+            phx-value-section="items"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@items_more)} remaining)
+          </Primitives.button>
+        </div>
       </section>
     </article>
     """
@@ -1016,6 +1047,9 @@ defmodule ChainagentWeb.InventoryLive do
     total_items = Enum.sum(Enum.map(saved_feeds, &(&1.item_count || 0)))
     export_feeds = export_entries(catalog, selected_keys)
 
+    private_feeds_limit = Map.get(assigns, :private_feeds_limit, 24)
+    items_limit = Map.get(assigns, :items_limit, 24)
+
     %{
       views: @views,
       kinds: @kinds,
@@ -1027,7 +1061,11 @@ defmodule ChainagentWeb.InventoryLive do
       selected_keys: selected_keys,
       selected_public_count: MapSet.size(selected_keys),
       private_feeds: private_feeds,
+      private_feeds_shown: Enum.take(private_feeds, private_feeds_limit),
+      private_feeds_more: max(length(private_feeds) - private_feeds_limit, 0),
       items_list: items_list,
+      items_shown: Enum.take(items_list, items_limit),
+      items_more: max(length(items_list) - items_limit, 0),
       total_items: total_items,
       export_markdown: format_catalog_markdown(export_feeds),
       export_json: format_catalog_json(export_feeds),
@@ -1087,13 +1125,13 @@ defmodule ChainagentWeb.InventoryLive do
   end
 
   defp view_label("public", label, catalog_count, _priv, _items),
-    do: "#{label} (#{catalog_count})"
+    do: "#{label} (#{Format.int(catalog_count)})"
 
   defp view_label("private", label, _cat, priv_count, _items),
-    do: "#{label} (#{priv_count})"
+    do: "#{label} (#{Format.int(priv_count)})"
 
   defp view_label("items", label, _cat, _priv, item_count),
-    do: "#{label} (#{item_count})"
+    do: "#{label} (#{Format.int(item_count)})"
 
   defp view_label(_value, label, _cat, _priv, _items), do: label
 
@@ -1120,7 +1158,7 @@ defmodule ChainagentWeb.InventoryLive do
   defp feed_status(%{state: :paused}), do: "Paused"
 
   defp feed_status(%{collected_at: %DateTime{}, item_count: count}),
-    do: "Synced · #{count} #{if count == 1, do: "item", else: "items"}"
+    do: "Synced · #{Format.count(count, "item", "items")}"
 
   defp feed_status(_), do: "Scheduled (every 15m)"
 

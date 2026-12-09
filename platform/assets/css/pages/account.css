@@ -99,6 +99,8 @@
 /* One row a provider, parted by hairlines inside the card. */
 .verified-connections__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -109,6 +111,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   padding-block: var(--space-2);
 }
 
@@ -119,6 +123,13 @@
 .verified-connections__list li > div {
   display: grid;
   gap: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.verified-connections__list li > button,
+.verified-connections__list li > .rg-button {
+  flex: none;
 }
 
 /* Only the text cell is quiet; the row's button keeps the shared button's ink. */
@@ -127,9 +138,12 @@
 }
 
 .verified-connections__notice {
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-1-5) var(--space-2);
   border-radius: var(--radius-md);
   background: var(--color-info-tint);
+  overflow-wrap: anywhere;
 }
 
 .verified-connections__notice--error {
@@ -191,11 +205,36 @@
 }
 .account-page .rg-account__row,
 .account-page .rg-account__meta,
-.account-page .rg-account__meta > * {
+.account-page .rg-account__meta > *,
+.account-page .rg-account-identity,
+.account-page .rg-account-identity__who,
+.account-page .rg-account-identity__name {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.account-page .rg-account-identity__who {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.account-page .rg-account-identity .rg-address {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.account-page .rg-account-identity .rg-address__label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.account-page .rg-account__brief-list li {
+  block-size: auto;
+  min-block-size: 2.75rem;
 }
 
 .pair-page .rg-account__pair {

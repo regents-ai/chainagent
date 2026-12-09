@@ -518,7 +518,7 @@ button.canvas-card__link:active {
   --card-title-size: var(--type-headline-size);
 }
 
-.canvas-card[data-importance="5"] .canvas-card__title > span {
+.canvas-card[data-importance="5"] .canvas-card__title > span:first-of-type {
   display: -webkit-box;
   overflow-wrap: anywhere;
   white-space: normal;

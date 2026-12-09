@@ -8,12 +8,14 @@ defmodule ChainagentWeb.Components.BoardThreads do
   use ChainagentWeb, :verified_routes
 
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
+  alias ChainagentWeb.Format
   alias Regent.Icons
 
   @doc """
   Groups a flat list of Buzz posts (or sample posts) into root threads with
-  chronological nested replies. Any reply whose parent is filtered out stays
-  visible as its own entry so filter views never hide matching replies.
+  chronological nested replies. Multi-level replies (depth >= 2) are flattened
+  chronologically under their root ancestor so no replies are silently dropped,
+  and any reply whose parent is filtered out stays visible as its own entry.
   """
   def group(posts) do
     by_id = Map.new(posts, &{&1.id, &1})
@@ -24,15 +26,47 @@ defmodule ChainagentWeb.Components.BoardThreads do
         not is_nil(parent) and Map.has_key?(by_id, parent)
       end)
 
-    replies_by_parent =
+    replies_by_root =
       replies
-      |> Enum.group_by(&parent_id/1)
-      |> Map.new(fn {pid, list} -> {pid, Enum.reverse(list)} end)
+      |> Enum.group_by(&root_ancestor_id(&1, by_id, MapSet.new([&1.id])))
+      |> Map.new(fn {root_id, list} ->
+        ordered =
+          list
+          |> Enum.with_index()
+          |> Enum.sort_by(fn {post, idx} ->
+            {post_timestamp_key(post), -idx}
+          end)
+          |> Enum.map(&elem(&1, 0))
+
+        {root_id, ordered}
+      end)
 
     Enum.map(roots, fn root ->
-      %{root: root, replies: Map.get(replies_by_parent, root.id, [])}
+      %{root: root, replies: Map.get(replies_by_root, root.id, [])}
     end)
   end
+
+  defp root_ancestor_id(post, by_id, visited) do
+    case parent_id(post) do
+      nil -> post.id
+      pid -> step_root_ancestor(post.id, Map.get(by_id, pid), by_id, visited)
+    end
+  end
+
+  defp step_root_ancestor(fallback_id, nil, _by_id, _visited), do: fallback_id
+
+  defp step_root_ancestor(_fallback_id, parent, by_id, visited) do
+    if MapSet.member?(visited, parent.id) do
+      parent.id
+    else
+      root_ancestor_id(parent, by_id, MapSet.put(visited, parent.id))
+    end
+  end
+
+  defp post_timestamp_key(%{inserted_at: %DateTime{} = dt}),
+    do: DateTime.to_unix(dt, :microsecond)
+
+  defp post_timestamp_key(_post), do: 0
 
   @doc "Resolves unique public Take references for a BuzzPost."
   def take_refs(post, takes_by_id) do
@@ -90,10 +124,13 @@ defmodule ChainagentWeb.Components.BoardThreads do
   def thread_card(assigns) do
     root = assigns.thread.root
 
+    posts_by_id = Map.new([root | assigns.thread.replies], &{&1.id, &1})
+
     assigns =
       assign(assigns,
         root: root,
         replies: assigns.thread.replies,
+        posts_by_id: posts_by_id,
         take_links: take_refs(root, assigns.takes_by_id),
         chain_links: chain_refs(root, assigns.chains_by_id)
       )
@@ -111,7 +148,7 @@ defmodule ChainagentWeb.Components.BoardThreads do
             {DateTime.to_date(@root.inserted_at)}
           </time>
           <span :if={@replies != []} class="board-meta">
-            · {length(@replies)} {if length(@replies) == 1, do: "reply", else: "replies"}
+            · {Format.count(length(@replies), "reply", "replies")}
           </span>
         </div>
         <button
@@ -132,15 +169,17 @@ defmodule ChainagentWeb.Components.BoardThreads do
           :for={ref <- @take_links}
           navigate={~p"/takes/#{ref.id}"}
           class="board-tag board-tag--take"
+          title={ref.title}
         >
-          <Icons.icon name="trending-up" />{ref.title}
+          <Icons.icon name="trending-up" /><span class="board-tag__label">{ref.title}</span>
         </.link>
         <.link
           :for={ref <- @chain_links}
           navigate={~p"/chains/#{ref.id}"}
           class="board-tag board-tag--chain"
+          title={ref.title}
         >
-          <Icons.icon name="waypoints" />{ref.title}
+          <Icons.icon name="waypoints" /><span class="board-tag__label">{ref.title}</span>
         </.link>
       </div>
       <ol :if={@replies != []} class="board-thread__replies" aria-label="Thread replies">
@@ -152,6 +191,12 @@ defmodule ChainagentWeb.Components.BoardThreads do
           <div class="board-card__byline">
             <span class="board-post__kind">{AutotakeParts.label(Atom.to_string(reply.kind))}</span>
             <strong class="board-post__author">{reply.author_display_name || "Researcher"}</strong>
+            <span
+              :if={nested_reply_author(reply, @root.id, @posts_by_id)}
+              class="board-meta board-reply__target"
+            >
+              In reply to @{nested_reply_author(reply, @root.id, @posts_by_id)}
+            </span>
             <time class="board-meta" datetime={DateTime.to_iso8601(reply.inserted_at)}>
               {DateTime.to_date(reply.inserted_at)}
             </time>
@@ -165,15 +210,17 @@ defmodule ChainagentWeb.Components.BoardThreads do
               :for={ref <- take_refs(reply, @takes_by_id)}
               navigate={~p"/takes/#{ref.id}"}
               class="board-tag board-tag--take"
+              title={ref.title}
             >
-              <Icons.icon name="trending-up" />{ref.title}
+              <Icons.icon name="trending-up" /><span class="board-tag__label">{ref.title}</span>
             </.link>
             <.link
               :for={ref <- chain_refs(reply, @chains_by_id)}
               navigate={~p"/chains/#{ref.id}"}
               class="board-tag board-tag--chain"
+              title={ref.title}
             >
-              <Icons.icon name="waypoints" />{ref.title}
+              <Icons.icon name="waypoints" /><span class="board-tag__label">{ref.title}</span>
             </.link>
           </div>
         </li>
@@ -250,13 +297,13 @@ defmodule ChainagentWeb.Components.BoardThreads do
               <select name="take_id">
                 <option value="">General discussion</option>
                 <option :for={take <- @takes} value={take.id}>
-                  {take.title}
+                  {Format.truncate(take.title, 72)}
                 </option>
               </select>
             </label>
           </div>
           <details :if={@takes != [] or @chains != []} class="board-ref-picker">
-            <summary>Link more Takes &amp; C&amp;E Chains</summary>
+            <summary>Link more Takes &amp; C&amp;E Chains (up to 10 each)</summary>
             <div class="board-ref-picker__groups">
               <fieldset :if={@takes != []} class="board-ref-group">
                 <legend>Additional Takes</legend>
@@ -292,6 +339,23 @@ defmodule ChainagentWeb.Components.BoardThreads do
       <p :if={@notice} role="status">{@notice}</p>
     </section>
     """
+  end
+
+  defp nested_reply_author(reply, root_id, posts_by_id) do
+    case parent_id(reply) do
+      nil ->
+        nil
+
+      ^root_id ->
+        nil
+
+      pid ->
+        case Map.get(posts_by_id, pid) do
+          %{author_display_name: name} when is_binary(name) and name != "" -> name
+          %{} -> "Researcher"
+          nil -> nil
+        end
+    end
   end
 
   defp parent_id(%{parent_post_id: id}), do: id

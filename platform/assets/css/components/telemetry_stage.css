@@ -361,9 +361,11 @@
 
 .tele-stage__rail-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
+  min-width: 0;
   padding: var(--space-1) var(--space-1-5);
   border-block-end: 1px solid var(--tele-border);
   color: var(--tele-ink-muted);
@@ -897,8 +899,10 @@
 /* ---- Right Rail Tabs & Node Library ---- */
 .tele-stage__rail-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2xs);
+  min-width: 0;
 }
 
 .tele-stage__rail-tab {
@@ -1353,18 +1357,7 @@
   stroke-width: 1;
 }
 
-.recon-curve-group[data-state="delete"] .recon-curve__pill {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.recon-curve-group[data-state="active"] .recon-curve__pill,
-.recon-curve-group[data-state="delete"] .recon-curve__pill {
-  opacity: 1;
-}
-
-.recon-curve__pill-bg {
+.recon-curve-group[data-state="delete"] .recon-curve__pill-bg {
   fill: var(--recon-dispute);
   stroke: var(--recon-dispute);
 }
@@ -1658,6 +1651,7 @@ button.recon-slice__head {
   font-size: 0.76rem;
   font-weight: var(--font-weight-medium);
   line-height: 1.3;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

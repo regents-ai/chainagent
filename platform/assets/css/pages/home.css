@@ -458,6 +458,7 @@ a.home-text-link {
 
 .home-chain__eyebrow-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1-5);
@@ -544,6 +545,7 @@ a.home-text-link {
 
 .home-recent__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1-5);
@@ -860,7 +862,7 @@ a.home-intake__channel {
   border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   box-shadow: var(--shadow-sm);
-  overflow: clip;
+  overflow-x: clip;
 }
 .home-incoming__head {
   display: grid;
@@ -960,8 +962,8 @@ a.home-intake__channel {
  * the queue empty, Deal again spans the manual calls and the agent's place holds its
  * last call. */
 @media (max-width: 60rem) {
-  .home-incoming { grid-template-columns: minmax(0, 1fr); block-size: 11.5rem; align-content: space-between; }
-  .home-incoming__head { display: flex; justify-content: space-between; }
+  .home-incoming { grid-template-columns: minmax(0, 1fr); min-block-size: 11.5rem; block-size: auto; align-content: space-between; }
+  .home-incoming__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-xs); }
   .home-incoming__text {
     display: -webkit-box;
     min-block-size: calc(2 * 1.35em);
@@ -975,15 +977,21 @@ a.home-intake__channel {
 }
 /* On a phone, Agent Takes, or the agent's last call, has a row of its own. */
 @media (max-width: 40rem) {
-  .home-incoming { block-size: 14.625rem; }
-  .home-incoming__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, 2.75rem); }
+  .home-incoming { min-block-size: 14.625rem; block-size: auto; }
+  .home-incoming__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(2.75rem, auto); }
+  .home-incoming__take { min-width: 0; padding-inline: var(--space-1); }
   .home-incoming__agent,
   #home-deal { grid-column: 1 / -1; min-inline-size: 0; }
+  .home-incoming__last { white-space: normal; text-align: center; }
   .home-incoming__actions > .home-incoming__last { grid-area: 2 / 1 / auto / -1; }
   .home-demo__controls { inline-size: 100%; }
   .home-demo__chains { flex: 1 1 100%; }
   .home-demo__chains button { flex: 1 1 0; justify-content: center; min-block-size: 2.75rem; padding-inline: .4rem; }
   .home-demo__reset { min-block-size: 2.75rem; }
+}
+@media (max-width: 26rem) {
+  .home-incoming__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-incoming__take { gap: var(--space-2xs); padding-inline: var(--space-xs); font-size: .78rem; }
 }
 
 /* The Chain picture. Its inks are defined once per theme, for the picture, the
@@ -2353,7 +2361,14 @@ a.home-intake__channel {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
   font-size: .84rem;
+  overflow-wrap: anywhere;
+}
+.home-push__result-meta strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .home-push__status {
   padding: var(--space-2xs) var(--space-1);
@@ -2373,6 +2388,7 @@ a.home-intake__channel {
   margin: 0;
   font-size: .85rem;
   line-height: 1.45;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .home-push__verify {

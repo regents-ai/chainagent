@@ -32,8 +32,8 @@ defmodule Chainagent.Accounts.EnsIdentity do
   attributes do
     uuid_primary_key :id
     attribute :wallet_address, :string, allow_nil?: false
-    attribute :ens_name, :string, public?: true
-    attribute :ens_avatar_url, :string, public?: true
+    attribute :ens_name, :string, public?: true, constraints: [max_length: 255]
+    attribute :ens_avatar_url, :string, public?: true, constraints: [max_length: 2048]
 
     attribute :lookup_state, :atom,
       allow_nil?: false,

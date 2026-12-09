@@ -4,6 +4,7 @@ defmodule ChainagentWeb.Components.AutotakeParts do
   use Phoenix.Component
 
   alias Chainagent.Actors.Human
+  alias ChainagentWeb.Format
   alias ChainagentWeb.Live.Session
 
   def init(socket) do
@@ -45,7 +46,7 @@ defmodule ChainagentWeb.Components.AutotakeParts do
     # Captured handles occupy the odd positions; every segment is escaped by HEEx.
     segments =
       Regex.split(
-        ~r/(@[A-Za-z0-9_-](?:[A-Za-z0-9_.-]{0,38}[A-Za-z0-9_-])?)/,
+        ~r/(?<![A-Za-z0-9._%+-])(@[A-Za-z0-9_-](?:[A-Za-z0-9_.-]{0,38}[A-Za-z0-9_-])?)/u,
         assigns.text,
         include_captures: true
       )
@@ -74,11 +75,11 @@ defmodule ChainagentWeb.Components.AutotakeParts do
     <dl class="board-kpis">
       <div :if={@portfolio}>
         <dt>{if @portfolio.mode == :sandbox, do: "Sandbox return", else: "Paper return"}</dt><dd>
-          {@portfolio.total_return_pct}%
+          {Format.percent(@portfolio.total_return_pct, signed: true)}
         </dd>
       </div>
       <div :if={@portfolio}>
-        <dt>Max drawdown</dt><dd>{@portfolio.max_drawdown_pct}%</dd>
+        <dt>Max drawdown</dt><dd>{Format.percent(@portfolio.max_drawdown_pct)}</dd>
       </div>
       <div :if={!@portfolio}>
         <dt>Portfolio</dt><dd>Forecast only</dd>

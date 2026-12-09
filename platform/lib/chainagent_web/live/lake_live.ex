@@ -29,6 +29,7 @@ defmodule ChainagentWeb.LakeLive do
 
   alias ChainagentWeb.{
     AgentShowcase,
+    Format,
     FormErrors,
     Read,
     ShowcaseParts,
@@ -66,7 +67,10 @@ defmodule ChainagentWeb.LakeLive do
        my_chains: [],
        watchlist: [],
        signal_chains: %{},
-       routed_signals: %{}
+       routed_signals: %{},
+       default_signal_chain_id: nil,
+       target_chain_query: "",
+       shown_limit: 24
      )}
   end
 
@@ -177,7 +181,7 @@ defmodule ChainagentWeb.LakeLive do
 
   def handle_event("more", _params, socket) do
     {_shown, more} = socket.assigns.items.value
-    {:noreply, read_items(socket, more)}
+    {:noreply, socket |> update(:shown_limit, &(&1 + @page)) |> read_items(more)}
   end
 
   def handle_event("pick_signal_chain", %{"source_id" => src_id, "chain_id" => chain_id}, socket) do
@@ -242,37 +246,23 @@ defmodule ChainagentWeb.LakeLive do
     end
   end
 
+  def handle_event("filter_target_chains", %{"q" => q}, socket),
+    do: {:noreply, assign(socket, :target_chain_query, String.slice(q, 0, 80))}
+
+  def handle_event("pick_default_signal_chain", %{"chain_id" => chain_id}, socket) do
+    if Enum.any?(socket.assigns.my_chains, &(&1.id == chain_id)) do
+      {:noreply, assign(socket, :default_signal_chain_id, chain_id)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("show_more_lake", _params, socket),
+    do: {:noreply, update(socket, :shown_limit, &(&1 + 24))}
+
   @impl true
   def render(assigns) do
-    {shown, more} = assigns.items.value || {[], nil}
-
-    trimmed_query = String.trim(assigns.query)
-
-    showcase? =
-      shown == [] and assigns.items.state == :ready and assigns.stream_id == nil and
-        trimmed_query == "" and
-        match?(%Read{state: :ready, value: %{arrived: 0}}, assigns.counts) and
-        Slice.current?(assigns.slice)
-
-    streams_shown = assigns.stream_list.value || []
-
-    telemetry_lake =
-      TelemetryViews.lake_payload(shown, streams_shown, assigns.counts.value, assigns.slice,
-        showcase?: showcase?,
-        sample_stream: assigns.sample_stream,
-        label: assigns.label,
-        time_zone: assigns.time_zone
-      )
-
-    assigns =
-      assign(assigns,
-        shown: shown,
-        more: more,
-        showcase?: showcase?,
-        trimmed_query: trimmed_query,
-        streams_shown: streams_shown,
-        telemetry_lake: telemetry_lake
-      )
+    assigns = prepare_render_assigns(assigns)
 
     ~H"""
     <article id="lake-page" class="account-page lake-page board-page">
@@ -366,7 +356,7 @@ defmodule ChainagentWeb.LakeLive do
               value={stream.id}
               selected={@stream_id == stream.id}
             >
-              {stream.name}
+              {Format.truncate(stream.name, 60)}
             </option>
             <optgroup :if={@showcase?} label="Sample streams">
               <option
@@ -409,7 +399,7 @@ defmodule ChainagentWeb.LakeLive do
           <dd>
             <Primitives.figure
               id="lake-count-arrived"
-              value={Integer.to_string(@counts.value.arrived)}
+              value={Format.int(@counts.value.arrived)}
             />
           </dd>
         </div>
@@ -422,7 +412,7 @@ defmodule ChainagentWeb.LakeLive do
           <dd>
             <Primitives.figure
               id={"lake-count-#{label}"}
-              value={Integer.to_string(Map.fetch!(@counts.value, label))}
+              value={Format.int(Map.fetch!(@counts.value, label))}
             />
           </dd>
         </div>
@@ -458,6 +448,15 @@ defmodule ChainagentWeb.LakeLive do
         </div>
       </Primitives.empty_state>
 
+      <SignalParts.chain_target_bar
+        :if={@actor && @shown != []}
+        id="lake-signal-chain-bar"
+        my_chains={@my_chains}
+        selected_chain_id={@default_chain_id}
+        query={Map.get(assigns, :target_chain_query, "")}
+        myself={@myself}
+      />
+
       <ol
         :if={@shown != []}
         id="lake-items"
@@ -475,7 +474,7 @@ defmodule ChainagentWeb.LakeLive do
             <.link navigate={~p"/sources/#{item.id}"} class="lake-item__title">{item.title}</.link>
             <ChainParts.lake_label id={"lake-#{item.id}-label"} source={item} states />
           </div>
-          <p :if={item.summary} class="lake-item__summary">{item.summary}</p>
+          <p :if={item.summary} class="lake-item__summary" title={item.summary}>{item.summary}</p>
           <p class="lake-item__meta">
             <span>{ChainParts.publisher(item)}</span>
             <span>{arrived(item.inserted_at, @slice.size, @time_zone)}</span>
@@ -499,11 +498,8 @@ defmodule ChainagentWeb.LakeLive do
             my_chains={@my_chains}
             selected_chain_id={
               Map.get(@signal_chains, item.id) ||
-                WatchlistMatcher.suggest_chain(
-                  item,
-                  @my_chains,
-                  List.first(@my_chains) && List.first(@my_chains).id
-                )
+                Map.get(assigns, :default_signal_chain_id) ||
+                WatchlistMatcher.suggest_chain(item, @my_chains, @default_chain_id)
             }
             routed={Map.get(@routed_signals, item.id)}
             myself={@myself}
@@ -511,8 +507,19 @@ defmodule ChainagentWeb.LakeLive do
         </li>
       </ol>
 
-      <div :if={@more} class="chain-more">
+      <div :if={not is_nil(@more) or @shown_more > 0} class="chain-more">
         <Primitives.button
+          :if={@shown_more > 0}
+          id="lake-shown-more"
+          type="button"
+          variant="secondary"
+          phx-click="show_more_lake"
+          phx-target={@myself}
+        >
+          Show more ({Format.int(@shown_more)} remaining)
+        </Primitives.button>
+        <Primitives.button
+          :if={not is_nil(@more) and @shown_more == 0}
           id="lake-more"
           type="button"
           variant="secondary"
@@ -618,7 +625,7 @@ defmodule ChainagentWeb.LakeLive do
 
   defp load_actor_context(%{assigns: %{actor: actor}} = socket) do
     chains =
-      case Research.list_chains_by_owner(actor.human_account_id, page: [limit: 20], actor: actor) do
+      case Research.list_chains_by_owner(actor.human_account_id, page: [limit: 100], actor: actor) do
         {:ok, %{results: list}} -> list
         _ -> []
       end
@@ -640,4 +647,48 @@ defmodule ChainagentWeb.LakeLive do
   end
 
   defp blank_to_nil(_query), do: nil
+
+  defp prepare_render_assigns(assigns) do
+    {all_shown, more} = assigns.items.value || {[], nil}
+    shown_limit = Map.get(assigns, :shown_limit, 24)
+    shown = Enum.take(all_shown, shown_limit)
+    shown_more = max(length(all_shown) - shown_limit, 0)
+    trimmed_query = String.trim(assigns.query)
+    showcase? = lake_showcase?(all_shown, trimmed_query, assigns)
+    streams_shown = assigns.stream_list.value || []
+
+    telemetry_lake =
+      TelemetryViews.lake_payload(shown, streams_shown, assigns.counts.value, assigns.slice,
+        showcase?: showcase?,
+        sample_stream: assigns.sample_stream,
+        label: assigns.label,
+        time_zone: assigns.time_zone
+      )
+
+    default_chain_id =
+      Map.get(assigns, :default_signal_chain_id) ||
+        case assigns.my_chains do
+          [first | _] -> first.id
+          _ -> nil
+        end
+
+    assign(assigns,
+      shown: shown,
+      shown_more: shown_more,
+      more: more,
+      showcase?: showcase?,
+      trimmed_query: trimmed_query,
+      streams_shown: streams_shown,
+      telemetry_lake: telemetry_lake,
+      default_chain_id: default_chain_id
+    )
+  end
+
+  defp lake_showcase?([], "", assigns) do
+    assigns.items.state == :ready and assigns.stream_id == nil and
+      match?(%Read{state: :ready, value: %{arrived: 0}}, assigns.counts) and
+      Slice.current?(assigns.slice)
+  end
+
+  defp lake_showcase?(_shown, _query, _assigns), do: false
 end

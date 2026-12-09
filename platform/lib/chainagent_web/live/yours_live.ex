@@ -205,7 +205,7 @@ defmodule ChainagentWeb.YoursLive do
 
   def handle_event("more", _params, socket) do
     {_shown, more} = socket.assigns.keeps.value
-    {:noreply, read_keeps(socket, more)}
+    {:noreply, socket |> update(:shown_limit, &(&1 + 48)) |> read_keeps(more)}
   end
 
   def handle_event("approve", %{"id" => id}, socket) do
@@ -329,12 +329,15 @@ defmodule ChainagentWeb.YoursLive do
 
   @impl true
   def render(assigns) do
-    {shown, more} = assigns.keeps.value || {[], nil}
+    {all_shown, more} = assigns.keeps.value || {[], nil}
+    shown_limit = Map.get(assigns, :shown_limit, 48)
+    shown = Enum.take(all_shown, shown_limit)
     agents = assigns.agents.value || []
 
     assigns =
       assign(assigns,
         shown: shown,
+        shown_more: max(length(all_shown) - shown_limit, 0),
         more: more,
         groups: groups(shown),
         paired: agents,
@@ -422,7 +425,7 @@ defmodule ChainagentWeb.YoursLive do
           <dd>
             <Primitives.figure
               id={"yours-count-#{name}"}
-              value={Integer.to_string(Map.fetch!(@counts.value, name))}
+              value={ChainagentWeb.Format.int(Map.fetch!(@counts.value, name))}
             />
           </dd>
         </div>

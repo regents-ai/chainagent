@@ -530,8 +530,9 @@ defmodule ChainagentWeb.AdminStreamsLive do
                   <dd id={"market-#{market.id}-price"}>
                     <span :if={!market.latest_price}>None yet</span>
                     <span :if={market.latest_price}>
-                      <Primitives.figure value={MarketPrice.figure(market.latest_price)} />
-                      at {MarketPrice.hour(market.latest_hour)}
+                      <Primitives.figure value={
+                        MarketPrice.figure(market.latest_price, market.unit || :percent)
+                      } /> at {MarketPrice.hour(market.latest_hour)}
                     </span>
                   </dd>
                 </div>

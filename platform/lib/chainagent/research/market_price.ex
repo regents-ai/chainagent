@@ -83,8 +83,13 @@ defmodule Chainagent.Research.MarketPrice do
   end
 
   @doc "A price as every page and item shows it: percentage by default, or USD when `:usd` is given."
-  @spec figure(Decimal.t(), :percent | :usd) :: String.t()
+  @spec figure(Decimal.t() | number(), :percent | :usd | nil) :: String.t()
   def figure(price, unit \\ :percent)
+
+  def figure(%Decimal{} = price, nil), do: figure(price, :percent)
+
+  def figure(price, unit) when is_integer(price), do: figure(Decimal.new(price), unit)
+  def figure(price, unit) when is_float(price), do: figure(Decimal.from_float(price), unit)
 
   def figure(%Decimal{} = price, :percent) do
     (price |> Decimal.round(1) |> Decimal.normalize() |> Decimal.to_string(:normal)) <> "%"

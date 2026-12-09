@@ -211,7 +211,9 @@ defmodule ChainagentWeb.PublicDocuments do
       {"Grammar: layers",
        "The six layers of a Regent page, from the ground to a tip, and how each shows its height."},
     "/showcase/onchain" =>
-      {"Wallet lab", "Wallet buttons against a practice network on this machine."}
+      {"Wallet lab", "Wallet buttons against a practice network on this machine."},
+    "/showcase/break-ui" =>
+      {"Break UI lab", "Local-only worst-case data stress harness for core Chainagent routes."}
   }
   # The public documents change only with a release, so the release time is when
   # each last changed.

@@ -7,10 +7,10 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias Chainagent.Research.{LiveQuotes, TakeScaffold}
+  alias Chainagent.Research.{LiveQuotes, MarketPrice, TakeScaffold}
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.Components.Canvas
-  alias ChainagentWeb.PublicDocuments
+  alias ChainagentWeb.{Format, PublicDocuments}
   alias Regent.{Icons, Primitives}
 
   attr :id, :string, default: "take-workbench"
@@ -137,7 +137,13 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
               :if={@scaffold.active_steps < @scaffold.total_steps}
               class="take-result__meta"
             >
-              <span>{@scaffold.active_steps} of {@scaffold.total_steps} steps active</span>
+              <span>
+                {Format.int(@scaffold.active_steps)} of {Format.count(
+                  @scaffold.total_steps,
+                  "step",
+                  "steps"
+                )} active
+              </span>
               <button
                 id={"#{@id}-reset-steps"}
                 type="button"
@@ -311,7 +317,9 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
               >
                 <div class="take-prediction__head">
                   <span class={["take-prediction__side", "take-prediction__side--#{pred.direction}"]}>
-                    {if pred.latest_price, do: "#{pred.latest_price}%", else: pred.side_label}
+                    {if pred.latest_price,
+                      do: MarketPrice.figure(pred.latest_price, Map.get(pred, :unit) || :percent),
+                      else: pred.side_label}
                   </span>
                   <%= if pred.market_id do %>
                     <.link navigate={pred.search_url} class="take-prediction__link">

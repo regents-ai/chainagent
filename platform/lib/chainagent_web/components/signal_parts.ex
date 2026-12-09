@@ -10,6 +10,7 @@ defmodule ChainagentWeb.Components.SignalParts do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
+  alias ChainagentWeb.Format
   alias Regent.Icons
 
   attr :id, :string, required: true
@@ -41,7 +42,7 @@ defmodule ChainagentWeb.Components.SignalParts do
             class="signal-marker__link"
           >
             <span class="signal-marker__venue">{marker.venue_label}</span>
-            <span class="signal-marker__label">{marker.label}</span>
+            <span class="signal-marker__label" title={marker.label}>{marker.label}</span>
             <span class="signal-marker__price">{marker.price_text}</span>
             <span
               :if={marker.delta_text}
@@ -85,7 +86,7 @@ defmodule ChainagentWeb.Components.SignalParts do
             data-watched={to_string(marker.watched?)}
           >
             <a href={marker.url} target="_blank" rel="noopener noreferrer" class="signal-marker__link">
-              <span class="signal-marker__label">{marker.label}</span>
+              <span class="signal-marker__label" title={marker.label}>{marker.label}</span>
               <span class="signal-marker__price">{marker.price_text}</span>
               <span
                 :if={marker.delta_text}
@@ -103,7 +104,7 @@ defmodule ChainagentWeb.Components.SignalParts do
         <ul class="signal-markers__list">
           <li :for={marker <- @pm} class="signal-marker" data-venue="polymarket">
             <a href={marker.url} target="_blank" rel="noopener noreferrer" class="signal-marker__link">
-              <span class="signal-marker__label">{marker.label}</span>
+              <span class="signal-marker__label" title={marker.label}>{marker.label}</span>
               <span class="signal-marker__price">{marker.price_text}</span>
               <span
                 :if={marker.delta_text}
@@ -149,6 +150,18 @@ defmodule ChainagentWeb.Components.SignalParts do
   an incoming signal as Agree (`supports`), Disagree (`contradicts`), or Skip.
   """
   def thesis_router(assigns) do
+    chains = assigns.my_chains || []
+    selected_id = assigns.selected_chain_id || (List.first(chains) && List.first(chains).id)
+    selected_chain = Enum.find(chains, &(&1.id == selected_id)) || List.first(chains)
+    options = router_chain_options(chains, selected_chain)
+
+    assigns =
+      assign(assigns,
+        selected_id: selected_chain && selected_chain.id,
+        selected_title: selected_chain && selected_chain.title,
+        chain_options: options
+      )
+
     ~H"""
     <div id={@id} class="signal-router">
       <%= cond do %>
@@ -186,13 +199,18 @@ defmodule ChainagentWeb.Components.SignalParts do
           >
             <input type="hidden" name="source_id" value={@source_id} />
             <label class="visually-hidden" for={"#{@id}-chain"}>Target C&amp;E Chain</label>
-            <select id={"#{@id}-chain"} name="chain_id" class="signal-router__select">
+            <select
+              id={"#{@id}-chain"}
+              name="chain_id"
+              class="signal-router__select"
+              title={@selected_title}
+            >
               <option
-                :for={chain <- @my_chains}
+                :for={chain <- @chain_options}
                 value={chain.id}
-                selected={chain.id == @selected_chain_id}
+                selected={chain.id == @selected_id}
               >
-                {chain.title}
+                {Format.truncate(chain.title, 48)}
               </option>
             </select>
             <div class="signal-router__actions" role="group" aria-label="Send signal to thesis">
@@ -202,7 +220,7 @@ defmodule ChainagentWeb.Components.SignalParts do
                 class="signal-router__btn signal-router__btn--agree"
                 phx-click="route_signal"
                 phx-value-source={@source_id}
-                phx-value-chain={@selected_chain_id || hd(@my_chains).id}
+                phx-value-chain={@selected_id}
                 phx-value-stance="agree"
                 phx-target={@myself}
               >
@@ -214,7 +232,7 @@ defmodule ChainagentWeb.Components.SignalParts do
                 class="signal-router__btn signal-router__btn--disagree"
                 phx-click="route_signal"
                 phx-value-source={@source_id}
-                phx-value-chain={@selected_chain_id || hd(@my_chains).id}
+                phx-value-chain={@selected_id}
                 phx-value-stance="disagree"
                 phx-target={@myself}
               >
@@ -226,7 +244,7 @@ defmodule ChainagentWeb.Components.SignalParts do
                 class="signal-router__btn signal-router__btn--skip"
                 phx-click="route_signal"
                 phx-value-source={@source_id}
-                phx-value-chain={@selected_chain_id || hd(@my_chains).id}
+                phx-value-chain={@selected_id}
                 phx-value-stance="skip"
                 phx-target={@myself}
               >
@@ -235,6 +253,85 @@ defmodule ChainagentWeb.Components.SignalParts do
             </div>
           </form>
       <% end %>
+    </div>
+    """
+  end
+
+  defp router_chain_options(chains, nil), do: Enum.take(chains, 20)
+
+  defp router_chain_options(chains, selected) do
+    first_20 = Enum.take(chains, 20)
+
+    if Enum.any?(first_20, &(&1.id == selected.id)) do
+      first_20
+    else
+      [selected | Enum.take(first_20, 19)]
+    end
+  end
+
+  attr :id, :string, required: true
+  attr :my_chains, :list, default: []
+  attr :selected_chain_id, :string, default: nil
+  attr :query, :string, default: ""
+  attr :myself, :any, required: true
+
+  @doc """
+  Shared searchable default target-chain selector shown when a user has more than
+  20 C&E Chains so all chains remain 1-click reachable without duplicating 100
+  options inside every card.
+  """
+  def chain_target_bar(assigns) do
+    q = assigns.query |> to_string() |> String.trim() |> String.downcase()
+
+    matched =
+      if q == "" do
+        assigns.my_chains
+      else
+        Enum.filter(assigns.my_chains, &String.contains?(String.downcase(&1.title || ""), q))
+      end
+
+    assigns = assign(assigns, matched: matched, total: length(assigns.my_chains))
+
+    ~H"""
+    <div :if={@total > 20} id={@id} class="signal-chain-bar">
+      <form
+        id={"#{@id}-search"}
+        class="signal-chain-bar__search"
+        phx-change="filter_target_chains"
+        phx-submit="filter_target_chains"
+        phx-target={@myself}
+      >
+        <label class="board-meta" for={"#{@id}-q"}>
+          Target C&amp;E Chain ({Format.int(@total)})
+        </label>
+        <input
+          id={"#{@id}-q"}
+          type="search"
+          name="q"
+          value={@query}
+          maxlength="80"
+          placeholder="Search your C&E Chains…"
+          phx-debounce="180"
+        />
+      </form>
+      <form
+        id={"#{@id}-pick"}
+        class="signal-chain-bar__pick"
+        phx-change="pick_default_signal_chain"
+        phx-target={@myself}
+      >
+        <label class="visually-hidden" for={"#{@id}-select"}>Default target C&amp;E Chain</label>
+        <select id={"#{@id}-select"} name="chain_id" class="signal-router__select">
+          <option
+            :for={chain <- @matched}
+            value={chain.id}
+            selected={chain.id == @selected_chain_id}
+          >
+            {Format.truncate(chain.title, 60)}
+          </option>
+          <option :if={@matched == []} value="" disabled>No matching chains</option>
+        </select>
+      </form>
     </div>
     """
   end

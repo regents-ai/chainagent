@@ -97,7 +97,7 @@ defmodule ChainagentWeb.Components.Canvas do
             style={"left: #{@picture.head.x}px; top: #{@picture.head.y}px"}
           >
             <span class="canvas-head__kicker">Claim</span>
-            <span class="canvas-head__text">{@picture.head.text}</span>
+            <span class="canvas-head__text" title={@picture.head.text}>{@picture.head.text}</span>
           </div>
           <.card :for={card <- @picture.cards} id={@id} card={card} />
           <.dot :for={dot <- @picture.dots} id={@id} dot={dot} />
@@ -150,7 +150,7 @@ defmodule ChainagentWeb.Components.Canvas do
           >
             <.card_link link={track.link} class="canvas__lane-name">
               <Icons.icon name="chart-line" />
-              <span class="canvas__lane-title">{track.title}</span>
+              <span class="canvas__lane-title" title={track.title}>{track.title}</span>
             </.card_link>
           </li>
           <li
@@ -233,7 +233,7 @@ defmodule ChainagentWeb.Components.Canvas do
     ~H"""
     <.link navigate={@lane.href} class="canvas__lane-name">
       <Icons.icon :if={@lane.mark} name={@lane.mark} />
-      <span class="canvas__lane-title">{@lane.title}</span>
+      <span class="canvas__lane-title" title={@lane.title}>{@lane.title}</span>
     </.link>
     <span :if={@lane[:owner]} class="canvas__lane-owner">
       <Shell.person_name id={"#{@id}-owner"} person={@lane.owner} />
@@ -245,7 +245,7 @@ defmodule ChainagentWeb.Components.Canvas do
     ~H"""
     <span class="canvas__lane-name">
       <Icons.icon :if={@lane.mark} name={@lane.mark} />
-      <span class="canvas__lane-title">{@lane.title}</span>
+      <span class="canvas__lane-title" title={@lane.title}>{@lane.title}</span>
     </span>
     """
   end
@@ -275,7 +275,7 @@ defmodule ChainagentWeb.Components.Canvas do
       phx-remove={JS.transition(leave(), time: 200)}
     >
       <.card_link link={@card.link} class="canvas-card__link">
-        <span class="canvas-card__title">
+        <span class="canvas-card__title" title={@card.title}>
           <Icons.icon name={@card.mark} />
           <span>{@card.title}</span>
           <span :if={@card[:reading_word]} class="canvas-card__reading">{@card.reading_word}</span>
@@ -283,7 +283,7 @@ defmodule ChainagentWeb.Components.Canvas do
         <span class="canvas-card__meta">
           <span class="canvas-card__kicker">{@card.kicker}</span>
           <span :if={@card[:sentence]} class="canvas-card__sentence">{@card.sentence}</span>
-          <span :if={@card[:reason]} class="canvas-card__reason">{@card.reason}</span>
+          <span :if={@card[:reason]} class="canvas-card__reason" title={@card.reason}>{@card.reason}</span>
           <span :if={@card[:origin]} class="canvas-card__origin">{@card.origin}</span>
           <span :if={@card[:when]}>{@card.when}</span>
         </span>
@@ -403,7 +403,7 @@ defmodule ChainagentWeb.Components.Canvas do
             x={@picture.price.x + @picture.price.line_w + 6}
             y={point.y}
           >
-            {MarketPrice.figure(point.value)}
+            {MarketPrice.figure(point.value, @picture.price[:unit] || :percent)}
           </text>
         </g>
       </g>
@@ -503,10 +503,10 @@ defmodule ChainagentWeb.Components.Canvas do
         r="3"
       />
       <text :if={@track.from} class="canvas__series-start" x={@track.from.x} y={@track.from.y}>
-        {MarketPrice.figure(@track.from.value)}
+        {MarketPrice.figure(@track.from.value, @track[:unit] || :percent)}
       </text>
       <text class="canvas__series-figure" x={@track.to.x} y={@track.to.y}>
-        {MarketPrice.figure(@track.to.value)}
+        {MarketPrice.figure(@track.to.value, @track[:unit] || :percent)}
       </text>
       <text class="canvas__series-move" x={@track.to.x} y={@track.to.y + 13}>{@track.move}</text>
     </svg>
@@ -595,7 +595,7 @@ defmodule ChainagentWeb.Components.Canvas do
             >
               <span class="canvas-layer__mark"><Icons.icon name={layer.mark} /></span>
               <span class="canvas-layer__words">
-                <span class="canvas-layer__name">{layer.title}</span>
+                <span class="canvas-layer__name" title={layer.title}>{layer.title}</span>
                 <span :if={layer[:owner]} class="canvas-layer__sub">
                   <Shell.person_name id={"#{@id}-#{layer.key}-owner"} person={layer.owner} />
                 </span>

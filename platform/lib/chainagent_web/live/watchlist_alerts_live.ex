@@ -14,6 +14,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{AlertEvaluator, LiveQuotes, MarketPrice, PushDispatcher, WalletSync}
+  alias ChainagentWeb.Format
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
 
@@ -61,7 +62,12 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
        rule_secret: "",
        notice: nil,
        error: nil,
-       loaded_actor_id: nil
+       loaded_actor_id: nil,
+       watchlist_limit: 25,
+       rules_limit: 25,
+       deliveries_limit: 8,
+       push_subs_limit: 20,
+       push_dispatches_limit: 6
      )}
   end
 
@@ -187,10 +193,10 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           "No verified 0x wallet linked yet. Add symbols manually below."
 
         summary.synced_count == 0 ->
-          "Checked #{summary.wallets_checked} wallet(s) on Hyperliquid & Polymarket; no open positions found."
+          "Checked #{Format.count(summary.wallets_checked, "wallet", "wallets")} on Hyperliquid & Polymarket; no open positions found."
 
         true ->
-          "Synced #{summary.synced_count} position(s) from your wallet: #{Enum.join(summary.symbols, ", ")}."
+          "Synced #{Format.count(summary.synced_count, "position", "positions")} from your wallet: #{Enum.join(summary.symbols, ", ")}."
       end
 
     {:noreply, socket |> assign(notice: msg, error: nil) |> load_owner_data()}
@@ -400,6 +406,17 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
     end
   end
 
+  def handle_event("show_more_section", %{"section" => section}, socket) do
+    case section do
+      "watchlist" -> {:noreply, update(socket, :watchlist_limit, &(&1 + 25))}
+      "rules" -> {:noreply, update(socket, :rules_limit, &(&1 + 25))}
+      "deliveries" -> {:noreply, update(socket, :deliveries_limit, &(&1 + 12))}
+      "push_subs" -> {:noreply, update(socket, :push_subs_limit, &(&1 + 20))}
+      "push_dispatches" -> {:noreply, update(socket, :push_dispatches_limit, &(&1 + 12))}
+      _other -> {:noreply, socket}
+    end
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp build_alert_attrs(params, socket) do
@@ -457,7 +474,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           <Icons.icon name="bell" />
           <span>Alerts &amp; Webhooks</span>
           <span :if={@chain_rules != []} class="chain-alerts-disclosure__count">
-            {length(@chain_rules)}
+            {Format.int(length(@chain_rules))}
           </span>
         </summary>
 
@@ -495,7 +512,27 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
 
   def render(assigns) do
     watched_set = MapSet.new(assigns.watchlist, &String.upcase(&1.symbol))
-    assigns = assign(assigns, watched_set: watched_set, quick_tickers: @quick_tickers)
+    watchlist_limit = Map.get(assigns, :watchlist_limit, 25)
+    rules_limit = Map.get(assigns, :rules_limit, 25)
+    deliveries_limit = Map.get(assigns, :deliveries_limit, 8)
+    push_subs_limit = Map.get(assigns, :push_subs_limit, 20)
+    push_dispatches_limit = Map.get(assigns, :push_dispatches_limit, 6)
+
+    assigns =
+      assign(assigns,
+        watched_set: watched_set,
+        quick_tickers: @quick_tickers,
+        watchlist_shown: Enum.take(assigns.watchlist, watchlist_limit),
+        watchlist_more: max(length(assigns.watchlist) - watchlist_limit, 0),
+        rules_shown: Enum.take(assigns.rules, rules_limit),
+        rules_more: max(length(assigns.rules) - rules_limit, 0),
+        deliveries_shown: Enum.take(assigns.deliveries, deliveries_limit),
+        deliveries_more: max(length(assigns.deliveries) - deliveries_limit, 0),
+        push_subs_shown: Enum.take(assigns.push_subs, push_subs_limit),
+        push_subs_more: max(length(assigns.push_subs) - push_subs_limit, 0),
+        push_dispatches_shown: Enum.take(assigns.push_dispatches, push_dispatches_limit),
+        push_dispatches_more: max(length(assigns.push_dispatches) - push_dispatches_limit, 0)
+      )
 
     ~H"""
     <div id={@id} class="watchlist-alerts">
@@ -573,7 +610,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           </p>
 
           <ul :if={@watchlist != []} id={"#{@id}-watchlist-items"} class="watchlist-items">
-            <li :for={item <- @watchlist} id={"#{@id}-watch-#{item.id}"} class="watchlist-item">
+            <li :for={item <- @watchlist_shown} id={"#{@id}-watch-#{item.id}"} class="watchlist-item">
               <div class="watchlist-item__main">
                 <span class="watchlist-item__symbol">{item.symbol}</span>
                 <span class="watchlist-item__kind">{watch_kind_label(item.kind)}</span>
@@ -593,6 +630,17 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
               </button>
             </li>
           </ul>
+          <div :if={@watchlist_more > 0} class="chain-more">
+            <Primitives.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_section"
+              phx-value-section="watchlist"
+              phx-target={@myself}
+            >
+              Show more ({Format.int(@watchlist_more)} remaining)
+            </Primitives.button>
+          </div>
         </section>
 
         <section class="account-panel alerts-panel" aria-labelledby={"#{@id}-alerts-title"}>
@@ -619,7 +667,18 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
             myself={@myself}
           />
 
-          <.rules_list :if={@rules != []} id={"#{@id}-rules"} rules={@rules} myself={@myself} />
+          <.rules_list :if={@rules != []} id={"#{@id}-rules"} rules={@rules_shown} myself={@myself} />
+          <div :if={@rules_more > 0} class="chain-more">
+            <Primitives.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_section"
+              phx-value-section="rules"
+              phx-target={@myself}
+            >
+              Show more ({Format.int(@rules_more)} remaining)
+            </Primitives.button>
+          </div>
 
           <p :if={@rules == []} id={"#{@id}-rules-empty"} class="board-meta">
             No threshold alerts yet. Create one above to monitor prices, thesis disputes, or watchlist signals.
@@ -628,7 +687,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           <div :if={@deliveries != []} id={"#{@id}-deliveries"} class="alert-deliveries">
             <h3>Recent deliveries</h3>
             <ul class="alert-deliveries__list">
-              <li :for={d <- Enum.take(@deliveries, 8)} class="alert-delivery">
+              <li :for={d <- @deliveries_shown} class="alert-delivery">
                 <span class={[
                   "alert-delivery__status",
                   "alert-delivery__status--#{d.delivery_status}"
@@ -638,6 +697,17 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
                 <span class="alert-delivery__headline">{d.headline}</span>
               </li>
             </ul>
+            <div :if={@deliveries_more > 0} class="chain-more">
+              <Primitives.button
+                type="button"
+                variant="secondary"
+                phx-click="show_more_section"
+                phx-value-section="deliveries"
+                phx-target={@myself}
+              >
+                Show more ({Format.int(@deliveries_more)} remaining)
+              </Primitives.button>
+            </div>
           </div>
         </section>
 
@@ -736,7 +806,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           </p>
 
           <ul :if={@push_subs != []} id={"#{@id}-push-list"} class="alert-rules">
-            <li :for={sub <- @push_subs} id={"#{@id}-push-#{sub.id}"} class="alert-rule">
+            <li :for={sub <- @push_subs_shown} id={"#{@id}-push-#{sub.id}"} class="alert-rule">
               <div class="alert-rule__info">
                 <strong class="alert-rule__name">
                   {push_channel_label(sub.channel)} · {sub.destination_masked}
@@ -744,7 +814,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
                 <span class="board-meta">
                   {push_cadence_label(sub.cadence)}
                   <span :if={sub.topics != []}> · Topics: {Enum.join(sub.topics, ", ")}</span>
-                  · Status: {sub.status} · Sent: {sub.sent_count}
+                  · Status: {Format.status_label(sub.status)} · Sent: {Format.int(sub.sent_count)}
                 </span>
 
                 <form
@@ -803,11 +873,22 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
               </div>
             </li>
           </ul>
+          <div :if={@push_subs_more > 0} class="chain-more">
+            <Primitives.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_section"
+              phx-value-section="push_subs"
+              phx-target={@myself}
+            >
+              Show more ({Format.int(@push_subs_more)} remaining)
+            </Primitives.button>
+          </div>
 
           <div :if={@push_dispatches != []} id={"#{@id}-push-outbox"} class="alert-deliveries">
             <h3>Push outbox</h3>
             <ul class="alert-deliveries__list">
-              <li :for={d <- Enum.take(@push_dispatches, 6)} class="alert-delivery">
+              <li :for={d <- @push_dispatches_shown} class="alert-delivery">
                 <span class={[
                   "alert-delivery__status",
                   "alert-delivery__status--#{push_status_tone(d.status)}"
@@ -817,6 +898,17 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
                 <span class="alert-delivery__headline">{d.message_body}</span>
               </li>
             </ul>
+            <div :if={@push_dispatches_more > 0} class="chain-more">
+              <Primitives.button
+                type="button"
+                variant="secondary"
+                phx-click="show_more_section"
+                phx-value-section="push_dispatches"
+                phx-target={@myself}
+              >
+                Show more ({Format.int(@push_dispatches_more)} remaining)
+              </Primitives.button>
+            </div>
           </div>
         </section>
       </div>
@@ -837,10 +929,13 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
     ~H"""
     <span :if={@quote && @quote.venue == :hyperliquid} class="watchlist-item__price">
       {MarketPrice.figure(@quote.mark_px, :usd)}
-      <span class={[
-        "signal-marker__delta",
-        "signal-marker__delta--#{if @quote.change_24h_pct >= 0, do: :up, else: :down}"
-      ]}>
+      <span
+        :if={is_number(@quote.change_24h_pct)}
+        class={[
+          "signal-marker__delta",
+          "signal-marker__delta--#{if @quote.change_24h_pct >= 0, do: :up, else: :down}"
+        ]}
+      >
         {if @quote.change_24h_pct >= 0, do: "+", else: ""}{:erlang.float_to_binary(
           @quote.change_24h_pct * 1.0,
           decimals: 1
@@ -902,7 +997,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           <span>C&amp;E Chain</span>
           <select name="chain_id">
             <option :for={chain <- @my_chains} value={chain.id} selected={chain.id == @rule_chain_id}>
-              {chain.title}
+              {Format.truncate(chain.title, 64)}
             </option>
           </select>
         </label>
@@ -921,6 +1016,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
             name="threshold"
             value={@rule_threshold}
             inputmode="decimal"
+            maxlength="21"
             placeholder={threshold_placeholder(@rule_kind)}
             required
           />
@@ -982,7 +1078,9 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
           <span class="board-meta">
             {describe_rule(rule)}
             <span :if={rule.webhook_url}> · Webhook configured</span>
-            <span :if={rule.last_delivery_status}> · Last: {rule.last_delivery_status}</span>
+            <span :if={rule.last_delivery_status}>
+              · Last: {Format.status_label(rule.last_delivery_status)}
+            </span>
           </span>
         </div>
         <div class="alert-rule__actions">
@@ -1027,7 +1125,7 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
   defp load_owner_data(%{assigns: %{actor: actor}} = socket) do
     my_chains =
       unwrap_page(
-        Research.list_chains_by_owner(actor.human_account_id, page: [limit: 20], actor: actor)
+        Research.list_chains_by_owner(actor.human_account_id, page: [limit: 100], actor: actor)
       )
 
     assign(socket,
@@ -1093,10 +1191,10 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
     do: "Polymarket #{r.symbol} <= #{MarketPrice.figure(r.threshold, :percent)}"
 
   defp describe_rule(%{kind: :chain_disputed} = r),
-    do: "Disputing signals >= #{Decimal.to_string(r.threshold)}"
+    do: "Disputing signals >= #{Format.decimal(r.threshold)}"
 
   defp describe_rule(%{kind: :watchlist_signal} = r),
-    do: "Jev signal >= #{Decimal.to_string(r.threshold)} on #{r.symbol || "any watchlist item"}"
+    do: "Jev signal >= #{Format.decimal(r.threshold)} on #{r.symbol || "any watchlist item"}"
 
   defp delivery_label(%{delivery_status: :sent, http_status: code}) when is_integer(code),
     do: "Sent #{code}"

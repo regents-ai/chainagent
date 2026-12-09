@@ -298,6 +298,7 @@ defmodule ChainagentWeb.Router do
       session: {Session, :render_context, []},
       on_mount: [{Showcase, :lab}, {Session, :load_human}] do
       live "/onchain", OnchainShowcaseLive, :index
+      live "/break-ui", BreakUiLive, :index
     end
   end
 

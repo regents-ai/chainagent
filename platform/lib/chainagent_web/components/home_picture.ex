@@ -129,8 +129,8 @@ defmodule ChainagentWeb.Components.HomePicture do
             >
               <label class="chain-pic__name" for={"#{@id}-node-#{lane.id}"}>
                 <span class="chain-pic__tag" aria-hidden="true"><Icons.icon name={lane.icon} /></span>
-                <span class="chain-pic__title">{lane.title}</span>
-                <span class="chain-pic__note">{lane.note}</span>
+                <span class="chain-pic__title" title={lane.title}>{lane.title}</span>
+                <span class="chain-pic__note" title={lane.note}>{lane.note}</span>
               </label>
               <div class="chain-pic__track" style={"--x: #{lane.x}"}>
                 <span :if={lane.on} class="chain-pic__stream" aria-hidden="true">
@@ -244,7 +244,7 @@ defmodule ChainagentWeb.Components.HomePicture do
                 <span class="chain-pic__reading">{lane.note}</span>
               </p>
               <div class="chain-pic__body">
-                <span class="chain-pic__title">{lane.title}</span>
+                <span class="chain-pic__title" title={lane.title}>{lane.title}</span>
                 <span class="chain-pic__pill">{lane.word}</span>
                 <%= case lane.kind do %>
                   <% :series -> %>
@@ -335,7 +335,7 @@ defmodule ChainagentWeb.Components.HomePicture do
             </ol>
             <p class="chain-pic__headline">{@summary.headline}</p>
             <footer class="chain-pic__policy-foot">
-              {length(@on)} nodes → {@summary.conviction}% conviction
+              {ChainagentWeb.Format.count(length(@on), "node", "nodes")} → {@summary.conviction}% conviction
             </footer>
           </article>
         </div>
@@ -501,6 +501,8 @@ defmodule ChainagentWeb.Components.HomePicture do
   end
 
   # A series' readings as a 60 × 20 line, oldest at the left, the latest at the right.
+  defp sparkline([]), do: %{d: "M2 10 L58 10", cx: 58.0, cy: 10.0}
+
   defp sparkline(readings) do
     last = length(readings) - 1
 
@@ -620,12 +622,15 @@ defmodule ChainagentWeb.Components.HomePicture do
 
   # Where a node sits on the day axis, from 0 at its first day to 1 today. A series
   # runs to today, so its cube sits at the end.
+  defp x(%{kind: :event, on: nil}, _start, _days), do: 0
+  defp x(%{kind: :event}, _start, days) when not is_number(days) or days <= 0, do: 1
   defp x(%{kind: :event, on: on}, start, days), do: round2(max(Date.diff(on, start), 0) / days)
   defp x(%{kind: :series}, _start, _days), do: 1
 
   # A series' readings that fall on the axis, the latest under its cube left out. Each
   # sits on its own day; `age` is 0 for the newest and 1 for the oldest shown.
-  defp drops(%{kind: :series, readings: readings, since: since}, start, days) do
+  defp drops(%{kind: :series, readings: [_, _ | _] = readings, since: since}, start, days)
+       when is_number(days) and days > 0 do
     span = Date.diff(Date.add(start, days), since)
     last = length(readings) - 1
 
@@ -644,7 +649,14 @@ defmodule ChainagentWeb.Components.HomePicture do
 
   defp drops(_event, _start, _days), do: []
 
-  defp note(%{kind: :series, feed: feed}, _today), do: List.last(feed).text
+  defp note(%{kind: :series, feed: feed}, _today) when is_list(feed) do
+    case List.last(feed) do
+      %{text: text} -> text
+      _ -> nil
+    end
+  end
+
+  defp note(%{kind: :series}, _today), do: nil
   defp note(%{kind: :event, on: on}, today), do: when_label(on, today)
 
   defp when_label(nil, _today), do: nil
@@ -659,8 +671,9 @@ defmodule ChainagentWeb.Components.HomePicture do
 
   defp feed(_event), do: []
 
-  defp began(%{kind: :event, on: on}), do: on
-  defp began(%{kind: :series, since: since}), do: since
+  defp began(%{kind: :event, on: %Date{} = on}), do: on
+  defp began(%{kind: :series, since: %Date{} = since}), do: since
+  defp began(_node), do: ~D[1970-01-01]
 
   defp round1(value), do: Float.round(value / 1, 1)
   defp round2(value), do: Float.round(value / 1, 2)

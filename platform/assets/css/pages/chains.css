@@ -998,7 +998,7 @@ a.chain-node__title {
   position: relative;
   isolation: isolate;
   display: grid;
-  block-size: clamp(15rem, calc(100dvh - 34rem), 22rem);
+  min-block-size: clamp(15rem, calc(100dvh - 34rem), 22rem);
   border-radius: var(--radius-xl);
   & > * {
     grid-area: 1 / 1;
@@ -1091,6 +1091,7 @@ a.chain-node__title {
   line-height: var(--type-label-line);
   font-variant-numeric: tabular-nums;
   text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .lookup-card__title {
@@ -1189,7 +1190,7 @@ a.chain-node__title {
 
 .lookup-deck__controls {
   display: grid;
-  grid-template-rows: 2.75rem var(--type-caption-line);
+  grid-template-rows: minmax(2.75rem, auto) minmax(var(--type-caption-line), auto);
   gap: var(--space-1);
   min-width: 0;
 }
@@ -1818,6 +1819,7 @@ a.chain-node__title {
 
 .source-about__link a {
   color: var(--ash-ink);
+  overflow-wrap: anywhere;
 }
 
 .source-about__retry {
@@ -1848,7 +1850,8 @@ a.chain-node__title {
 
 .lake-filters > .rg-field {
   flex: 1 1 12rem;
-  max-width: 20rem;
+  min-width: 0;
+  max-width: min(20rem, 100%);
 }
 
 /* Bring: the link and its button in one row, the button under it on a phone. */
@@ -2038,11 +2041,12 @@ a.chain-node__title {
 
 .lake-label-group {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-0) var(--space-1);
   min-width: 0;
+  max-width: 100%;
 }
 
 .lake-label-tip .rg-tip-button.rg-tip-button--figure {
@@ -2070,7 +2074,8 @@ a.chain-node__title {
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .source-about__note {
@@ -2534,6 +2539,8 @@ a.chain-node__title {
 .edition-open {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
@@ -2864,6 +2871,28 @@ a.chain-node__title {
 .market-page {
   --color-chart-line: var(--ash-ink);
   gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.market-chart-wrap {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.market-page .rg-chart {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.market-page .rg-chart__head {
+  flex-wrap: wrap;
+}
+
+.market-page .rg-chart__table {
+  max-inline-size: 1px;
 }
 
 .market-page__price {
@@ -2955,7 +2984,12 @@ a.chain-node__title {
 
 /* The adding control's five kinds share a phone's width: their words a size
    down and the cells unpadded, so "Evidence" reads whole. */
-#chain-add-control .rg-segmented { font-size: var(--type-caption-size); }
+#chain-add-control .rg-segmented {
+  font-size: var(--type-caption-size);
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 #chain-add-control .rg-segmented__cell { padding-inline: 0; }
 
 /* The editor's view switch: a set width in the bar, the whole row on a phone,
@@ -2964,6 +2998,10 @@ a.chain-node__title {
   font-family: var(--font-family-display);
   font-weight: 400;
   letter-spacing: -0.025em;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lookup__bar .lookup__submit {
@@ -3030,6 +3068,12 @@ a.chain-node__title {
 }
 
 @media (max-width: 28rem) {
+  .lookup-deck__choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
   .lookup-deck__choice {
     padding-inline: var(--space-1);
   }
@@ -3182,7 +3226,7 @@ a.chain-node__title {
   }
   @media (max-width: 34rem) {
     .chain-workflow { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-    .chain-workflow li { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); gap: .65rem; }
+    .chain-workflow li { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
     .chain-workflow p { margin: 0; }
     .chain-studio__fields { grid-template-columns: minmax(0, 1fr); }
   }
@@ -3291,16 +3335,22 @@ a.chain-node__title {
   .watchlist-alerts {
     display: grid;
     gap: var(--space-3);
+    min-width: 0;
+    max-width: 100%;
     margin-block-start: var(--space-3);
   }
   .watchlist-alerts__inner {
     display: grid;
     gap: var(--space-3);
+    min-width: 0;
+    max-width: 100%;
   }
   .watchlist-panel,
   .alerts-panel {
     display: grid;
     gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
   }
   .watchlist-panel__head {
     display: flex;
@@ -3353,6 +3403,8 @@ a.chain-node__title {
     color: var(--ash-ink);
   }
   .watchlist-form select {
+    min-width: 0;
+    max-width: 100%;
     min-height: 2.35rem;
     padding: var(--space-xs) var(--space-1);
     border: 1px solid var(--hairline);
@@ -3365,6 +3417,8 @@ a.chain-node__title {
   .alert-deliveries__list {
     display: grid;
     gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -3376,10 +3430,13 @@ a.chain-node__title {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-1) var(--space-2);
+    min-width: 0;
+    max-width: 100%;
     padding: var(--space-1) var(--space-1-25);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-md);
     background: var(--color-surface-sunken);
+    overflow-wrap: anywhere;
   }
   .alert-rule[data-enabled="false"] {
     opacity: .65;
@@ -3387,10 +3444,13 @@ a.chain-node__title {
   .watchlist-item__main,
   .alert-rule__info {
     display: flex;
+    flex: 1 1 12rem;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
     min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .alert-rule__info {
     flex-direction: column;
@@ -3414,6 +3474,7 @@ a.chain-node__title {
   }
   .watchlist-item__remove,
   .alert-rule__btn {
+    flex: none;
     min-height: 2rem;
     padding: var(--space-2xs) var(--space-1);
     border: 1px solid var(--hairline);
@@ -3428,21 +3489,27 @@ a.chain-node__title {
   }
   .alert-rule__actions {
     display: inline-flex;
+    flex: none;
     flex-wrap: wrap;
     gap: var(--space-xs);
   }
   .alert-rule-form {
     display: grid;
     gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
   }
   .alert-rule-form__grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     gap: var(--space-1-25);
+    min-width: 0;
   }
   .alert-field {
     display: grid;
     gap: var(--space-2xs);
+    min-width: 0;
+    max-width: 100%;
     font-size: var(--type-caption-size);
     color: var(--ash-quiet);
   }
@@ -3451,6 +3518,9 @@ a.chain-node__title {
   }
   .alert-field input,
   .alert-field select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     min-height: 2.3rem;
     padding: var(--space-xs) var(--space-1);
     border: 1px solid var(--hairline);
@@ -3462,6 +3532,8 @@ a.chain-node__title {
   .alert-deliveries {
     display: grid;
     gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
     padding-block-start: var(--space-2);
     border-block-start: 1px solid var(--hairline);
   }
@@ -3474,7 +3546,14 @@ a.chain-node__title {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
     font-size: .84rem;
+    overflow-wrap: anywhere;
+  }
+  .alert-delivery__headline {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .alert-delivery__status {
     font-size: .75rem;
@@ -3488,6 +3567,8 @@ a.chain-node__title {
     color: var(--color-negative-text);
   }
   .chain-alerts-disclosure {
+    min-width: 0;
+    max-width: 100%;
     margin-block: var(--space-1) var(--space-2);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-md);
@@ -3495,8 +3576,10 @@ a.chain-node__title {
   }
   .chain-alerts-disclosure__summary {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
+    min-width: 0;
     padding: var(--space-1) var(--space-2);
     font-size: .88rem;
     font-weight: var(--font-weight-medium);
@@ -3511,6 +3594,8 @@ a.chain-node__title {
   .chain-alerts-disclosure__body {
     display: grid;
     gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
     padding: var(--space-2);
     border-block-start: 1px solid var(--hairline);
   }

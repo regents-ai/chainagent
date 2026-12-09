@@ -103,7 +103,11 @@
   </head>
   <body>
     <% standalone? =
-      assigns[:live_module] not in [ChainagentWeb.HomeLive, ChainagentWeb.ShellLive] and
+      assigns[:live_module] not in [
+        ChainagentWeb.HomeLive,
+        ChainagentWeb.ShellLive,
+        ChainagentWeb.BreakUiLive
+      ] and
         {assigns[:live_module], assigns[:live_action]} != {ChainagentWeb.ShowcaseLive, :preview} %>
     <ChainagentWeb.Components.SiteChrome.top_bar :if={standalone?}>
       <ChainagentWeb.Components.AgentTools.button

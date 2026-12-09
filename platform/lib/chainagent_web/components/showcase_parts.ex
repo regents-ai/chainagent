@@ -131,7 +131,11 @@ defmodule ChainagentWeb.ShowcaseParts do
               <div class="board-tags">
                 <span class="board-tag">{entry.category}</span>
                 <span class="board-tag">{AutotakeParts.label(entry.strategy)}</span>
-                <span class="showcase-metric">+{entry.return}% paper · {entry.drawdown}% max dd</span>
+                <span class="showcase-metric">
+                  {ChainagentWeb.Format.percent(entry.return, signed: true)} paper · {ChainagentWeb.Format.percent(
+                    entry.drawdown
+                  )} max dd
+                </span>
               </div>
               <div class="feed-entry__foot">
                 <.link navigate={~p"/board#sample-take-#{entry.id}"}>Open on Board →</.link>
@@ -147,7 +151,9 @@ defmodule ChainagentWeb.ShowcaseParts do
               <h3><.link navigate={~p"/feed#sample-chain-#{entry.key}"}>{entry.claim}</.link></h3>
               <p class="feed-entry__summary">{entry.title}</p>
               <div class="board-tags">
-                <span class="board-tag">{entry.source_count} sources</span>
+                <span class="board-tag">
+                  {ChainagentWeb.Format.count(entry.source_count, "source", "sources")}
+                </span>
                 <span class="showcase-stance showcase-stance--supporting">{entry.supporting_count} supporting</span>
                 <span class="showcase-stance showcase-stance--disputing">{entry.disputing_count} disputing</span>
               </div>

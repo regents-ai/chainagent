@@ -33,7 +33,16 @@ defmodule ChainagentWeb.FeedLive do
     WalletSync
   }
 
-  alias ChainagentWeb.{AgentShowcase, FeedChains, LakeLive, Read, ShowcaseParts, TelemetryViews}
+  alias ChainagentWeb.{
+    AgentShowcase,
+    FeedChains,
+    Format,
+    LakeLive,
+    Read,
+    ShowcaseParts,
+    TelemetryViews
+  }
+
   alias ChainagentWeb.Canvas.FeedPicture
   alias ChainagentWeb.Live.Session
 
@@ -143,6 +152,10 @@ defmodule ChainagentWeb.FeedLive do
        market_pulse: %{hyperliquid: [], polymarket: []},
        signal_chains: %{},
        routed_signals: %{},
+       target_chain_query: "",
+       daily_limit: 24,
+       unified_limit: 24,
+       shown_limit: 24,
        watch_input: "",
        signal_notice: nil,
        call_chain_id: nil,
@@ -298,6 +311,26 @@ defmodule ChainagentWeb.FeedLive do
     end
   end
 
+  def handle_event("filter_target_chains", %{"q" => q}, socket),
+    do: {:noreply, assign(socket, :target_chain_query, String.slice(q, 0, 80))}
+
+  def handle_event("pick_default_signal_chain", %{"chain_id" => chain_id}, socket) do
+    if Enum.any?(socket.assigns.my_chains, &(&1.id == chain_id)) do
+      {:noreply, assign(socket, :call_chain_id, chain_id)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("show_more_feed", %{"section" => "daily"}, socket),
+    do: {:noreply, update(socket, :daily_limit, &(&1 + 24))}
+
+  def handle_event("show_more_feed", %{"section" => "unified"}, socket),
+    do: {:noreply, update(socket, :unified_limit, &(&1 + 24))}
+
+  def handle_event("show_more_feed", %{"section" => "shown"}, socket),
+    do: {:noreply, update(socket, :shown_limit, &(&1 + 24))}
+
   def handle_event("route_signal", %{"source" => src_id, "stance" => "skip"}, socket) do
     routed =
       Map.put(socket.assigns.routed_signals, src_id, %{
@@ -356,9 +389,9 @@ defmodule ChainagentWeb.FeedLive do
 
     msg =
       if summary.synced_count > 0 do
-        "Synced #{summary.synced_count} wallet position(s): #{Enum.join(summary.symbols, ", ")}."
+        "Synced #{Format.count(summary.synced_count, "wallet position", "wallet positions")}: #{Enum.join(summary.symbols, ", ")}."
       else
-        "Checked #{summary.wallets_checked} wallet(s) on Hyperliquid & Polymarket."
+        "Checked #{Format.count(summary.wallets_checked, "wallet", "wallets")} on Hyperliquid & Polymarket."
       end
 
     {:noreply,
@@ -501,7 +534,8 @@ defmodule ChainagentWeb.FeedLive do
 
   def handle_event("more", _params, socket) do
     {_shown, more} = socket.assigns.items.value
-    {:noreply, socket |> read_items(more) |> read_chains()}
+
+    {:noreply, socket |> update(:shown_limit, &(&1 + @page)) |> read_items(more) |> read_chains()}
   end
 
   @impl true
@@ -558,7 +592,9 @@ defmodule ChainagentWeb.FeedLive do
           phx-target={@myself}
         >
           Daily Signals
-          <span :if={@daily_counts.all > 0} class="feed-tab-count">{@daily_counts.all}</span>
+          <span :if={@daily_counts.all > 0} class="feed-tab-count">
+            {Format.int(@daily_counts.all)}
+          </span>
         </button>
         <button
           :if={@actor}
@@ -656,7 +692,7 @@ defmodule ChainagentWeb.FeedLive do
               phx-value-filter={key}
               phx-target={@myself}
             >
-              {label} <span class="feed-tab-count">{count}</span>
+              {label} <span class="feed-tab-count">{Format.int(count)}</span>
             </button>
           </div>
 
@@ -674,7 +710,7 @@ defmodule ChainagentWeb.FeedLive do
                 name="symbol"
                 value={@watch_input}
                 placeholder="+ Watch ticker (ETH, HYPE…)"
-                maxlength="40"
+                maxlength="80"
               />
               <button type="submit" class="feed-follow-btn">Watch</button>
             </form>
@@ -706,6 +742,15 @@ defmodule ChainagentWeb.FeedLive do
             else:
               "Automated sweeps gather curated feeds, Polymarket odds shifts, and Hyperliquid movers every 15 minutes."}
         </Primitives.empty_state>
+
+        <SignalParts.chain_target_bar
+          :if={@actor && @visible_daily_events != []}
+          id="feed-signal-chain-bar"
+          my_chains={@my_chains}
+          selected_chain_id={@call_chain_id}
+          query={Map.get(assigns, :target_chain_query, "")}
+          myself={@myself}
+        />
 
         <ol :if={@visible_daily_events != []} id="feed-daily-list" class="signal-daily__list">
           <li
@@ -774,6 +819,18 @@ defmodule ChainagentWeb.FeedLive do
           </li>
         </ol>
 
+        <div :if={@tab == :signals and @daily_more > 0} class="chain-more">
+          <Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_feed"
+            phx-value-section="daily"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@daily_more)} remaining)
+          </Primitives.button>
+        </div>
+
         <div :if={@tab == :everyone and length(@daily_events) > 4} class="signal-daily__more">
           <button
             id="feed-open-all-signals"
@@ -783,7 +840,7 @@ defmodule ChainagentWeb.FeedLive do
             phx-value-tab="signals"
             phx-target={@myself}
           >
-            Browse all {length(@daily_events)} Daily Signals →
+            Browse all {Format.int(length(@daily_events))} Daily Signals →
           </button>
         </div>
       </section>
@@ -803,7 +860,7 @@ defmodule ChainagentWeb.FeedLive do
                 value={chain.id}
                 selected={chain.id == @call_chain_id}
               >
-                {chain.title}
+                {Format.truncate(chain.title, 60)}
               </option>
             </select>
           </form>
@@ -999,14 +1056,14 @@ defmodule ChainagentWeb.FeedLive do
                 <Icons.icon name={if entry.kind == :take, do: "trending-up", else: "waypoints"} />
                 {if entry.kind == :take, do: "Take", else: "C&E Chain"}
               </span>
-              <span class="board-meta">{entry.author}</span>
+              <span class="board-meta feed-entry__author">{entry.author}</span>
               <time :if={entry.at} class="board-meta" datetime={DateTime.to_iso8601(entry.at)}>
                 {DateTime.to_date(entry.at)}
               </time>
             </div>
             <div :if={entry.kind == :take} class="feed-entry__body">
               <h3><.link navigate={~p"/takes/#{entry.record.id}"}>{entry.record.title}</.link></h3>
-              <p class="feed-entry__summary">{String.slice(entry.record.description, 0, 220)}</p>
+              <p class="feed-entry__summary">{Format.truncate(entry.record.description, 220)}</p>
               <div class="board-tags">
                 <span class="board-tag">{entry.record.category}</span>
                 <span :for={strategy <- take_strategies(entry.record)} class="board-tag">
@@ -1033,6 +1090,17 @@ defmodule ChainagentWeb.FeedLive do
             </div>
           </li>
         </ol>
+        <div :if={@unified_more > 0} class="chain-more">
+          <Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_feed"
+            phx-value-section="unified"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@unified_more)} remaining)
+          </Primitives.button>
+        </div>
       </section>
 
       <ShowcaseParts.feed :if={@showcase?} view={@view} stream_filter={@stream_filter} />
@@ -1226,7 +1294,7 @@ defmodule ChainagentWeb.FeedLive do
           </:layers>
           <:note :if={@more}>
             Showing the first
-            <Primitives.figure value={Integer.to_string(length(@shown))} />. More adds the next.
+            <Primitives.figure value={Format.int(length(@shown))} />. More adds the next.
           </:note>
         </Canvas.canvas>
       </div>
@@ -1254,8 +1322,20 @@ defmodule ChainagentWeb.FeedLive do
         </:layers>
       </River.river>
 
-      <div :if={@show_sources? and @more} class="chain-more">
+      <div :if={@show_sources? and (not is_nil(@more) or @shown_more > 0)} class="chain-more">
         <Primitives.button
+          :if={@shown_more > 0}
+          id="feed-shown-more"
+          type="button"
+          variant="secondary"
+          phx-click="show_more_feed"
+          phx-value-section="shown"
+          phx-target={@myself}
+        >
+          Show more ({Format.int(@shown_more)} remaining)
+        </Primitives.button>
+        <Primitives.button
+          :if={not is_nil(@more) and @shown_more == 0}
           id="feed-more"
           type="button"
           variant="secondary"
@@ -1278,7 +1358,7 @@ defmodule ChainagentWeb.FeedLive do
         <Icons.icon name={kind_icon(@entry.kind)} />
         {kind_label(@entry.kind)}
       </span>
-      <span class="board-meta">{entry_actor_label(@entry)}</span>
+      <span class="board-meta feed-entry__author">{entry_actor_label(@entry)}</span>
       <time
         :if={@entry.inserted_at}
         class="board-meta"
@@ -1332,8 +1412,11 @@ defmodule ChainagentWeb.FeedLive do
       <h3><.link navigate={~p"/chains/#{@entry.chain.id}"}>{@entry.chain.title}</.link></h3>
       <p :if={@entry.summary} class="feed-entry__summary">{@entry.summary}</p>
       <p class="board-meta feed-move-counts">
-        Supporting {@entry.before_supporting || 0} → {@entry.after_supporting || 0} ·
-        Disputing {@entry.before_disputing || 0} → {@entry.after_disputing || 0}
+        Supporting {Format.int(@entry.before_supporting || 0)} → {Format.int(
+          @entry.after_supporting || 0
+        )} · Disputing {Format.int(@entry.before_disputing || 0)} → {Format.int(
+          @entry.after_disputing || 0
+        )}
       </p>
       <div class="feed-entry__foot">
         <.link navigate={~p"/chains/#{@entry.chain.id}"}>Inspect move →</.link>
@@ -1342,7 +1425,7 @@ defmodule ChainagentWeb.FeedLive do
 
     <div :if={@entry.kind == :take and @entry.take} class="feed-entry__body">
       <h3><.link navigate={~p"/takes/#{@entry.take.id}"}>{@entry.take.title}</.link></h3>
-      <p class="feed-entry__summary">{String.slice(@entry.take.description, 0, 220)}</p>
+      <p class="feed-entry__summary">{Format.truncate(@entry.take.description, 220)}</p>
       <div class="board-tags">
         <span class="board-tag">{@entry.take.category}</span>
       </div>
@@ -1455,17 +1538,23 @@ defmodule ChainagentWeb.FeedLive do
         )
       end
 
+    shown_limit = Map.get(assigns, :shown_limit, 24)
+    unified_limit = Map.get(assigns, :unified_limit, 24)
+    all_unified = unified_entries(takes, chains, assigns.stream_filter, assigns.chain_sort)
+
     assign(
       assigns,
       Keyword.merge(
         [
-          shown: shown,
+          shown: Enum.take(shown, shown_limit),
+          shown_more: max(length(shown) - shown_limit, 0),
           more: more,
           found_source: found_source,
           found_shown: found_shown,
           more_found: more_found,
           telemetry_pipeline: telemetry_pipeline,
-          unified: unified_entries(takes, chains, assigns.stream_filter, assigns.chain_sort),
+          unified: Enum.take(all_unified, unified_limit),
+          unified_more: max(length(all_unified) - unified_limit, 0),
           stream_tabs: [
             {"all", "All", take_count + chain_count + source_count},
             {"takes", "Takes", take_count},
@@ -1486,10 +1575,15 @@ defmodule ChainagentWeb.FeedLive do
     regular_feed? = not searching? and not signals_tab?
     has_activity? = assigns.activity_count > 0
 
+    daily_limit = Map.get(assigns, :daily_limit, 24)
+    visible_daily = visible_daily_events(assigns.daily_events, signals_tab?, daily_limit)
+
     [
       showcase?: regular_feed? and showcase? and not following?,
       show_daily_signals?: show_daily_signals?(assigns, searching?, list?, signals_tab?),
-      visible_daily_events: visible_daily_events(assigns.daily_events, signals_tab?),
+      visible_daily_events: visible_daily,
+      daily_more:
+        if(signals_tab?, do: max(length(assigns.daily_events) - daily_limit, 0), else: 0),
       show_activity?:
         show_regular_activity?(regular_feed?, list?, following?, assigns, has_activity?),
       show_top_chrome?: not following? and not signals_tab?,
@@ -1525,8 +1619,8 @@ defmodule ChainagentWeb.FeedLive do
   defp show_daily_signals?(assigns, false, true, false),
     do: assigns.tab == :everyone and assigns.daily_events != [] and assigns.stream_filter == "all"
 
-  defp visible_daily_events(events, true), do: events
-  defp visible_daily_events(events, false), do: Enum.take(events, 4)
+  defp visible_daily_events(events, true, limit), do: Enum.take(events, limit)
+  defp visible_daily_events(events, false, _limit), do: Enum.take(events, 4)
 
   defp daily_filter_tabs(counts, has_watchlist?) do
     base = [
@@ -1687,7 +1781,7 @@ defmodule ChainagentWeb.FeedLive do
   defp load_my_chains(%{assigns: %{actor: nil}} = socket), do: socket
 
   defp load_my_chains(%{assigns: %{actor: actor}} = socket) do
-    case Research.list_chains_by_owner(actor.human_account_id, page: [limit: 20], actor: actor) do
+    case Research.list_chains_by_owner(actor.human_account_id, page: [limit: 100], actor: actor) do
       {:ok, %{results: chains}} ->
         selected =
           if Enum.any?(chains, &(&1.id == socket.assigns.call_chain_id)),

@@ -1105,7 +1105,7 @@ defmodule Chainagent.Research.TakeScaffold do
   defp split_clauses(text) do
     text
     |> String.split(
-      ~r/\s*(?:,\s*(?:so|while|whereas|causing|leading to|pushing|driving|hurting|boosting|lifting)\b|\b(?:because|therefore|while|whereas|so that|leading to|resulting in)\b|[.;])\s*/i,
+      ~r/\s*(?:,\s*(?:so|while|whereas|causing|leading to|pushing|driving|hurting|boosting|lifting)\b|\b(?:because|therefore|while|whereas|so that|leading to|resulting in)\b|[.;](?=\s|$))\s*/i,
       trim: true
     )
     |> Enum.map(&String.trim(&1, " ,;:"))
@@ -1253,6 +1253,7 @@ defmodule Chainagent.Research.TakeScaffold do
         step_id: pred.step_id,
         market_id: nil,
         latest_price: nil,
+        unit: :percent,
         search_url: polymarket_search_url(pred.query)
       }
     end)
@@ -1273,6 +1274,7 @@ defmodule Chainagent.Research.TakeScaffold do
         step_id: "s1",
         market_id: nil,
         latest_price: nil,
+        unit: :percent,
         search_url: polymarket_search_url(topic)
       },
       %{
@@ -1284,6 +1286,7 @@ defmodule Chainagent.Research.TakeScaffold do
         step_id: "s3",
         market_id: nil,
         latest_price: nil,
+        unit: :percent,
         search_url: polymarket_search_url(topic)
       }
     ]
@@ -1325,6 +1328,7 @@ defmodule Chainagent.Research.TakeScaffold do
       step_id: "s1",
       market_id: market.id,
       latest_price: Map.get(market, :latest_price),
+      unit: Map.get(market, :unit) || :percent,
       search_url: "/markets/#{market.id}"
     }
   end

@@ -575,7 +575,7 @@ defmodule ChainagentWeb.HomeWorkbench do
   end
 
   defp annotate(%{kind: :series} = node, state) do
-    latest = List.last(node.readings)
+    latest = List.last(node.readings || []) || 0.0
     strength = max(1, round(abs(latest) * 3))
 
     node
@@ -585,7 +585,7 @@ defmodule ChainagentWeb.HomeWorkbench do
 
   # The feed's items stand for readings evenly spaced from the first to the latest, the
   # last item for the latest, and each takes the side its reading gives.
-  defp feed(%{feed: texts, readings: readings} = node) do
+  defp feed(%{feed: texts, readings: [_ | _] = readings} = node) when is_list(texts) do
     last = length(readings) - 1
     steps = max(length(texts) - 1, 1)
 
@@ -596,6 +596,8 @@ defmodule ChainagentWeb.HomeWorkbench do
       %{text: text, polarity: series_polarity(node, reading)}
     end)
   end
+
+  defp feed(_node), do: []
 
   defp weigh(node, magnitude, state) do
     subtracted? = MapSet.member?(state.excluded, node.id)

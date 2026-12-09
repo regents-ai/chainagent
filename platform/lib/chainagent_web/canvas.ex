@@ -471,10 +471,12 @@ defmodule ChainagentWeb.Canvas do
   # has a price for, beside the row's first card.
   defp track(%{on_rows: on_rows} = price, rows) do
     at = Map.new(rows, &{&1.key, &1})
+    unit = Map.get(price, :unit) || :percent
+    range = price_range(Enum.map(on_rows, &elem(&1, 1)), unit)
 
     points =
       for {key, value} <- on_rows,
-          do: %{key: key, x: at_price(@left, value), y: beside(at[key]), value: value}
+          do: %{key: key, x: at_price(@left, value, range), y: beside(at[key]), value: value}
 
     top = hd(points).y - div(@card_h, 2)
     bottom = List.last(points).y + div(@card_h, 2)
@@ -482,6 +484,7 @@ defmodule ChainagentWeb.Canvas do
     price
     |> Map.drop([:days, :on_rows])
     |> Map.merge(%{
+      unit: unit,
       x: @left,
       line_w: @price_line,
       w: @price_line + @price_figures,
@@ -495,8 +498,27 @@ defmodule ChainagentWeb.Canvas do
   defp step({%{x: x, y: y}, 0}), do: "M#{x} #{y}"
   defp step({%{x: x, y: y}, _index}), do: "L#{x} #{y}"
 
+  defp price_range(_values, :percent), do: {0.0, 100.0}
+
+  defp price_range(values, _unit) do
+    floats = Enum.map(values, &Decimal.to_float/1)
+
+    case floats do
+      [] ->
+        {0.0, 100.0}
+
+      list ->
+        {lo, hi} = Enum.min_max(list)
+        if hi - lo < 0.0001, do: {max(lo - 1.0, 0.0), hi + 1.0}, else: {lo, hi}
+    end
+  end
+
   # Where a price stands across a track whose left edge is `x`.
-  defp at_price(x, value), do: x + round(Decimal.to_float(value) / 100 * @price_line)
+  defp at_price(x, value, {lo, hi}) do
+    ratio = (Decimal.to_float(value) - lo) / max(hi - lo, 0.0001)
+    clamped = ratio |> max(0.0) |> min(1.0)
+    x + round(clamped * @price_line)
+  end
 
   # Where a track's point stands down a row: beside the row's first card.
   defp beside(row), do: row.y + min(@row_pad + div(@card_h, 2), div(row.h, 2))
@@ -523,17 +545,25 @@ defmodule ChainagentWeb.Canvas do
     y = card.y + div(card.h, 2)
     first = Map.fetch!(index, one.start_row)
     last = Map.fetch!(index, one.end_row)
-    start = %{key: one.start_row, x: at_price(x, one.start), y: y}
+    unit = Map.get(one, :unit) || :percent
+
+    mid_values =
+      for row <- Enum.slice(rows, (first + 1)..(last - 1)//1),
+          value = row[:day] && one.closes[row.day],
+          do: value
+
+    range = price_range([one.start, one.latest | mid_values], unit)
+    start = %{key: one.start_row, x: at_price(x, one.start, range), y: y}
 
     between =
       for row <- Enum.slice(rows, (first + 1)..(last - 1)//1),
           value = row[:day] && one.closes[row.day],
-          do: %{key: row.key, x: at_price(x, value), y: beside(row)}
+          do: %{key: row.key, x: at_price(x, value, range), y: beside(row)}
 
     {points, from, to} =
       if last > first do
         row = Enum.at(rows, last)
-        finish = %{key: one.end_row, x: at_price(x, one.latest), y: beside(row)}
+        finish = %{key: one.end_row, x: at_price(x, one.latest, range), y: beside(row)}
         {[start] ++ between ++ [finish], %{y: y - 9, value: one.start}, finish.y}
       else
         {[start], nil, y + 10}
@@ -546,6 +576,7 @@ defmodule ChainagentWeb.Canvas do
     one
     |> Map.delete(:closes)
     |> Map.merge(%{
+      unit: unit,
       x: x,
       line_w: @price_line,
       w: @price_line + @price_figures,

@@ -113,10 +113,16 @@ defmodule Chainagent.Autotake.DSL do
       |> Enum.reject(&(&1 == ""))
       |> Enum.uniq()
 
-    if cleaned == [] or Enum.count_until(cleaned, 11) > 10 do
-      {:error, :invalid_universe, "universe must list 1 to 10 asset pairs such as BTC-USD."}
-    else
-      {:ok, cleaned}
+    cond do
+      cleaned == [] or Enum.count_until(cleaned, 11) > 10 ->
+        {:error, :invalid_universe, "universe must list 1 to 10 asset pairs such as BTC-USD."}
+
+      Enum.any?(cleaned, &(String.length(&1) > 32)) ->
+        {:error, :invalid_universe,
+         "Each asset pair must be at most 32 characters (such as BTC-USD)."}
+
+      true ->
+        {:ok, cleaned}
     end
   end
 

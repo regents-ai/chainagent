@@ -429,6 +429,7 @@ defmodule ChainagentWeb.Components.Shell do
     />
     <span
       class="account-name"
+      title={@account_control.label}
       data-account-target={@account_control.kind == :signed_in && "profile"}
     >
       {@account_control.label}
@@ -451,7 +452,7 @@ defmodule ChainagentWeb.Components.Shell do
   """
   def person_name(assigns) do
     ~H"""
-    <bdi :if={@person.name} class={@class}>{@person.name}</bdi>
+    <bdi :if={@person.name} class={@class} title={@person.name}>{@person.name}</bdi>
     <Regent.Primitives.address
       :if={!@person.name}
       id={@id}

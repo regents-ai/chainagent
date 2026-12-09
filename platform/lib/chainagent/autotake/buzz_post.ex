@@ -195,7 +195,7 @@ defmodule Chainagent.Autotake.BuzzPost do
   end
 
   defp extract_mentions(text) do
-    ~r/@([A-Za-z0-9_.-]{2,40})/
+    ~r/(?<![A-Za-z0-9._%+-])@([A-Za-z0-9_-](?:[A-Za-z0-9_.-]{0,38}[A-Za-z0-9_-])?)/u
     |> Regex.scan(text)
     |> Enum.map(fn [_full, handle] -> handle end)
     |> Enum.uniq()

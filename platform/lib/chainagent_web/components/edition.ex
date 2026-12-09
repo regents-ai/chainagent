@@ -127,9 +127,9 @@ defmodule ChainagentWeb.Components.Edition do
         <h2 id={"#{@id}-#{column.label}-title"} class="edition-column__head">
           <span>{column.name}</span>
           <span id={"#{@id}-#{column.label}-count"} class="edition-column__count">
-            <Primitives.figure value={Integer.to_string(length(column.items))} />
+            <Primitives.figure value={ChainagentWeb.Format.int(length(column.items))} />
             <span :if={length(column.items) != column.total}>
-              of <Primitives.figure value={Integer.to_string(column.total)} />
+              of <Primitives.figure value={ChainagentWeb.Format.int(column.total)} />
             </span>
           </span>
         </h2>
@@ -174,11 +174,11 @@ defmodule ChainagentWeb.Components.Edition do
           phx-value-chain={chain.id}
           phx-target={@myself}
         >
-          <span class="edition-chain__title">{chain.title}</span>
+          <span class="edition-chain__title" title={chain.title}>{chain.title}</span>
           <span class="edition-chain__meta">
             <span>{ChainParts.span(chain.first_on, chain.last_on)}</span>
             <span :if={@by_chain[chain.id]} class="edition-chain__kept">
-              +<Primitives.figure value={Integer.to_string(@by_chain[chain.id])} />
+              +<Primitives.figure value={ChainagentWeb.Format.int(@by_chain[chain.id])} />
             </span>
           </span>
         </button>
@@ -196,7 +196,7 @@ defmodule ChainagentWeb.Components.Edition do
         >
           <span class="edition-chain__title">Loose</span>
           <span class="edition-chain__meta">
-            <Primitives.figure value={Integer.to_string(Map.get(@by_chain, nil, 0))} />
+            <Primitives.figure value={ChainagentWeb.Format.int(Map.get(@by_chain, nil, 0))} />
           </span>
         </button>
       </li>
@@ -233,9 +233,11 @@ defmodule ChainagentWeb.Components.Edition do
               data-placed={MapSet.member?(@placed, node_id)}
             >
               <.link navigate={~p"/chains/#{@chain.id}?#{[node: node_id]}"}>
-                {@nodes[node_id].title}
+                {(@nodes[node_id] && ChainParts.label(@nodes[node_id])) || "Node"}
               </.link>
-              <span class="edition-node__kind">{ChainParts.kind(@nodes[node_id].kind)}</span>
+              <span :if={@nodes[node_id]} class="edition-node__kind">
+                {ChainParts.kind(@nodes[node_id].kind)}
+              </span>
               <Primitives.status
                 :if={MapSet.member?(@placed, node_id)}
                 id={"#{@id}-node-#{node_id}-new"}

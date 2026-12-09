@@ -181,10 +181,10 @@ defmodule ChainagentWeb.Components.ChainParts do
   def standing(assigns) do
     ~H"""
     <span :if={@chain.supporting_count > 0} id={"#{@id}-supporting"}>
-      Supporting <Primitives.figure value={Integer.to_string(@chain.supporting_count)} />
+      Supporting <Primitives.figure value={ChainagentWeb.Format.int(@chain.supporting_count)} />
     </span>
     <span :if={@chain.disputing_count > 0} id={"#{@id}-disputing"}>
-      Disputing <Primitives.figure value={Integer.to_string(@chain.disputing_count)} />
+      Disputing <Primitives.figure value={ChainagentWeb.Format.int(@chain.disputing_count)} />
     </span>
     """
   end
@@ -276,7 +276,9 @@ defmodule ChainagentWeb.Components.ChainParts do
   @doc "A count and the word for what it counts."
   def count(assigns) do
     ~H"""
-    <Primitives.figure value={Integer.to_string(@value)} /> {if @value == 1, do: @one, else: @many}
+    <Primitives.figure value={ChainagentWeb.Format.int(@value)} /> {if @value == 1,
+      do: @one,
+      else: @many}
     """
   end
 
@@ -378,6 +380,7 @@ defmodule ChainagentWeb.Components.ChainParts do
             :if={@prices && plane.on && @prices.days[plane.on]}
             id={"#{@id}-price-#{Date.to_iso8601(plane.on)}"}
             outcome={@prices.outcome}
+            unit={Map.get(@prices, :unit) || :percent}
             price={@prices.days[plane.on]}
           />
         </div>
@@ -443,12 +446,13 @@ defmodule ChainagentWeb.Components.ChainParts do
 
   attr :id, :string, required: true
   attr :outcome, :string, required: true
+  attr :unit, :atom, default: :percent
   attr :price, :map, required: true, doc: "a `Chainagent.Research.MarketPrice`"
 
   defp plane_price(assigns) do
     ~H"""
     <p id={@id} class="chain-plane__price" title={MarketPrice.hour(@price.hour)}>
-      <span>{@outcome}</span> <Primitives.figure value={MarketPrice.figure(@price.price)} />
+      <span>{@outcome}</span> <Primitives.figure value={MarketPrice.figure(@price.price, @unit)} />
     </p>
     """
   end
@@ -471,17 +475,29 @@ defmodule ChainagentWeb.Components.ChainParts do
   say what it shows.
   """
   def sparkline(assigns) do
+    unit = Map.get(assigns.market, :unit) || :percent
     points = assigns.days |> Enum.sort_by(&elem(&1, 0), Date) |> Enum.map(&elem(&1, 1))
     {first, last} = {List.first(points), List.last(points)}
     {lo, hi} = points |> Enum.map(&Decimal.to_float(&1.price)) |> Enum.min_max()
-    {lo, hi} = if hi - lo < 2, do: {max(lo - 1, 0.0), min(hi + 1, 100.0)}, else: {lo, hi}
+
+    {lo, hi} =
+      cond do
+        hi - lo < 2 and unit == :percent -> {max(lo - 1, 0.0), min(hi + 1, 100.0)}
+        hi - lo < 2 -> {max(lo - 1, 0.0), hi + 1}
+        true -> {lo, hi}
+      end
+
     {d0, d1} = {DateTime.to_date(first.hour), DateTime.to_date(last.hour)}
     span = max(Date.diff(d1, d0), 1)
     x = fn day -> Float.round(Date.diff(day, d0) / span * 100, 2) end
-    y = fn price -> Float.round(2 + (hi - Decimal.to_float(price)) / (hi - lo) * 20, 2) end
+
+    y = fn price ->
+      Float.round(2 + (hi - Decimal.to_float(price)) / max(hi - lo, 0.0001) * 20, 2)
+    end
 
     assigns =
       assign(assigns,
+        unit: unit,
         first: first,
         last: last,
         d:
@@ -515,8 +531,8 @@ defmodule ChainagentWeb.Components.ChainParts do
         role="img"
         aria-label={
           "#{@market.outcome} on #{Market.venue_name(@market.venue)}, " <>
-            "#{MarketPrice.figure(@first.price)} on #{date(DateTime.to_date(@first.hour))} " <>
-            "and #{MarketPrice.figure(@last.price)} on #{date(DateTime.to_date(@last.hour))}"
+            "#{MarketPrice.figure(@first.price, @unit)} on #{date(DateTime.to_date(@first.hour))} " <>
+            "and #{MarketPrice.figure(@last.price, @unit)} on #{date(DateTime.to_date(@last.hour))}"
         }
       >
         <line
@@ -533,11 +549,11 @@ defmodule ChainagentWeb.Components.ChainParts do
       <p class="chain-spark__ends" aria-hidden="true">
         <span>
           {date(DateTime.to_date(@first.hour))} · {@market.outcome}
-          <Primitives.figure value={MarketPrice.figure(@first.price)} />
+          <Primitives.figure value={MarketPrice.figure(@first.price, @unit)} />
         </span>
         <span>
           {date(DateTime.to_date(@last.hour))} · {@market.outcome}
-          <Primitives.figure value={MarketPrice.figure(@last.price)} />
+          <Primitives.figure value={MarketPrice.figure(@last.price, @unit)} />
         </span>
       </p>
     </figure>
@@ -1011,8 +1027,10 @@ defmodule ChainagentWeb.Components.ChainParts do
   """
   def figures(%{reading: nil}), do: "No price yet"
 
-  def figures(%{reading: reading}),
-    do: "#{MarketPrice.figure(reading.latest_price)}, #{move(reading)}"
+  def figures(%{reading: reading} = node) do
+    unit = (Map.get(node, :market) && Map.get(node.market, :unit)) || :percent
+    "#{MarketPrice.figure(reading.latest_price, unit)}, #{move(reading)}"
+  end
 
   @doc ~s(A reading's move to one place: "up 6.2", "down 6.2", or "flat".)
   def move(%{move: move}) do

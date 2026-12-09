@@ -120,7 +120,7 @@ body > .site-footer { margin-block-start: auto; }
 
 .site-footer {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: var(--space-2);
   padding-block: clamp(var(--space-3), 3vw, var(--space-6));
@@ -387,19 +387,21 @@ body > .site-footer { margin-block-start: auto; }
   opacity: 0;
 }
 
-/* Unread count: the one filled mark in the bar. */
+/* Unread count: the one filled mark in the bar, offset cleanly outside the icon center. */
 .shell-tool__count {
   position: absolute;
-  inset-block-start: 0.2rem;
-  inset-inline-end: 0.1rem;
-  min-width: 1.125rem;
+  inset-block-start: 0.1rem;
+  inset-inline-end: 0.05rem;
+  min-inline-size: 1.25rem;
   padding: 0 calc(var(--space-1) / 2);
   border-radius: var(--radius-full);
   background: var(--ash-signal);
   color: var(--color-text-on-accent);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-line);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
   text-align: center;
+  pointer-events: none;
 }
 
 .account-control {
@@ -471,6 +473,13 @@ body > .site-footer { margin-block-start: auto; }
 .account-picture img + img {
   position: absolute;
   inset: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.account-picture[data-shown] img + img {
+  opacity: 1;
+  visibility: visible;
 }
 
 .account-picture[data-shown] img:first-child {
@@ -965,8 +974,8 @@ body > .site-footer { margin-block-start: auto; }
   .site-toolbar .agent-tools-button { min-width: 2.75rem; justify-content: center; }
 }
 @media (max-width: 23.75rem) {
-  /* The account button paints its keyboard focus ring outside its right edge. */
-  :is(.site-shell, .home) .site-top-bar { padding-inline: 0 calc(var(--rg-ring-width) + var(--rg-ring-offset)); }
+  /* Keep balanced edge breathing room while clearing the account button's focus ring. */
+  :is(.site-shell, .home) .site-top-bar { padding-inline: var(--space-1) calc(var(--space-1) + var(--rg-ring-width)); }
 }
 @media (max-width: 32rem) {
   :is(.site-shell, .home) .shell-brand__name, :is(.site-shell, .home) .account-chip .account-name {

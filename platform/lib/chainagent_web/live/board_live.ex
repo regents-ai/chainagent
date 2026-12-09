@@ -7,7 +7,7 @@ defmodule ChainagentWeb.BoardLive do
 
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{BoardSnapshot, Operations, Portfolio, Strategy, Take}
-  alias ChainagentWeb.{AgentShowcase, PublicDocuments, Read, ShowcaseParts}
+  alias ChainagentWeb.{AgentShowcase, Format, PublicDocuments, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts, BoardThreads, Tour}
 
   @tour [
@@ -57,7 +57,9 @@ defmodule ChainagentWeb.BoardLive do
          sort: "return",
          reply_to_id: nil,
          form_reset: 0,
-         buzz_notice: nil
+         buzz_notice: nil,
+         takes_limit: 25,
+         drafts_limit: 20
        )}
 
   @impl true
@@ -181,13 +183,19 @@ defmodule ChainagentWeb.BoardLive do
     {:noreply,
      assign(socket,
        preview_title: String.slice(fields["title"] || socket.assigns.preview_title, 0, 160),
-       preview_thesis: String.slice(fields["thesis"] || socket.assigns.preview_thesis, 0, 4000),
+       preview_thesis: String.slice(fields["thesis"] || socket.assigns.preview_thesis, 0, 10_000),
        preview_category:
          String.slice(fields["category"] || socket.assigns.preview_category, 0, 40),
        preview_strategy: fields["strategy"] || socket.assigns.preview_strategy,
-       preview_asset: String.slice(fields["asset"] || socket.assigns.preview_asset, 0, 32)
+       preview_asset: String.slice(fields["asset"] || socket.assigns.preview_asset, 0, 28)
      )}
   end
+
+  def handle_event("show_more_board", %{"section" => "takes"}, socket),
+    do: {:noreply, update(socket, :takes_limit, &(&1 + 25))}
+
+  def handle_event("show_more_board", %{"section" => "drafts"}, socket),
+    do: {:noreply, update(socket, :drafts_limit, &(&1 + 20))}
 
   def handle_event("mode", %{"mode" => mode}, socket) when mode in @board_modes,
     do: {:noreply, assign(socket, :mode, mode)}
@@ -318,6 +326,11 @@ defmodule ChainagentWeb.BoardLive do
     chains_by_id = Map.new(chains, &{&1.id, &1})
     reply_to = Enum.find(posts, &(&1.id == assigns.reply_to_id))
 
+    sorted_shown = sort(shown, assigns.sort)
+    takes_limit = Map.get(assigns, :takes_limit, 25)
+    drafts_limit = Map.get(assigns, :drafts_limit, 20)
+    drafts_all = assigns.drafts.value || []
+
     assigns =
       assign(assigns,
         take_count: length(takes),
@@ -327,8 +340,8 @@ defmodule ChainagentWeb.BoardLive do
         sample_takes: sample_takes,
         live_threads: live_threads,
         sample_threads: sample_threads,
-        takes_list: takes,
-        chains_list: chains,
+        takes_list: Enum.take(takes, 30),
+        chains_list: Enum.take(chains, 30),
         takes_by_id: takes_by_id,
         chains_by_id: chains_by_id,
         reply_to: reply_to,
@@ -337,7 +350,10 @@ defmodule ChainagentWeb.BoardLive do
           Enum.sort(
             Enum.uniq(Enum.flat_map(takes, &strategy_types/1) ++ Enum.map(samples, & &1.strategy))
           ),
-        shown: sort(shown, assigns.sort),
+        shown: Enum.take(sorted_shown, takes_limit),
+        shown_more: max(length(sorted_shown) - takes_limit, 0),
+        drafts_shown: Enum.take(drafts_all, drafts_limit),
+        drafts_more: max(length(drafts_all) - drafts_limit, 0),
         categories: (takes ++ samples) |> Enum.map(& &1.category) |> Enum.uniq() |> Enum.sort(),
         preview_requests:
           autotake_requests(
@@ -425,7 +441,7 @@ defmodule ChainagentWeb.BoardLive do
               Thesis <textarea
                 name="thesis"
                 rows="2"
-                maxlength="4000"
+                maxlength="10000"
                 phx-debounce="180"
               >{@preview_thesis}</textarea>
             </label>
@@ -449,7 +465,7 @@ defmodule ChainagentWeb.BoardLive do
                 <input
                   name="asset"
                   value={@preview_asset}
-                  maxlength="32"
+                  maxlength="28"
                   placeholder="ETH-USD"
                   phx-debounce="180"
                 />
@@ -513,7 +529,9 @@ defmodule ChainagentWeb.BoardLive do
       <details :if={@actor} id="board-drafts" class="board-card">
         <summary>
           My drafts
-          <span :if={(@drafts.value || []) != []} class="board-tag">{length(@drafts.value)}</span>
+          <span :if={(@drafts.value || []) != []} class="board-tag">
+            {Format.int(length(@drafts.value))}
+          </span>
         </summary>
         <p :if={@drafts.state in [:error, :stale]}>
           Drafts could not be loaded. Refresh to try again.
@@ -522,10 +540,21 @@ defmodule ChainagentWeb.BoardLive do
           Your unpublished Autotake drafts will appear here. Open any draft to simulate a strategy and publish.
         </p>
         <ul>
-          <li :for={take <- @drafts.value || []}>
+          <li :for={take <- @drafts_shown}>
             <.link navigate={~p"/takes/#{take.id}"}>{take.title}</.link>
           </li>
         </ul>
+        <div :if={@drafts_more > 0} class="chain-more">
+          <Regent.Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_board"
+            phx-value-section="drafts"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@drafts_more)} remaining)
+          </Regent.Primitives.button>
+        </div>
       </details>
       <div
         id="board-mode-filter"
@@ -556,18 +585,18 @@ defmodule ChainagentWeb.BoardLive do
         class="board-stats"
       >
         <div>
-          <dt>Published Takes</dt><dd><Regent.Primitives.figure value={to_string(@take_count)} /></dd>
+          <dt>Published Takes</dt><dd>
+            <Regent.Primitives.figure value={Format.int(@take_count)} />
+          </dd>
         </div>
         <div>
           <dt>Paper Portfolios</dt><dd>
-            <Regent.Primitives.figure value={to_string(@paper_count)} />
+            <Regent.Primitives.figure value={Format.int(@paper_count)} />
           </dd>
         </div>
         <div>
           <dt>Highest Return</dt><dd>
-            <Regent.Primitives.figure value={
-              if @highest_return, do: "#{@highest_return}%", else: "N/A"
-            } />
+            <Regent.Primitives.figure value={Format.percent(@highest_return, signed: true)} />
           </dd>
         </div>
       </dl>
@@ -668,7 +697,7 @@ defmodule ChainagentWeb.BoardLive do
                 <span class="board-meta">{take.author_display_name || "Researcher"}</span>
               </div>
               <h3><.link navigate={~p"/takes/#{take.id}"}>{take.title}</.link></h3>
-              <p>{String.slice(take.description, 0, 240)}</p>
+              <p>{Format.truncate(take.description, 240)}</p>
               <div class="board-tags">
                 <span class="board-tag">{take.category}</span>
                 <span :for={strategy <- strategy_types(take)} class="board-tag">{AutotakeParts.label(
@@ -685,6 +714,17 @@ defmodule ChainagentWeb.BoardLive do
               <AgentCopy.controls id={"board-copy-#{take.id}"} kind={:take} record={take} />
             </li>
           </ol>
+          <div :if={@shown_more > 0} class="chain-more">
+            <Regent.Primitives.button
+              type="button"
+              variant="secondary"
+              phx-click="show_more_board"
+              phx-value-section="takes"
+              phx-target={@myself}
+            >
+              Show more ({Format.int(@shown_more)} remaining)
+            </Regent.Primitives.button>
+          </div>
         </section>
         <aside
           :if={@mode in ["all", "discussion"]}
@@ -817,10 +857,12 @@ defmodule ChainagentWeb.BoardLive do
     <div class="board-performance">
       <dl class="board-kpis">
         <div>
-          <dt>Paper return</dt><dd class="showcase-return">+{@take.return}%</dd>
+          <dt>Paper return</dt><dd class="showcase-return">
+            {Format.percent(@take.return, signed: true)}
+          </dd>
         </div>
         <div>
-          <dt>Max drawdown</dt><dd>{@take.drawdown}%</dd>
+          <dt>Max drawdown</dt><dd>{Format.percent(@take.drawdown)}</dd>
         </div>
         <div>
           <dt>Sharpe</dt><dd>{@take.sharpe}</dd>

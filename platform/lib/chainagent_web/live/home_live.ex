@@ -530,7 +530,9 @@ defmodule ChainagentWeb.HomeLive do
           >
             <div class="home-agent__head">
               <h2 id="home-agent-native-title" class="home-agent__title">Agent-native</h2>
-              <span class="home-agent__count">{AgentTools.count()} tools</span>
+              <span class="home-agent__count">
+                {ChainagentWeb.Format.count(AgentTools.count(), "tool", "tools")}
+              </span>
             </div>
 
             <div class="home-agent__over">
@@ -649,7 +651,7 @@ defmodule ChainagentWeb.HomeLive do
                   class="home-hook__ticker home-hook__ticker--pm"
                 >
                   <span class="home-hook__ticker-sym">PM</span>
-                  <span class="home-hook__ticker-label">{m.label}</span>
+                  <span class="home-hook__ticker-label" title={m.label}>{m.label}</span>
                   <span class="home-hook__ticker-px">{m.price_text}</span>
                 </a>
               </div>
@@ -716,6 +718,7 @@ defmodule ChainagentWeb.HomeLive do
                   type={if @push_channel == "webhook", do: "url", else: "text"}
                   name="destination"
                   value={@push_destination}
+                  maxlength="2048"
                   placeholder={push_destination_placeholder(@push_channel)}
                   autocomplete={if @push_channel == "sms", do: "tel", else: "off"}
                   required
@@ -950,7 +953,7 @@ defmodule ChainagentWeb.HomeLive do
                     <span>{@incoming.source}</span>
                     <span>Today</span>
                   </p>
-                  <p class="home-incoming__text">{@incoming.text}</p>
+                  <p class="home-incoming__text" title={@incoming.text}>{@incoming.text}</p>
                 </div>
                 <div class="home-incoming__actions">
                   <button
@@ -1092,7 +1095,7 @@ defmodule ChainagentWeb.HomeLive do
             data-variant={Motion.standard("count")}
           >
             <h2 id="home-public-heading">Public Cause &amp; Effect Chains</h2>
-            <span><Primitives.figure value={to_string(@chain_total)} /> published</span>
+            <span><Primitives.figure value={ChainagentWeb.Format.int(@chain_total)} /> published</span>
           </div>
           <Primitives.notice :if={@chains.state == :error} tone="error">
             The C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
@@ -1125,11 +1128,11 @@ defmodule ChainagentWeb.HomeLive do
                 <span class="home-stances">
                   <span class="home-stance home-stance--up">
                     <Icons.icon name="thumbs-up" />
-                    <span>{@chain.supporting_count}</span>
+                    <span>{ChainagentWeb.Format.int(@chain.supporting_count)}</span>
                   </span>
                   <span class="home-stance home-stance--down">
                     <Icons.icon name="thumbs-down" />
-                    <span>{@chain.disputing_count}</span>
+                    <span>{ChainagentWeb.Format.int(@chain.disputing_count)}</span>
                   </span>
                 </span>
               </div>
@@ -1193,11 +1196,11 @@ defmodule ChainagentWeb.HomeLive do
                     <span class="home-stances home-stances--compact">
                       <span class="home-stance home-stance--up">
                         <Icons.icon name="thumbs-up" />
-                        <span>{c.supporting_count}</span>
+                        <span>{ChainagentWeb.Format.int(c.supporting_count)}</span>
                       </span>
                       <span class="home-stance home-stance--down">
                         <Icons.icon name="thumbs-down" />
-                        <span>{c.disputing_count}</span>
+                        <span>{ChainagentWeb.Format.int(c.disputing_count)}</span>
                       </span>
                     </span>
                   </:meta>
@@ -1215,8 +1218,10 @@ defmodule ChainagentWeb.HomeLive do
             data-variant={Motion.standard("count")}
           >
             <h2 id="home-lake-heading">Input Lake</h2>
-            <span :if={@lake.value}><Primitives.figure value={to_string(@lake.value.arrived)} />
-            arrivals today · UTC</span>
+            <span :if={@lake.value}>
+              <Primitives.figure value={ChainagentWeb.Format.int(@lake.value.arrived)} />
+              {if @lake.value.arrived == 1, do: "arrival", else: "arrivals"} today · UTC
+            </span>
             <span :if={!@lake.value}>Counts unavailable</span>
           </div>
           <p class="home-lake__note">
@@ -1249,7 +1254,9 @@ defmodule ChainagentWeb.HomeLive do
               <span class="home-intake__description">{note}</span>
               <span class="home-intake__track" aria-hidden="true"></span>
               <Primitives.figure value={
-                if @lake.value, do: to_string(Map.fetch!(@lake.value, key)), else: "n/a"
+                if @lake.value,
+                  do: ChainagentWeb.Format.int(Map.fetch!(@lake.value, key)),
+                  else: "n/a"
               } />
               <Icons.icon name="arrow-up-right" />
             </.link>

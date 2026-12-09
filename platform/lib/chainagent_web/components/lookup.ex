@@ -215,10 +215,12 @@ defmodule ChainagentWeb.Components.Lookup do
         </fieldset>
         <p class="lookup-deck__meta">
           <span :if={@state == :ready and @top} id="lookup-count" class="lookup-deck__count">
-            <Primitives.figure value={Integer.to_string(@place)} /> of
-            <Primitives.figure value={Integer.to_string(@total)} />
+            <Primitives.figure value={ChainagentWeb.Format.int(@place)} /> of
+            <Primitives.figure value={ChainagentWeb.Format.int(@total)} />
           </span>
-          <span id="lookup-said" class="lookup-deck__said" aria-live="polite">{@said}</span>
+          <span id="lookup-said" class="lookup-deck__said" title={@said} aria-live="polite">
+            {@said}
+          </span>
         </p>
       </div>
     </section>
@@ -254,9 +256,11 @@ defmodule ChainagentWeb.Components.Lookup do
             <Primitives.status>Event</Primitives.status>
             <span class="lookup-card__day">{ChainParts.date(@card.item.on)}</span>
           </p>
-          <h3 class="lookup-card__title">{@card.item.title}</h3>
+          <h3 class="lookup-card__title" title={@card.item.title}>{@card.item.title}</h3>
           <p class="lookup-card__foot">
-            <span class="lookup-card__from">{ChainParts.publisher(@card.item)}</span>
+            <span class="lookup-card__from" title={ChainParts.publisher(@card.item)}>
+              {ChainParts.publisher(@card.item)}
+            </span>
             <a
               href={@card.item.url}
               class="lookup-card__link"
@@ -271,7 +275,7 @@ defmodule ChainagentWeb.Components.Lookup do
             <Primitives.status tone="info">Series</Primitives.status>
             <span class="lookup-card__day">Polymarket · {@card.item.outcome}</span>
           </p>
-          <h3 class="lookup-card__title">{@card.item.name}</h3>
+          <h3 class="lookup-card__title" title={@card.item.name}>{@card.item.name}</h3>
           <p class="lookup-card__foot">
             <span class="lookup-card__from">Polymarket</span>
             <a

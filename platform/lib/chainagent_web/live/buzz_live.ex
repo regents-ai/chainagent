@@ -7,7 +7,7 @@ defmodule ChainagentWeb.BuzzLive do
 
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Autotake.{Operations, Take}
-  alias ChainagentWeb.{AgentShowcase, Read, ShowcaseParts}
+  alias ChainagentWeb.{AgentShowcase, Format, Read, ShowcaseParts}
   alias ChainagentWeb.Components.{AutotakeParts, BoardThreads}
 
   @kinds ~w(all critique strategy_run publish comment fork evidence)
@@ -27,7 +27,8 @@ defmodule ChainagentWeb.BuzzLive do
          room: "",
          kinds: @kinds,
          reply_to_id: nil,
-         form_reset: 0
+         form_reset: 0,
+         threads_limit: 20
        )}
 
   @impl true
@@ -108,6 +109,9 @@ defmodule ChainagentWeb.BuzzLive do
   def handle_event("cancel_reply", _params, socket),
     do: {:noreply, assign(socket, :reply_to_id, nil)}
 
+  def handle_event("show_more_threads", _params, socket),
+    do: {:noreply, update(socket, :threads_limit, &(&1 + 20))}
+
   def handle_event(
         "post",
         %{"content" => content, "kind" => kind} = fields,
@@ -169,13 +173,15 @@ defmodule ChainagentWeb.BuzzLive do
       end)
 
     threads = BoardThreads.group(shown)
+    threads_limit = Map.get(assigns, :threads_limit, 20)
     reply_to = if sample?, do: nil, else: Enum.find(posts, &(&1.id == assigns.reply_to_id))
 
     assigns =
       assign(assigns,
-        threads: threads,
-        takes_list: takes,
-        chains_list: chains,
+        threads: Enum.take(threads, threads_limit),
+        threads_more: max(length(threads) - threads_limit, 0),
+        takes_list: Enum.take(takes, 30),
+        chains_list: Enum.take(chains, 30),
         takes_by_id: takes_by_id,
         chains_by_id: chains_by_id,
         sample_takes: AgentShowcase.takes(),
@@ -237,7 +243,7 @@ defmodule ChainagentWeb.BuzzLive do
                       value={"take:#{take.id}"}
                       selected={@room == "take:#{take.id}"}
                     >
-                      {take.title}
+                      {Format.truncate(take.title, 64)}
                     </option>
                   </optgroup>
                   <optgroup :if={!@sample? and @chains_list != []} label="C&E Chains">
@@ -246,7 +252,7 @@ defmodule ChainagentWeb.BuzzLive do
                       value={"chain:#{chain.id}"}
                       selected={@room == "chain:#{chain.id}"}
                     >
-                      {chain.title}
+                      {Format.truncate(chain.title, 64)}
                     </option>
                   </optgroup>
                   <optgroup :if={@sample?} label="Sample Takes">
@@ -305,6 +311,16 @@ defmodule ChainagentWeb.BuzzLive do
           myself={@myself}
           show_copy={true}
         />
+        <div :if={!@sample? and @threads_more > 0} class="chain-more">
+          <Regent.Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_threads"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@threads_more)} remaining)
+          </Regent.Primitives.button>
+        </div>
       </section>
       <BoardThreads.composer
         id="buzz-compose"

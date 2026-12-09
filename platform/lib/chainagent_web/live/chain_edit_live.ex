@@ -343,7 +343,14 @@ defmodule ChainagentWeb.ChainEditLive do
     ~H"""
     <article id="chain-edit-page" class="chain-editor" data-view={@view}>
       <header class="chain-editor__bar">
-        <h1 id="page-title" class="chain-editor__title" tabindex="-1">{@shown_chain.title}</h1>
+        <h1
+          id="page-title"
+          class="chain-editor__title"
+          tabindex="-1"
+          title={@shown_chain.title}
+        >
+          {@shown_chain.title}
+        </h1>
         <form
           id="chain-studio-switch"
           class="chain-editor__switch"
@@ -525,8 +532,20 @@ defmodule ChainagentWeb.ChainEditLive do
         phx-target={@myself}
       >
         <input type="hidden" name="form" value="details" />
-        <.text_field form={@forms.details} field={:title} id="details-title" label="Title" />
-        <.text_field form={@forms.details} field={:claim} id="details-claim" label="Claim" />
+        <.text_field
+          form={@forms.details}
+          field={:title}
+          id="details-title"
+          label="Title"
+          maxlength="200"
+        />
+        <.text_field
+          form={@forms.details}
+          field={:claim}
+          id="details-claim"
+          label="Claim"
+          maxlength="300"
+        />
         <Primitives.field
           :let={field}
           id="details-description"
@@ -586,7 +605,7 @@ defmodule ChainagentWeb.ChainEditLive do
           {if @chain.visibility == :public, do: "Published", else: "Draft"}
         </Primitives.status>
         <span class="chain-publish__revision">
-          Revision <Primitives.figure value={Integer.to_string(@chain.revision)} />
+          Revision <Primitives.figure value={ChainagentWeb.Format.int(@chain.revision)} />
         </span>
         <fieldset class="chain-form__actions">
           <Primitives.button
@@ -741,13 +760,20 @@ defmodule ChainagentWeb.ChainEditLive do
             phx-target={@myself}
           >
             <input type="hidden" name="form" value="evidence" />
-            <.text_field form={@forms.evidence} field={:title} id="evidence-title" label="Title" />
+            <.text_field
+              form={@forms.evidence}
+              field={:title}
+              id="evidence-title"
+              label="Title"
+              maxlength="300"
+            />
             <.text_field
               form={@forms.evidence}
               field={:url}
               id="evidence-url"
               label="Link"
               type="url"
+              maxlength="2048"
               errors={link_errors(@forms.evidence)}
             />
             <.text_field
@@ -772,7 +798,13 @@ defmodule ChainagentWeb.ChainEditLive do
             phx-target={@myself}
           >
             <input type="hidden" name="form" value="point" />
-            <.text_field form={@forms.point} field={:title} id="point-title" label="Title" />
+            <.text_field
+              form={@forms.point}
+              field={:title}
+              id="point-title"
+              label="Title"
+              maxlength="300"
+            />
             <.text_field
               form={@forms.point}
               field={:event_on}
@@ -818,7 +850,13 @@ defmodule ChainagentWeb.ChainEditLive do
                 </option>
               </select>
             </Primitives.field>
-            <.text_field form={@forms.series} field={:title} id="series-title" label="Title" />
+            <.text_field
+              form={@forms.series}
+              field={:title}
+              id="series-title"
+              label="Title"
+              maxlength="300"
+            />
             <.text_field
               form={@forms.series}
               field={:event_on}
@@ -918,6 +956,7 @@ defmodule ChainagentWeb.ChainEditLive do
                 id={field.id}
                 name={@forms.reference[:address].name}
                 value={@forms.reference[:address].value}
+                maxlength="2048"
                 autocomplete="off"
                 aria-invalid={field.aria_invalid}
                 aria-describedby={field.described_by}
@@ -972,6 +1011,7 @@ defmodule ChainagentWeb.ChainEditLive do
         field={:title}
         id={"node-#{@node.id}-title"}
         label="Title"
+        maxlength="300"
       />
       <.text_field
         :if={@node.kind != :series}
@@ -1054,6 +1094,7 @@ defmodule ChainagentWeb.ChainEditLive do
           field={:title}
           id={"node-#{@node.id}-source-title"}
           label="Title"
+          maxlength="300"
         />
         <.text_field
           form={@forms.source}
@@ -1061,6 +1102,7 @@ defmodule ChainagentWeb.ChainEditLive do
           id={"node-#{@node.id}-source-url"}
           label="Link"
           type="url"
+          maxlength="2048"
           errors={link_errors(@forms.source)}
         />
         <.quote_field form={@forms.source} id={"node-#{@node.id}-source-quote"} />
@@ -1110,7 +1152,7 @@ defmodule ChainagentWeb.ChainEditLive do
   attr :label, :string, required: true
   attr :type, :string, default: "text"
   attr :errors, :list, default: []
-  attr :rest, :global, include: ~w(max)
+  attr :rest, :global, include: ~w(max maxlength)
 
   defp text_field(assigns) do
     ~H"""

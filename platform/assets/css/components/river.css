@@ -184,9 +184,12 @@
 }
 
 .river-row__origin {
+  max-inline-size: 11rem;
+  overflow: hidden;
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -325,6 +328,8 @@
 
 .river .river-chain__name {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-family-ui);
   font-size: var(--type-label-size);
   font-weight: 400;
@@ -334,12 +339,15 @@
 .river-chain__name a {
   color: var(--tone-text);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .river-chain__claim {
   display: -webkit-box;
   margin: 0;
+  min-width: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--ash-quiet);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
@@ -478,6 +486,7 @@
 
   .river-row__origin {
     grid-column: 2;
+    max-inline-size: 100%;
   }
 
   .river-row__chips {
@@ -486,17 +495,24 @@
     display: flex;
     flex-wrap: wrap;
     gap: calc(var(--space-1) / 2);
+    min-width: 0;
     margin: 0;
     padding-block: 0;
     padding-inline-end: 0;
     list-style: none;
+  }
+
+  .river-row__chips li {
+    min-width: 0;
+    max-inline-size: 100%;
   }
 }
 
 .river-chip {
   display: inline-flex;
   align-items: center;
-  max-inline-size: 100%;
+  min-width: 0;
+  max-inline-size: min(16rem, calc(100vw - 3rem));
   min-block-size: 1.75rem;
   padding: 0 var(--space-1);
   overflow: hidden;
@@ -507,9 +523,14 @@
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line);
   text-decoration: none;
+  touch-action: manipulation;
+}
+
+.river-chip__label {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  touch-action: manipulation;
 }
 
 .river-chip[data-waiting="true"] {

@@ -46,7 +46,12 @@ defmodule Chainagent.Autotake.Strategy do
       public?: true,
       constraints: [one_of: @strategy_types]
 
-    attribute :universe, {:array, :string}, allow_nil?: false, default: [], public?: true
+    attribute :universe, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      constraints: [max_length: 10, items: [max_length: 32]]
+
     attribute :params, :map, allow_nil?: false, default: %{}, public?: true
     attribute :rebalance, :map, allow_nil?: false, default: %{}, public?: true
     attribute :fees, :decimal, allow_nil?: false, default: Decimal.new("0.001"), public?: true

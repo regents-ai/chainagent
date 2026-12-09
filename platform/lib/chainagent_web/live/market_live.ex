@@ -149,29 +149,33 @@ defmodule ChainagentWeb.MarketLive do
 
       <section id="market-prices" class="chain-section" aria-labelledby="market-prices-title">
         <h2 id="market-prices-title">Price</h2>
-        <Charts.line
-          id="market-chart"
-          label={"#{@shown_market.outcome} (#{if @shown_market.unit == :usd, do: "USD", else: "%"})"}
-          phx-hook="MotionChart"
-          series={series(@prices, @shown_market.outcome)}
-          fill
-        >
-          <:period :if={!@day}>
-            <form id="market-period" phx-change="period" phx-target={@myself}>
-              <Primitives.segmented
-                id="market-period-choice"
-                label="Period"
-                name="period"
-                phx-hook="MotionTravel"
-                options={periods()}
-                value={@period}
-              />
-            </form>
-          </:period>
-        </Charts.line>
+        <div class="market-chart-wrap">
+          <Charts.line
+            id="market-chart"
+            label={"#{@shown_market.outcome} (#{if @shown_market.unit == :usd, do: "USD", else: "%"})"}
+            phx-hook="MotionChart"
+            series={series(@prices, @shown_market.outcome, @shown_market.unit || :percent)}
+            fill
+          >
+            <:period :if={!@day}>
+              <form id="market-period" phx-change="period" phx-target={@myself}>
+                <Primitives.segmented
+                  id="market-period-choice"
+                  label="Period"
+                  name="period"
+                  phx-hook="MotionTravel"
+                  options={periods()}
+                  value={@period}
+                />
+              </form>
+            </:period>
+          </Charts.line>
+        </div>
         <p class="market-page__credit">
           Prices from <a href={@shown_market.url} target="_blank" rel="noopener noreferrer">{@venue}</a>,
-          read hourly. The probability its traders gave {@shown_market.outcome}; not advice.
+          read hourly. {if @shown_market.unit == :usd,
+            do: "Live price for #{@shown_market.outcome}; not advice.",
+            else: "The probability its traders gave #{@shown_market.outcome}; not advice."}
         </p>
       </section>
 
@@ -188,7 +192,7 @@ defmodule ChainagentWeb.MarketLive do
           </div>
           <div>
             <dt>Unit</dt>
-            <dd>Percent, 0 to 100</dd>
+            <dd>{if @shown_market.unit == :usd, do: "USD", else: "Percent, 0 to 100"}</dd>
           </div>
           <div :if={@shown_market.ends_at}>
             <dt>Ends</dt>
@@ -273,7 +277,12 @@ defmodule ChainagentWeb.MarketLive do
       </.link>
       <p class="market-move__excerpt">{@source.excerpt}</p>
       <p class="market-move__meta">
-        <span>{MarketPrice.hour(DateTime.truncate(@source.published_at, :second))}</span>
+        <span :if={@source.published_at}>
+          {MarketPrice.hour(DateTime.truncate(@source.published_at, :second))}
+        </span>
+        <span :if={is_nil(@source.published_at) and @source.published_on}>
+          {ChainParts.date(@source.published_on)}
+        </span>
         <ChainParts.lake_label id={"#{@id}-label"} source={@source} states />
       </p>
     </article>
@@ -304,17 +313,19 @@ defmodule ChainagentWeb.MarketLive do
   defp periods, do: @periods
 
   # The chart's one series: the outcome's price at each point, oldest first.
-  defp series(%Read{value: prices}, outcome) when is_list(prices),
-    do: [%{name: outcome, points: Enum.map(prices, &point/1)}]
+  defp series(%Read{value: prices}, outcome, unit) when is_list(prices),
+    do: [%{name: outcome, points: Enum.map(prices, &point(&1, unit))}]
 
-  defp series(%Read{state: state}, _outcome) when state in [:error, :stale], do: :unavailable
-  defp series(_read, _outcome), do: :loading
+  defp series(%Read{state: state}, _outcome, _unit) when state in [:error, :stale],
+    do: :unavailable
 
-  defp point(%MarketPrice{hour: hour, price: price}),
+  defp series(_read, _outcome, _unit), do: :loading
+
+  defp point(%MarketPrice{hour: hour, price: price}, unit),
     do: %{
       at: hour,
       value: Decimal.to_float(price),
-      figure: MarketPrice.figure(price),
+      figure: MarketPrice.figure(price, unit),
       time: MarketPrice.hour(hour)
     }
 

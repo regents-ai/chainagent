@@ -96,8 +96,8 @@ defmodule ChainagentWeb.ChainLive do
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
   alias ChainagentWeb.Components.{Canvas, ChainParts, SignalParts, TakeWorkbench, TelemetryStage}
+  alias ChainagentWeb.{Format, Motion, Read, ShellLive, TelemetryViews}
   alias ChainagentWeb.Live.Session
-  alias ChainagentWeb.{Motion, Read, ShellLive, TelemetryViews}
   alias Regent.{Icons, Primitives}
 
   @load [
@@ -157,6 +157,7 @@ defmodule ChainagentWeb.ChainLive do
        full?: false,
        editable?: false,
        library: NodeLibrary.list_for_actor(nil),
+       watchlist: [],
        recon_notice: nil,
        opened: %{},
        said: %{}
@@ -494,8 +495,7 @@ defmodule ChainagentWeb.ChainLive do
     telemetry_chain = build_telemetry_chain(chain, attached, assigns)
     impact = TakeScaffold.analyze_chain(chain)
     live_markers = LiveQuotes.markers_for_chain(chain, impact)
-    watchlist = load_actor_watchlist(assigns.actor)
-    watchlist_matches = WatchlistMatcher.match_chain(chain, watchlist, impact)
+    watchlist_matches = WatchlistMatcher.match_chain(chain, assigns[:watchlist] || [], impact)
 
     assigns =
       assign(assigns,
@@ -525,8 +525,7 @@ defmodule ChainagentWeb.ChainLive do
             data-variant={Motion.standard("count")}
           >
             <span class="rg-button__label">
-              Supporting
-              <Primitives.figure value={Integer.to_string(@shown_chain.supporting_count)} />
+              Supporting <Primitives.figure value={Format.int(@shown_chain.supporting_count)} />
             </span>
           </a>
           <a
@@ -538,7 +537,7 @@ defmodule ChainagentWeb.ChainLive do
             data-variant={Motion.standard("count")}
           >
             <span class="rg-button__label">
-              Disputing <Primitives.figure value={Integer.to_string(@shown_chain.disputing_count)} />
+              Disputing <Primitives.figure value={Format.int(@shown_chain.disputing_count)} />
             </span>
           </a>
           <ChainParts.link_button
@@ -690,8 +689,8 @@ defmodule ChainagentWeb.ChainLive do
                 <Canvas.layers id="chain-layers" groups={@layer_groups} myself={@myself} />
               </:layers>
               <:note :if={@lake_more?}>
-                The Input Lake shows its newest
-                <Primitives.figure value={Integer.to_string(lake_most())} /> items of these dates.
+                The Input Lake shows its newest <Primitives.figure value={Format.int(lake_most())} />
+                items of these dates.
               </:note>
             </Canvas.canvas>
           </div>
@@ -718,7 +717,10 @@ defmodule ChainagentWeb.ChainLive do
               select={&@to.(node_id: &1)}
               selected={@node_id}
               hidden={@hidden}
-              prices={@market && %{outcome: @market.outcome, days: @market_days}}
+              prices={
+                @market &&
+                  %{outcome: @market.outcome, unit: @market.unit || :percent, days: @market_days}
+              }
             >
               <:reference :let={node}>
                 <.reference node={node} opened={@opened[node.id]} myself={@myself} />
@@ -925,6 +927,7 @@ defmodule ChainagentWeb.ChainLive do
   defp price(%Market{} = market, closes),
     do: %{
       days: Map.new(closes, fn {day, close} -> {day, close.price} end),
+      unit: market.unit || :percent,
       venue: Market.venue_name(market.venue),
       url: market.url
     }
@@ -1000,6 +1003,7 @@ defmodule ChainagentWeb.ChainLive do
         else: []
 
     (references ++ attached)
+    |> Enum.uniq_by(& &1.key)
     |> Enum.with_index(&Map.put(&1, :tone, ChainagentWeb.Canvas.tone(&2)))
     |> Kernel.++(lake)
   end
@@ -1187,21 +1191,25 @@ defmodule ChainagentWeb.ChainLive do
     >
       <li
         :for={keep <- elem(@read.value, 0)}
-        id={"bearing-#{keep.id}"}
+        id={"#{@id}-bearing-#{keep.id}"}
         class="chain-bearing__item"
       >
         <div class="chain-bearing__head">
           <.link navigate={~p"/sources/#{keep.source.id}"} class="chain-bearing__title">
             {keep.source.title}
           </.link>
-          <ChainParts.lake_label id={"bearing-#{keep.id}-label"} source={keep.source} states />
+          <ChainParts.lake_label
+            id={"#{@id}-bearing-#{keep.id}-label"}
+            source={keep.source}
+            states
+          />
         </div>
         <p class="chain-bearing__meta">
           <span>{ChainParts.publisher(keep.source)}</span>
           <time datetime={DateTime.to_iso8601(keep.inserted_at)}>
             Kept {ChainParts.date(DateTime.to_date(keep.inserted_at))}
           </time>
-          <Primitives.status :if={is_nil(keep.node_id)} id={"bearing-#{keep.id}-private"}>
+          <Primitives.status :if={is_nil(keep.node_id)} id={"#{@id}-bearing-#{keep.id}-private"}>
             <Icons.icon name="lock" />Private
           </Primitives.status>
         </p>
@@ -1250,7 +1258,7 @@ defmodule ChainagentWeb.ChainLive do
       </.link>
       <div class="chain-reference__bar">
         <span class="chain-reference__revision">
-          Revision <Primitives.figure value={Integer.to_string(@node.referenced_revision)} />
+          Revision <Primitives.figure value={Format.int(@node.referenced_revision)} />
         </span>
         <Primitives.button
           id={"ref-#{@node.id}-toggle"}
@@ -1354,7 +1362,7 @@ defmodule ChainagentWeb.ChainLive do
       </div>
       <div :if={@node.kind == :chain and @node.referenced_chain != nil}>
         <dt>Revision</dt>
-        <dd><Primitives.figure value={Integer.to_string(@node.referenced_revision)} /></dd>
+        <dd><Primitives.figure value={Format.int(@node.referenced_revision)} /></dd>
       </div>
     </dl>
     <p :if={@node.kind == :chain and @node.referenced_chain != nil} class="chain-inspector__claim">
@@ -1488,6 +1496,7 @@ defmodule ChainagentWeb.ChainLive do
       |> read_page(:attached_to, [], nil)
       |> read_page(:supporting, [], nil)
       |> read_page(:contradicting, [], nil)
+      |> assign(:watchlist, load_actor_watchlist(actor))
       |> assign(:said, %{})
 
     case socket.assigns.chain.value do

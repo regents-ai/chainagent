@@ -114,7 +114,7 @@ defmodule ChainagentWeb.MyChainsLive do
   end
 
   def handle_event("restore_pending_take", %{"take" => text}, socket) when is_binary(text) do
-    clean = String.trim(text)
+    clean = text |> String.trim() |> String.slice(0, 1000)
 
     if clean == "" do
       {:noreply, socket}

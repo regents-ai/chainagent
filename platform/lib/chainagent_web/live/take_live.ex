@@ -9,11 +9,21 @@ defmodule ChainagentWeb.TakeLive do
   alias Chainagent.Autotake.{Evidence, Operations}
   alias ChainagentWeb.AutotakeJSON
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
-  alias ChainagentWeb.Read
+  alias ChainagentWeb.{Format, Read}
 
   @impl true
   def mount(socket),
-    do: {:ok, socket |> AutotakeParts.init() |> assign(detail: %Read{}, critique_reset: 0)}
+    do:
+      {:ok,
+       socket
+       |> AutotakeParts.init()
+       |> assign(
+         detail: %Read{},
+         critique_reset: 0,
+         evidence_limit: 20,
+         receipts_limit: 25,
+         posts_limit: 20
+       )}
 
   @impl true
   def update(%{id: id, account: account, lease: lease, take: take}, socket) do
@@ -148,6 +158,15 @@ defmodule ChainagentWeb.TakeLive do
     end
   end
 
+  def handle_event("show_more_take", %{"section" => "evidence"}, socket),
+    do: {:noreply, update(socket, :evidence_limit, &(&1 + 20))}
+
+  def handle_event("show_more_take", %{"section" => "receipts"}, socket),
+    do: {:noreply, update(socket, :receipts_limit, &(&1 + 25))}
+
+  def handle_event("show_more_take", %{"section" => "posts"}, socket),
+    do: {:noreply, update(socket, :posts_limit, &(&1 + 20))}
+
   def handle_event(_event, _params, socket),
     do: {:noreply, assign(socket, :notice, "Sign in to act on this Take.")}
 
@@ -236,6 +255,9 @@ defmodule ChainagentWeb.TakeLive do
         actor={@actor}
         myself={@myself}
         critique_reset={@critique_reset}
+        evidence_limit={Map.get(assigns, :evidence_limit, 20)}
+        receipts_limit={Map.get(assigns, :receipts_limit, 25)}
+        posts_limit={Map.get(assigns, :posts_limit, 20)}
       />
       <p :if={@notice} role="status">{@notice}</p>
     </article>
@@ -243,17 +265,37 @@ defmodule ChainagentWeb.TakeLive do
   end
 
   defp article(assigns) do
+    evidence_shown = Enum.take(assigns.take.evidence, assigns.evidence_limit)
+    evidence_more = max(length(assigns.take.evidence) - assigns.evidence_limit, 0)
+    receipts_shown = Enum.take(assigns.detail.receipts, assigns.receipts_limit)
+    receipts_more = max(length(assigns.detail.receipts) - assigns.receipts_limit, 0)
+    posts_shown = Enum.take(assigns.detail.posts, assigns.posts_limit)
+    posts_more = max(length(assigns.detail.posts) - assigns.posts_limit, 0)
+
+    assigns =
+      assign(assigns,
+        evidence_shown: evidence_shown,
+        evidence_more: evidence_more,
+        receipts_shown: receipts_shown,
+        receipts_more: receipts_more,
+        posts_shown: posts_shown,
+        posts_more: posts_more
+      )
+
     ~H"""
     <section>
       <.page_head title={@take.title} />
       <section class="board-card">
         <p class="board-meta">
-          {@take.status} · {@take.category} · {@take.author_display_name || "Researcher"}
+          {Format.status_label(@take.status)} · {@take.category} · {@take.author_display_name ||
+            "Researcher"}
         </p>
-        <p>{@take.description}</p>
+        <p class="take-prose">{@take.description}</p>
         <p :if={@take.forecast_value}>
           Forecast · {@take.forecast_value}
-          <time :if={@take.forecast_date}>{@take.forecast_date}</time>
+          <span :if={@take.forecast_date}>
+            · <time datetime={Date.to_iso8601(@take.forecast_date)}>{@take.forecast_date}</time>
+          </span>
         </p>
         <AutotakeParts.kpis take={@take} />
         <.link :if={@detail.parent} navigate={~p"/takes/#{@detail.parent.id}"}>Parent · {@detail.parent.title}</.link>
@@ -274,34 +316,66 @@ defmodule ChainagentWeb.TakeLive do
         <h2>{strategy.name}</h2>
         <p>{Enum.join(strategy.universe, " · ")}</p>
         <details>
-          <summary>Strategy rules</summary><pre tabindex="0"><code>{Jason.encode!(AutotakeJSON.strategy(strategy), pretty: true)}</code></pre>
+          <summary>Strategy rules</summary><pre class="take-strategy-json" tabindex="0"><code>{Jason.encode!(AutotakeJSON.strategy(strategy), pretty: true)}</code></pre>
         </details>
       </section>
       <section :if={@take.evidence != []} class="board-card">
         <h2>Evidence</h2>
-        <ul>
-          <li :for={item <- @take.evidence}>
-            {item.content}
+        <ul class="take-evidence-list">
+          <li :for={item <- @evidence_shown}>
+            <span class="take-prose">{item.content}</span>
             <span :if={Evidence.web_url?(item.url)}>
-              · <.link href={item.url} rel="noopener noreferrer nofollow ugc">{item.url}</.link>
+              ·
+              <.link
+                href={item.url}
+                title={item.url}
+                rel="noopener noreferrer nofollow ugc"
+                class="take-evidence__url"
+              >
+                {Format.short_url(item.url)}
+              </.link>
             </span>
           </li>
         </ul>
+        <div :if={@evidence_more > 0} class="chain-more">
+          <Regent.Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_take"
+            phx-value-section="evidence"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@evidence_more)} remaining)
+          </Regent.Primitives.button>
+        </div>
       </section>
       <details :if={@detail.receipts != []} class="board-card">
-        <summary>Trade receipts ({length(@detail.receipts)})</summary>
-        <ol>
-          <li :for={receipt <- @detail.receipts}>
-            {DateTime.to_date(receipt.executed_at)} · {receipt.action} {receipt.quantity} {receipt.asset} at ${receipt.price}
+        <summary>Trade receipts ({Format.int(length(@detail.receipts))})</summary>
+        <ol class="take-receipts">
+          <li :for={receipt <- @receipts_shown}>
+            {DateTime.to_date(receipt.executed_at)} · {receipt.action} {Format.decimal(
+              receipt.quantity
+            )} {receipt.asset} at ${Format.decimal(receipt.price)}
           </li>
         </ol>
+        <div :if={@receipts_more > 0} class="chain-more">
+          <Regent.Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_take"
+            phx-value-section="receipts"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@receipts_more)} remaining)
+          </Regent.Primitives.button>
+        </div>
       </details>
       <.owner_tools :if={owner?(@take, @actor)} take={@take} myself={@myself} />
       <section :if={@take.status == :published} id="take-buzz" class="board-card">
         <h2>Buzz on this Take</h2>
         <p :if={@detail.posts == []}>No posts yet.</p>
         <article
-          :for={post <- @detail.posts}
+          :for={post <- @posts_shown}
           id={"take-post-#{post.id}"}
           class={["board-post", post.kind == :critique && "board-post--critique"]}
         >
@@ -314,6 +388,17 @@ defmodule ChainagentWeb.TakeLive do
           <AutotakeParts.post_content text={post.content} />
           <AgentCopy.controls id={"take-buzz-copy-#{post.id}"} kind={:buzz} record={post} />
         </article>
+        <div :if={@posts_more > 0} class="chain-more">
+          <Regent.Primitives.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_take"
+            phx-value-section="posts"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@posts_more)} remaining)
+          </Regent.Primitives.button>
+        </div>
       </section>
       <section class="board-card">
         <h2>Research actions</h2>
@@ -364,7 +449,13 @@ defmodule ChainagentWeb.TakeLive do
       </div>
       <details :if={@take.status == :draft}>
         <summary>Edit draft</summary>
-        <form id="take-edit" class="board-form" phx-submit="edit" phx-target={@myself}>
+        <form
+          id="take-edit"
+          class="board-form"
+          phx-update="ignore"
+          phx-submit="edit"
+          phx-target={@myself}
+        >
           <label>Title
           <input name="title" value={@take.title} minlength="3" maxlength="160" required /></label>
           <label>Thesis <textarea name="description" minlength="5" maxlength="10000" required>{@take.description}</textarea></label>
@@ -374,7 +465,13 @@ defmodule ChainagentWeb.TakeLive do
       </details>
       <details>
         <summary>Add evidence</summary>
-        <form id="take-evidence" class="board-form" phx-submit="evidence" phx-target={@myself}>
+        <form
+          id="take-evidence"
+          class="board-form"
+          phx-update="ignore"
+          phx-submit="evidence"
+          phx-target={@myself}
+        >
           <label>Kind
           <select name="kind"><option value="link">Source link</option><option value="rationale">
             Rationale
@@ -391,13 +488,19 @@ defmodule ChainagentWeb.TakeLive do
         <p>
           Run a 60-day paper strategy using synthetic daily prices. Results and trade receipts stay with this Take.
         </p>
-        <form id="take-simulate" class="board-form" phx-submit="simulate" phx-target={@myself}>
+        <form
+          id="take-simulate"
+          class="board-form"
+          phx-update="ignore"
+          phx-submit="simulate"
+          phx-target={@myself}
+        >
           <label>Strategy
           <select name="type"><option value="buy_and_hold">Buy and hold</option><option value="dca">
             Dollar-cost averaging
           </option><option value="momentum">Momentum</option></select></label>
           <label>Trading pair
-          <input name="asset" placeholder="BTC-USD" value="BTC-USD" maxlength="32" required /></label>
+          <input name="asset" placeholder="BTC-USD" value="BTC-USD" maxlength="28" required /></label>
           <Regent.Primitives.button type="submit" variant="secondary">Run simulation</Regent.Primitives.button>
         </form>
       </details>

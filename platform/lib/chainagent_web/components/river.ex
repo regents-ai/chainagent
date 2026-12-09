@@ -84,10 +84,11 @@ defmodule ChainagentWeb.Components.River do
                   id={"#{@id}-row-#{row.source.id}-chip-#{place.chain.id}"}
                   navigate={place.href}
                   class="river-chip"
+                  title={place.chain.title}
                   data-tone={place.tone}
                   data-waiting={to_string(place.waiting?)}
                 >
-                  {place.chain.title}
+                  <span class="river-chip__label">{place.chain.title}</span>
                 </.link>
               </li>
             </ul>
@@ -113,9 +114,11 @@ defmodule ChainagentWeb.Components.River do
           >
             <div class="river-chain__head">
               <h3 id={"#{@id}-chain-#{column.chain.id}-title"} class="river-chain__name">
-                <.link navigate={~p"/chains/#{column.chain.id}"}>{column.chain.title}</.link>
+                <.link navigate={~p"/chains/#{column.chain.id}"} title={column.chain.title}>
+                  {column.chain.title}
+                </.link>
               </h3>
-              <p class="river-chain__claim">{column.chain.claim}</p>
+              <p class="river-chain__claim" title={column.chain.claim}>{column.chain.claim}</p>
             </div>
             <ol class="river-chain__cards">
               <li
@@ -127,7 +130,7 @@ defmodule ChainagentWeb.Components.River do
               >
                 <.link navigate={card.href} class="river-card__link">
                   <.mark source={card.source} />
-                  <span class="river-card__title">{card.source.title}</span>
+                  <span class="river-card__title" title={card.source.title}>{card.source.title}</span>
                 </.link>
               </li>
             </ol>
@@ -157,10 +160,21 @@ defmodule ChainagentWeb.Components.River do
     ~H"""
     <p class="river-row__head">
       <.mark source={@source} />
-      <.link id={"#{@id}-title"} navigate={~p"/sources/#{@source.id}"} class="river-row__title">
+      <.link
+        id={"#{@id}-title"}
+        navigate={~p"/sources/#{@source.id}"}
+        class="river-row__title"
+        title={@source.title}
+      >
         {@source.title}
       </.link>
-      <span id={"#{@id}-origin"} class="river-row__origin">{ChainParts.origin(@source)}</span>
+      <span
+        id={"#{@id}-origin"}
+        class="river-row__origin"
+        title={ChainParts.origin(@source)}
+      >
+        {ChainParts.origin(@source)}
+      </span>
     </p>
     """
   end

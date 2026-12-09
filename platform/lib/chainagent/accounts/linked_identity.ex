@@ -31,8 +31,8 @@ defmodule Chainagent.Accounts.LinkedIdentity do
       constraints: [one_of: [:x, :github, :farcaster]]
 
     attribute :subject, :string, allow_nil?: false
-    attribute :username, :string, public?: true
-    attribute :display_name, :string, public?: true
+    attribute :username, :string, public?: true, constraints: [max_length: 120]
+    attribute :display_name, :string, public?: true, constraints: [max_length: 160]
     attribute :verified_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :metadata, :map, allow_nil?: false, default: %{}
     timestamps()

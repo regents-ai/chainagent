@@ -213,7 +213,8 @@ defmodule ChainagentWeb.TelemetryViews do
       importance: 5,
       tone: "fact",
       badge: "CLAIM",
-      meta: "#{length(nodes)} nodes · #{length(links)} links",
+      meta:
+        "#{ChainagentWeb.Format.count(length(nodes), "node", "nodes")} · #{ChainagentWeb.Format.count(length(links), "link", "links")}",
       href: nil,
       patch: false
     }
@@ -1041,7 +1042,8 @@ defmodule ChainagentWeb.TelemetryViews do
         id: "find-src-#{item.id}",
         code: pad_code("F", idx),
         title: item.title,
-        sub: "#{ChainParts.publisher(item)} · #{placed.chain_count} chains",
+        sub:
+          "#{ChainParts.publisher(item)} · #{ChainagentWeb.Format.count(placed.chain_count || 0, "chain", "chains")}",
         tone: label_tone(item.label),
         badge: label_badge(item.label),
         edge_id: edge && edge.id,
@@ -1087,7 +1089,8 @@ defmodule ChainagentWeb.TelemetryViews do
         id: "find-ch-#{chain.id}",
         code: pad_code("C", idx),
         title: chain.claim || chain.title,
-        sub: "#{chain.title} · #{chain.source_count || 0} sources",
+        sub:
+          "#{chain.title} · #{ChainagentWeb.Format.count(chain.source_count || 0, "source", "sources")}",
         tone: "support",
         badge: "CHAIN",
         edge_id: edge && edge.id,
@@ -1433,7 +1436,8 @@ defmodule ChainagentWeb.TelemetryViews do
       importance: 4,
       tone: tone,
       badge: badge,
-      meta: "#{ChainParts.stance(attachment.stance)} · #{source_count} src",
+      meta:
+        "#{ChainParts.stance(attachment.stance)} · #{ChainagentWeb.Format.int(source_count)} src",
       href: href,
       patch: false
     }
@@ -1889,12 +1893,16 @@ defmodule ChainagentWeb.TelemetryViews do
   defp slugify_dot(nil), do: "stream"
 
   defp slugify_dot(text) do
-    text
-    |> to_string()
-    |> String.downcase()
-    |> String.replace(~r/[^a-z0-9]+/u, ".")
-    |> String.trim(".")
-    |> truncate_slug(18)
+    slug =
+      text
+      |> to_string()
+      |> String.downcase()
+      |> String.replace(~r/[^\p{L}\p{N}]+/u, ".")
+      |> String.trim(".")
+
+    fallback = text |> to_string() |> String.trim()
+    chosen = if slug == "", do: if(fallback == "", do: "node", else: fallback), else: slug
+    truncate_slug(chosen, 18)
   end
 
   defp truncate_slug(text, max) do

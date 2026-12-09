@@ -1002,6 +1002,7 @@ export function createChainGraphRenderer(
         const titleEl = document.createElement("span")
         titleEl.className = "recon-card__title"
         titleEl.textContent = node.title
+        titleEl.title = node.title
 
         card.append(dot, method, titleEl)
 
@@ -1010,7 +1011,8 @@ export function createChainGraphRenderer(
         if (node.kind === "claim") {
           const chip = document.createElement("span")
           chip.className = "recon-card__chip recon-card__chip--verified"
-          chip.textContent = `${Math.max(payload.nodes.length - 1, 0)} nodes`
+          const nodeCount = Math.max(payload.nodes.length - 1, 0)
+          chip.textContent = `${nodeCount.toLocaleString("en-US")} ${nodeCount === 1 ? "node" : "nodes"}`
           card.appendChild(chip)
         } else if (node.kind === "supports" || node.kind === "disputes") {
           const chip = document.createElement("span")

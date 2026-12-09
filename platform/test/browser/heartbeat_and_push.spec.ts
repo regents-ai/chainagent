@@ -130,7 +130,7 @@ test.describe("Signed-in Push Channels management and Agent Heartbeats panel", (
     })
 
     await press(row.getByRole("button", {name: "Pause"}))
-    await expect(row).toContainText("Status: paused", {timeout: 10000})
+    await expect(row).toContainText("Status: Paused", {timeout: 10000})
 
     await press(row.getByRole("button", {name: "Delete"}))
     await expect(row).toHaveCount(0)

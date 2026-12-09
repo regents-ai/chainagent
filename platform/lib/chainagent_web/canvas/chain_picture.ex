@@ -113,6 +113,7 @@ defmodule ChainagentWeb.Canvas.ChainPicture do
         end_row: row_key(last),
         start: reading.start_price,
         latest: reading.latest_price,
+        unit: (Map.get(node, :market) && Map.get(node.market, :unit)) || :percent,
         closes: Map.get(closes, node.id, %{}),
         title: ChainParts.label(node),
         link: select.(node.id),

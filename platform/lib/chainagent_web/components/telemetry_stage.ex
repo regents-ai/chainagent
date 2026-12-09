@@ -118,8 +118,10 @@ defmodule ChainagentWeb.Components.TelemetryStage do
               >
                 <span class="tele-stage__dot" data-tone={item.tone} aria-hidden="true"></span>
                 <span class="tele-stage__rail-main">
-                  <span class="tele-stage__rail-title">{item.code} {item.title}</span>
-                  <span class="tele-stage__rail-sub">{item.sub}</span>
+                  <span class="tele-stage__rail-title" title={"#{item.code} #{item.title}"}>
+                    {item.code} {item.title}
+                  </span>
+                  <span class="tele-stage__rail-sub" title={item.sub}>{item.sub}</span>
                 </span>
                 <span class="tele-stage__badge" data-tone={item.tone}>{item.badge}</span>
               </button>
@@ -407,10 +409,13 @@ defmodule ChainagentWeb.Components.TelemetryStage do
                 >
                   <span class="tele-stage__dot" data-tone={item.tone} aria-hidden="true"></span>
                   <span class="tele-stage__rail-main">
-                    <span class="tele-stage__rail-title">
+                    <span
+                      class="tele-stage__rail-title"
+                      title={"#{item.stamp} #{item.code} #{item.title}"}
+                    >
                       {item.stamp} {item.code} {item.title}
                     </span>
-                    <span class="tele-stage__rail-sub">{item.meta}</span>
+                    <span class="tele-stage__rail-sub" title={item.meta}>{item.meta}</span>
                   </span>
                   <span class="tele-stage__badge" data-tone={item.tone}>{item.badge}</span>
                 </.link>
@@ -423,10 +428,13 @@ defmodule ChainagentWeb.Components.TelemetryStage do
                 >
                   <span class="tele-stage__dot" data-tone={item.tone} aria-hidden="true"></span>
                   <span class="tele-stage__rail-main">
-                    <span class="tele-stage__rail-title">
+                    <span
+                      class="tele-stage__rail-title"
+                      title={"#{item.stamp} #{item.code} #{item.title}"}
+                    >
                       {item.stamp} {item.code} {item.title}
                     </span>
-                    <span class="tele-stage__rail-sub">{item.meta}</span>
+                    <span class="tele-stage__rail-sub" title={item.meta}>{item.meta}</span>
                   </span>
                   <span class="tele-stage__badge" data-tone={item.tone}>{item.badge}</span>
                 </.link>
@@ -439,10 +447,13 @@ defmodule ChainagentWeb.Components.TelemetryStage do
                 >
                   <span class="tele-stage__dot" data-tone={item.tone} aria-hidden="true"></span>
                   <span class="tele-stage__rail-main">
-                    <span class="tele-stage__rail-title">
+                    <span
+                      class="tele-stage__rail-title"
+                      title={"#{item.stamp} #{item.code} #{item.title}"}
+                    >
                       {item.stamp} {item.code} {item.title}
                     </span>
-                    <span class="tele-stage__rail-sub">{item.meta}</span>
+                    <span class="tele-stage__rail-sub" title={item.meta}>{item.meta}</span>
                   </span>
                   <span class="tele-stage__badge" data-tone={item.tone}>{item.badge}</span>
                 </button>
@@ -513,8 +524,11 @@ defmodule ChainagentWeb.Components.TelemetryStage do
                 }
               >
                 <div class="tele-stage__lib-info">
-                  <span class="tele-stage__rail-title">{entry.title}</span>
-                  <span class="tele-stage__rail-sub">
+                  <span class="tele-stage__rail-title" title={entry.title}>{entry.title}</span>
+                  <span
+                    class="tele-stage__rail-sub"
+                    title={"#{entry.badge} · #{entry.source_chain_title || entry.category}"}
+                  >
                     {entry.badge} · {entry.source_chain_title || entry.category}
                   </span>
                 </div>

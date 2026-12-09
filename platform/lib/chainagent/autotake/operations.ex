@@ -283,7 +283,7 @@ defmodule Chainagent.Autotake.Operations do
 
   defp fork_take_attrs(parent, body) do
     defaults = %{
-      title: "#{parent.title} (Fork)",
+      title: fork_title(parent.title),
       description: parent.description,
       forecast_value: parent.forecast_value,
       forecast_date: parent.forecast_date,
@@ -310,6 +310,16 @@ defmodule Chainagent.Autotake.Operations do
       operation_id: body["operation_id"]
     })
   end
+
+  @doc false
+  def fork_title(title) when is_binary(title) do
+    suffix = " (Fork)"
+    max_base = 160 - String.length(suffix)
+    base = title |> String.trim() |> String.slice(0, max_base) |> String.trim_trailing()
+    base <> suffix
+  end
+
+  def fork_title(_other), do: "Untitled (Fork)"
 
   # POST /api/v1/takes/:id/evidence — Add sanitized evidence to own Take.
   defp takes_add_evidence(%{"id" => id} = body, actor) do

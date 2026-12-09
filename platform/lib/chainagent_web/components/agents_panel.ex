@@ -25,7 +25,7 @@ defmodule ChainagentWeb.AgentsPanel do
   alias Chainagent.Actors.Human
   alias Chainagent.Agents.ActivityReading
   alias Chainagent.Research
-  alias ChainagentWeb.{AccountSite, Capabilities, PublicDocuments}
+  alias ChainagentWeb.{AccountSite, Capabilities, Format, PublicDocuments}
   alias ChainagentWeb.Live.Session
   alias Regent.Primitives, as: P
   alias RegentAgents.{Harness, HumanBacking, PairedAgent, Person}
@@ -38,7 +38,14 @@ defmodule ChainagentWeb.AgentsPanel do
       {:ok,
        socket
        |> Session.check_component_lease(&take_account/2)
-       |> assign(detail: nil, notice: nil, name_error: nil, heartbeats: [])}
+       |> assign(
+         detail: nil,
+         notice: nil,
+         name_error: nil,
+         heartbeats: [],
+         agents_limit: 25,
+         heartbeats_limit: 25
+       )}
 
   @impl true
   def update(%{agents_changed: true}, socket), do: {:ok, read_agents(socket)}
@@ -69,6 +76,12 @@ defmodule ChainagentWeb.AgentsPanel do
 
   def handle_event("close_agent", _params, socket),
     do: {:noreply, assign(socket, detail: nil, notice: nil, name_error: nil)}
+
+  def handle_event("show_more_agents", _params, socket),
+    do: {:noreply, update(socket, :agents_limit, &(&1 + 25))}
+
+  def handle_event("show_more_heartbeats", _params, socket),
+    do: {:noreply, update(socket, :heartbeats_limit, &(&1 + 25))}
 
   # A name the shared rule refuses (blank, over 80 characters or holding a hidden
   # character) is said beside the field; the agent keeps its name.
@@ -143,11 +156,31 @@ defmodule ChainagentWeb.AgentsPanel do
 
   @impl true
   def render(assigns) do
+    agents_limit = Map.get(assigns, :agents_limit, 25)
+    heartbeats_limit = Map.get(assigns, :heartbeats_limit, 25)
+
+    {agents_shown, agents_more} =
+      if is_list(assigns.agents),
+        do:
+          {Enum.take(assigns.agents, agents_limit), max(length(assigns.agents) - agents_limit, 0)},
+        else: {assigns.agents, 0}
+
+    heartbeats_shown = Enum.take(assigns.heartbeats, heartbeats_limit)
+    heartbeats_more = max(length(assigns.heartbeats) - heartbeats_limit, 0)
+
+    assigns =
+      assign(assigns,
+        agents_shown: agents_shown,
+        agents_more: agents_more,
+        heartbeats_shown: heartbeats_shown,
+        heartbeats_more: heartbeats_more
+      )
+
     ~H"""
     <div class="account-agents">
       <Regent.Account.agents
         id={@id}
-        agents={rows(@agents, @now)}
+        agents={rows(@agents_shown, @now)}
         notice={if is_nil(@detail), do: notice_text(@notice)}
       >
         <:about>Once paired, an agent may: {may_words()}.</:about>
@@ -177,6 +210,15 @@ defmodule ChainagentWeb.AgentsPanel do
           </P.button>
         </:actions>
         <:footer>
+          <P.button
+            :if={@agents_more > 0}
+            type="button"
+            variant="secondary"
+            phx-click="show_more_agents"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@agents_more)} remaining)
+          </P.button>
           <P.button
             type="button"
             variant="secondary"
@@ -250,12 +292,14 @@ defmodule ChainagentWeb.AgentsPanel do
         </p>
 
         <ul :if={@heartbeats != []} class="agent-heartbeats__list">
-          <li :for={hb <- @heartbeats} id={"#{@id}-hb-#{hb.id}"} class="agent-heartbeat">
+          <li :for={hb <- @heartbeats_shown} id={"#{@id}-hb-#{hb.id}"} class="agent-heartbeat">
             <div class="agent-heartbeat__main">
               <strong>{hb.client_name || "Paired agent"}</strong>
               <span class="agent-heartbeat__cadence">Every {hb.cadence_minutes}m</span>
               <span class="board-meta">
-                {hb.check_in_count} check-ins · {hb.signals_seen} seen · {hb.signals_routed} routed
+                {Format.count(hb.check_in_count, "check-in", "check-ins")} · {Format.int(
+                  hb.signals_seen
+                )} seen · {Format.int(hb.signals_routed)} routed
               </span>
             </div>
             <div class="agent-heartbeat__times">
@@ -264,6 +308,16 @@ defmodule ChainagentWeb.AgentsPanel do
             </div>
           </li>
         </ul>
+        <div :if={@heartbeats_more > 0} class="chain-more">
+          <P.button
+            type="button"
+            variant="secondary"
+            phx-click="show_more_heartbeats"
+            phx-target={@myself}
+          >
+            Show more ({Format.int(@heartbeats_more)} remaining)
+          </P.button>
+        </div>
       </section>
     </div>
     """
