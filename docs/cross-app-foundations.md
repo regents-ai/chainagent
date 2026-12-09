@@ -14,7 +14,7 @@ The release script checks that the tree is clean and the candidate belongs to or
 
 ## LiveView baseline
 
-Chainagent locks `phoenix_live_view` at 1.2.15. Version 1.2.14 fixed CVE-2026-126334, ensuring a manual join runs the live session’s mount checks. Version 1.2.15 retains the fix and repairs the packaged client type declarations. Verify the locked server package and build the client assets from its matching dependency. [Lockfile](../platform/mix.lock) · [Upstream advisory](https://github.com/phoenixframework/phoenix_live_view/security/advisories/GHSA-v4p7-3pm2-wq6c)
+Chainagent locks `phoenix_live_view` at 1.2.16. Version 1.2.14 fixed CVE-2026-126334, ensuring a manual join runs the live session’s mount checks; 1.2.15 repaired the packaged client type declarations; and 1.2.16 fixed EEF-CVE-2026-144442 (XSS via attribute injection in `Phoenix.Component.dynamic_tag/1`). Verify the locked server package and build the client assets from its matching dependency. [Lockfile](../platform/mix.lock) · [Upstream advisory](https://github.com/phoenixframework/phoenix_live_view/security/advisories/GHSA-v4p7-3pm2-wq6c)
 
 ## Board surfaces
 
