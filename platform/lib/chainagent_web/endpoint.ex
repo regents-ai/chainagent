@@ -93,6 +93,7 @@ defmodule ChainagentWeb.Endpoint do
     at: "/",
     from: :chainagent,
     gzip: not code_reloading?,
+    cache_control_for_etags: "public, max-age=86400",
     only: ChainagentWeb.static_paths(),
     only_matching: ChainagentWeb.digested_static_prefixes(),
     raise_on_missing_only: code_reloading?,

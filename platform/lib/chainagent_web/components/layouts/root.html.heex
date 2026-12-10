@@ -13,7 +13,7 @@
   <head>
     <meta charset="utf-8" />
     <Regent.AgentMetadata.head
-      title={metadata.title}
+      title={Map.get(metadata, :social_title, metadata.title)}
       description={metadata.description}
       canonical={metadata.canonical}
       site_name="Chainagent"
@@ -21,7 +21,7 @@
       image={metadata.image}
       image_width={1200}
       image_height={630}
-      image_alt="Chainagent: Signals to Action. Seven evidence streams feeding a 74% thesis orb and three Autotakes with Momentum active."
+      image_alt="Chainagent: Signals to Action. Cause & Effect Chains, dated evidence streams, and paper Autotakes on chainagent.ai."
       twitter_site="@regents_sh"
       agent_guide={~p"/llms.txt"}
       sitemap={~p"/sitemap.xml"}
@@ -34,6 +34,15 @@
         )
       }
     />
+    <meta property="og:image:secure_url" content={metadata.image} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image" content={metadata.square_image} />
+    <meta property="og:image:secure_url" content={metadata.square_image} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="600" />
+    <meta property="og:image:height" content="600" />
+    <meta name="fc:miniapp" content={metadata.farcaster_embed.miniapp} />
+    <meta name="fc:frame" content={metadata.farcaster_embed.frame} />
     <link
       rel="describedby"
       type="application/json"

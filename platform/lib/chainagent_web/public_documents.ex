@@ -384,19 +384,68 @@ defmodule ChainagentWeb.PublicDocuments do
         title
       end
 
+    canonical_url = url(path)
+    social_title = if path == "/", do: "Chainagent — Signals to Action.", else: full_title
+
     %{
       title: full_title,
+      social_title: social_title,
       prefix: if(full_title == title, do: "", else: prefix),
       suffix: "",
       description: description,
-      canonical: url(path),
-      image: url(ChainagentWeb.Endpoint.static_path("/images/og-image.png")),
+      canonical: canonical_url,
+      image: clean_static_url("/images/og-image.jpg"),
+      square_image: clean_static_url("/images/og-square.jpg"),
+      farcaster_embed: farcaster_embed(canonical_url),
       markdown?:
         if(String.starts_with?(path, "/takes/"),
           do: page_nodes != [],
           else: path in documents() or ChainagentWeb.Plugs.MarkdownNegotiation.served?(path)
         ),
       site_type: @site_type
+    }
+  end
+
+  defp clean_static_url(asset_path) do
+    path =
+      case String.split(ChainagentWeb.Endpoint.static_path(asset_path), "?", parts: 2) do
+        [clean, "vsn=" <> _] -> clean
+        _ -> ChainagentWeb.Endpoint.static_path(asset_path)
+      end
+
+    url(path)
+  end
+
+  defp farcaster_embed(canonical_url) do
+    image_url = clean_static_url("/images/og-fc.jpg")
+    splash_url = clean_static_url("/images/splash.png")
+
+    action = %{
+      "name" => "Chainagent",
+      "url" => canonical_url,
+      "splashImageUrl" => splash_url,
+      "splashBackgroundColor" => "#0D2B32"
+    }
+
+    %{
+      miniapp:
+        Jason.encode!(%{
+          "version" => "1",
+          "imageUrl" => image_url,
+          "button" => %{
+            "title" => "Open Chainagent",
+            "action" => Map.put(action, "type", "launch_miniapp")
+          }
+        }),
+      frame:
+        Jason.encode!(%{
+          "version" => "1",
+          "imageUrl" => image_url,
+          "button" => %{
+            "title" => "Open Chainagent",
+            "action" => Map.put(action, "type", "launch_frame")
+          }
+        })
     }
   end
 
