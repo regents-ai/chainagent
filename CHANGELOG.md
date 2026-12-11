@@ -13572,6 +13572,27 @@ Tests only; no code changed.
 - The pairing picker draws a picture for each of its 11 agents, Antigravity included.
 - Not released. No migration.
 
+## 2026-12-11 — Chainagent v66: design system `f56749ab`, Antigravity's picture, the palette as named tokens
+
+- Released commit `5f7b618c` as Fly v66 at 18:50:32 UTC, image `registry.fly.io/chainagent-ai:5f7b618` (digest
+  `sha256:2c2a3bfc3b9f54535ec6c48f2f4886717c102a5c42fd9210183adb1692d62fb4`). It carries the four commits of the entry above
+  (`a2a57651`, `f7b7361f`, `bd38befe`, `f7ba1cd9`) and that entry. No migration: the migrations folder and the resource
+  snapshots are unchanged between v65's `3a62f89d` and `5f7b618c`.
+- This closes the 70 known failing tests carried by v65: the 69 `KeyError key "antigravity"` failures where a signed-in page
+  draws the pairing picker, and `ChainagentWeb.FeatureMapTest`.
+- Checks before, on `5f7b618c`: `mix test` 658 of 658 (2 doctests, 17 properties, 639 tests); the style check,
+  `check-required-fixes` (against ash-template `4891d463`), `check-siwa-latest` and `check-contracts` exit 0. A second full
+  browser walk with two workers: 925 passed, 9 skipped, 0 failed in 5.6 minutes. The one failure in the first walk
+  (`platform/test/browser/lookup.spec.ts:74` at desktop) did not come back in 36 repeats of the lookup, markets and likes
+  walks; it is recorded as intermittent, cause not found, in `docs/backlogs/chainagent.md` in the workspace.
+  `scripts/release.sh` rehearsal exit 0: image built, no pending migration, health answered, PostgreSQL 17.12.
+- Checks after, signed out: `/`, `/agents`, `/agents/antigravity`, `/agents/claude-code`, `/capabilities.json`,
+  `/.well-known/agent-skills/index.json` and `/healthz` answer 200; `/capabilities.json` reports `5f7b618c`.
+- Not run: a signed agent request against the live site (the paired agent's key needs the founder's Touch ID); a signed-in
+  look at the pairing picker on the live site (proven locally: all 11 agents show a picture).
+- Rollback: `fly deploy -a chainagent-ai --image registry.fly.io/chainagent-ai:3a62f89` (v65). No migration to reverse.
+- Founder decision: Sean, 11 Dec 2026, "4. a".
+
 ## 2026-12-11 — Confirmation-code tries limited; agent notes recounted
 
 - `PushDispatcher.verify/2` spends a new `:push_verify` allowance (10 tries an hour for each subscription) before it compares the code, so a six-digit SMS or Telegram confirmation code cannot be found by guessing. The home page and Watchlist Alerts say "Too many tries. Try again in an hour." when the allowance is spent.
