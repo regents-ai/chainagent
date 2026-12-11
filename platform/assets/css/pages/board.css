@@ -62,7 +62,6 @@
 }
 .board-page .rg-copy {
   max-width: 100%;
-  white-space: normal;
   text-align: center;
 }
 .board-copy .rg-copy {
@@ -189,7 +188,6 @@
 
 .board-filters :is(select, input), .board-form :is(input, select, textarea), .buzz-filters :is(input, select) {
   width: 100%;
-  font: inherit;
   color: var(--ash-ink);
 }
 
@@ -1553,7 +1551,7 @@
   border-radius: var(--radius-sm);
   background: var(--board-surface);
   color: var(--ash-ink);
-  font-size: .82rem;
+  font-size: max(.82rem, var(--field-text-floor));
 }
 .signal-daily__list {
   display: grid;
@@ -1655,7 +1653,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
   color: var(--ash-ink);
-  font-size: .84rem;
+  font-size: max(.84rem, var(--field-text-floor));
 }
 .signal-router {
   min-width: 0;
@@ -1682,7 +1680,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
   color: var(--ash-ink);
-  font-size: .84rem;
+  font-size: max(.84rem, var(--field-text-floor));
 }
 .signal-router__actions {
   display: inline-flex;

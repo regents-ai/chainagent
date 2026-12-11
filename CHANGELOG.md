@@ -13497,6 +13497,81 @@ Tests only; no code changed.
 - Optimized animation performance: paused `TelemetryStage` rAF when hidden (`visibilitychange`) and throttled ambient frames to ~30fps while keeping full frame rate during drag; eliminated per-streak `createLinearGradient()`/`save()`/`restore()` allocations in `chain_graph.ts`; added CSS `contain: layout style` on travel tracks and `contain: layout paint size` on `.tele-stage__viewport`.
 - Renamed visible product copy from `Chain`/`Chains` to `Cause & Effect Chain` (primary titles, subtitles, onboarding, and docs) and `C&E Chain` (compact UI chrome, navigation, pills, and badges) while preserving URLs (`/chains/:id`, `/app/chains`), the `Chainagent` brand, WebMCP tool prefixes (`chains_*`), and API/CLI/MCP contracts; regenerated `priv/handoff/route-catalog.{json,sha256}`.
 
+## 2026-12-11 — Shared sign-in package moves to elixir-utils `a5afa2b`; phoenix 1.8.18, decimal 3.2.1, plug 1.20.5
+
+- `platform/mix.exs` pins elixir-utils at `a5afa2b96ac2535c6414cc37081f69264b3c9956` (was `a94ab900`), the commit the sign-in service already runs and ash-template moved to first (`a3b0c249`). Between the two commits only the `siwa` package changes; the other packages read from that pin are the same files.
+- Stricter checks on a signed agent request: the key named in the signature must be the key in `x-agent-key-id`; a signature that asks for a longer life than the allowed window is refused; the single-use record is keyed by wallet, chain, audience, nonce, method, path and body digest instead of by the signature bytes, so an altered copy of a used signature is refused; signatures must be in the standard low-s form with a recovery value of 0, 1, 27 or 28; a smart wallet that is already on the chain is asked directly, a wallet not yet created cannot name Multicall3 as its factory, and each chain call is capped at 2,000,000 gas.
+- Security fixes, as in ash-template `c1db01ce`: phoenix 1.8.18 (EEF-CVE-2026-121807, excessive memory when decoding socket messages), decimal 3.2.1 (EEF-CVE-2026-137152, only 3.2.0 was affected), and plug 1.20.5, which limits the number of query parameters parsed, the heap used when decoding a JSON body and the headers in each multipart part (CVE-2026-130409, CVE-2026-135639). `make check-required-fixes` reads the template's list, which names the first two since today.
+- `make check-siwa-latest`, red on main since elixir-utils `a5afa2b` landed, is clean again.
+- Founder decision: Sean, 11 Dec 2026, "4. a" (bring every site to the newest sign-in package, template first).
+
+## 2026-12-11 — Chainagent v65: shared sign-in package at elixir-utils `a5afa2b`, with the phoenix, decimal and plug fixes
+
+- Released commit `3a62f89d` as Fly v65 at 17:55:07 UTC, image `registry.fly.io/chainagent-ai:3a62f89` (digest
+  `sha256:f5f893252590714c9a2699f7fb5aca8392ab2b78a6071c221a7dd8dc1115beaa`). The release also carries `4874cfe2`, wording only:
+  Cloak's local gateway is named Cloak Incognito in `README.md`, `docs/product.md` and one doc line of
+  `platform/lib/chainagent/autotake/coinbase_mcp.ex`. No migration.
+- Founder decision: Sean, 11 Dec 2026, "4. a" (bring every site to the newest sign-in package, template first). ash-template
+  went first (`a3b0c249`, live as v340) and regents.sh second (v711).
+- Checks before, on `3a62f89d`: `make check-siwa-latest` exit 0 (red on main before this commit); `make check-required-fixes`
+  exit 0 against ash-template `4891d463`; `mix hex.audit` reports no retired or advisory packages (main reported phoenix 1.8.17
+  and decimal 3.2.0); `scripts/release.sh` rehearsal exit 0 (image built, no pending migration, health answered, PostgreSQL
+  17.12).
+- Known red, carried and not introduced: `mix test` passes 588 of 658 on `3a62f89d`, the same 70 failures as main `4874cfe2`
+  and the live commit before it, `4ea8a60a` (the two lists of failing tests are identical). 69 are `KeyError key "antigravity"`
+  where a signed-in page draws the pairing picker: elixir-utils lists the Antigravity agent and the pinned design system
+  (`2005cf8`) has no picture for it. The 70th is `ChainagentWeb.FeatureMapTest` expecting `/agents/antigravity` in the walk
+  list. None concerns sign-in. The fix (design system `f56749ab`, which now holds Chainagent's colours as `--rg-chainagent-*`
+  tokens) is being built on branch `wt/fable-siwa-pin-1211` and ships as its own release; recorded in
+  `docs/backlogs/chainagent.md` in the workspace.
+- Live checks, signed out, on https://chainagent.ai: `/capabilities.json` reports build commit `3a62f89d`; `/healthz`, `/`,
+  `/agents`, `/agents/antigravity`, `/pair`, `/account/agents`, `/agents.md` and `/llms.txt` answer 200; an unsigned
+  `GET /api/agents/v1/whoami` is refused with `http_headers_missing` and the guide hint, the same answer as
+  template.regents.sh and regents.sh. The site log has no error line since the switch.
+- Sentinel read-only check (`sentinel_read.mjs post-deploy chainagent-ai --hours 1`, 17:56 UTC): `error_lines_in_window: 0`,
+  `crash_notices_7d: 0`, `page_notices_7d: 0`. Its one open item for this site dates from 8 Dec (`:markets_live`), before this
+  release. Sentinel's own check of v65 is due about 18:25 UTC.
+- Not run: a correctly signed agent request against the live site. Sentinel's signed who-am-i check covers the Regent sites
+  only and sends Chainagent none, and the agent key on the release Mac is locked to its owner's passkey.
+- Rollback is v64, image `registry.fly.io/chainagent-ai:4ea8a60` (commit `4ea8a60a`). No database change is needed.
+
+## 2026-12-11 — Design system `f56749ab`: Chainagent's colours as shared tokens, 16px field text on touch screens, and Antigravity's picture
+
+- `platform/mix.exs` pins the design system at `f56749ab9a3899cf1a0508d653fc875d2210fdb1` (was `2005cf81`). That commit holds
+  Chainagent's colours as `--rg-chainagent-*` tokens and has Antigravity's picture for the pairing picker, which ends the
+  70 `mix test` failures carried since v65.
+- `platform/assets/css/tokens/root.css` and `platform/assets/css/tokens/scenes.css` keep every variable name and now read
+  the shared tokens instead of raw colours: 150 `--rg-chainagent-*` tokens and 19 shared tokens that already held the same
+  colour (for example `--palette-white`, `--palette-obsidian`, `--rg-overlay-midnight`, `--rg-cloak-red`). A script compared
+  each variable with the pinned token file: 169 of 169 values identical, and no raw colour is left in the two files.
+- Fields use the design system's own font rule, which keeps their text at 16px or more on a touch screen. The site's reset
+  now covers only buttons and links, and the board's form and filter fields no longer set their own font. Six fields keep
+  their smaller size on a desktop and take the 16px floor on touch through `max(<size>, var(--field-text-floor))`: the watch
+  bar, the chain search and the router select in `platform/assets/css/pages/board.css`, the home push field in
+  `platform/assets/css/pages/home.css`, and the two telemetry stage field rules in
+  `platform/assets/css/components/telemetry_stage.css`. `platform/priv/showcase.css` takes the same change as ash-template
+  `8c30fdf4`.
+- Site copies of rules the design system now holds are removed: `white-space: normal` on `.board-page .rg-copy` and on
+  `.page-head__actions .rg-button`, `user-select: none` on the theme switch button, and `flex-wrap: wrap` on the account
+  page's address.
+- The error page's body carries `rg-utility-page`, the class the design system's error page expects.
+- The browser walk opens `/agents/antigravity` and `/agents/antigravity/skill.md` (`platform/test/browser/pages.json`).
+- `ChainagentWeb.PublicDocuments.metadata/4` gives the title prefix, the social title and the Markdown flag their own
+  function clauses, which clears Credo's complexity finding without a suppression. 98 combinations of path, title and page
+  content give byte-identical metadata before and after.
+- Checks on `f7ba1cd9`: `mix test` 658 of 658 (2 doctests, 17 properties, 639 tests; main fails 70); every `mix precommit`
+  gate up to the browser walk clean (Credo strict with no issues, Sobelow, `hex.audit`, typecheck, Vitest 189 of 189 in
+  27 files); the style check exit 0; `check-required-fixes`, `check-cli`, `check-siwa-latest` and `check-contracts` clean. Browser
+  walk run alone with two workers: 924 passed, 9 skipped, 1 failed (`platform/test/browser/lookup.spec.ts:74` at
+  desktop, a kept card's word did not appear within 5 seconds). That test passed at phone and narrow in the same run,
+  4 of 4 alone, and 7 of 8 with two workers; the eighth stopped later on a market name the repeats share.
+- Same pages before and after at 1440 and 390 wide (`/`, `/board`, `/feed`, `/agents`, `/agents/antigravity` and the
+  not-found page): no change to any box, colour or font beyond the design system's own. Buttons no longer select their
+  text, button labels may wrap, fields on a touch screen show 16px text (the board form moves by half a pixel at most), and
+  wrapped recovery links on the not-found page sit a press apart on a touch screen.
+- The pairing picker draws a picture for each of its 11 agents, Antigravity included.
+- Not released. No migration.
+
 ## 2026-12-11 — Confirmation-code tries limited; agent notes recounted
 
 - `PushDispatcher.verify/2` spends a new `:push_verify` allowance (10 tries an hour for each subscription) before it compares the code, so a six-digit SMS or Telegram confirmation code cannot be found by guessing. The home page and Watchlist Alerts say "Too many tries. Try again in an hour." when the allowance is spent.

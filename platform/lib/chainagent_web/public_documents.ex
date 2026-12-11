@@ -374,37 +374,45 @@ defmodule ChainagentWeb.PublicDocuments do
   end
 
   def metadata(path, title, description, page_nodes \\ []) do
-    prefix = if path == "/", do: "", else: "#{@site_name} · "
-
-    full_title =
-      if prefix != "" and is_binary(title) and not String.starts_with?(title, prefix) and
-           title != @site_name do
-        prefix <> title
-      else
-        title
-      end
-
+    {prefix, full_title} = titled(path, title)
     canonical_url = url(path)
-    social_title = if path == "/", do: "Chainagent — Signals to Action.", else: full_title
 
     %{
       title: full_title,
-      social_title: social_title,
-      prefix: if(full_title == title, do: "", else: prefix),
+      social_title: social_title(path, full_title),
+      prefix: prefix,
       suffix: "",
       description: description,
       canonical: canonical_url,
       image: clean_static_url("/images/og-image.jpg"),
       square_image: clean_static_url("/images/og-square.jpg"),
       farcaster_embed: farcaster_embed(canonical_url),
-      markdown?:
-        if(String.starts_with?(path, "/takes/"),
-          do: page_nodes != [],
-          else: path in documents() or ChainagentWeb.Plugs.MarkdownNegotiation.served?(path)
-        ),
+      markdown?: markdown?(path, page_nodes),
       site_type: @site_type
     }
   end
+
+  @title_prefix "#{@site_name} · "
+
+  # The prefix a page's title gained, and the title. The home page's title, the site's
+  # own name and a title that already starts with the prefix stay as they are.
+  defp titled("/", title), do: {"", title}
+
+  defp titled(_path, title) when is_binary(title) and title != @site_name do
+    if String.starts_with?(title, @title_prefix),
+      do: {"", title},
+      else: {@title_prefix, @title_prefix <> title}
+  end
+
+  defp titled(_path, title), do: {"", title}
+
+  defp social_title("/", _title), do: "Chainagent — Signals to Action."
+  defp social_title(_path, title), do: title
+
+  defp markdown?("/takes/" <> _, page_nodes), do: page_nodes != []
+
+  defp markdown?(path, _page_nodes),
+    do: path in documents() or ChainagentWeb.Plugs.MarkdownNegotiation.served?(path)
 
   defp clean_static_url(asset_path) do
     path =

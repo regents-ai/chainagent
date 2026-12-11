@@ -68,53 +68,53 @@
   --space-2-5: calc(var(--space-2) + var(--space-1) / 2);
 
   /* Graphite Teal swatches, from light to dark. */
-  --graphite-0: #ffffff;
-  --graphite-10: #fdfefe;
-  --graphite-20: #fcfefe;
-  --graphite-50: #f2f4f5;
-  --graphite-60: #f1f3f4;
-  --graphite-100: #eaecee;
-  --graphite-150: #dde0e2;
-  --graphite-250: #c6c9cb;
-  --graphite-300: #babec1;
-  --graphite-400: #95999b;
-  --graphite-500: #707579;
-  --graphite-600: #545759;
-  --graphite-610: #515659;
-  --graphite-720: #303538;
-  --graphite-820: #1c1f22;
-  --graphite-900: #111517;
-  --graphite-910: #111314;
-  --graphite-950: #070a0c;
-  --graphite-975: #040506;
+  --graphite-0: var(--palette-white);
+  --graphite-10: var(--rg-chainagent-graphite-10);
+  --graphite-20: var(--rg-chainagent-graphite-20);
+  --graphite-50: var(--rg-chainagent-graphite-50);
+  --graphite-60: var(--rg-chainagent-graphite-60);
+  --graphite-100: var(--rg-chainagent-graphite-100);
+  --graphite-150: var(--rg-chainagent-graphite-150);
+  --graphite-250: var(--rg-chainagent-graphite-250);
+  --graphite-300: var(--rg-chainagent-graphite-300);
+  --graphite-400: var(--rg-chainagent-graphite-400);
+  --graphite-500: var(--rg-chainagent-graphite-500);
+  --graphite-600: var(--rg-chainagent-graphite-600);
+  --graphite-610: var(--rg-chainagent-graphite-610);
+  --graphite-720: var(--rg-chainagent-graphite-720);
+  --graphite-820: var(--rg-chainagent-graphite-820);
+  --graphite-900: var(--rg-chainagent-graphite-900);
+  --graphite-910: var(--rg-chainagent-graphite-910);
+  --graphite-950: var(--rg-chainagent-graphite-950);
+  --graphite-975: var(--rg-chainagent-graphite-975);
 
-  --teal-50: #e0f2f4;
-  --teal-150: #b1e8ed;
-  --teal-250: #88c7ce;
-  --teal-300: #78d0d9;
-  --teal-500: #3e8087;
-  --teal-600: #336f76;
-  --teal-610: #216e76;
-  --teal-650: #23666d;
-  --teal-670: #3c6266;
-  --teal-700: #1f5b61;
-  --teal-800: #19484c;
-  --teal-900: #182324;
+  --teal-50: var(--rg-chainagent-teal-50);
+  --teal-150: var(--rg-chainagent-teal-150);
+  --teal-250: var(--rg-chainagent-teal-250);
+  --teal-300: var(--rg-chainagent-teal-300);
+  --teal-500: var(--rg-chainagent-teal-500);
+  --teal-600: var(--rg-chainagent-teal-600);
+  --teal-610: var(--rg-chainagent-teal-610);
+  --teal-650: var(--rg-chainagent-teal-650);
+  --teal-670: var(--rg-chainagent-teal-670);
+  --teal-700: var(--rg-chainagent-teal-700);
+  --teal-800: var(--rg-chainagent-teal-800);
+  --teal-900: var(--rg-chainagent-teal-900);
 
-  --emerald-50: #e5f2e6;
-  --emerald-350: #67da7e;
-  --emerald-700: #1f6a31;
-  --emerald-950: #19221a;
+  --emerald-50: var(--rg-chainagent-emerald-50);
+  --emerald-350: var(--rg-chainagent-emerald-350);
+  --emerald-700: var(--rg-chainagent-emerald-700);
+  --emerald-950: var(--rg-chainagent-emerald-950);
 
-  --crimson-50: #f2ecec;
-  --crimson-300: #efa4a1;
-  --crimson-700: #a9202e;
-  --crimson-950: #2b1a19;
+  --crimson-50: var(--rg-chainagent-crimson-50);
+  --crimson-300: var(--rg-chainagent-crimson-300);
+  --crimson-700: var(--rg-chainagent-crimson-700);
+  --crimson-950: var(--rg-chainagent-crimson-950);
 
-  --amber-50: #f2ede7;
-  --amber-300: #efb76f;
-  --amber-700: #7c541c;
-  --amber-950: #251f18;
+  --amber-50: var(--rg-chainagent-amber-50);
+  --amber-300: var(--rg-chainagent-amber-300);
+  --amber-700: var(--rg-chainagent-amber-700);
+  --amber-950: var(--rg-chainagent-amber-950);
 
   /* Roles used by pages, controls and status labels. */
   --color-bg-page: light-dark(var(--graphite-20), var(--graphite-950));

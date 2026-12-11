@@ -5,7 +5,7 @@ defmodule Chainagent.Autotake.CoinbaseMcp do
 
   Supports two workflows without ever storing raw CDP API keys in PostgreSQL:
   1. Direct agent pass-through: agents connected to a Coinbase MCP server locally
-     (or via CloakDoor) forward raw `products_candles` output under
+     (or via Cloak Incognito) forward raw `products_candles` output under
      `coinbase_mcp_candles` on `POST /api/v1/strategies`.
   2. Server-side MCP bridge: when `COINBASE_MCP_URL` (or `:coinbase_mcp_url`) is
      configured, Autotake calls `products_candles` / `get_spot_price` over

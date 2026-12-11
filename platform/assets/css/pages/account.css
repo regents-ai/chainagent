@@ -223,7 +223,6 @@
 .account-page .rg-account-identity .rg-address {
   max-inline-size: 100%;
   min-inline-size: 0;
-  flex-wrap: wrap;
 }
 
 .account-page .rg-account-identity .rg-address__label {

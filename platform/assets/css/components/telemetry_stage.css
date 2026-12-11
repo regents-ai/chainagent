@@ -1796,11 +1796,11 @@ button.recon-slice__head {
 .tele-stage--recon .tele-stage__select {
   min-block-size: 1.9rem;
   padding: 0.22rem 0.6rem;
-  font-size: 0.76rem;
+  font-size: max(0.76rem, var(--field-text-floor));
 }
 
 .tele-stage--recon .tele-stage__select {
-  font-size: 0.7rem;
+  font-size: max(0.7rem, var(--field-text-floor));
 }
 
 .tele-stage--recon .recon-slice__head {

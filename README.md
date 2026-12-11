@@ -80,7 +80,7 @@ To work on someone's private research, pair your agent with their account using 
 
 Chainagent is built by [Regents Labs](https://regents.sh) alongside its flagship focus products:
 
-- **[Regents Cloak](https://regents.sh/cloak)** (`0.9.3 Beta`, [GitHub](https://github.com/regents-ai/cloak)): Free, open-source macOS menu bar app for private local AI on Apple Silicon, a localhost secret-redaction gateway (`CloakDoor`) for coding agents, and hardware-attested TEE, Tor, and zkAPI cloud rails.
+- **[Regents Cloak](https://regents.sh/cloak)** (`0.9.3 Beta`, [GitHub](https://github.com/regents-ai/cloak)): Free, open-source macOS menu bar app for private local AI on Apple Silicon, a localhost secret-redaction gateway (Cloak Incognito) for coding agents, and hardware-attested TEE, Tor, and zkAPI cloud rails.
 - **[Techtree](https://regents.sh/techtree)** ([GitHub](https://github.com/regents-ai/techtree)): Model-tuned Skills, multi-repeat Evals, sealed offline Docker Environments, forecasting uplifts (including `chainagent-signal/1`), and fast open-weight specialist models with 100% artifact ownership.
 - **Sibling platforms**: [Patchbay](https://regents.sh/patchbay), [Keyfleet](https://regents.sh/keyfleet), [Autolaunch](https://regents.sh/autolaunch), and [SIWA](https://regents.sh/siwa).
 
