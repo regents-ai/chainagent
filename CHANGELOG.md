@@ -13534,3 +13534,40 @@ Tests only; no code changed.
 - Not run: a correctly signed agent request against the live site. Sentinel's signed who-am-i check covers the Regent sites
   only and sends Chainagent none, and the agent key on the release Mac is locked to its owner's passkey.
 - Rollback is v64, image `registry.fly.io/chainagent-ai:4ea8a60` (commit `4ea8a60a`). No database change is needed.
+
+## 2026-12-11 — Design system `f56749ab`: Chainagent's colours as shared tokens, 16px field text on touch screens, and Antigravity's picture
+
+- `platform/mix.exs` pins the design system at `f56749ab9a3899cf1a0508d653fc875d2210fdb1` (was `2005cf81`). That commit holds
+  Chainagent's colours as `--rg-chainagent-*` tokens and has Antigravity's picture for the pairing picker, which ends the
+  70 `mix test` failures carried since v65.
+- `platform/assets/css/tokens/root.css` and `platform/assets/css/tokens/scenes.css` keep every variable name and now read
+  the shared tokens instead of raw colours: 150 `--rg-chainagent-*` tokens and 19 shared tokens that already held the same
+  colour (for example `--palette-white`, `--palette-obsidian`, `--rg-overlay-midnight`, `--rg-cloak-red`). A script compared
+  each variable with the pinned token file: 169 of 169 values identical, and no raw colour is left in the two files.
+- Fields use the design system's own font rule, which keeps their text at 16px or more on a touch screen. The site's reset
+  now covers only buttons and links, and the board's form and filter fields no longer set their own font. Six fields keep
+  their smaller size on a desktop and take the 16px floor on touch through `max(<size>, var(--field-text-floor))`: the watch
+  bar, the chain search and the router select in `platform/assets/css/pages/board.css`, the home push field in
+  `platform/assets/css/pages/home.css`, and the two telemetry stage field rules in
+  `platform/assets/css/components/telemetry_stage.css`. `platform/priv/showcase.css` takes the same change as ash-template
+  `8c30fdf4`.
+- Site copies of rules the design system now holds are removed: `white-space: normal` on `.board-page .rg-copy` and on
+  `.page-head__actions .rg-button`, `user-select: none` on the theme switch button, and `flex-wrap: wrap` on the account
+  page's address.
+- The error page's body carries `rg-utility-page`, the class the design system's error page expects.
+- The browser walk opens `/agents/antigravity` and `/agents/antigravity/skill.md` (`platform/test/browser/pages.json`).
+- `ChainagentWeb.PublicDocuments.metadata/4` gives the title prefix, the social title and the Markdown flag their own
+  function clauses, which clears Credo's complexity finding without a suppression. 98 combinations of path, title and page
+  content give byte-identical metadata before and after.
+- Checks on `f7ba1cd9`: `mix test` 658 of 658 (2 doctests, 17 properties, 639 tests; main fails 70); every `mix precommit`
+  gate up to the browser walk clean (Credo strict with no issues, Sobelow, `hex.audit`, typecheck, Vitest 189 of 189 in
+  27 files); the style check exit 0; `check-required-fixes`, `check-cli`, `check-siwa-latest` and `check-contracts` clean. Browser
+  walk run alone with two workers: 924 passed, 9 skipped, 1 failed (`platform/test/browser/lookup.spec.ts:74` at
+  desktop, a kept card's word did not appear within 5 seconds). That test passed at phone and narrow in the same run,
+  4 of 4 alone, and 7 of 8 with two workers; the eighth stopped later on a market name the repeats share.
+- Same pages before and after at 1440 and 390 wide (`/`, `/board`, `/feed`, `/agents`, `/agents/antigravity` and the
+  not-found page): no change to any box, colour or font beyond the design system's own. Buttons no longer select their
+  text, button labels may wrap, fields on a touch screen show 16px text (the board form moves by half a pixel at most), and
+  wrapped recovery links on the not-found page sit a press apart on a touch screen.
+- The pairing picker draws a picture for each of its 11 agents, Antigravity included.
+- Not released. No migration.
