@@ -13504,3 +13504,33 @@ Tests only; no code changed.
 - Security fixes, as in ash-template `c1db01ce`: phoenix 1.8.18 (EEF-CVE-2026-121807, excessive memory when decoding socket messages), decimal 3.2.1 (EEF-CVE-2026-137152, only 3.2.0 was affected), and plug 1.20.5, which limits the number of query parameters parsed, the heap used when decoding a JSON body and the headers in each multipart part (CVE-2026-130409, CVE-2026-135639). `make check-required-fixes` reads the template's list, which names the first two since today.
 - `make check-siwa-latest`, red on main since elixir-utils `a5afa2b` landed, is clean again.
 - Founder decision: Sean, 11 Dec 2026, "4. a" (bring every site to the newest sign-in package, template first).
+
+## 2026-12-11 — Chainagent v65: shared sign-in package at elixir-utils `a5afa2b`, with the phoenix, decimal and plug fixes
+
+- Released commit `3a62f89d` as Fly v65 at 17:55:07 UTC, image `registry.fly.io/chainagent-ai:3a62f89` (digest
+  `sha256:f5f893252590714c9a2699f7fb5aca8392ab2b78a6071c221a7dd8dc1115beaa`). The release also carries `4874cfe2`, wording only:
+  Cloak's local gateway is named Cloak Incognito in `README.md`, `docs/product.md` and one doc line of
+  `platform/lib/chainagent/autotake/coinbase_mcp.ex`. No migration.
+- Founder decision: Sean, 11 Dec 2026, "4. a" (bring every site to the newest sign-in package, template first). ash-template
+  went first (`a3b0c249`, live as v340) and regents.sh second (v711).
+- Checks before, on `3a62f89d`: `make check-siwa-latest` exit 0 (red on main before this commit); `make check-required-fixes`
+  exit 0 against ash-template `4891d463`; `mix hex.audit` reports no retired or advisory packages (main reported phoenix 1.8.17
+  and decimal 3.2.0); `scripts/release.sh` rehearsal exit 0 (image built, no pending migration, health answered, PostgreSQL
+  17.12).
+- Known red, carried and not introduced: `mix test` passes 588 of 658 on `3a62f89d`, the same 70 failures as main `4874cfe2`
+  and the live commit before it, `4ea8a60a` (the two lists of failing tests are identical). 69 are `KeyError key "antigravity"`
+  where a signed-in page draws the pairing picker: elixir-utils lists the Antigravity agent and the pinned design system
+  (`2005cf8`) has no picture for it. The 70th is `ChainagentWeb.FeatureMapTest` expecting `/agents/antigravity` in the walk
+  list. None concerns sign-in. The fix (design system `f56749ab`, which now holds Chainagent's colours as `--rg-chainagent-*`
+  tokens) is being built on branch `wt/fable-siwa-pin-1211` and ships as its own release; recorded in
+  `docs/backlogs/chainagent.md` in the workspace.
+- Live checks, signed out, on https://chainagent.ai: `/capabilities.json` reports build commit `3a62f89d`; `/healthz`, `/`,
+  `/agents`, `/agents/antigravity`, `/pair`, `/account/agents`, `/agents.md` and `/llms.txt` answer 200; an unsigned
+  `GET /api/agents/v1/whoami` is refused with `http_headers_missing` and the guide hint, the same answer as
+  template.regents.sh and regents.sh. The site log has no error line since the switch.
+- Sentinel read-only check (`sentinel_read.mjs post-deploy chainagent-ai --hours 1`, 17:56 UTC): `error_lines_in_window: 0`,
+  `crash_notices_7d: 0`, `page_notices_7d: 0`. Its one open item for this site dates from 8 Dec (`:markets_live`), before this
+  release. Sentinel's own check of v65 is due about 18:25 UTC.
+- Not run: a correctly signed agent request against the live site. Sentinel's signed who-am-i check covers the Regent sites
+  only and sends Chainagent none, and the agent key on the release Mac is locked to its owner's passkey.
+- Rollback is v64, image `registry.fly.io/chainagent-ai:4ea8a60` (commit `4ea8a60a`). No database change is needed.
