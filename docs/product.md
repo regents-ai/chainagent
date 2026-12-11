@@ -140,7 +140,7 @@ Live at [`https://chainagent.ai`](https://chainagent.ai). Historical design note
 
 Chainagent ships alongside Regents Labs' flagship focus products:
 
-- **[Regents Cloak](https://regents.sh/cloak)** (`0.9.3 Beta`, [GitHub](https://github.com/regents-ai/cloak)): Private local AI for Apple Silicon, secret-redacting coding agent rails (`CloakDoor`), and TEE/Tor/zkAPI cloud rails.
+- **[Regents Cloak](https://regents.sh/cloak)** (`0.9.3 Beta`, [GitHub](https://github.com/regents-ai/cloak)): Private local AI for Apple Silicon, secret-redacting coding agent rails (Cloak Incognito), and TEE/Tor/zkAPI cloud rails.
 - **[Techtree](https://regents.sh/techtree)** ([GitHub](https://github.com/regents-ai/techtree)): Model-tuned Skills, multi-repeat Evals, sealed offline Docker Environments, forecasting uplifts (including `chainagent-signal/1`), and fast open-weight specialist models.
 
 ---
