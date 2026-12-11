@@ -4,7 +4,7 @@ defmodule Chainagent.MixProject do
   # Shared Regent libraries, each pinned to one published commit. To move a pin,
   # change its ref and run `mix deps.update <name>`.
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
-  @elixir_utils_ref "a94ab90061b9ab4379af35e0509f2990b4f74943"
+  @elixir_utils_ref "a5afa2b96ac2535c6414cc37081f69264b3c9956"
   @design_system "https://github.com/regents-ai/design-system.git"
   @design_system_ref "2005cf81498ab7b2e53811c75fa93103de8e089f"
 
@@ -119,8 +119,9 @@ defmodule Chainagent.MixProject do
       {:peep, "~> 5.0"},
       {:telemetry_poller, "~> 1.3"},
       {:error_tracker, "~> 0.9"},
-      # 3.1.1 has the EEF-CVE-2026-97853 advisory in Decimal.round/3.
-      {:decimal, "== 3.2.0"},
+      # 3.1.1 has the EEF-CVE-2026-97853 advisory in Decimal.round/3 and 3.2.0 has
+      # EEF-CVE-2026-137152 in Decimal.parse/1.
+      {:decimal, "== 3.2.1"},
       {:jason, "~> 1.2"},
       # The time-zone database (config :elixir, :time_zone_database): pages show
       # times in the reader's own zone. Its data is built in, never fetched.
