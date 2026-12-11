@@ -13598,3 +13598,27 @@ Tests only; no code changed.
 - `PushDispatcher.verify/2` spends a new `:push_verify` allowance (10 tries an hour for each subscription) before it compares the code, so a six-digit SMS or Telegram confirmation code cannot be found by guessing. The home page and Watchlist Alerts say "Too many tries. Try again in an hour." when the allowance is spent.
 - `AGENTS.md`: the live baseline reads `75` WebMCP tools across `143` operations and 7 public research tools (adds `stream_heartbeat`), and points to `/capabilities.json` for the live commit instead of naming a release.
 - Browser walk: `platform/test/browser/yours.spec.ts` finds the ships keep by its reason and the strike's placed node by its title. The Daily Signals walk routes a Signal for the same person onto one of the harbour plans, so when it ran first the Yours walk saw two Signal keeps and two placed nodes and failed, at phone and desktop alike. Reproduced on the live commit `5f7b618c` by running `daily_signals_watchlist.spec.ts` then `yours.spec.ts` with one worker; after the change that order passes, 8 of 8.
+
+## 2026-12-11 — Chainagent v67: confirmation-code tries limited, Yours walk fixed
+
+- Released commit `7c410668` as Fly v67 at about 19:27 UTC, image `registry.fly.io/chainagent-ai:7c41066` (digest
+  `sha256:00e54faa1b4c2133aa82c4a107b88a8f603772656bba973fff0bba8b3ff12a73`). It carries the entry above: `331dff24` (the
+  `:push_verify` allowance and the recounted agent notes), the merges of main `3310045a` and `9dba0963`, and `7c410668` (the
+  Yours walk). No migration: the migrations folder and the resource snapshots are unchanged between v66's `5f7b618c` and
+  `7c410668`.
+- Checks before, on `7c410668`, one gate at a time: the style check, the precommit steps (`hex.audit` finds no retired or
+  advisory package, Credo finds no issues, 189 of 189 browser-code unit tests, the type check), `mix test` 658 of 658,
+  `check-required-fixes`, `check-cli`, `check-siwa-latest` and `check-contracts` exit 0. The full browser walk with two
+  workers: 925 succeeded, 9 skipped, 0 failed in 5.5 minutes. Memory peak 2.8 GB. The limit itself was proved with a one-off
+  test, then deleted: ten wrong codes are refused as wrong, the eleventh is refused as too many tries even when it is right,
+  the subscription stays unconfirmed, another subscription still confirms, and the home page shows "Too many tries".
+  `scripts/release.sh` rehearsal exit 0: image built, no pending migration, health answered, PostgreSQL 17.12.
+- Checks after, signed out: `/healthz`, `/`, `/agents`, `/agents/antigravity`, `/pair`, `/account/agents`,
+  `/account/wallets`, `/agents.md`, `/llms.txt` and `/.well-known/agent-skills/index.json` answer 200; `/capabilities.json`
+  reports `7c410668` and 143 operations; the home page carries the confirmation form. Site log after boot: no errors (one
+  health check failed during boot, before the endpoint started). Sentinel, read-only: 0 error lines, 0 crash or page
+  notices.
+- Not run: a signed agent request against the live site and a signed-in look at the pairing picker live (the paired
+  agent's key needs the founder's Touch ID). The browser walk's signed-in pairing and account-menu walks open
+  `/account/agents` on a local server with these pins.
+- Rollback: `fly deploy -a chainagent-ai --image registry.fly.io/chainagent-ai:5f7b618` (v66). No migration to reverse.
