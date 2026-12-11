@@ -385,6 +385,13 @@ defmodule ChainagentWeb.HomeLive do
            push_notice: "Confirmed. #{verified.destination_masked} is now active."
          )}
 
+      {:error, :rate_limited} ->
+        {:noreply,
+         assign(socket,
+           push_error: "Too many tries. Try again in an hour.",
+           push_notice: nil
+         )}
+
       {:error, _reason} ->
         {:noreply,
          assign(socket,

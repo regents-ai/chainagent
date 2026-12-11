@@ -79,11 +79,21 @@ defmodule Chainagent.Research.PushDispatcher do
     }
   end
 
-  @doc "Confirms a pending SMS or Telegram subscription using its 6-digit verification code."
+  @doc """
+  Confirms a pending SMS or Telegram subscription using its 6-digit verification code.
+  Each subscription has the `:push_verify` allowance of tries, so the code cannot be guessed.
+  """
   @spec verify(Ecto.UUID.t(), String.t()) :: {:ok, PushSubscription.t()} | {:error, atom()}
   def verify(subscription_id, code) when is_binary(subscription_id) and is_binary(code) do
-    clean_code = String.trim(code)
+    case Limits.spend(:push_verify, subscription_id) do
+      :ok -> check_code(subscription_id, String.trim(code))
+      :limited -> {:error, :rate_limited}
+    end
+  end
 
+  def verify(_, _), do: {:error, :invalid_code}
+
+  defp check_code(subscription_id, clean_code) do
     case Research.get_push_subscription(subscription_id, actor: @system) do
       {:ok, %PushSubscription{status: :active} = sub} ->
         {:ok, sub}
@@ -103,8 +113,6 @@ defmodule Chainagent.Research.PushDispatcher do
         {:error, :not_found}
     end
   end
-
-  def verify(_, _), do: {:error, :invalid_code}
 
   @doc "Marks a subscription `:unsubscribed` via its unique one-click opt-out token."
   @spec unsubscribe_by_token(String.t()) :: {:ok, PushSubscription.t()} | {:error, :not_found}

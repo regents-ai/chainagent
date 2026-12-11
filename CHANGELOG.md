@@ -13496,3 +13496,8 @@ Tests only; no code changed.
 - Added five compositor-only `@starting-style` entrances (desktop `.chain-inspector` and `.chain-attach__panel`, `<details>` disclosure drawers, `.tele-stage__lock-card`, `.board-reply-banner`, and `.feed-call [id^="call-result-"]`) with opacity-only reduced-motion fallbacks.
 - Optimized animation performance: paused `TelemetryStage` rAF when hidden (`visibilitychange`) and throttled ambient frames to ~30fps while keeping full frame rate during drag; eliminated per-streak `createLinearGradient()`/`save()`/`restore()` allocations in `chain_graph.ts`; added CSS `contain: layout style` on travel tracks and `contain: layout paint size` on `.tele-stage__viewport`.
 - Renamed visible product copy from `Chain`/`Chains` to `Cause & Effect Chain` (primary titles, subtitles, onboarding, and docs) and `C&E Chain` (compact UI chrome, navigation, pills, and badges) while preserving URLs (`/chains/:id`, `/app/chains`), the `Chainagent` brand, WebMCP tool prefixes (`chains_*`), and API/CLI/MCP contracts; regenerated `priv/handoff/route-catalog.{json,sha256}`.
+
+## 2026-12-11 — Confirmation-code tries limited; agent notes recounted
+
+- `PushDispatcher.verify/2` spends a new `:push_verify` allowance (10 tries an hour for each subscription) before it compares the code, so a six-digit SMS or Telegram confirmation code cannot be found by guessing. The home page and Watchlist Alerts say "Too many tries. Try again in an hour." when the allowance is spent.
+- `AGENTS.md`: the live baseline reads `75` WebMCP tools across `143` operations and 7 public research tools (adds `stream_heartbeat`), and points to `/capabilities.json` for the live commit instead of naming a release.

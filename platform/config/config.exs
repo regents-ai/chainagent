@@ -262,7 +262,8 @@ config :chainagent, :limits,
   autotake_take: [limit: 30, window_seconds: 60],
   autotake_strategy: [limit: 30, window_seconds: 60],
   autotake_buzz: [limit: 30, window_seconds: 60],
-  push_subscribe: [limit: 20, window_seconds: 3600]
+  push_subscribe: [limit: 20, window_seconds: 3600],
+  push_verify: [limit: 10, window_seconds: 3600]
 
 # The build /capabilities.json names. Only a deployed image has one (config/runtime.exs).
 config :chainagent, :build, %{commit: nil, release: nil}

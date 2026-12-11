@@ -355,7 +355,11 @@ defmodule ChainagentWeb.WatchlistAlertsLive do
        )
        |> load_owner_data()}
     else
-      _ -> {:noreply, assign(socket, error: "Invalid confirmation code.", notice: nil)}
+      {:error, :rate_limited} ->
+        {:noreply, assign(socket, error: "Too many tries. Try again in an hour.", notice: nil)}
+
+      _ ->
+        {:noreply, assign(socket, error: "Invalid confirmation code.", notice: nil)}
     end
   end
 

@@ -58,9 +58,9 @@
   published; `make check-required-fixes` here reads ash-template's `main` and
   fails until this site takes it. A new shared library is listed there before
   any site can use it.
-- **Current live baseline (`https://chainagent.ai`, `v56`, `be6f264c`)**:
-  - Agent contract: `71` site-scoped WebMCP tools across `139` OpenAPI operations (`/capabilities.json`, `platform/priv/tool_manifest.json`, `platform/priv/public/openapi.json`, `cli/commands.json`).
-  - Public Streamable HTTP MCP: `/mcp/research` exposes 6 unauthenticated tools (`chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`); `/mcp/docs` exposes 2 tools (`chainagent_docs_search`, `chainagent_docs_read`). Signed paired workspace MCP lives at `/mcp`.
+- **Current live baseline (`https://chainagent.ai`; `/capabilities.json` names the live commit under `build`)**:
+  - Agent contract: `75` site-scoped WebMCP tools across `143` operations (`/capabilities.json`, `platform/priv/tool_manifest.json`, `platform/priv/public/openapi.json`, `cli/commands.json`).
+  - Public Streamable HTTP MCP: `/mcp/research` exposes 7 unauthenticated tools (`chains_list`, `lake_list`, `markets_live`, `sources_find`, `sources_get`, `stream_daily_signals`, `stream_heartbeat`); `/mcp/docs` exposes 2 tools (`chainagent_docs_search`, `chainagent_docs_read`). Signed paired workspace MCP lives at `/mcp`.
   - **Public MCP `@public_inputs` regression guard**: every tool listed in `ChainagentWeb.Plugs.PublicResearchMcp` (`/mcp/research`) or `ChainagentWeb.Plugs.GuideMcp` (`/mcp/docs`) MUST have a matching entry in `@public_inputs` inside `platform/lib/chainagent/tool_descriptions.ex` (`describe_public_input/3` calls `Map.fetch!/2`). Keep the ExUnit regression test exercising `POST /mcp/research` `tools/list` (`platform/test/chainagent/research/daily_signals_watchlist_alerts_test.exs`) covering every registered public tool so a missing key can never hit production.
   - CLI (`regents-cli 2.0.2`): discover public tools live with `regents tools --scope chainagent-research`; pass JSON request bodies by piping stdin directly without `--input -` (`printf '%s' '{...}' | regents call ...`).
   - Core live product areas: Daily Signals (Hyperliquid + Polymarket movers via durable `DailySweep`), private Wallet Watchlists with keyless Hyperliquid/Polymarket sync, SSRF-checked Threshold Alerts & HMAC-SHA256 signed HTTPS webhooks (`RegentHttp.Public`), `PACKET.FLOW` (`/feed`), `LIDAR.SCAN` (`/lake`), and `CHAIN.RECON` (`/chains/:id`, View/Edit + Node Library).
