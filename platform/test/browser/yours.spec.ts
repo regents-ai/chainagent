@@ -51,9 +51,13 @@ test.describe("signed in", () => {
     const strike = await mine("fact")
     const rumour = await mine("hype")
     const tide = await mine("none")
-    const ships = page.locator("#yours-group-signal li.yours-item")
+    // The ships, found by their reason: the Daily Signals walk routes a Signal for the
+    // same person, and that keep shares this group when its walk runs first.
+    const ships = page
+      .locator("#yours-group-signal li.yours-item")
+      .filter({has: page.locator(".yours-item__reason", {hasText: "Worth watching: the queue grows each day"})})
 
-    await expect(ships.locator(".yours-item__reason")).toHaveText("Worth watching: the queue grows each day")
+    await expect(ships).toHaveCount(1)
     await expect(ships.locator(".yours-item__place")).toHaveText("Loose")
     await expect(strike.locator('[id$="-by"]')).toHaveText("Walk Agent")
     await expect(strike.locator(".yours-item__place")).toHaveText(`On ${plan}`)
@@ -131,7 +135,10 @@ test.describe("signed in", () => {
     await press(tile)
     await expect(tile).toHaveAttribute("aria-expanded", "true")
     const open = page.locator("#yours-chains-open")
-    await expect(open.locator(".edition-node[data-placed]")).toHaveCount(1)
+    // By its title: the Daily Signals walk may route a Signal onto this chain today too.
+    await expect(
+      open.locator(".edition-node[data-placed]", {hasText: "Dock workers strike at the north harbour"}),
+    ).toHaveCount(1)
     await press(open.locator("#yours-chains-open-close"))
     await expect(open).toHaveCount(0)
 
