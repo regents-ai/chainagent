@@ -16,7 +16,7 @@ defmodule ChainagentWeb.ErrorHTML do
         <title>{@title} · Chainagent</title>
         <link rel="stylesheet" href="/assets/js/app.css" />
       </head>
-      <body>
+      <body class="rg-utility-page">
         <ChainagentWeb.Components.SiteChrome.top_bar />
         <Regent.Utility.page title={@title} id="error-page">
           <p>Use the homepage or one of the links below to continue.</p>

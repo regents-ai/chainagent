@@ -64,7 +64,6 @@
   cursor: pointer;
   /* A sideways drag is the knob's; an upward or downward one still scrolls the page. */
   touch-action: pan-y;
-  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 

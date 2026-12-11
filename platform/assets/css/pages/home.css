@@ -2281,7 +2281,7 @@ a.home-intake__channel {
   border-radius: var(--radius-md);
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
-  font-size: .92rem;
+  font-size: max(.92rem, var(--field-text-floor));
 }
 .home-push__submit {
   flex: 0 0 auto;
