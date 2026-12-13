@@ -274,14 +274,21 @@ if telegram_token = System.get_env("TELEGRAM_BOT_TOKEN") do
   config :chainagent, :telegram, bot_token: String.trim(telegram_token)
 end
 
+migrating? = System.get_env("CHAINAGENT_RELEASE_COMMAND") == "migrate"
+
 # Production must say out loud whether the product surfaces are open, and any
-# value but "on" or "off" stops the boot.
+# value but "on" or "off" stops the boot. Ephemeral migrator containers do not
+# serve web routes and only carry migration credentials.
 app_surfaces? =
-  case {config_env(), System.get_env("CHAINAGENT_APP_SURFACES")} do
-    {:prod, nil} -> raise ~s(CHAINAGENT_APP_SURFACES must be set to "on" or "off")
-    {_env, setting} when setting in [nil, "on"] -> true
-    {_env, "off"} -> false
-    {_env, other} -> raise ~s(CHAINAGENT_APP_SURFACES must be "on" or "off", got "#{other}")
+  if migrating? do
+    true
+  else
+    case {config_env(), System.get_env("CHAINAGENT_APP_SURFACES")} do
+      {:prod, nil} -> raise ~s(CHAINAGENT_APP_SURFACES must be set to "on" or "off")
+      {_env, setting} when setting in [nil, "on"] -> true
+      {_env, "off"} -> false
+      {_env, other} -> raise ~s(CHAINAGENT_APP_SURFACES must be "on" or "off", got "#{other}")
+    end
   end
 
 config :chainagent, :app_surfaces, app_surfaces?
@@ -292,21 +299,23 @@ Logger.info("App surfaces #{if app_surfaces?, do: "enabled", else: "disabled"}")
 # Production must choose "public" (the hosted demo) or "off" (a new site), and any
 # other value stops the boot. Development is "local" unless told otherwise.
 showcase =
-  case {config_env(), System.get_env("CHAINAGENT_SHOWCASE")} do
-    {:prod, "public"} -> :public
-    {:prod, "off"} -> :off
-    {:prod, _setting} -> raise ~s(CHAINAGENT_SHOWCASE must be set to "public" or "off")
-    {_env, setting} when setting in [nil, "local"] -> :local
-    {_env, "public"} -> :public
-    {_env, "off"} -> :off
-    {_env, _setting} -> raise ~s(CHAINAGENT_SHOWCASE must be "local", "public" or "off")
+  if migrating? do
+    :off
+  else
+    case {config_env(), System.get_env("CHAINAGENT_SHOWCASE")} do
+      {:prod, "public"} -> :public
+      {:prod, "off"} -> :off
+      {:prod, _setting} -> raise ~s(CHAINAGENT_SHOWCASE must be set to "public" or "off")
+      {_env, setting} when setting in [nil, "local"] -> :local
+      {_env, "public"} -> :public
+      {_env, "off"} -> :off
+      {_env, _setting} -> raise ~s(CHAINAGENT_SHOWCASE must be "local", "public" or "off")
+    end
   end
 
 config :chainagent, :showcase, showcase
 
 Logger.info("Showcase #{showcase}")
-
-migrating? = System.get_env("CHAINAGENT_RELEASE_COMMAND") == "migrate"
 
 database_config =
   if config_env() == :prod and migrating?,

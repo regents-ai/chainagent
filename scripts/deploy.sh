@@ -83,6 +83,21 @@ release() {
     --build-arg SOURCE_COMMIT="$commit" \
     --image-label "$label"
 
+  local migrator_app="${MIGRATOR_APP:-}"
+  if [[ -z $migrator_app && $app == "chainagent-ai" ]]; then
+    migrator_app="chainagent-migrator"
+  fi
+  if [[ -n $migrator_app ]]; then
+    echo "==> Running migrations on $migrator_app using $image"
+    fly machine run "$image" \
+      --app "$migrator_app" \
+      --region iad \
+      --vm-memory 512 \
+      --restart no \
+      --rm \
+      -- /app/bin/migrate
+  fi
+
   switch
 }
 
