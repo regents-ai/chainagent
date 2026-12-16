@@ -97,6 +97,8 @@ defmodule ChainagentWeb.ShellLive do
        full?: false,
        new_take?: false,
        add_feed?: false,
+       feed_tab: nil,
+       deck_param: nil,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -152,6 +154,8 @@ defmodule ChainagentWeb.ShellLive do
        full?: params["full"] == "1",
        new_take?: params["new"] == "1",
        add_feed?: params["add"] == "1",
+       feed_tab: params["tab"],
+       deck_param: params["deck"],
        view: Edition.view(params)
      )
      |> assign(:pair_start, PairLive.start(params))
@@ -722,6 +726,8 @@ defmodule ChainagentWeb.ShellLive do
           view={@view}
           layers={@layers}
           full?={@full?}
+          feed_tab={@feed_tab}
+          deck_param={@deck_param}
           time_zone={@time_zone}
         />
 
@@ -742,6 +748,7 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           add_feed?={@add_feed?}
+          deck_param={@deck_param}
           time_zone={@time_zone}
         />
 

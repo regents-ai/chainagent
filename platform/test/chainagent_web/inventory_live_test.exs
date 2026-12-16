@@ -19,16 +19,24 @@ defmodule ChainagentWeb.InventoryLiveTest do
     :ok
   end
 
-  test "visitor sees 14 curated public feeds, filters them, and previews selection toggles" do
-    assert length(DataCatalog.list()) == 14
+  test "visitor sees 18 curated public feeds, starter decks, filters, and previews selection toggles" do
+    assert length(DataCatalog.list()) == 18
 
     {:ok, view, html} = live(visitor(), "/inventory")
     assert html =~ "Data Inventory"
     assert has_element?(view, "#inventory-add-private-cta", "Add Private Feed")
+    assert has_element?(view, "#inventory-starter-decks")
+    assert has_element?(view, "#inventory-deck-ai_research", "AI Research")
     assert has_element?(view, "#catalog-feed-fed_press", "Federal Reserve Press Releases")
     assert has_element?(view, "#catalog-feed-ethereum_blog", "Ethereum Foundation Blog")
     assert has_element?(view, "#catalog-feed-sec_edgar", "SEC EDGAR Latest Filings")
     assert has_element?(view, "#catalog-feed-geth_releases", "Go-Ethereum (Geth) Releases")
+    assert has_element?(view, "#catalog-feed-hf_blog", "Hugging Face Blog")
+    assert has_element?(view, "#catalog-feed-lobsters", "Lobsters Engineering")
+
+    # Previewing a starter deck updates selection counts cleanly
+    view |> element("#inventory-activate-deck-ai_research") |> render_click()
+    assert has_element?(view, "#catalog-toggle-hf_blog[aria-pressed=true]")
 
     # Category filter narrows to AI & Research feeds
     view |> element("#inventory-categories button[phx-value-category=ai]") |> render_click()
@@ -154,6 +162,29 @@ defmodule ChainagentWeb.InventoryLiveTest do
     {:ok, alice_view, alice_html} = live(signed_in(alice_account), "/inventory")
     assert alice_html =~ "Confidential liquidity desk briefing"
     assert has_element?(alice_view, "#inventory-items-list", "Desk Alpha Wire")
+
+    # Alice can pin and apply keyword shaping rules directly on /inventory
+    alice_view |> element("#private-pin-#{private_feed.id}") |> render_click()
+    assert has_element?(alice_view, "#private-pin-#{private_feed.id}[aria-pressed=true]")
+
+    alice_view
+    |> form("#private-shape-#{private_feed.id}-form", %{
+      "include_keywords" => "",
+      "exclude_keywords" => "confidential",
+      "highlight_keywords" => "liquidity"
+    })
+    |> render_submit()
+
+    assert has_element?(alice_view, "#inventory-items-filtered-empty")
+    assert has_element?(alice_view, "#inventory-toggle-shaped")
+    alice_view |> element("#inventory-toggle-shaped") |> render_click()
+    assert has_element?(alice_view, "#inventory-items-list", "Matched: liquidity")
+
+    # Clear shaping rules before checking Bob's isolation and removal
+    alice_view
+    |> element("#private-shape-#{private_feed.id} button[phx-click=clear_feed_shaping]")
+    |> render_click()
+    assert has_element?(alice_view, "#inventory-items-list", "Confidential liquidity desk briefing")
 
     # Bob CANNOT see Alice's private feed or pulled items via LiveView or Ash actions
     {:ok, _bob_view, bob_html} = live(signed_in(bob_account), "/inventory")

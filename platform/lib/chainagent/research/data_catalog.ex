@@ -146,6 +146,45 @@ defmodule Chainagent.Research.DataCatalog do
       default_selected?: false
     },
     %{
+      key: "hf_blog",
+      name: "Hugging Face Blog",
+      publisher: "Hugging Face",
+      category: "ai",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://huggingface.co/blog/feed.xml",
+      description:
+        "Open-weight model launches, inference tooling, evaluation benchmarks, and dataset releases.",
+      default_selected?: false
+    },
+    %{
+      key: "arxiv_cl",
+      name: "arXiv Computation & Language",
+      publisher: "Cornell arXiv (cs.CL)",
+      category: "ai",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Daily",
+      url: "https://rss.arxiv.org/rss/cs.CL",
+      description:
+        "Daily language-model preprints covering reasoning, post-training, retrieval, and tool use.",
+      default_selected?: false
+    },
+    %{
+      key: "flashbots_writings",
+      name: "Flashbots Writings",
+      publisher: "Flashbots",
+      category: "crypto",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://writings.flashbots.net/rss.xml",
+      description:
+        "Research essays on MEV, block building, TEEs, rollup decentralization, and protocol security.",
+      default_selected?: false
+    },
+    %{
       key: "geth_releases",
       name: "Go-Ethereum (Geth) Releases",
       publisher: "ethereum/go-ethereum",
@@ -196,14 +235,194 @@ defmodule Chainagent.Research.DataCatalog do
       description:
         "High-velocity developer launches, infrastructure postmortems, and open-source releases.",
       default_selected?: false
+    },
+    %{
+      key: "lobsters",
+      name: "Lobsters Engineering",
+      publisher: "Lobsters",
+      category: "engineering",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://lobste.rs/rss",
+      description:
+        "Signal-dense systems engineering, databases, security advisories, and compiler notes.",
+      default_selected?: false
+    }
+  ]
+
+  @decks [
+    %{
+      key: "ai_research",
+      name: "AI Research",
+      description: "Model launches, arXiv AI/NLP preprints, Hugging Face, and HN signal.",
+      columns: [
+        %{
+          catalog_key: "openai_news",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "reasoning, benchmark, pricing, safety",
+          pinned: true
+        },
+        %{
+          catalog_key: "arxiv_ai",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "agent, evaluation, reasoning",
+          pinned: false
+        },
+        %{
+          catalog_key: "hf_blog",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "open weights, inference, fine-tuning",
+          pinned: false
+        },
+        %{
+          catalog_key: "hn_frontpage",
+          include_keywords: "ai, llm, model, gpu, inference, agent, cuda",
+          exclude_keywords: "",
+          highlight_keywords: "benchmark, release",
+          pinned: false
+        }
+      ]
+    },
+    %{
+      key: "crypto_onchain",
+      name: "Crypto & Onchain",
+      description: "Protocol research, Base L2 engineering, institutional flows, and essays.",
+      columns: [
+        %{
+          catalog_key: "ethereum_blog",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "upgrade, blob, fusaka, pectra",
+          pinned: true
+        },
+        %{
+          catalog_key: "ethresearch",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "rollup, mev, pbs, finality",
+          pinned: false
+        },
+        %{
+          catalog_key: "base_blog",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "sequencer, gas, throughput",
+          pinned: false
+        },
+        %{
+          catalog_key: "coindesk",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "etf, sec, stablecoin, liquidity",
+          pinned: false
+        },
+        %{
+          catalog_key: "flashbots_writings",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "mev, tee, builder, security",
+          pinned: false
+        }
+      ]
+    },
+    %{
+      key: "macro_markets",
+      name: "Macro & Markets",
+      description:
+        "Federal Reserve releases, SEC EDGAR filings, quant finance, and market flows.",
+      columns: [
+        %{
+          catalog_key: "fed_press",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "fomc, rate, inflation, balance sheet",
+          pinned: true
+        },
+        %{
+          catalog_key: "sec_edgar",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "8-k, etf, s-1, 10-k",
+          pinned: false
+        },
+        %{
+          catalog_key: "arxiv_qfin",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "liquidity, microstructure, volatility",
+          pinned: false
+        },
+        %{
+          catalog_key: "coindesk",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "treasury, yields, dollar, etf",
+          pinned: false
+        }
+      ]
+    },
+    %{
+      key: "protocol_engineering",
+      name: "Protocol Engineering",
+      description: "Execution clients, OP Stack releases, edge postmortems, HN, and Lobsters.",
+      columns: [
+        %{
+          catalog_key: "geth_releases",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "security, fork, gas",
+          pinned: true
+        },
+        %{
+          catalog_key: "optimism_releases",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "fault proof, batcher, op-node",
+          pinned: false
+        },
+        %{
+          catalog_key: "cloudflare_blog",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "outage, dns, bgp, zero-day",
+          pinned: false
+        },
+        %{
+          catalog_key: "lobsters",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "rust, postgres, distributed, security",
+          pinned: false
+        }
+      ]
     }
   ]
 
   @by_key Map.new(@feeds, &{&1.key, &1})
+  @by_url Map.new(@feeds, &{&1.url, &1})
+  @decks_by_key Map.new(@decks, &{&1.key, &1})
 
   @doc "All curated public data feeds in display order."
   @spec list() :: [map()]
   def list, do: @feeds
+
+  @doc "Curated one-click starter decks backed by public catalog feeds."
+  @spec decks() :: [map()]
+  def decks, do: @decks
+
+  @doc "Looks up a starter deck by its stable key."
+  @spec fetch_deck(String.t()) :: {:ok, map()} | :error
+  def fetch_deck(key) when is_binary(key), do: Map.fetch(@decks_by_key, key)
+  def fetch_deck(_other), do: :error
+
+  @doc "Looks up a curated public feed by its canonical URL."
+  @spec fetch_by_url(String.t() | nil) :: {:ok, map()} | :error
+  def fetch_by_url(url) when is_binary(url), do: Map.fetch(@by_url, url)
+  def fetch_by_url(_other), do: :error
 
   @doc "Category filter tuples `{value, label}`."
   @spec categories() :: [{String.t(), String.t()}]

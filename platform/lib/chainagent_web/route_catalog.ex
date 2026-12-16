@@ -276,6 +276,7 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Overview", path: "/app"},
     %{label: "Activity", path: "/app/activity"},
     %{label: "Feed", path: "/feed"},
+    %{label: "Signal Deck", path: "/feed?tab=deck"},
     %{label: "Private Lake", path: "/yours"},
     %{label: "Public Lake", path: "/lake"},
     %{label: "Data Inventory", path: "/inventory"},
@@ -347,7 +348,8 @@ defmodule ChainagentWeb.RouteCatalog do
 
   @doc "Whether a path opens inside the app, so moving there keeps the shell."
   def live_path?(path) do
-    segments = String.split(path, "/")
+    base = path |> String.split("?", parts: 2) |> hd()
+    segments = String.split(base, "/")
     Enum.any?(@live_destinations, &same_shape?(&1, segments))
   end
 

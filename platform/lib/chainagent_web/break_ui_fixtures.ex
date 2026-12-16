@@ -2230,6 +2230,7 @@ defmodule ChainagentWeb.BreakUiFixtures do
   defp build_user_feed(mode, i) do
     worst? = mode == :worst
     failed? = rem(i, 3) == 0
+    {inc, exc, hl} = feed_shaping_fixture(worst?)
 
     %UserFeed{
       id: uuid(2100 + i),
@@ -2243,6 +2244,11 @@ defmodule ChainagentWeb.BreakUiFixtures do
       kind: Enum.at([:feed, :github_releases, :web_page], rem(i - 1, 3)),
       category: if(worst?, do: "enterprise-semiconductor-supply-chains", else: "crypto"),
       state: Enum.at([:active, :paused, :failing], rem(i - 1, 3)),
+      include_keywords: inc,
+      exclude_keywords: exc,
+      highlight_keywords: hl,
+      pinned: i == 1,
+      position: i,
       catalog_key: nil,
       item_count: if(worst?, do: 12_840, else: i),
       checked_at: DateTime.add(@now, -i * 600, :second),
@@ -2250,6 +2256,11 @@ defmodule ChainagentWeb.BreakUiFixtures do
       failure: if(failed?, do: :site_error, else: nil)
     }
   end
+
+  defp feed_shaping_fixture(true),
+    do: {"blackwell, cowos, hbm4, rate cut", "sponsored, podcast", "etf, exploit, fomc, fusaka"}
+
+  defp feed_shaping_fixture(false), do: {"", "", "fomc"}
 
   defp sample_user_feed_items(:empty, _feeds), do: []
 

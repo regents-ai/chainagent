@@ -1,7 +1,7 @@
 defmodule ChainagentWeb.InventoryLive do
   @moduledoc """
-  Data Inventory: select from 14 curated public data feeds or connect your own
-  private RSS, Atom, JSON, GitHub Releases, or article-listing feeds.
+  Data Inventory: select from 18 curated public data feeds, one-click starter decks,
+  or connect your own private RSS, Atom, JSON, GitHub Releases, or article-listing feeds.
 
   Signed-in users save public feed selections and private feeds to Postgres
   (`Chainagent.Research.UserFeed`), discover feed endpoints automatically, pull
@@ -17,7 +17,7 @@ defmodule ChainagentWeb.InventoryLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{DataCatalog, UserFeed}
+  alias Chainagent.Research.{DataCatalog, DeckCodec, SignalFilter, UserFeed}
   alias Chainagent.Research.Stream.Discover
   alias ChainagentWeb.{Format, Read}
   alias ChainagentWeb.Live.Session
@@ -88,6 +88,12 @@ defmodule ChainagentWeb.InventoryLive do
        discovering?: false,
        discover_round: 0,
        pulling_ids: MapSet.new(),
+       pulling_all?: false,
+       pull_all_gen: 0,
+       deck_import_draft: "",
+       deck_import_error: nil,
+       last_deck_param: nil,
+       items_show_all?: false,
        discover_notice: nil,
        form_notice: nil,
        action_notice: nil,
@@ -104,6 +110,7 @@ defmodule ChainagentWeb.InventoryLive do
       socket
       |> assign(id: id, lease: lease, actor: actor, time_zone: zone)
       |> maybe_open_drawer(assigns[:add_feed?])
+      |> maybe_apply_deck_param(assigns[:deck_param])
 
     if socket.assigns.shown_actor == actor do
       {:ok, socket}
@@ -115,6 +122,8 @@ defmodule ChainagentWeb.InventoryLive do
          discovering?: false,
          discover_round: socket.assigns.discover_round + 1,
          pulling_ids: MapSet.new(),
+         pulling_all?: false,
+         pull_all_gen: socket.assigns.pull_all_gen + 1,
          action_notice: nil,
          form_notice: nil
        )
@@ -278,6 +287,111 @@ defmodule ChainagentWeb.InventoryLive do
     {:noreply, socket |> assign(:action_notice, notice) |> read_inventory(actor)}
   end
 
+  def handle_event("activate_deck", %{"key" => deck_key}, socket) do
+    case DataCatalog.fetch_deck(deck_key) do
+      {:ok, starter} ->
+        deck = DeckCodec.from_starter_deck(starter)
+        {:noreply, apply_imported_deck(socket, deck)}
+
+      :error ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("import_deck", %{"payload" => payload}, socket) do
+    case DeckCodec.decode(payload) do
+      {:ok, deck} ->
+        {:noreply,
+         socket
+         |> assign(deck_import_draft: "", deck_import_error: nil)
+         |> apply_imported_deck(deck)}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           deck_import_draft: String.slice(payload, 0, 2000),
+           deck_import_error: DeckCodec.error_message(reason)
+         )}
+    end
+  end
+
+  def handle_event("pull_all_feeds", _params, %{assigns: %{pulling_all?: true}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("pull_all_feeds", _params, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    active =
+      (socket.assigns.feeds.value || [])
+      |> Enum.filter(&(&1.state == :active))
+      |> Enum.take(12)
+
+    {:noreply, start_pull_all(socket, active, actor)}
+  end
+
+  def handle_event("pull_all_feeds", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_pin", %{"id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    with {:ok, %UserFeed{} = feed} <- Research.get_user_feed(id, actor: actor),
+         {:ok, updated} <-
+           Research.shape_user_feed(feed, %{pinned: not feed.pinned}, actor: actor) do
+      verb = if updated.pinned, do: "Pinned", else: "Unpinned"
+
+      {:noreply,
+       socket
+       |> assign(:action_notice, "#{verb} \"#{updated.name}\".")
+       |> read_inventory(actor)}
+    else
+      {:ok, nil} -> {:noreply, assign(socket, :action_notice, "That feed could not be found.")}
+      _err -> {:noreply, assign(socket, :action_notice, "Could not update pin state.")}
+    end
+  end
+
+  def handle_event(
+        "save_feed_shaping",
+        %{"feed_id" => id} = params,
+        %{assigns: %{actor: actor}} = socket
+      )
+      when not is_nil(actor) do
+    attrs = %{
+      include_keywords: SignalFilter.normalize_keywords(params["include_keywords"]),
+      exclude_keywords: SignalFilter.normalize_keywords(params["exclude_keywords"]),
+      highlight_keywords: SignalFilter.normalize_keywords(params["highlight_keywords"])
+    }
+
+    with {:ok, %UserFeed{} = feed} <- Research.get_user_feed(id, actor: actor),
+         {:ok, updated} <- Research.shape_user_feed(feed, attrs, actor: actor) do
+      {:noreply,
+       socket
+       |> assign(:action_notice, "Saved keyword rules for \"#{updated.name}\".")
+       |> read_inventory(actor)}
+    else
+      {:ok, nil} -> {:noreply, assign(socket, :action_notice, "That feed could not be found.")}
+      _err -> {:noreply, assign(socket, :action_notice, "Could not save keyword rules.")}
+    end
+  end
+
+  def handle_event("clear_feed_shaping", %{"id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    cleared = %{include_keywords: "", exclude_keywords: "", highlight_keywords: ""}
+
+    case Research.get_user_feed(id, actor: actor) do
+      {:ok, %UserFeed{} = feed} ->
+        _ = Research.shape_user_feed(feed, cleared, actor: actor)
+
+        {:noreply,
+         socket
+         |> assign(:action_notice, "Cleared keyword rules for \"#{feed.name}\".")
+         |> read_inventory(actor)}
+
+      _missing ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("toggle_items_shaping", _params, socket),
+    do: {:noreply, update(socket, :items_show_all?, &(not &1))}
+
   def handle_event("clear_public", _params, %{assigns: %{actor: nil}} = socket),
     do: {:noreply, assign(socket, :preview_keys, MapSet.new())}
 
@@ -338,18 +452,126 @@ defmodule ChainagentWeb.InventoryLive do
     end
   end
 
-  defp add_catalog_feed(entry, actor) do
-    Research.add_user_feed(
-      %{
-        name: entry.name,
-        url: entry.url,
-        visibility: :public,
-        catalog_key: entry.key,
-        category: entry.category,
-        kind: entry.kind
-      },
-      actor: actor
+  defp add_catalog_feed(entry, actor, extra \\ %{}) do
+    attrs =
+      Map.merge(
+        %{
+          name: entry.name,
+          url: entry.url,
+          visibility: :public,
+          catalog_key: entry.key,
+          category: entry.category,
+          kind: entry.kind
+        },
+        extra
+      )
+
+    Research.add_user_feed(attrs, actor: actor)
+  end
+
+  defp start_pull_all(socket, [], _actor),
+    do: assign(socket, :action_notice, "No active feeds to pull.")
+
+  defp start_pull_all(socket, active, actor) do
+    gen = socket.assigns.pull_all_gen + 1
+
+    socket
+    |> assign(pulling_all?: true, pull_all_gen: gen, action_notice: nil)
+    |> start_async({:pull_all_feeds, gen, actor}, fn ->
+      {Enum.count(active, &collect_ok?(&1, actor)), length(active)}
+    end)
+  end
+
+  defp collect_ok?(feed, actor),
+    do: match?({:ok, %{failure: nil}}, Research.collect_user_feed(feed, actor: actor))
+
+  defp maybe_apply_deck_param(%{assigns: %{last_deck_param: same}} = socket, same), do: socket
+
+  defp maybe_apply_deck_param(socket, deck_param) do
+    socket = assign(socket, :last_deck_param, deck_param)
+
+    if is_binary(deck_param) and String.trim(deck_param) != "" do
+      decode_route_deck(socket, deck_param)
+    else
+      socket
+    end
+  end
+
+  defp decode_route_deck(socket, deck_param) do
+    case DeckCodec.decode(deck_param) do
+      {:ok, deck} ->
+        keys = Enum.map(deck.columns, & &1.catalog_key) |> MapSet.new()
+
+        assign(socket,
+          preview_keys: keys,
+          action_notice:
+            "Loaded shared deck \"#{deck.name}\" (#{Format.count(length(deck.columns), "feed", "feeds")})."
+        )
+
+      {:error, reason} ->
+        assign(socket, :deck_import_error, DeckCodec.error_message(reason))
+    end
+  end
+
+  defp apply_imported_deck(%{assigns: %{actor: nil}} = socket, deck) do
+    keys = Enum.map(deck.columns, & &1.catalog_key) |> MapSet.new()
+
+    assign(socket,
+      preview_keys: keys,
+      action_notice:
+        "Previewing \"#{deck.name}\" (#{Format.count(length(deck.columns), "feed", "feeds")}). Sign in to save and pull automatically."
     )
+  end
+
+  defp apply_imported_deck(%{assigns: %{actor: actor}} = socket, deck) do
+    existing = selected_by_key(socket.assigns.feeds.value || [])
+
+    {added, updated} =
+      Enum.reduce(deck.columns, {0, 0}, &apply_deck_column(&1, &2, existing, actor))
+
+    socket
+    |> assign(:action_notice, deck_activation_notice(deck.name, added, updated))
+    |> read_inventory(actor)
+  end
+
+  defp apply_deck_column(spec, {add_n, upd_n}, existing, actor) do
+    shaping = Map.take(spec, [:include_keywords, :exclude_keywords, :highlight_keywords, :pinned])
+
+    case {Map.get(existing, spec.catalog_key), DataCatalog.fetch(spec.catalog_key)} do
+      {%UserFeed{} = feed, {:ok, _entry}} ->
+        maybe_apply_default_shaping(feed, spec, shaping, actor, add_n, upd_n)
+
+      {nil, {:ok, entry}} ->
+        if match?({:ok, _}, add_catalog_feed(entry, actor, shaping)),
+          do: {add_n + 1, upd_n},
+          else: {add_n, upd_n}
+
+      _other ->
+        {add_n, upd_n}
+    end
+  end
+
+  defp maybe_apply_default_shaping(feed, spec, shaping, actor, add_n, upd_n) do
+    if has_shaping?(spec) and not has_shaping?(feed) do
+      _ = Research.shape_user_feed(feed, shaping, actor: actor)
+      {add_n, upd_n + 1}
+    else
+      {add_n, upd_n}
+    end
+  end
+
+  defp deck_activation_notice(name, added, _updated) when added > 0,
+    do:
+      "Activated \"#{name}\": added #{Format.count(added, "feed", "feeds")} to your Data Inventory."
+
+  defp deck_activation_notice(name, 0, updated) when updated > 0,
+    do: "Updated keyword rules for #{Format.count(updated, "feed", "feeds")} from \"#{name}\"."
+
+  defp deck_activation_notice(name, 0, 0),
+    do: "All feeds in \"#{name}\" are already active in your Data Inventory."
+
+  defp has_shaping?(%{include_keywords: inc, exclude_keywords: exc, highlight_keywords: hl}) do
+    inc != "" or exc != "" or hl != ""
   end
 
   defp run_feed_action(socket, action, id, actor) do
@@ -445,6 +667,29 @@ defmodule ChainagentWeb.InventoryLive do
     end
   end
 
+  def handle_async(
+        {:pull_all_feeds, gen, actor},
+        result,
+        %{assigns: %{pull_all_gen: gen, actor: actor}} = socket
+      ) do
+    notice =
+      case result do
+        {:ok, {ok_count, total}} ->
+          "Pulled #{Format.int(ok_count)} of #{Format.count(total, "active feed", "active feeds")}."
+
+        _failed ->
+          "Bulk pull did not complete. Try again."
+      end
+
+    {:noreply,
+     socket
+     |> assign(pulling_all?: false, action_notice: notice)
+     |> read_inventory(actor)}
+  end
+
+  def handle_async({:pull_all_feeds, _stale, _actor}, _result, socket),
+    do: {:noreply, assign(socket, :pulling_all?, false)}
+
   defp pull_summary(%{name: name, last_status: :ok}),
     do: "Pulled fresh entries from \"#{name}\"."
 
@@ -482,6 +727,9 @@ defmodule ChainagentWeb.InventoryLive do
           >
             <Icons.icon name="plus" />Add Private Feed
           </button>
+          <.link navigate={~p"/feed?tab=deck"} class="explore-cta explore-cta--secondary">
+            <Icons.icon name="layers" />Signal Deck
+          </.link>
           <.link navigate={~p"/lake"} class="explore-cta explore-cta--secondary">
             <Icons.icon name="inbox" />Public Lake
           </.link>
@@ -676,6 +924,72 @@ defmodule ChainagentWeb.InventoryLive do
               </Primitives.copy_button>
             </div>
             <button
+              :if={@actor && @has_active_feeds?}
+              id="inventory-pull-all"
+              type="button"
+              class="inventory-chip-btn"
+              phx-click="pull_all_feeds"
+              phx-target={@myself}
+              disabled={@pulling_all?}
+              aria-busy={to_string(@pulling_all?)}
+            >
+              <Icons.icon name="rotate-ccw" />
+              {if @pulling_all?, do: "Pulling all…", else: "Pull all"}
+            </button>
+            <details id="inventory-deck-share" class="signal-deck__share">
+              <summary class="inventory-chip-btn">Share / Import Deck</summary>
+              <div class="signal-deck__share-panel">
+                <p class="board-meta">
+                  Share selected public catalog feeds and keyword rules as a link or JSON. Private feeds are omitted.
+                </p>
+                <div class="signal-deck__share-copy">
+                  <Primitives.copy_button
+                    id="inventory-copy-deck-link"
+                    text={@deck_share_url}
+                    variant="quiet"
+                    aria-label="Copy shareable Signal Deck link"
+                  >
+                    Copy deck link
+                  </Primitives.copy_button>
+                  <Primitives.copy_button
+                    id="inventory-copy-deck-json"
+                    text={@deck_share_json}
+                    variant="quiet"
+                    aria-label="Copy Signal Deck JSON"
+                  >
+                    Copy deck JSON
+                  </Primitives.copy_button>
+                </div>
+                <form
+                  id="inventory-deck-import-form"
+                  class="signal-deck__import-form"
+                  phx-submit="import_deck"
+                  phx-target={@myself}
+                >
+                  <label for="inventory-deck-import-input" class="board-meta">
+                    Import deck link or JSON
+                  </label>
+                  <textarea
+                    id="inventory-deck-import-input"
+                    name="payload"
+                    rows="2"
+                    placeholder="Paste a shared deck link or deck JSON"
+                  >{@deck_import_draft}</textarea>
+                  <p
+                    :if={@deck_import_error}
+                    id="inventory-deck-import-error"
+                    role="alert"
+                    class="board-meta"
+                  >
+                    {@deck_import_error}
+                  </p>
+                  <div class="signal-deck__import-actions">
+                    <button type="submit" class="inventory-chip-btn">Import deck</button>
+                  </div>
+                </form>
+              </div>
+            </details>
+            <button
               id="inventory-select-starter"
               type="button"
               class="inventory-chip-btn"
@@ -705,6 +1019,30 @@ defmodule ChainagentWeb.InventoryLive do
           <Primitives.button type="button" variant="secondary" data-account-target="sign-in">
             Sign in
           </Primitives.button>
+        </div>
+
+        <div id="inventory-starter-decks" class="inventory-decks" aria-label="Starter Decks">
+          <article
+            :for={deck <- @starter_decks}
+            id={"inventory-deck-#{deck.key}"}
+            class="board-card inventory-deck-card"
+          >
+            <h3>{deck.name}</h3>
+            <p>{deck.description}</p>
+            <div class="inventory-deck-card__foot">
+              <span class="board-meta">{Format.count(length(deck.columns), "feed", "feeds")}</span>
+              <button
+                id={"inventory-activate-deck-#{deck.key}"}
+                type="button"
+                class="inventory-chip-btn"
+                phx-click="activate_deck"
+                phx-value-key={deck.key}
+                phx-target={@myself}
+              >
+                {if @actor, do: "Activate deck", else: "Preview deck"}
+              </button>
+            </div>
+          </article>
         </div>
 
         <div class="inventory-controls">
@@ -814,6 +1152,17 @@ defmodule ChainagentWeb.InventoryLive do
               <div class="inventory-card__actions">
                 <% pulling? = MapSet.member?(@pulling_ids, feed.id) %>
                 <button
+                  id={"private-pin-#{feed.id}"}
+                  type="button"
+                  class={["inventory-chip-btn", !feed.pinned && "inventory-chip-btn--quiet"]}
+                  aria-pressed={to_string(feed.pinned == true)}
+                  phx-click="toggle_pin"
+                  phx-value-id={feed.id}
+                  phx-target={@myself}
+                >
+                  <Icons.icon name="arrow-up" />{if feed.pinned, do: "Pinned", else: "Pin"}
+                </button>
+                <button
                   id={"private-pull-#{feed.id}"}
                   type="button"
                   class="inventory-chip-btn"
@@ -875,6 +1224,7 @@ defmodule ChainagentWeb.InventoryLive do
                 <dd>{feed_status(feed)}</dd>
               </div>
             </dl>
+            <.feed_shaping_drawer id={"private-shape-#{feed.id}"} feed={feed} myself={@myself} />
           </li>
         </ol>
         <div :if={@private_feeds_more > 0} class="chain-more">
@@ -903,9 +1253,26 @@ defmodule ChainagentWeb.InventoryLive do
               Recent entries pulled from your selected public feeds and private data feeds.
             </p>
           </div>
-          <.link navigate={~p"/yours"} class="inventory-chip-btn">
-            <Icons.icon name="lock" />Open Private Lake
-          </.link>
+          <div class="inventory-card__actions">
+            <button
+              :if={@hidden_items_count > 0}
+              id="inventory-toggle-shaped"
+              type="button"
+              class="inventory-chip-btn inventory-chip-btn--quiet"
+              phx-click="toggle_items_shaping"
+              phx-target={@myself}
+            >
+              {if @items_show_all?,
+                do: "Apply keyword filters",
+                else: "Show #{Format.int(@hidden_items_count)} filtered out"}
+            </button>
+            <.link navigate={~p"/feed?tab=deck"} class="inventory-chip-btn">
+              <Icons.icon name="layers" />Open Signal Deck
+            </.link>
+            <.link navigate={~p"/yours"} class="inventory-chip-btn">
+              <Icons.icon name="lock" />Open Private Lake
+            </.link>
+          </div>
         </div>
 
         <div :if={@items_list == []} class="board-card inventory-empty">
@@ -919,40 +1286,55 @@ defmodule ChainagentWeb.InventoryLive do
           </p>
         </div>
 
-        <ol :if={@items_list != []} id="inventory-items-list" class="inventory-items-list">
+        <p
+          :if={@items_list != [] and @items_shown == []}
+          id="inventory-items-filtered-empty"
+          class="board-meta"
+          role="status"
+        >
+          All pulled items are hidden by your keyword rules.
+        </p>
+
+        <ol :if={@items_shown != []} id="inventory-items-list" class="inventory-items-list">
           <li
-            :for={item <- @items_shown}
-            id={"inventory-item-#{item.id}"}
-            class="board-card inventory-item"
+            :for={entry <- @items_shown}
+            id={"inventory-item-#{entry.item.id}"}
+            class={["board-card inventory-item", entry.highlighted? && "signal-card--watched"]}
           >
             <div class="board-card__byline">
               <span
-                :if={item.user_feed && item.user_feed.visibility == :private}
+                :if={entry.item.user_feed && entry.item.user_feed.visibility == :private}
                 class="inventory-lock-pill"
               >
                 <Icons.icon name="lock" />Private
               </span>
               <span
-                :if={item.user_feed && item.user_feed.visibility == :public}
+                :if={entry.item.user_feed && entry.item.user_feed.visibility == :public}
                 class="board-tag"
               >
                 Public
               </span>
-              <strong>{(item.user_feed && item.user_feed.name) || item.publisher || "Feed"}</strong>
+              <strong>{(entry.item.user_feed && entry.item.user_feed.name) || entry.item.publisher ||
+                "Feed"}</strong>
+              <span :if={entry.matched_keywords != []} class="signal-card__watch-tag">
+                Matched: {Enum.join(entry.matched_keywords, " · ")}
+              </span>
               <time
-                :if={item.published_at || item.inserted_at}
+                :if={entry.item.published_at || entry.item.inserted_at}
                 class="board-meta"
-                datetime={DateTime.to_iso8601(item.published_at || item.inserted_at)}
+                datetime={DateTime.to_iso8601(entry.item.published_at || entry.item.inserted_at)}
               >
-                {DateTime.to_date(item.published_at || item.inserted_at)}
+                {DateTime.to_date(entry.item.published_at || entry.item.inserted_at)}
               </time>
             </div>
             <h3>
-              <a href={item.url} target="_blank" rel="noopener noreferrer nofollow ugc">
-                {item.title}
+              <a href={entry.item.url} target="_blank" rel="noopener noreferrer nofollow ugc">
+                {entry.item.title}
               </a>
             </h3>
-            <p :if={item.summary} class="board-meta">{Format.truncate(item.summary, 260)}</p>
+            <p :if={entry.item.summary} class="board-meta">
+              {Format.truncate(entry.item.summary, 260)}
+            </p>
           </li>
         </ol>
         <div :if={@items_more > 0} class="chain-more">
@@ -1001,6 +1383,18 @@ defmodule ChainagentWeb.InventoryLive do
         <div class="inventory-card__actions">
           <button
             :if={@saved}
+            id={"catalog-pin-#{@entry.key}"}
+            type="button"
+            class={["inventory-chip-btn", !@saved.pinned && "inventory-chip-btn--quiet"]}
+            aria-pressed={to_string(@saved.pinned == true)}
+            phx-click="toggle_pin"
+            phx-value-id={@saved.id}
+            phx-target={@myself}
+          >
+            <Icons.icon name="arrow-up" />{if @saved.pinned, do: "Pinned", else: "Pin"}
+          </button>
+          <button
+            :if={@saved}
             id={"catalog-pull-#{@entry.key}"}
             type="button"
             class="inventory-chip-btn"
@@ -1026,7 +1420,89 @@ defmodule ChainagentWeb.InventoryLive do
           </button>
         </div>
       </div>
+      <.feed_shaping_drawer
+        :if={@saved}
+        id={"catalog-shape-#{@entry.key}"}
+        feed={@saved}
+        myself={@myself}
+      />
     </article>
+    """
+  end
+
+  defp feed_shaping_drawer(assigns) do
+    rules_count =
+      [
+        assigns.feed.include_keywords,
+        assigns.feed.exclude_keywords,
+        assigns.feed.highlight_keywords
+      ]
+      |> Enum.count(&(is_binary(&1) and &1 != ""))
+
+    assigns = assign(assigns, :rules_count, rules_count)
+
+    ~H"""
+    <details id={@id} class="inventory-shaping">
+      <summary>
+        Keyword rules{if @rules_count > 0, do: " (#{@rules_count} active)", else: ""}
+      </summary>
+      <form
+        id={"#{@id}-form"}
+        class="inventory-shaping__form"
+        phx-submit="save_feed_shaping"
+        phx-target={@myself}
+      >
+        <input type="hidden" name="feed_id" value={@feed.id} />
+        <div class="inventory-shaping__grid">
+          <label>
+            Include (show only)
+            <input
+              type="text"
+              name="include_keywords"
+              value={@feed.include_keywords}
+              maxlength="400"
+              placeholder="etf, hbm4, rate cut"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            Exclude (hide)
+            <input
+              type="text"
+              name="exclude_keywords"
+              value={@feed.exclude_keywords}
+              maxlength="400"
+              placeholder="sponsored, podcast"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            Highlight (flag)
+            <input
+              type="text"
+              name="highlight_keywords"
+              value={@feed.highlight_keywords}
+              maxlength="400"
+              placeholder="fomc, exploit, fusaka"
+              autocomplete="off"
+            />
+          </label>
+        </div>
+        <div class="deck-col__shaper-actions">
+          <button type="submit" class="inventory-chip-btn">Save rules</button>
+          <button
+            :if={@rules_count > 0}
+            type="button"
+            class="inventory-chip-btn inventory-chip-btn--quiet"
+            phx-click="clear_feed_shaping"
+            phx-value-id={@feed.id}
+            phx-target={@myself}
+          >
+            Clear
+          </button>
+        </div>
+      </form>
+    </details>
     """
   end
 
@@ -1049,30 +1525,74 @@ defmodule ChainagentWeb.InventoryLive do
 
     private_feeds_limit = Map.get(assigns, :private_feeds_limit, 24)
     items_limit = Map.get(assigns, :items_limit, 24)
+    items_show_all? = Map.get(assigns, :items_show_all?, false)
+
+    {decorated_items, hidden_items_count} = decorate_pulled_items(items_list, items_show_all?)
+
+    deck_spec =
+      if not is_nil(assigns.actor) and saved_feeds != [] do
+        DeckCodec.from_user_feeds(saved_feeds, "My Signal Deck")
+      else
+        DeckCodec.from_catalog_keys(MapSet.to_list(selected_keys), "Signal Deck")
+      end
+
+    deck_share_url =
+      ChainagentWeb.PublicDocuments.url(
+        "/feed?tab=deck&deck=" <> DeckCodec.encode_token(deck_spec)
+      )
 
     %{
       views: @views,
       kinds: @kinds,
       private_categories: @private_categories,
       categories: DataCatalog.categories(),
+      starter_decks: DataCatalog.decks(),
       catalog_count: length(catalog),
       filtered_catalog: filtered_catalog,
       saved_by_key: saved_by_key,
       selected_keys: selected_keys,
       selected_public_count: MapSet.size(selected_keys),
+      has_active_feeds?: Enum.any?(saved_feeds, &(&1.state == :active)),
       private_feeds: private_feeds,
       private_feeds_shown: Enum.take(private_feeds, private_feeds_limit),
       private_feeds_more: max(length(private_feeds) - private_feeds_limit, 0),
       items_list: items_list,
-      items_shown: Enum.take(items_list, items_limit),
-      items_more: max(length(items_list) - items_limit, 0),
+      items_shown: Enum.take(decorated_items, items_limit),
+      items_more: max(length(decorated_items) - items_limit, 0),
+      hidden_items_count: hidden_items_count,
       total_items: total_items,
+      deck_share_url: deck_share_url,
+      deck_share_json: DeckCodec.encode_json(deck_spec),
       export_markdown: format_catalog_markdown(export_feeds),
       export_json: format_catalog_json(export_feeds),
       export_curl:
         "curl -sH 'Accept: text/markdown' '#{ChainagentWeb.PublicDocuments.url("/inventory")}'"
     }
   end
+
+  defp decorate_pulled_items(items, show_all?) do
+    {kept, hidden} = Enum.reduce(items, {[], 0}, &decorate_pulled_item(&1, &2, show_all?))
+    {Enum.reverse(kept), hidden}
+  end
+
+  defp decorate_pulled_item(item, {acc, hidden_n}, show_all?) do
+    {inc, exc, hl} = feed_keywords(item.user_feed)
+    passes? = SignalFilter.passes_shaping?(item, inc, exc)
+    next_hidden = if passes?, do: hidden_n, else: hidden_n + 1
+
+    if passes? or show_all? do
+      matched = SignalFilter.matched_keywords(item, hl)
+      entry = %{item: item, matched_keywords: matched, highlighted?: matched != []}
+      {[entry | acc], next_hidden}
+    else
+      {acc, next_hidden}
+    end
+  end
+
+  defp feed_keywords(%{include_keywords: inc, exclude_keywords: exc, highlight_keywords: hl}),
+    do: {inc || "", exc || "", hl || ""}
+
+  defp feed_keywords(_feed), do: {"", "", ""}
 
   @doc "Machine-readable Markdown listing of the curated public Data Inventory."
   def agent_markdown do

@@ -57,6 +57,56 @@ defmodule Chainagent.Research.SignalRouter do
     end
   end
 
+  @doc """
+  Routes an item by URL (such as a pulled `UserFeedItem`) onto `chain_id` as
+  `:supports` (Agree) or `:contradicts` (Disagree).
+
+  Creates or reuses the normalized `Source` via `:find_or_create` without
+  marking it `brought_at`, so items from private feeds never enter the Public
+  Lake unless explicitly cited on a public chain.
+  """
+  @spec route_url(map(), Ecto.UUID.t(), map(), String.t() | atom(), keyword()) ::
+          {:ok, %{chain: struct(), keep: struct(), bearing: :supports | :contradicts}}
+          | {:error, atom() | term()}
+  def route_url(actor, chain_id, item, stance, opts \\ []) do
+    source_attrs = %{
+      url: Map.get(item, :url),
+      title: sanitize_label(Map.get(item, :title), "Feed item", 300),
+      publisher: sanitize_label(Map.get(item, :publisher), nil, 200),
+      published_on: published_date(Map.get(item, :published_at))
+    }
+
+    with {:ok, source} <- Research.find_or_create_source(source_attrs, actor: actor) do
+      route(
+        actor,
+        chain_id,
+        source.id,
+        stance,
+        Keyword.put_new(opts, :reason, "Routed from Deck")
+      )
+    end
+  end
+
+  defp sanitize_label(value, fallback, limit) when is_binary(value) do
+    cleaned =
+      value
+      |> String.replace(~r/[\x00-\x1F\x7F]+/, " ")
+      |> String.trim()
+      |> String.slice(0, limit)
+
+    cond do
+      cleaned == "" -> fallback
+      Regex.match?(RegentFormat.Name.pattern(), cleaned) -> cleaned
+      true -> fallback
+    end
+  end
+
+  defp sanitize_label(_other, fallback, _limit), do: fallback
+
+  defp published_date(%DateTime{} = dt), do: DateTime.to_date(dt)
+  defp published_date(%Date{} = date), do: date
+  defp published_date(_other), do: nil
+
   defp parse_stance(stance) do
     case Map.fetch(@stances, stance) do
       {:ok, bearing} -> {:ok, bearing}
@@ -64,18 +114,22 @@ defmodule Chainagent.Research.SignalRouter do
     end
   end
 
-  defp maybe_place(%{node_id: nil} = keep, chain, actor) do
+  defp maybe_place(keep, chain, actor, attempts_left \\ 3)
+
+  defp maybe_place(%{node_id: nil} = keep, chain, actor, attempts_left) when attempts_left > 0 do
     case Research.place_keep(keep, %{expected_revision: chain.revision}, actor: actor) do
       {:ok, placed} ->
         {:ok, placed}
 
-      {:error, _conflict} ->
-        # Retry once against the refreshed revision in case of concurrent edit.
+      {:error, _conflict} when attempts_left > 1 ->
         with {:ok, fresh} when not is_nil(fresh) <- Research.get_chain(chain.id, actor: actor) do
-          Research.place_keep(keep, %{expected_revision: fresh.revision}, actor: actor)
+          maybe_place(keep, fresh, actor, attempts_left - 1)
         end
+
+      {:error, _} = err ->
+        err
     end
   end
 
-  defp maybe_place(keep, _chain, _actor), do: {:ok, keep}
+  defp maybe_place(keep, _chain, _actor, _attempts_left), do: {:ok, keep}
 end

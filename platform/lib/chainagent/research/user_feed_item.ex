@@ -51,7 +51,7 @@ defmodule Chainagent.Research.UserFeedItem do
 
     read :mine do
       filter expr(owner_id == ^actor(:human_account_id))
-      prepare build(sort: [published_at: :desc_nils_last, inserted_at: :desc], limit: 40)
+      prepare build(sort: [published_at: :desc_nils_last, inserted_at: :desc], limit: 120)
     end
 
     create :record do

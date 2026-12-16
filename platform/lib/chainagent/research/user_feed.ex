@@ -78,6 +78,32 @@ defmodule Chainagent.Research.UserFeed do
       public?: true,
       constraints: [one_of: [:active, :paused]]
 
+    attribute :include_keywords, :string,
+      allow_nil?: false,
+      default: "",
+      public?: true,
+      constraints: [max_length: 400, allow_empty?: true]
+
+    attribute :exclude_keywords, :string,
+      allow_nil?: false,
+      default: "",
+      public?: true,
+      constraints: [max_length: 400, allow_empty?: true]
+
+    attribute :highlight_keywords, :string,
+      allow_nil?: false,
+      default: "",
+      public?: true,
+      constraints: [max_length: 400, allow_empty?: true]
+
+    attribute :pinned, :boolean, allow_nil?: false, default: false, public?: true
+
+    attribute :position, :integer,
+      allow_nil?: false,
+      default: 0,
+      public?: true,
+      constraints: [min: 0]
+
     attribute :etag, :string, constraints: [max_length: 512]
     attribute :last_modified, :string, constraints: [max_length: 200]
     attribute :content_hash, :string, constraints: [max_length: 64]
@@ -122,19 +148,48 @@ defmodule Chainagent.Research.UserFeed do
 
     read :mine do
       filter expr(owner_id == ^actor(:human_account_id))
-      prepare build(sort: [visibility: :desc, name: :asc, id: :asc])
+
+      prepare build(
+                sort: [pinned: :desc, position: :asc, visibility: :desc, name: :asc, id: :asc]
+              )
     end
 
     create :add do
-      accept [:name, :url, :visibility, :catalog_key, :category, :kind]
+      accept [
+        :name,
+        :url,
+        :visibility,
+        :catalog_key,
+        :category,
+        :kind,
+        :include_keywords,
+        :exclude_keywords,
+        :highlight_keywords,
+        :pinned,
+        :position
+      ]
+
       validate match(:name, RegentFormat.Name.pattern()), message: @shown_text
       change Chainagent.Research.Stream.FeedUrl
       change set_attribute(:owner_id, actor(:human_account_id))
+
+      change fn changeset, _context ->
+        normalize_shaping_keywords(changeset)
+      end
 
       change after_action(fn _changeset, feed, _context ->
                with :ok <- Chainagent.Research.FeedEntry.Record.user_feed_published(feed),
                     do: {:ok, feed}
              end)
+    end
+
+    update :shape do
+      accept [:include_keywords, :exclude_keywords, :highlight_keywords, :pinned, :position]
+      require_atomic? false
+
+      change fn changeset, _context ->
+        normalize_shaping_keywords(changeset)
+      end
     end
 
     update :set_visibility do
@@ -228,8 +283,25 @@ defmodule Chainagent.Research.UserFeed do
       authorize_if actor_attribute_equals(:role, :human)
     end
 
-    policy action([:set_visibility, :pause, :resume, :remove, :collect]) do
+    policy action([:set_visibility, :shape, :pause, :resume, :remove, :collect]) do
       authorize_if expr(owner_id == ^actor(:human_account_id))
     end
+  end
+
+  defp normalize_shaping_keywords(changeset) do
+    Enum.reduce([:include_keywords, :exclude_keywords, :highlight_keywords], changeset, fn field,
+                                                                                           cs ->
+      case Ash.Changeset.fetch_change(cs, field) do
+        {:ok, value} ->
+          Ash.Changeset.force_change_attribute(
+            cs,
+            field,
+            Chainagent.Research.SignalFilter.normalize_keywords(value)
+          )
+
+        :error ->
+          cs
+      end
+    end)
   end
 end

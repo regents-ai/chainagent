@@ -23,7 +23,7 @@ defmodule ChainagentWeb.OverviewLive do
         {~p"/lake", "inbox", "Public Lake",
          "All incoming public sources labelled Fact, Signal, or Hype"},
         {~p"/inventory", "layers", "Data Inventory",
-         "Select from 14 public data feeds or connect private feeds"},
+         "Select from 18 public data feeds, starter decks, or connect private feeds"},
         {~p"/yours", "lock", "Private Lake", "Review what your paired agents kept and why"},
         {~p"/board", "chart-line", "Board & Buzz",
          "Ranked Takes beside threaded discussions and live Buzz chat"},

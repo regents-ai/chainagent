@@ -125,6 +125,29 @@ const shellBehavior: Hook = {
           return
         }
       }
+
+      if (
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !(event.target instanceof HTMLInputElement) &&
+        !(event.target instanceof HTMLTextAreaElement) &&
+        !(event.target instanceof HTMLSelectElement) &&
+        !(event.target instanceof HTMLElement && event.target.isContentEditable)
+      ) {
+        const deck = shell.querySelector<HTMLElement>("#feed-signal-deck")
+        if (deck) {
+          const target = event.target instanceof Element ? event.target : null
+          const col = target?.closest<HTMLElement>(".deck-col") ?? deck.querySelector<HTMLElement>(".deck-col:not(.deck-col--collapsed)")
+          const filter = col?.querySelector<HTMLInputElement>(".deck-col__filter input[type='search']")
+          if (filter) {
+            event.preventDefault()
+            filter.focus()
+            filter.select()
+          }
+        }
+      }
     }
 
     const onHistoryNavigation = () => {

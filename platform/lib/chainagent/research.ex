@@ -168,6 +168,7 @@ defmodule Chainagent.Research do
       define :get_user_feed, action: :read, get_by: [:id], not_found_error?: false
       define :add_user_feed, action: :add
       define :set_user_feed_visibility, action: :set_visibility, args: [:visibility]
+      define :shape_user_feed, action: :shape
       define :pause_user_feed, action: :pause
       define :resume_user_feed, action: :resume
       define :remove_user_feed, action: :remove

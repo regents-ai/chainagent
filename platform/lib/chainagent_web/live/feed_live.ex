@@ -23,13 +23,18 @@ defmodule ChainagentWeb.FeedLive do
   alias Chainagent.Research.{
     DailyBrief,
     DailySweep,
+    DataCatalog,
+    DeckCodec,
     Lake,
     LiveQuotes,
     Node,
+    SignalDeck,
+    SignalFilter,
     SignalRouter,
     Slice,
     Source,
     SourceUrl,
+    UserFeed,
     WalletSync
   }
 
@@ -111,6 +116,7 @@ defmodule ChainagentWeb.FeedLive do
   @tab_names %{
     "everyone" => :everyone,
     "signals" => :signals,
+    "deck" => :deck,
     "following" => :following,
     "top" => :top
   }
@@ -145,6 +151,22 @@ defmodule ChainagentWeb.FeedLive do
        follow_ids: %{},
        my_chains: [],
        watchlist: [],
+       user_feeds: [],
+       user_feed_items: [],
+       deck_preset: "all",
+       shared_deck: nil,
+       lane_queries: %{},
+       lane_overrides: %{},
+       collapsed_lanes: MapSet.new(),
+       open_shaper_id: nil,
+       deck_pulling_ids: MapSet.new(),
+       deck_refreshing_all?: false,
+       deck_refresh_gen: 0,
+       deck_import_draft: "",
+       deck_notice: nil,
+       deck_error: nil,
+       last_route_tab: nil,
+       last_deck_param: nil,
        daily_filter: "all",
        daily_events: [],
        daily_counts: %{all: 0, signal: 0, fact: 0, movers: 0, watchlist: 0},
@@ -226,6 +248,7 @@ defmodule ChainagentWeb.FeedLive do
       )
 
     socket = if actor_changed?, do: take_actor(socket, actor), else: socket
+    socket = apply_route_deck_params(socket, assigns[:feed_tab], assigns[:deck_param])
 
     socket =
       if socket.assigns.live_takes.generation == 0,
@@ -262,6 +285,13 @@ defmodule ChainagentWeb.FeedLive do
       follow_ids: %{},
       my_chains: [],
       watchlist: [],
+      user_feeds: [],
+      user_feed_items: [],
+      deck_preset:
+        if(socket.assigns.deck_preset == "my_feeds", do: "all", else: socket.assigns.deck_preset),
+      deck_pulling_ids: MapSet.new(),
+      deck_refreshing_all?: false,
+      deck_refresh_gen: socket.assigns.deck_refresh_gen + 1,
       call_chain_id: nil
     )
     |> load_daily_signals()
@@ -274,6 +304,7 @@ defmodule ChainagentWeb.FeedLive do
     |> load_follows()
     |> load_my_chains()
     |> load_watchlist()
+    |> load_user_feeds()
     |> load_daily_signals()
   end
 
@@ -285,18 +316,301 @@ defmodule ChainagentWeb.FeedLive do
     socket = assign(socket, :tab, tab)
 
     socket =
-      if tab in [:everyone, :following] do
-        reset_activity(socket)
-      else
-        socket
+      cond do
+        tab in [:everyone, :following] -> reset_activity(socket)
+        tab == :deck -> socket |> load_user_feeds() |> load_daily_signals()
+        true -> socket
       end
 
-    if tab in [:everyone, :following, :signals] and socket.assigns.view != :list do
-      {:noreply, push_patch(socket, to: ~p"/feed")}
+    if tab in [:everyone, :following, :signals, :deck] and socket.assigns.view != :list do
+      target = if tab == :deck, do: ~p"/feed?tab=deck", else: ~p"/feed"
+      {:noreply, push_patch(socket, to: target)}
     else
       {:noreply, socket}
     end
   end
+
+  def handle_event("deck_preset", %{"preset" => preset}, socket) do
+    valid = ["all", "my_feeds", "shared"] ++ Enum.map(DataCatalog.decks(), & &1.key)
+
+    preset =
+      cond do
+        preset == "my_feeds" and socket.assigns.user_feeds == [] -> "all"
+        preset == "shared" and is_nil(socket.assigns.shared_deck) -> "all"
+        preset in valid -> preset
+        true -> "all"
+      end
+
+    {:noreply,
+     assign(socket,
+       deck_preset: preset,
+       open_shaper_id: nil,
+       deck_notice: nil,
+       deck_error: nil
+     )}
+  end
+
+  def handle_event("deck_toggle_collapse", %{"lane" => lane}, socket) do
+    collapsed =
+      if MapSet.member?(socket.assigns.collapsed_lanes, lane),
+        do: MapSet.delete(socket.assigns.collapsed_lanes, lane),
+        else: MapSet.put(socket.assigns.collapsed_lanes, lane)
+
+    {:noreply, assign(socket, :collapsed_lanes, collapsed)}
+  end
+
+  def handle_event("deck_toggle_shaper", %{"lane" => lane}, socket) do
+    next = if socket.assigns.open_shaper_id == lane, do: nil, else: lane
+    {:noreply, assign(socket, :open_shaper_id, next)}
+  end
+
+  def handle_event("deck_filter_lane", %{"lane" => lane, "q" => q}, socket) do
+    queries = Map.put(socket.assigns.lane_queries, lane, String.slice(q, 0, 80))
+    {:noreply, assign(socket, :lane_queries, queries)}
+  end
+
+  def handle_event("deck_toggle_pin", %{"lane" => lane, "feed-id" => feed_id}, socket) do
+    case {socket.assigns.actor, feed_id} do
+      {actor, id} when not is_nil(actor) and is_binary(id) and id != "" ->
+        {:noreply, persist_feed_pin(socket, actor, id)}
+
+      _session_only ->
+        current = get_in(socket.assigns.lane_overrides, [lane, :pinned?])
+        next_pin = if is_boolean(current), do: not current, else: true
+        overrides = put_lane_override(socket.assigns.lane_overrides, lane, %{pinned?: next_pin})
+        {:noreply, assign(socket, :lane_overrides, overrides)}
+    end
+  end
+
+  def handle_event("deck_save_shaper", %{"lane" => lane} = params, socket) do
+    rules = %{
+      include_keywords: SignalFilter.normalize_keywords(params["include_keywords"]),
+      exclude_keywords: SignalFilter.normalize_keywords(params["exclude_keywords"]),
+      highlight_keywords: SignalFilter.normalize_keywords(params["highlight_keywords"])
+    }
+
+    feed_id = params["feed_id"]
+
+    case {socket.assigns.actor, feed_id} do
+      {actor, id} when not is_nil(actor) and is_binary(id) and id != "" ->
+        {:noreply, persist_feed_rules(socket, actor, id, rules)}
+
+      _session_only ->
+        overrides = put_lane_override(socket.assigns.lane_overrides, lane, rules)
+
+        {:noreply,
+         assign(socket,
+           lane_overrides: overrides,
+           open_shaper_id: nil,
+           deck_notice: "Updated lane keyword rules.",
+           deck_error: nil
+         )}
+    end
+  end
+
+  def handle_event("deck_clear_shaper", %{"lane" => lane} = params, socket) do
+    cleared = %{include_keywords: "", exclude_keywords: "", highlight_keywords: ""}
+    feed_id = params["feed-id"] || params["feed_id"]
+
+    case {socket.assigns.actor, feed_id} do
+      {actor, id} when not is_nil(actor) and is_binary(id) and id != "" ->
+        {:noreply, persist_feed_rules(socket, actor, id, cleared)}
+
+      _session_only ->
+        overrides = put_lane_override(socket.assigns.lane_overrides, lane, cleared)
+
+        {:noreply,
+         assign(socket,
+           lane_overrides: overrides,
+           open_shaper_id: nil,
+           deck_notice: "Cleared lane keyword rules.",
+           deck_error: nil
+         )}
+    end
+  end
+
+  def handle_event("deck_save_active", _params, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    built = build_deck_state(socket.assigns)
+
+    added =
+      for spec <- built.unsaved_columns,
+          {:ok, entry} <- [DataCatalog.fetch(spec.catalog_key)],
+          {:ok, _feed} <- [
+            Research.add_user_feed(
+              %{
+                name: entry.name,
+                url: entry.url,
+                visibility: :public,
+                catalog_key: entry.key,
+                category: entry.category,
+                kind: entry.kind,
+                include_keywords: spec.include_keywords,
+                exclude_keywords: spec.exclude_keywords,
+                highlight_keywords: spec.highlight_keywords,
+                pinned: spec.pinned
+              },
+              actor: actor
+            )
+          ],
+          do: entry.name
+
+    notice =
+      if added == [],
+        do: "All feeds in this deck are already in your Data Inventory.",
+        else: "Saved #{Format.count(length(added), "feed", "feeds")} to your Data Inventory."
+
+    {:noreply,
+     socket
+     |> assign(deck_notice: notice, deck_error: nil)
+     |> load_user_feeds()}
+  end
+
+  def handle_event("deck_save_active", _params, socket), do: {:noreply, socket}
+
+  def handle_event("deck_pull_feed", %{"feed-id" => id}, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    if MapSet.member?(socket.assigns.deck_pulling_ids, id) do
+      {:noreply, socket}
+    else
+      case Research.get_user_feed(id, actor: actor) do
+        {:ok, %UserFeed{} = feed} ->
+          gen = socket.assigns.deck_refresh_gen
+
+          {:noreply,
+           socket
+           |> assign(
+             deck_pulling_ids: MapSet.put(socket.assigns.deck_pulling_ids, feed.id),
+             deck_notice: nil,
+             deck_error: nil
+           )
+           |> start_async({:deck_pull_feed, gen, feed.id, feed.name, actor}, fn ->
+             Research.collect_user_feed(feed, actor: actor)
+           end)}
+
+        _missing ->
+          {:noreply, assign(socket, :deck_error, "That feed could not be found.")}
+      end
+    end
+  end
+
+  def handle_event("deck_pull_feed", _params, socket), do: {:noreply, socket}
+
+  def handle_event("deck_refresh_all", _params, %{assigns: %{actor: actor}} = socket)
+      when not is_nil(actor) do
+    if socket.assigns.deck_refreshing_all? do
+      {:noreply, socket}
+    else
+      gen = socket.assigns.deck_refresh_gen + 1
+
+      active_feeds =
+        socket.assigns.user_feeds |> Enum.filter(&(&1.state == :active)) |> Enum.take(12)
+
+      walk? = System.get_env("CHAINAGENT_WALK") == "true"
+
+      {:noreply,
+       socket
+       |> assign(
+         deck_refreshing_all?: true,
+         deck_refresh_gen: gen,
+         deck_notice: nil,
+         deck_error: nil
+       )
+       |> start_async({:deck_refresh_all, gen, actor}, fn ->
+         run_deck_refresh(active_feeds, actor, walk?)
+       end)}
+    end
+  end
+
+  def handle_event("deck_refresh_all", _params, socket), do: {:noreply, socket}
+
+  def handle_event("deck_import", %{"payload" => payload}, socket) do
+    case DeckCodec.decode(payload) do
+      {:ok, deck} ->
+        {:noreply,
+         assign(socket,
+           shared_deck: deck,
+           deck_preset: "shared",
+           deck_import_draft: "",
+           open_shaper_id: nil,
+           deck_notice:
+             "Loaded \"#{deck.name}\" (#{Format.count(length(deck.columns), "feed", "feeds")}).",
+           deck_error: nil
+         )}
+
+      {:error, reason} ->
+        {:noreply,
+         assign(socket,
+           deck_import_draft: String.slice(payload, 0, 2000),
+           deck_notice: nil,
+           deck_error: DeckCodec.error_message(reason)
+         )}
+    end
+  end
+
+  def handle_event("deck_route_item", %{"key" => key, "stance" => "skip"}, socket) do
+    routed =
+      Map.put(socket.assigns.routed_signals, key, %{
+        bearing: :skipped,
+        chain_id: nil,
+        chain_title: nil
+      })
+
+    {:noreply, assign(socket, :routed_signals, routed)}
+  end
+
+  def handle_event(
+        "deck_route_item",
+        %{
+          "kind" => kind,
+          "item" => item_id,
+          "key" => key,
+          "chain" => chain_id,
+          "stance" => stance
+        },
+        %{assigns: %{actor: actor}} = socket
+      )
+      when not is_nil(actor) and stance in ["agree", "disagree"] do
+    result =
+      case kind do
+        "source" ->
+          SignalRouter.route(actor, chain_id, item_id, stance, reason: "Routed from Signal Deck")
+
+        "feed_item" ->
+          case Enum.find(socket.assigns.user_feed_items, &(&1.id == item_id)) do
+            nil ->
+              {:error, :item_not_found}
+
+            item ->
+              SignalRouter.route_url(actor, chain_id, item, stance,
+                reason: "Routed from Signal Deck"
+              )
+          end
+
+        _other ->
+          {:error, :invalid_kind}
+      end
+
+    case result do
+      {:ok, %{chain: chain, bearing: bearing}} ->
+        routed =
+          Map.put(socket.assigns.routed_signals, key, %{
+            bearing: bearing,
+            chain_id: chain.id,
+            chain_title: chain.title
+          })
+
+        {:noreply,
+         socket
+         |> assign(routed_signals: routed, deck_error: nil)
+         |> load_my_chains()}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, :deck_error, "Could not route that item right now. Try again.")}
+    end
+  end
+
+  def handle_event("deck_route_item", _params, socket), do: {:noreply, socket}
 
   def handle_event("daily_filter", %{"filter" => filter}, socket) when filter in @daily_filters do
     {:noreply, socket |> assign(:daily_filter, filter) |> load_daily_signals()}
@@ -539,6 +853,68 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   @impl true
+  def handle_async(
+        {:deck_pull_feed, gen, feed_id, feed_name, actor},
+        result,
+        %{assigns: %{deck_refresh_gen: gen, actor: actor}} = socket
+      ) do
+    pulling = MapSet.delete(socket.assigns.deck_pulling_ids, feed_id)
+
+    {notice, err} =
+      case result do
+        {:ok, {:ok, %{last_status: :ok}}} ->
+          {"Pulled fresh entries from \"#{feed_name}\".", nil}
+
+        {:ok, {:ok, %{last_status: status}}} when status in [:not_modified, :unchanged] ->
+          {"Checked \"#{feed_name}\": already up to date.", nil}
+
+        _other ->
+          {nil, "Pull failed for \"#{feed_name}\"."}
+      end
+
+    {:noreply,
+     socket
+     |> assign(deck_pulling_ids: pulling, deck_notice: notice, deck_error: err)
+     |> load_user_feeds()}
+  end
+
+  def handle_async({:deck_pull_feed, _stale_gen, feed_id, _name, _actor}, _result, socket) do
+    {:noreply,
+     assign(socket, :deck_pulling_ids, MapSet.delete(socket.assigns.deck_pulling_ids, feed_id))}
+  end
+
+  def handle_async(
+        {:deck_refresh_all, gen, actor},
+        result,
+        %{assigns: %{deck_refresh_gen: gen, actor: actor}} = socket
+      ) do
+    {notice, err} =
+      case result do
+        {:ok, {:sweep, summary}} ->
+          {summary, nil}
+
+        {:ok, {:feeds, ok_count, total}} ->
+          {"Refreshed #{Format.int(ok_count)} of #{Format.count(total, "active feed", "active feeds")}.",
+           nil}
+
+        {:ok, {:error, msg}} ->
+          {nil, msg}
+
+        _exit ->
+          {nil, "Refresh did not complete. Try again."}
+      end
+
+    {:noreply,
+     socket
+     |> assign(deck_refreshing_all?: false, deck_notice: notice, deck_error: err)
+     |> load_user_feeds()
+     |> load_daily_signals()}
+  end
+
+  def handle_async({:deck_refresh_all, _stale, _actor}, _result, socket),
+    do: {:noreply, assign(socket, :deck_refreshing_all?, false)}
+
+  @impl true
   def render(assigns) do
     assigns =
       assigns
@@ -597,6 +973,18 @@ defmodule ChainagentWeb.FeedLive do
           </span>
         </button>
         <button
+          id="feed-tab-deck"
+          type="button"
+          role="tab"
+          aria-selected={to_string(@tab == :deck and @view == :list)}
+          aria-pressed={to_string(@tab == :deck and @view == :list)}
+          phx-click="tab"
+          phx-value-tab="deck"
+          phx-target={@myself}
+        >
+          Deck
+        </button>
+        <button
           :if={@actor}
           id="feed-tab-following"
           type="button"
@@ -624,9 +1012,34 @@ defmodule ChainagentWeb.FeedLive do
       </div>
 
       <SignalParts.market_pulse
-        :if={@view == :list and is_nil(@link) and @tab in [:everyone, :signals]}
+        :if={@view == :list and is_nil(@link) and @tab in [:everyone, :signals, :deck]}
         id="feed-market-pulse"
         pulse={@market_pulse}
+      />
+
+      <ChainagentWeb.Components.SignalDeck.deck
+        :if={@show_deck?}
+        id="feed-signal-deck"
+        actor={@actor}
+        presets={@deck_presets}
+        active_preset={@deck_preset}
+        shared_deck_name={@shared_deck && @shared_deck.name}
+        columns={@deck_columns}
+        unsaved_count={@deck_unsaved_count}
+        total_highlights={@deck_total_highlights}
+        my_chains={@my_chains}
+        call_chain_id={@call_chain_id}
+        target_chain_query={Map.get(assigns, :target_chain_query, "")}
+        routed_signals={@routed_signals}
+        open_shaper_id={@open_shaper_id}
+        pulling_ids={@deck_pulling_ids}
+        refreshing_all?={@deck_refreshing_all?}
+        share_url={@deck_share_url}
+        share_json={@deck_share_json}
+        import_draft={@deck_import_draft}
+        deck_notice={@deck_notice}
+        deck_error={@deck_error}
+        myself={@myself}
       />
 
       <section
@@ -914,7 +1327,7 @@ defmodule ChainagentWeb.FeedLive do
         </div>
       </section>
 
-      <div :if={@view == :list} class="explore-controls feed-source-controls">
+      <div :if={@view == :list and @tab != :deck} class="explore-controls feed-source-controls">
         <form
           id="feed-search"
           class="explore-search"
@@ -960,7 +1373,7 @@ defmodule ChainagentWeb.FeedLive do
       </div>
 
       <section
-        :if={@link}
+        :if={not is_nil(@link) and @tab != :deck}
         id="feed-found"
         class="chain-section"
         aria-labelledby="feed-found-title"
@@ -1572,9 +1985,35 @@ defmodule ChainagentWeb.FeedLive do
     list? = assigns.view == :list
     following? = assigns.tab == :following and list?
     signals_tab? = assigns.tab == :signals and list?
-    regular_feed? = not searching? and not signals_tab?
-    has_activity? = assigns.activity_count > 0
+    deck_tab? = assigns.tab == :deck and list?
+    regular_feed? = not searching? and not signals_tab? and not deck_tab?
 
+    Keyword.merge(
+      base_feed_flags(
+        assigns,
+        showcase?,
+        searching?,
+        list?,
+        following?,
+        signals_tab?,
+        deck_tab?,
+        regular_feed?
+      ),
+      deck_render_assigns(assigns, deck_tab?)
+    )
+  end
+
+  defp base_feed_flags(
+         assigns,
+         showcase?,
+         searching?,
+         list?,
+         following?,
+         signals_tab?,
+         deck_tab?,
+         regular_feed?
+       ) do
+    has_activity? = assigns.activity_count > 0
     daily_limit = Map.get(assigns, :daily_limit, 24)
     visible_daily = visible_daily_events(assigns.daily_events, signals_tab?, daily_limit)
 
@@ -1586,11 +2025,46 @@ defmodule ChainagentWeb.FeedLive do
         if(signals_tab?, do: max(length(assigns.daily_events) - daily_limit, 0), else: 0),
       show_activity?:
         show_regular_activity?(regular_feed?, list?, following?, assigns, has_activity?),
-      show_top_chrome?: not following? and not signals_tab?,
+      show_top_chrome?: not following? and not signals_tab? and not deck_tab?,
       show_unified?:
-        show_regular_unified?(regular_feed?, showcase?, following?, assigns, list?, has_activity?),
+        show_regular_unified?(
+          regular_feed?,
+          showcase?,
+          following?,
+          assigns,
+          list?,
+          has_activity?
+        ),
       show_sources?:
         regular_feed? and show_sources?(following?, assigns.tab, list?, assigns.stream_filter)
+    ]
+  end
+
+  defp deck_render_assigns(_assigns, false) do
+    [
+      show_deck?: false,
+      deck_presets: [],
+      deck_columns: [],
+      deck_unsaved_count: 0,
+      deck_total_highlights: 0,
+      deck_share_url: "",
+      deck_share_json: ""
+    ]
+  end
+
+  defp deck_render_assigns(assigns, true) do
+    built = build_deck_state(assigns)
+    token = DeckCodec.encode_token(built.active_deck)
+    share_url = ChainagentWeb.PublicDocuments.url("/feed?tab=deck&deck=" <> token)
+
+    [
+      show_deck?: true,
+      deck_presets: SignalDeck.presets(assigns.user_feeds != []),
+      deck_columns: built.columns,
+      deck_unsaved_count: length(built.unsaved_columns),
+      deck_total_highlights: built.total_highlights,
+      deck_share_url: share_url,
+      deck_share_json: DeckCodec.encode_json(built.active_deck)
     ]
   end
 
@@ -1647,10 +2121,12 @@ defmodule ChainagentWeb.FeedLive do
   end
 
   defp load_daily_signals(socket) do
+    limit = if socket.assigns.tab == :deck, do: 50, else: 24
+
     brief =
       DailyBrief.list(
-        filter: socket.assigns.daily_filter,
-        limit: 24,
+        filter: if(socket.assigns.tab == :deck, do: "all", else: socket.assigns.daily_filter),
+        limit: limit,
         watchlist: socket.assigns.watchlist,
         my_chains: socket.assigns.my_chains,
         default_chain_id: socket.assigns.call_chain_id
@@ -1664,6 +2140,148 @@ defmodule ChainagentWeb.FeedLive do
       latest_sweep: brief.sweep,
       market_pulse: LiveQuotes.pulse(watched_syms)
     )
+  end
+
+  defp load_user_feeds(%{assigns: %{actor: nil}} = socket),
+    do: assign(socket, user_feeds: [], user_feed_items: [])
+
+  defp load_user_feeds(%{assigns: %{actor: actor}} = socket) do
+    feeds = read_list(Research.list_my_user_feeds(load: [:item_count], actor: actor))
+    items = read_list(Research.list_my_user_feed_items(actor: actor))
+    preset = default_deck_preset(socket.assigns.deck_preset, feeds, socket.assigns.shared_deck)
+
+    assign(socket, user_feeds: feeds, user_feed_items: items, deck_preset: preset)
+  end
+
+  defp read_list({:ok, list}) when is_list(list), do: list
+  defp read_list(_other), do: []
+
+  defp default_deck_preset("all", [_ | _], nil), do: "my_feeds"
+  defp default_deck_preset("my_feeds", [], _shared), do: "all"
+  defp default_deck_preset(preset, _feeds, _shared), do: preset
+
+  defp apply_route_deck_params(socket, feed_tab, deck_param) do
+    socket
+    |> apply_route_tab(feed_tab)
+    |> apply_route_deck_token(deck_param)
+  end
+
+  defp apply_route_tab(%{assigns: %{last_route_tab: same}} = socket, same), do: socket
+
+  defp apply_route_tab(socket, feed_tab) do
+    socket = assign(socket, :last_route_tab, feed_tab)
+    activate_route_tab(socket, Map.get(@tab_names, feed_tab))
+  end
+
+  defp activate_route_tab(socket, nil), do: socket
+  defp activate_route_tab(%{assigns: %{actor: nil}} = socket, :following), do: socket
+
+  defp activate_route_tab(socket, :deck),
+    do: socket |> assign(:tab, :deck) |> load_user_feeds() |> load_daily_signals()
+
+  defp activate_route_tab(socket, tab), do: assign(socket, :tab, tab)
+
+  defp apply_route_deck_token(%{assigns: %{last_deck_param: same}} = socket, same), do: socket
+
+  defp apply_route_deck_token(socket, deck_param) do
+    socket = assign(socket, :last_deck_param, deck_param)
+
+    if is_binary(deck_param) and String.trim(deck_param) != "" do
+      load_shared_deck_token(socket, deck_param)
+    else
+      socket
+    end
+  end
+
+  defp load_shared_deck_token(socket, deck_param) do
+    case DeckCodec.decode(deck_param) do
+      {:ok, deck} ->
+        socket
+        |> assign(
+          tab: :deck,
+          shared_deck: deck,
+          deck_preset: "shared",
+          deck_notice:
+            "Loaded shared deck \"#{deck.name}\" (#{Format.count(length(deck.columns), "feed", "feeds")}).",
+          deck_error: nil
+        )
+        |> load_daily_signals()
+
+      {:error, reason} ->
+        assign(socket, tab: :deck, deck_error: DeckCodec.error_message(reason))
+    end
+  end
+
+  defp build_deck_state(assigns) do
+    SignalDeck.build(%{
+      preset: assigns.deck_preset,
+      shared_deck: assigns.shared_deck,
+      daily_events: assigns.daily_events,
+      user_feeds: assigns.user_feeds,
+      user_feed_items: assigns.user_feed_items,
+      watchlist: assigns.watchlist,
+      lane_queries: assigns.lane_queries,
+      lane_overrides: assigns.lane_overrides,
+      collapsed_ids: assigns.collapsed_lanes
+    })
+  end
+
+  defp put_lane_override(overrides, lane, attrs) do
+    Map.update(overrides, lane, attrs, &Map.merge(&1, attrs))
+  end
+
+  defp persist_feed_pin(socket, actor, feed_id) do
+    with {:ok, %UserFeed{} = feed} <- Research.get_user_feed(feed_id, actor: actor),
+         {:ok, updated} <-
+           Research.shape_user_feed(feed, %{pinned: not feed.pinned}, actor: actor) do
+      action = if updated.pinned, do: "Pinned", else: "Unpinned"
+
+      socket
+      |> assign(deck_notice: "#{action} \"#{updated.name}\".", deck_error: nil)
+      |> load_user_feeds()
+    else
+      {:ok, nil} -> assign(socket, :deck_error, "That feed could not be found.")
+      _error -> assign(socket, :deck_error, "Could not update pin state right now.")
+    end
+  end
+
+  defp persist_feed_rules(socket, actor, feed_id, rules) do
+    with {:ok, %UserFeed{} = feed} <- Research.get_user_feed(feed_id, actor: actor),
+         {:ok, updated} <- Research.shape_user_feed(feed, rules, actor: actor) do
+      socket
+      |> assign(
+        open_shaper_id: nil,
+        deck_notice: "Saved keyword rules for \"#{updated.name}\".",
+        deck_error: nil
+      )
+      |> load_user_feeds()
+    else
+      {:ok, nil} -> assign(socket, :deck_error, "That feed could not be found.")
+      _error -> assign(socket, :deck_error, "Could not save keyword rules right now.")
+    end
+  end
+
+  defp run_deck_refresh([], _actor, walk?) do
+    opts =
+      if walk?,
+        do: [trigger: :manual, bootstrap: false, skip_streams: true],
+        else: [trigger: :manual, bootstrap: true]
+
+    case DailySweep.run(opts) do
+      {:ok, run} -> {:sweep, run.summary || "Refreshed daily market signals."}
+      {:error, _} -> {:error, "Could not refresh signals right now."}
+    end
+  end
+
+  defp run_deck_refresh(feeds, _actor, true), do: {:feeds, length(feeds), length(feeds)}
+
+  defp run_deck_refresh(feeds, actor, false) do
+    ok_count = Enum.count(feeds, &collect_feed_ok?(&1, actor))
+    {:feeds, ok_count, length(feeds)}
+  end
+
+  defp collect_feed_ok?(feed, actor) do
+    match?({:ok, %{failure: nil}}, Research.collect_user_feed(feed, actor: actor))
   end
 
   defp show_activity?(false, _following?, _tab, _has_activity?, _filter), do: false
