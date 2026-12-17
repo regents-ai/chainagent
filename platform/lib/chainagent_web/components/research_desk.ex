@@ -22,13 +22,6 @@ defmodule ChainagentWeb.Components.ResearchDesk do
     |> String.trim()
   end
 
-  def chain_brief("demo", claim) do
-    """
-    Read the fictional exercise at #{PublicDocuments.url("/chains/demo")}. Answer “#{claim}” using the recorded events alone.
-    Check client readiness, operator approval and timing. Identify the duplicate report, explain why it counts once and what could still delay activation.
-    """
-  end
-
   def chain_brief(id, claim),
     do:
       brief(claim,

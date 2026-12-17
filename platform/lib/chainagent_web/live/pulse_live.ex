@@ -4,7 +4,7 @@ defmodule ChainagentWeb.PulseLive do
 
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Research.DailyBrief
-  alias ChainagentWeb.Components.{ChainParts, GraphViews, MonitorDemo, ResearchDesk}
+  alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
   alias ChainagentWeb.{Format, Read}
   alias Phoenix.LiveView.JS
   alias Regent.Icons
@@ -47,10 +47,14 @@ defmodule ChainagentWeb.PulseLive do
     end)
   end
 
-  def featured_path do
-    case public_chains() do
-      {:ok, questions} -> ~p"/chains/#{hd(lineup(questions)).id}"
-      _ -> ~p"/chains/demo"
+  def featured_path(show \\ nil) do
+    with {:ok, questions} <- public_chains(),
+         [first | _] <- lineup(questions) do
+      if show == "monitor",
+        do: ~p"/chains/#{first.id}?show=monitor",
+        else: ~p"/chains/#{first.id}"
+    else
+      _ -> ~p"/"
     end
   end
 
@@ -59,11 +63,7 @@ defmodule ChainagentWeb.PulseLive do
     by_id = Map.new(candidates, &{&1.id, &1})
     pinned = for id <- @features, Map.has_key?(by_id, id), do: by_id[id]
 
-    cond do
-      candidates == [] -> [demo()]
-      pinned == [] -> Enum.take(candidates, 5)
-      true -> pinned
-    end
+    if pinned == [], do: Enum.take(candidates, 5), else: pinned
   end
 
   defp older_features(recent) do
@@ -93,22 +93,6 @@ defmodule ChainagentWeb.PulseLive do
     end
   end
 
-  defp demo do
-    graph = MonitorDemo.story()
-
-    %{
-      id: "demo",
-      title: MonitorDemo.title(),
-      graph: graph,
-      summary: "Meridian upgrade",
-      description: nil,
-      at: "Simulated replay",
-      sources: length(graph.points),
-      support: Enum.count(graph.points, &(&1.tone == "support")),
-      dispute: Enum.count(graph.points, &(&1.tone == "dispute"))
-    }
-  end
-
   @impl true
   def handle_event("search", %{"q" => q}, socket),
     do: {:noreply, assign(socket, query: String.slice(q, 0, 300))}
@@ -126,7 +110,6 @@ defmodule ChainagentWeb.PulseLive do
         {:noreply,
          assign(socket, filters: Map.put(socket.assigns.filters, lane, String.slice(q, 0, 100)))}
 
-  defp tally(%{id: "demo"}), do: "Three agents"
   defp tally(chain), do: Format.count(chain.sources, "source", "sources")
 
   defp stats(item) do
@@ -159,13 +142,12 @@ defmodule ChainagentWeb.PulseLive do
   @impl true
   def render(assigns) do
     public = assigns.questions.value || []
-    all = public ++ [demo()]
     slides = lineup(public)
     q = String.trim(assigns.query)
     words = ResearchDesk.terms(q)
 
     questions =
-      Enum.filter(all, &ResearchDesk.matches?(words, [&1.title, &1.summary, &1.description]))
+      Enum.filter(public, &ResearchDesk.matches?(words, [&1.title, &1.summary, &1.description]))
 
     takes =
       Enum.filter(
@@ -202,7 +184,7 @@ defmodule ChainagentWeb.PulseLive do
       assign(assigns,
         q: q,
         slides: slides,
-        featured: hd(slides),
+        featured: List.first(slides),
         matches: questions,
         shots: takes,
         lanes: lanes
@@ -211,7 +193,7 @@ defmodule ChainagentWeb.PulseLive do
     ~H"""
     <article class="rd rd-pulse" id={@id}>
       <header
-        :if={@q == ""}
+        :if={@q == "" && @featured}
         id="pulse-hero-map"
         class="pulse-lead"
         aria-label="Featured questions"
@@ -364,13 +346,15 @@ defmodule ChainagentWeb.PulseLive do
               }
               class="rd-empty"
             >
-              No matching questions. Start a chain or copy the brief above.
+              {if @q == "",
+                do: "No public questions yet. Start a new chain.",
+                else: "No matching questions. Start a chain or copy the brief above."}
             </p>
             <div
               :for={item <- @matches}
               id={"choice-" <> item.id}
               class="pulse-choice"
-              aria-current={to_string(@featured.id == item.id)}
+              aria-current={to_string(@featured != nil and @featured.id == item.id)}
             >
               <button
                 :if={@q == "" and item.graph.points != []}
@@ -378,14 +362,12 @@ defmodule ChainagentWeb.PulseLive do
                 data-preview-question={item.id}
                 title="Preview graph"
                 aria-label={"Preview " <> item.title}
-                aria-pressed={to_string(@featured.id == item.id)}
+                aria-pressed={to_string(@featured != nil and @featured.id == item.id)}
               >
                 <ResearchDesk.mini id={"pulse-mini-" <> item.id} graph={item.graph} />
               </button>
               <a href={~p"/chains/#{item.id}"}>
-                <small>{if item.id == "demo",
-                  do: "Demo",
-                  else: Format.count(item.sources, "source", "sources")} · {Format.count(
+                <small>{Format.count(item.sources, "source", "sources")} · {Format.count(
                   length(item.graph.points),
                   "event",
                   "events"

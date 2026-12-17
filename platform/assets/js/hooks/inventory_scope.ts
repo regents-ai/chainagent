@@ -25,7 +25,6 @@ export function mountInventory(root: HTMLElement) {
   let serialized: string | undefined
   let draw: ReturnType<typeof riders> | undefined
   const graph = () => data.mode === "riders"
-  const demo = () => graph() && data.take === "demo"
   const current = () => data.events[record]
   const channel = () => data.inputs.findIndex((input) => input.key === current()?.input)
   const render = () => draw?.(elapsed, record, lane)
@@ -34,7 +33,7 @@ export function mountInventory(root: HTMLElement) {
   function status() {
     const stale = !!root.querySelector(".iv-warning")
     const collection = data.mode === "pulls" ? "My pulls" : "Public Lake"
-    const title = graph() ? (demo() ? "Demo replay" : "Published Take") : collection
+    const title = graph() ? "Published Take" : collection
     find("status").textContent = !online ? "Offline" : stale ? "Stale" : title
     find("stats").textContent = graph()
       ? `${data.inputs.length} inputs · ${data.events.length} records`
@@ -50,7 +49,7 @@ export function mountInventory(root: HTMLElement) {
     const input = data.inputs[lane]
     const count = data.events.length
     const empty = graph()
-      ? "No evidence attributed to this input."
+      ? count ? "No evidence attributed to this input." : "No evidence recorded for this Take."
       : data.mode === "pulls"
         ? "Pull a saved feed to see your items here."
         : "No arrivals in the last 72 hours."
@@ -176,7 +175,7 @@ export function mountInventory(root: HTMLElement) {
       status()
     }
     const n = data.events.length
-    if (following && n && (demo() || !graph())) {
+    if (following && n && !graph()) {
       const active = Math.floor((n - 1 + elapsed / 3) % n)
       if (record !== active) {
         select(active, true)

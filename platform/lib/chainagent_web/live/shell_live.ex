@@ -116,8 +116,9 @@ defmodule ChainagentWeb.ShellLive do
   end
 
   @impl true
-  def handle_params(%{"id" => "featured"}, _uri, %{assigns: %{live_action: :chain}} = socket) do
-    {:noreply, redirect(socket, to: ChainagentWeb.PulseLive.featured_path())}
+  def handle_params(%{"id" => id} = params, _uri, %{assigns: %{live_action: :chain}} = socket)
+      when id in ["featured", "demo"] do
+    {:noreply, redirect(socket, to: ChainagentWeb.PulseLive.featured_path(params["show"]))}
   end
 
   def handle_params(params, uri, socket) do
@@ -868,13 +869,8 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
         />
-        <ChainagentWeb.Components.MonitorDemo.page
-          :if={@route_spec.route_id == :chain and is_nil(@chain)}
-          monitor?={@show == "monitor"}
-          node_id={@node_id}
-        />
         <.live_component
-          :if={@route_spec.route_id == :chain and not is_nil(@chain)}
+          :if={@route_spec.route_id == :chain}
           module={ChainLive}
           id="chain"
           lease={@session_lease}
@@ -1070,7 +1066,6 @@ defmodule ChainagentWeb.ShellLive do
   # A chain opens for whoever may read it: anyone for a public one, its owner for
   # a private one. Its editor opens for its owner alone, and a visitor sees the
   # sign-in prompt. For anyone else it is not there.
-  defp chain_in(:chain, %{"id" => "demo"}, _actor), do: nil
   defp chain_in(:edit_chain, _params, nil), do: nil
 
   defp chain_in(action, %{"id" => id}, actor) when action in [:chain, :edit_chain] do
@@ -1303,12 +1298,6 @@ defmodule ChainagentWeb.ShellLive do
     do: [page_title: title, page_description: description]
 
   defp page_meta(_private_take, "/takes/:id"), do: PublicDocuments.page("/takes/:id")
-
-  defp page_meta(nil, "/chains/demo"),
-    do: [
-      page_title: "Meridian · Demo chain",
-      page_description: "Follow three simulated agents reviewing a network upgrade."
-    ]
 
   defp page_meta(nil, path), do: PublicDocuments.page(path)
 

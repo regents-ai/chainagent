@@ -6,7 +6,7 @@ defmodule ChainagentWeb.Components.InventoryScope do
   alias Chainagent.Autotake.Evidence
   alias Chainagent.Research
   alias Chainagent.Research.DataCatalog
-  alias ChainagentWeb.Components.{ChainParts, MonitorDemo}
+  alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Read
   alias Regent.Icons
 
@@ -37,12 +37,16 @@ defmodule ChainagentWeb.Components.InventoryScope do
   end
 
   def choose(socket, id) do
-    if Enum.any?(socket.assigns.scope_takes.value || [], &(&1.id == id)) do
-      socket
-      |> assign(:scope_take, id)
-      |> Read.now(:impacts, id, fn -> impacts(id) end)
-    else
-      socket |> assign(:scope_take, "demo") |> Read.clear(:impacts)
+    takes = socket.assigns.scope_takes.value || []
+
+    case Enum.find(takes, List.first(takes), &(&1.id == id)) do
+      nil ->
+        socket |> assign(:scope_take, nil) |> Read.clear(:impacts)
+
+      take ->
+        socket
+        |> assign(:scope_take, take.id)
+        |> Read.now(:impacts, take.id, fn -> impacts(take.id) end)
     end
   end
 
@@ -127,7 +131,6 @@ defmodule ChainagentWeb.Components.InventoryScope do
     |> Enum.map(&pulled/1)
   end
 
-  defp records(%{scope_take: "demo"}), do: MonitorDemo.observations()
   defp records(%{impacts: read}), do: read.value || []
 
   defp stale?(%{scope_mode: "lake", arrivals: read}), do: unavailable?(read)
@@ -160,20 +163,22 @@ defmodule ChainagentWeb.Components.InventoryScope do
     >
       <header class="iv-head">
         <nav aria-label="Data views">
-          <.link patch={~p"/inventory?show=lake"} aria-current={!@riders? && "page"}>
+          <.link patch={~p"/inventory?show=lake#inventory-scope"} aria-current={!@riders? && "page"}>
             <Icons.icon name="layers" /> Data lake
           </.link>
-          <.link patch={~p"/inventory?show=riders"} aria-current={@riders? && "page"}>
+          <.link patch={~p"/inventory?show=riders#inventory-scope"} aria-current={@riders? && "page"}>
             <Icons.icon name="activity" /> Take signals
           </.link>
         </nav>
-        <form :if={@riders?} id="inventory-take-form" phx-change="scope_take" phx-target={@target}>
+        <form
+          :if={@riders? && @scope_take}
+          id="inventory-take-form"
+          phx-change="scope_take"
+          phx-target={@target}
+        >
           <label>
             <span>Take</span>
             <select name="take_id" id="inventory-take">
-              <option value="demo" selected={@scope_take == "demo"}>
-                Demo · {MonitorDemo.title()}
-              </option>
               <option
                 :for={take <- @scope_takes.value || []}
                 value={take.id}
@@ -185,16 +190,17 @@ defmodule ChainagentWeb.Components.InventoryScope do
           </label>
         </form>
         <nav :if={!@riders? && @actor} aria-label="Lake collection">
-          <.link patch={~p"/inventory?show=lake"} aria-current={@scope_mode == "lake" && "page"}>Public Lake</.link>
-          <.link patch={~p"/inventory?show=pulls"} aria-current={@scope_mode == "pulls" && "page"}>My pulls</.link>
+          <.link
+            patch={~p"/inventory?show=lake#inventory-scope"}
+            aria-current={@scope_mode == "lake" && "page"}
+          >Public Lake</.link>
+          <.link
+            patch={~p"/inventory?show=pulls#inventory-scope"}
+            aria-current={@scope_mode == "pulls" && "page"}
+          >My pulls</.link>
         </nav>
         <.link
-          :if={@riders? && @scope_take == "demo"}
-          navigate={~p"/chains/demo?show=monitor"}
-          class="iv-open"
-        >Watch demo chain ↗</.link>
-        <.link
-          :if={@riders? && @scope_take != "demo"}
+          :if={@riders? && @scope_take}
           navigate={~p"/takes/#{@scope_take}"}
           class="iv-open"
         >Open Take ↗</.link>
@@ -203,35 +209,40 @@ defmodule ChainagentWeb.Components.InventoryScope do
         The latest records are unavailable.
         <button type="button" phx-click="scope_refresh" phx-target={@target}>Retry</button>
       </p>
-      <div id="inventory-stage" class="iv-main" phx-update="ignore">
-        <div class="iv-plot">
-          <div class="iv-tools">
-            <span data-status></span>
-            <span data-stats></span>
-            <button type="button" data-play>Pause</button>
-            <button type="button" data-reset>Reset view</button>
+      <p :if={@riders? && !@scope_take && !@stale?} role="status" class="iv-warning">
+        No published Takes yet. Signals will appear here when a Take has evidence.
+      </p>
+      <div hidden={@riders? && !@scope_take}>
+        <div id="inventory-stage" class="iv-main" phx-update="ignore">
+          <div class="iv-plot">
+            <div class="iv-tools">
+              <span data-status></span>
+              <span data-stats></span>
+              <button type="button" data-play>Pause</button>
+              <button type="button" data-reset>Reset view</button>
+            </div>
+            <svg data-scene role="img" aria-label="Interactive source history"></svg>
+            <div class="iv-legend"><span data-key></span><span>Drag to rotate</span></div>
           </div>
-          <svg data-scene role="img" aria-label="Interactive source history"></svg>
-          <div class="iv-legend"><span data-key></span><span>Drag to rotate</span></div>
+          <aside class="iv-readout" aria-label="Inspect input">
+            <div class="iv-label"><span data-number></span><span data-position></span></div>
+            <select data-choose aria-label="Inspect an input"></select>
+            <div class="iv-copy">
+              <strong data-kind></strong>
+              <h3 data-title></h3>
+              <p data-detail></p>
+              <a data-source target="_blank" rel="noopener noreferrer" hidden>Open source ↗</a>
+            </div>
+            <footer>
+              <button type="button" data-step="-1" aria-label="Previous record">←</button>
+              <time data-time></time>
+              <button type="button" data-step="1" aria-label="Next record">→</button>
+              <button type="button" data-follow>Latest</button>
+            </footer>
+          </aside>
         </div>
-        <aside class="iv-readout" aria-label="Inspect input">
-          <div class="iv-label"><span data-number></span><span data-position></span></div>
-          <select data-choose aria-label="Inspect an input"></select>
-          <div class="iv-copy">
-            <strong data-kind></strong>
-            <h3 data-title></h3>
-            <p data-detail></p>
-            <a data-source target="_blank" rel="noopener noreferrer" hidden>Open source ↗</a>
-          </div>
-          <footer>
-            <button type="button" data-step="-1" aria-label="Previous record">←</button>
-            <time data-time></time>
-            <button type="button" data-step="1" aria-label="Next record">→</button>
-            <button type="button" data-follow>Latest</button>
-          </footer>
-        </aside>
       </div>
-      <noscript>Turn on JavaScript to explore the graph. All catalog sources are listed below.</noscript>
+      <noscript>Turn on JavaScript to explore the graph. All catalog sources are listed above.</noscript>
     </section>
     """
   end

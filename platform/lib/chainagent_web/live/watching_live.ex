@@ -5,7 +5,7 @@ defmodule ChainagentWeb.WatchingLive do
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{DailyBrief, MorningBrief}
-  alias ChainagentWeb.Components.{MonitorDemo, MorningEdition, PrivateView, ResearchDesk}
+  alias ChainagentWeb.Components.{MorningEdition, PrivateView, ResearchDesk}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.Read
 
@@ -66,7 +66,7 @@ defmodule ChainagentWeb.WatchingLive do
     socket =
       Read.now(socket, :watches, {actor, device, saved}, fn ->
         with {:ok, account} <- account_watches(actor),
-             ids = Enum.uniq(account.ids ++ device ++ Map.keys(account.balances)) -- ["demo"],
+             ids = Enum.uniq(account.ids ++ device ++ Map.keys(account.balances)),
              {:ok, public} <- public_chains(ids),
              {:ok, matches} <- matches(saved, account.watchlist) do
           chains = Enum.uniq_by(public ++ account.owned, & &1.id)
@@ -147,7 +147,7 @@ defmodule ChainagentWeb.WatchingLive do
 
   @impl true
   def handle_event("device", %{"ids" => ids, "questions" => saved}, socket) do
-    ids = for id <- ids, id == "demo" or match?({:ok, _}, Ecto.UUID.cast(id)), do: id
+    ids = for id <- ids, match?({:ok, _}, Ecto.UUID.cast(id)), do: id
 
     saved =
       for %{"q" => q, "trigger" => trigger} <- saved,
@@ -195,7 +195,6 @@ defmodule ChainagentWeb.WatchingLive do
       assign(assigns,
         chains: chains,
         owned_ids: MapSet.new(own, & &1.id),
-        demo?: "demo" in assigns.device,
         matches: if(account, do: account.matches, else: []),
         active: account,
         changes:
@@ -251,22 +250,10 @@ defmodule ChainagentWeb.WatchingLive do
             <div class="rd-between">
               <h2>Following</h2><a href="/">Explore Pulse ↗</a>
             </div>
-            <div :if={!@demo? && @chains == [] && @saved == []} class="rd-empty">
+            <div :if={@chains == [] && @saved == []} class="rd-empty">
               <h3>Start with one question</h3>
               <p>Watch a public chain or save a question here to personalize your next briefing.</p>
               <a href="/" class="rd-link">Explore public questions ↗</a>
-            </div>
-            <div :if={@demo?} class="rd-entry">
-              <a href="/chains/demo" class="rd-question">
-                <div>
-                  <small>Demo · On this device</small><h3>{MonitorDemo.title()}</h3>
-                </div>
-                <ResearchDesk.mini id="watch-demo-map" graph={MonitorDemo.story()} />
-              </a>
-              <div class="rd-actions">
-                <a href="/chains/demo?node=ev-15">Friday activation confirmed ↗</a>
-                <button data-remove-chain="demo" class="rd-end">Remove</button>
-              </div>
             </div>
             <div :for={{saved, i} <- Enum.with_index(@saved)} class="rd-entry">
               <small>Question · On this device</small><h3>{saved.q}</h3>

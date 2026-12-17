@@ -12,7 +12,7 @@ export type Reading = {
   label?: string
   url?: string
 }
-export type Data = {inputs: Input[]; events: Reading[]; mode: "riders" | "lake" | "pulls"; take: string}
+export type Data = {inputs: Input[]; events: Reading[]; mode: "riders" | "lake" | "pulls"; take: string | null}
 export type Camera = {yaw: number; pitch: number}
 type Group = SVGSVGElement | SVGGElement | SVGDefsElement | SVGLinearGradientElement
 type Point = [number, number]
@@ -59,7 +59,6 @@ function move(el: SVGElement, x: number, y: number) {
 function path(points: Point[]) {
   return "M" + points.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join("L")
 }
-const smooth = (x: number) => x * x * (3 - 2 * x)
 
 // Each track has its own baseline. Compress repeated moves so one input
 // can't bury its neighbors. Nothing here represents a probability.
@@ -72,7 +71,6 @@ export function riders(root: SVGSVGElement, data: Data, w: number, h: number, ca
   const slope = camera.yaw * 19
   const count = data.events.length
   const displacement = (total: number) => depth * 0.88 * Math.tanh(total)
-  const sample = data.take === "demo"
   const guides = svg(root, "g", {stroke: grid, "stroke-width": 0.65, opacity: 0.59})
   const top = h / 2 - (depth * (data.inputs.length - 1)) / 2
   const bottom = h - top
@@ -144,49 +142,36 @@ export function riders(root: SVGSVGElement, data: Data, w: number, h: number, ca
     const name = svg(g, "text", {x: end + 3, y: base(1) + 4, fill: "currentColor"})
     name.textContent = number(i) + (short ? "" : "  " + (label[input.key] || input.name))
     svg(g, "rect", {x: end, y: base(1) - 9, width: labels, height: 18, fill: "transparent"})
-    let prior = -1
     g.setAttribute("opacity", matches.length ? ".92" : ".68")
-    function render(now: number, elapsed: number) {
+    let total = 0,
+      last = 0
+    let d = "M" + start + "," + base(0)
+    for (const {dot, index} of marks) {
+      const u = 0.92 - ((count - 1 - index) * 0.88) / count
+      const before = displacement(total)
+      total += data.events[index].delta || 0
+      const after = displacement(total)
+      const half = Math.min(0.035, 0.4 / count)
+      const a = Math.max(last, u - half),
+        b = u + half
+      const mid = start + (width * (a + b)) / 2
+      d += `L${start + width * a},${base(a) - before} C${mid},${base(a) - before} ${mid},${base(b) - after} ${start + width * b},${base(b) - after}`
+      move(dot, start + width * b, base(b) - after)
+      last = b
+    }
+    const yy = base(1) - displacement(total)
+    d += "L" + tip + "," + yy
+    for (const p of [trace, halo, flow, area]) p.setAttribute("d", d)
+    move(rider, tip, yy)
+    leader.setAttribute(
+      "d",
+      path([
+        [tip + 7, yy],
+        [end - 5, base(1)],
+      ]),
+    )
+    function render(elapsed: number) {
       flow.setAttribute("stroke-dashoffset", String(-elapsed * (43 + (i % 5) * 4) - 17 * i))
-      if (prior === now || (prior >= 0 && !matches.length)) return
-      prior = now
-      let total = 0,
-        last = 0
-      let d = "M" + start + "," + base(0)
-      const visible = marks
-        .map(({dot, index}) => {
-          const age = now - index
-          return {dot, index, age: sample && age < 0 ? count + age : age}
-        })
-        .sort((a, b) => b.age - a.age)
-      for (const {dot, index, age} of visible) {
-        const u = 0.92 - (age * 0.88) / count
-        const weight = sample
-          ? smooth(clamp((age + 0.4) / 0.8, 0, 1)) * smooth(clamp((count - age) / 1.4, 0, 1))
-          : 1
-        const before = displacement(total)
-        total += (data.events[index].delta || 0) * weight
-        const after = displacement(total)
-        const half = Math.min(0.035, 0.4 / count)
-        const a = Math.max(last, u - half),
-          b = u + half
-        const mid = start + (width * (a + b)) / 2
-        d += `L${start + width * a},${base(a) - before} C${mid},${base(a) - before} ${mid},${base(b) - after} ${start + width * b},${base(b) - after}`
-        move(dot, start + width * b, base(b) - after)
-        dot.setAttribute("opacity", String(weight))
-        last = b
-      }
-      const yy = base(1) - displacement(total)
-      d += "L" + tip + "," + yy
-      for (const p of [trace, halo, flow, area]) p.setAttribute("d", d)
-      move(rider, tip, yy)
-      leader.setAttribute(
-        "d",
-        path([
-          [tip + 7, yy],
-          [end - 5, base(1)],
-        ]),
-      )
     }
     return {g, render}
   })
@@ -194,14 +179,13 @@ export function riders(root: SVGSVGElement, data: Data, w: number, h: number, ca
   let focused = -1,
     selected = -1
   return (elapsed: number, index: number, input: number) => {
-    const now = sample ? (data.events.length - 1 + elapsed / 3) % data.events.length : data.events.length - 1
     if (focused !== input) {
       lanes[focused]?.g.classList.remove("iv-selected")
       focused = input
       lanes[input]?.g.classList.add("iv-selected")
       if (lanes[input]) root.append(lanes[input].g)
     }
-    lanes.forEach((lane) => lane.render(now, elapsed))
+    lanes.forEach((lane) => lane.render(elapsed))
     if (selected !== index) {
       root.querySelector(".iv-picked")?.classList.remove("iv-picked")
       root.querySelector(`[data-record="${index}"]`)?.classList.add("iv-picked")

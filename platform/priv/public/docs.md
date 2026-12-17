@@ -23,7 +23,7 @@ Try the [interactive workbench]({{origin}}/?show=workbench). Say whether each ne
 
 ## Watch evidence arrive
 
-Choose **3D Monitor** on the [example chain]({{origin}}/chains/demo) to follow three simulated agents through a fictional network upgrade. Pause the replay, select **Decisions** and look for the repeated delay story. The reviewer counts the interview once. The example stays out of public feeds.
+Choose **3D Monitor** on the [featured chain]({{origin}}/chains/featured) to inspect its recorded activity. Select **Agents & Jev** to see agent actions and source classifications. Replay walks through the records in order.
 
 In [Take signals]({{origin}}/inventory?show=riders), switch from the replay to a published Take. Each of the 18 inputs has its own baseline. A rise means support, a fall means a challenge, and an input without attributed evidence stays level. The height shows direction only. It does not set the forecast probability.
 

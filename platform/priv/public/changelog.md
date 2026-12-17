@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 17 December 2026
 
+- **[Data inputs]({{origin}}/inventory).** Browse the feeds first, then inspect arrivals and Take evidence below the list. Pulse, Watching and the monitor now use published research in place of the fictional replay.
+
 - **[Pulse]({{origin}}/).** Follow five public questions and their graphs on the homepage. Use the arrows to switch questions or select an event to open its evidence. The carousel advances every seven seconds and pauses while you explore. Reduced motion keeps it still.
 
 - **[Build a chain]({{origin}}/app/chains).** Select a step in Branches to edit it, add a consequence or exclude it. Zoom in to inspect suggested inputs and outcomes. Save the active steps and their links as a private draft. On a saved chain, zoom in to inspect the actual sources for an event.

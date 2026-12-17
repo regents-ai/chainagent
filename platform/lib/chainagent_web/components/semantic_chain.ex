@@ -81,7 +81,6 @@ defmodule ChainagentWeb.Components.SemanticChain do
 
     assigns =
       assign(assigns,
-        demo?: id == "demo",
         route: ~p"/chains/#{id}",
         private?: assigns.chain.visibility == :private
       )
@@ -89,11 +88,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
     ~H"""
     <article id="chain-page" class="rd rd-chain">
       <div class="rd-crumb">
-        <a href="/">Pulse</a>
-        /
-        <span>{if @demo?,
-          do: "Fictional demo",
-          else: if(@private?, do: "Private draft", else: "Public chain")}</span>
+        <a href="/">Pulse</a> / <span>{if @private?, do: "Private draft", else: "Public chain"}</span>
         <a href="/app/chains" class="rd-end">My chains ↗</a>
       </div>
       <div class="rd-heading">
@@ -130,9 +125,11 @@ defmodule ChainagentWeb.Components.SemanticChain do
       >
         <GraphViews.toolbar id={"graph-views-#{@chain.id}"}>
           <span class="sm-meta">
-            {Format.count(length(@graph.points), "event", "events")} · {if @demo?,
-              do: "3 agents",
-              else: Format.count(@chain.source_count, "source", "sources")}
+            {Format.count(length(@graph.points), "event", "events")} · {Format.count(
+              @chain.source_count,
+              "source",
+              "sources"
+            )}
           </span>
         </GraphViews.toolbar>
         <div class="sm-stage" id={"map-stage-#{@chain.id}"} phx-update="ignore">
@@ -170,8 +167,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
         >
           Copy agent brief
         </ResearchDesk.copy>
-        <.link :if={!@demo?} patch={@route <> "?show=workbench"} class="rd-action">Timeline &amp; tools ↗</.link>
-        <a :if={@demo?} href="/inventory?show=riders" class="rd-action">Explore inputs ↗</a>
+        <.link patch={@route <> "?show=workbench"} class="rd-action">Timeline &amp; tools ↗</.link>
         <a href="/watching" class="rd-end">Watching →</a>
       </div>
       <section :if={@graph.responses != []} class="rd-section">

@@ -71,7 +71,7 @@ defmodule ChainagentWeb.InventoryLive do
      |> Session.check_component_lease(&take_account/2)
      |> assign(
        scope_mode: nil,
-       scope_take: "demo",
+       scope_take: nil,
        scope_takes: %Read{},
        impacts: %Read{},
        arrivals: %Read{},
@@ -760,7 +760,7 @@ defmodule ChainagentWeb.InventoryLive do
             <p class="rd-sub">Inspect incoming stories or see how each source moved a Take.</p>
           </div>
           <div class="rd-actions">
-            <a class="rd-action" href="#inventory-view-tabs">Browse {@catalog_count} feeds ↓</a>
+            <a class="rd-action" href="#inventory-scope">View activity ↓</a>
             <button
               id="inventory-add-private-cta"
               type="button"
@@ -877,17 +877,6 @@ defmodule ChainagentWeb.InventoryLive do
         </p>
         <p :if={@form_notice} id="inventory-form-notice" role="alert">{@form_notice}</p>
       </section>
-
-      <InventoryScope.scope
-        scope_mode={@scope_mode}
-        scope_take={@scope_take}
-        scope_takes={@scope_takes}
-        impacts={@impacts}
-        arrivals={@arrivals}
-        items={@items}
-        actor={@actor}
-        target={@myself}
-      />
 
       <Primitives.notice :if={@action_notice} id="inventory-action-notice" tone="info">
         {@action_notice}
@@ -1385,6 +1374,18 @@ defmodule ChainagentWeb.InventoryLive do
           </Primitives.button>
         </div>
       </section>
+
+      <InventoryScope.scope
+        scope_mode={@scope_mode}
+        scope_take={@scope_take}
+        scope_takes={@scope_takes}
+        impacts={@impacts}
+        arrivals={@arrivals}
+        items={@items}
+        actor={@actor}
+        target={@myself}
+      />
+
       <footer class="rd-footline">
         <a class="rd-link" href="/lake">Public lake ↗</a>
         <a :if={@actor} class="rd-link" href="/yours">Private lake ↗</a>
