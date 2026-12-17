@@ -1,0 +1,170 @@
+/* Branches. Keep the station names legible above the subdued canvas. */
+[data-graph=branches] {
+  --plot:var(--rd-gold);
+  --rail:color-mix(in oklch,var(--tele-ink) 75%,var(--tele-support));
+  --rail-dim:color-mix(in oklch,var(--rd-soft) 78%,var(--tele-bg));
+  --phosphor:var(--tele-bg);
+}
+[data-graph=branches] .graph-stage {background:var(--phosphor);}
+[data-graph=branches] .graph-stage::before {display:none;}
+.bm-links,.bm-stem,.bm-axis,.bm-spark {fill:none;stroke-linejoin:bevel;stroke:var(--rail-dim);}
+.bm-links {stroke-width:1.35;}
+.bm-wire {opacity:.84;stroke-width:1.6;}
+.bm-trace {stroke:var(--rail);stroke-width:2.4;}
+.bm-projection {stroke-dasharray:5 5;opacity:.79;}
+.bm-projection.bm-follow {stroke:var(--rail);stroke-width:1.65;opacity:.91;}
+.bm-muted {opacity:.42;stroke-dasharray:2 5;}
+.bm-stem {stroke-width:1;opacity:.76;}
+.bm-stop {cursor:pointer;color:var(--rd-soft);}
+.bm-lit {color:var(--rail);}
+.bm-suggestion {color:var(--rd-soft);}
+.bm-off {opacity:.45;}
+.bm-hot {color:var(--plot);}
+.bm-ring {fill:var(--phosphor);stroke:currentColor;stroke-width:1.6;}
+.bm-add circle {fill:var(--phosphor);stroke:var(--plot);stroke-width:1;}
+.bm-add path {stroke:var(--plot);stroke-width:1.5;}
+.bm-cross {stroke:currentColor;stroke-width:1.2;}
+.bm-hot>.bm-ring {fill:var(--plot);filter:drop-shadow(0 0 5px color-mix(in oklch,var(--plot) 32%,transparent));}
+.bm-hot>.bm-add circle {fill:var(--phosphor);stroke:var(--plot);stroke-width:1;}
+.bm-add path {stroke:var(--plot);stroke-width:1.5;}
+.bm-cross {stroke:var(--phosphor);}
+.bm-entry {color:var(--rd-soft);}
+.bm-entry.bm-hot {color:var(--plot);}
+.bm-entry.bm-hot rect:first-of-type {stroke:currentColor;}
+.bm-down {stroke:var(--tele-dispute);stroke-width:1.35;}
+.bm-tick {fill:currentColor;}
+.bm-negative {fill:var(--tele-dispute);}
+[data-graph=branches] [data-drawing] .bm-stops text {
+  letter-spacing:.038em;font:500 11px var(--rd-mono);fill:currentColor;
+  stroke:var(--phosphor);stroke-width:3px;paint-order:stroke;stroke-linejoin:round;
+}
+[data-graph=branches] [data-drawing] .bm-stops .bm-rail {
+  font-size:13px;letter-spacing:.105em;color:var(--rd-soft);
+}
+[data-graph=branches] [data-drawing] .bm-stops :is(.bm-dim,.bm-count,.bm-entry text) {font-size:10px;}
+[data-graph=branches] [data-drawing] .bm-stops .bm-dim {color:var(--rail-dim);}
+.branch-tip {
+  position:absolute;z-index:var(--rg-layer-card);pointer-events:none;
+  max-width:min(22rem,96%);background:var(--tele-surface-hover);color:var(--tele-ink);
+  border:1px solid var(--rd-rule);padding:.24rem .45rem;line-height:1.35;font-size:.78rem;
+  overflow-wrap:anywhere;border-radius:var(--radius-sm);
+}
+.sm-field {position:relative;}
+.sm-bottom [data-metric] {display:none;}
+.sm[data-graph=branches] .sm-field {display:block;background:var(--phosphor);}
+.sm[data-graph=branches] .sm-bottom {
+  position:absolute;inset:auto auto .7rem .7rem;z-index:var(--rg-layer-card);display:grid;
+  width:min(32%,16rem);margin:0;padding:.44rem .6rem;gap:.18rem;
+  border:1px solid var(--rd-rule);background:color-mix(in oklch,var(--phosphor) 94%,transparent);
+}
+.sm[data-graph=branches] .sm-bottom span {display:none;}
+.sm[data-graph=branches] .sm-bottom [data-metric] {display:block;font:500 .65rem var(--rd-mono);letter-spacing:.085em;}
+.sm[data-graph=branches] .sm-bottom svg {height:3.8rem;width:100%;color:var(--rd-soft);}
+.sm[data-graph=branches] .sm-bottom text {font:10px var(--rd-mono);fill:currentColor;}
+.sm[data-graph=branches] .sm-bottom rect {fill:currentColor;stroke:none;fill-opacity:1;}
+.sm[data-graph=branches] .sm-bottom .bm-axis {stroke-dasharray:2 5;opacity:.55;}
+.sm[data-graph=branches] .sm-bottom .bm-spark {stroke:var(--rail);stroke-width:1.1;}
+.sm-detail [data-edit-step] {color:var(--rd-gold);font-size:.84rem;}
+
+/* The question and the workspace share one screen. */
+.account-page.chain-studio-page {gap:1rem;}
+.chain-studio-page .studio-head {align-items:center;}
+.chain-studio-page .studio-head h1 {font-size:clamp(1.9rem,3vw,2.5rem);margin:0;}
+.chain-studio-page .take-workbench {gap:1rem;}
+.chain-studio-page .take-prompt {gap:.38rem;padding:.46rem .85rem;}
+.chain-studio-page .take-prompt__input {
+  font-size:1.04rem;min-height:2.2rem;line-height:1.35;max-height:8rem;padding:.5rem 0;
+}
+.chain-studio-page .take-prompt__bar {padding-top:.35rem;min-height:0;}
+.chain-studio-page .take-starter {min-height:1.85rem;font-size:.8rem;}
+.chain-studio-page .take-result {padding:0;gap:.8rem;border:0;}
+.chain-studio-page .take-result__head {align-items:center;}
+.chain-studio-page .take-result__heading {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.3rem;}
+.chain-studio-page .take-result__title {font:500 1.05rem/1.25 var(--font-family-ui);letter-spacing:-.024em;}
+.chain-studio-page .take-result__meta {margin:0;}
+.chain-studio-page .take-action {min-height:2.2rem;font-size:.86rem;}
+.draft-pending {font-size:.86rem;color:var(--rd-gold);margin:0;}
+.draft-map [data-drawing] {height:clamp(27rem,calc(100dvh - 30rem),45rem);}
+.draft-map.sm {border-radius:var(--radius-sm);}
+.draft-map .sm-toolbar {padding:.38rem .75rem;}
+.draft-inspector {
+  display:grid;grid-template-columns:minmax(11rem,22%) minmax(0,1fr) auto;gap:1.2rem;
+  align-items:center;background:var(--tele-surface);border-top:1px solid var(--rd-rule);
+  padding:1rem 1.15rem;
+}
+.draft-inspector .sm-index {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.15rem;}
+.draft-inspector .sm-index span {color:var(--plot);}
+.draft-inspector :is(select,input,textarea) {
+  background:var(--tele-bg);border:1px solid var(--rd-rule);color:var(--tele-ink);
+  width:100%;min-width:0;border-radius:var(--radius-sm);font:400 .9rem/1.4 var(--font-family-ui);
+  padding:.45rem .5rem;text-overflow:ellipsis;
+}
+.draft-inspector .sm-index select {grid-column:1/-1;font-size:.83rem;}
+.draft-inspector [data-reading] {font-size:.94rem;}
+.draft-inspector [data-reading] :is(strong,a) {font-weight:var(--font-weight-medium);}
+.draft-inspector [data-reading] a,.draft-inspector [data-back-to-step] {color:var(--rd-gold);}
+.draft-inspector [data-reading] p {font-size:.84rem;line-height:1.5;margin-top:.25rem;}
+.draft-tools:not([hidden]) {display:flex;gap:.5rem;flex-wrap:wrap;}
+.draft-map .draft-tools button {
+  font:500 .83rem var(--font-family-ui);padding:.56rem .78rem;border-radius:var(--radius-sm);
+  border:1px solid var(--rd-rule);cursor:pointer;color:var(--rd-soft);
+}
+.draft-map .draft-tools button:first-child {color:var(--tele-bg);background:var(--tele-ink);}
+.draft-inspector button:disabled {opacity:.5;cursor:default;}
+.draft-inspector [data-editor]:not([hidden]) {
+  display:grid;grid-column:1/-1;grid-template-columns:1fr 1fr auto;align-items:end;
+  gap:.95rem;border-top:1px solid var(--rd-rule);padding-top:1rem;
+}
+.draft-inspector label {display:grid;gap:.38rem;font-size:.83rem;color:var(--rd-soft);}
+.draft-inspector textarea {resize:vertical;field-sizing:content;min-height:2.25rem;}
+@media (width < 65rem) {
+  .draft-inspector {grid-template-columns:minmax(12rem,30%) 1fr;gap:.75rem;}
+  .draft-tools {grid-column:1/-1;}
+  .draft-inspector [data-editor]:not([hidden]) {grid-template-columns:1fr 1fr;}
+  .sm[data-graph=branches] .sm-bottom {width:12rem;}
+}
+@media (width < 48rem) {
+  .sm[data-graph=branches] .sm-bottom {width:8.2rem;padding:.3rem;inset:auto auto .28rem .28rem;}
+  .sm[data-graph=branches] .sm-bottom svg {height:2.15rem;}
+  .sm[data-graph=branches] .sm-bottom [data-metric] {font-size:.55rem;}
+  .draft-map [data-drawing] {height:26rem;}
+  .draft-inspector,.draft-inspector [data-editor]:not([hidden]) {grid-template-columns:minmax(0,1fr);}
+  .draft-inspector {padding:.75rem;}
+  .draft-inspector :is(select,input,textarea) {font-size:1rem;}
+  .draft-map .draft-tools button {padding:.65rem .5rem;}
+  .chain-studio-page .studio-head nav {display:none;}
+  .chain-studio-page .take-prompt__input {font-size:1rem;}
+  .chain-studio-page .take-prompt__starters {gap:.25rem;}
+  .chain-studio-page .take-starter {font-size:.74rem;padding:.4rem;}
+  .sm .sm-toolbar {padding:.4rem .55rem;gap:.4rem;}
+  .sm .sm-styles,.sm .graph-views {width:100%;justify-content:space-between;}
+  .sm .graph-views button {font-size:.68rem;padding:.33rem .13rem;}
+  .rd .sm :is(.sm-steps,.sm-zoom) button {padding:.42rem .29rem;font-size:.68rem;}
+  .graph-preview .graph-views button {font-size:.67rem;padding:.34rem .09rem;}
+}
+@media (hover:hover) and (pointer:fine) {
+  .bm-stop:hover,.bm-entry:hover {color:var(--tele-ink);}
+  .draft-map .draft-tools button:not(:disabled):hover {border-color:var(--rd-gold);}
+}
+
+
+.sm .sm-styles {min-width:0;}
+.sm .sm-zoom [data-expand]:not([hidden]) {display:inline-grid;place-items:center;}
+html:has(.sm[data-expanded]) {overflow:hidden;}
+.sm[data-expanded] {
+  position:fixed;inset:0;z-index:var(--rg-layer-tip);
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  background:var(--tele-bg);border:none;width:100vw;height:100dvh;
+}
+.sm[data-expanded] .draft-workspace {display:grid;grid-template-rows:minmax(0,1fr) auto;}
+.sm[data-expanded] :is(.sm-field,.graph-stage,.sm-detail) {min-height:0;}
+.sm[data-expanded] [data-drawing],.sm[data-graph=branches][data-expanded] .graph-stage {height:100%;}
+.sm[data-expanded] .sm-field {grid-template-rows:minmax(0,1fr) auto;}
+.sm[data-expanded] .sm-field [data-drawing] {height:100%;}
+.sm[data-expanded] .draft-inspector {max-height:38dvh;overflow:auto;}
+.sm[data-expanded] [data-expand] {color:var(--rd-gold);}
+@media (width < 62rem) {
+  .sm[data-expanded] .sm-stage {grid-template-rows:minmax(0,1fr) auto;}
+  .sm[data-expanded] .sm-detail {max-height:34dvh;overflow:auto;}
+  .sm[data-expanded] .sm-selection {display:none;}
+}

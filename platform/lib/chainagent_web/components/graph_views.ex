@@ -4,6 +4,7 @@ defmodule ChainagentWeb.Components.GraphViews do
   alias Phoenix.LiveView.JS
 
   @views [
+    {"branches", "Branches", "M2 12h20M7 12l4-4V5l2-2h9M12 12l3 3v3l2 2h5"},
     {"circuit", "Circuit", "M2 5h6l6 10h8M2 15h6l6-10h8"},
     {"orbit", "Orbit", "M12 2a10 8 0 1 0 0.1 0M4 15 12 2l9 12Z"},
     {"terrain", "Terrain", "M2 7 12 2l10 5-10 5zM2 11l10 5 10-5M2 15l10 5 10-5"},
@@ -21,10 +22,70 @@ defmodule ChainagentWeb.Components.GraphViews do
         data-view={key}
         title={name}
         aria-label={name}
-        aria-pressed={to_string(key == "circuit")}
+        aria-pressed={to_string(key == "branches")}
       >
         <svg viewBox="0 0 24 22" aria-hidden="true"><path d={path} /></svg>{name}
       </button>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :draft, :boolean, default: false
+  slot :inner_block
+
+  def toolbar(assigns) do
+    ~H"""
+    <div class="sm-toolbar">
+      <div class="sm-styles" id={@id <> "-styles"} phx-update="ignore"><.controls /></div>
+      <div
+        id={@id <> "-levels"}
+        phx-update="ignore"
+        class="sm-steps"
+        role="group"
+        aria-label="Map detail"
+      >
+        <button
+          :for={
+            {name, level} <-
+              Enum.with_index(
+                if(@draft, do: ~w(Overview Steps Details), else: ~w(Overview Events Evidence))
+              )
+          }
+          type="button"
+          data-level={level}
+        >{name}</button>
+      </div>
+      {render_slot(@inner_block)}
+      <div id={@id <> "-zoom"} phx-update="ignore" class="sm-zoom">
+        <button type="button" data-scale="-1" aria-label="Zoom out">−</button>
+        <button type="button" data-fit aria-label="Fit map">Fit</button>
+        <button type="button" data-scale="1" aria-label="Zoom in">+</button>
+        <button hidden type="button" data-expand aria-label="Full screen" title="Full screen">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M1 6V1H6M10 1H15V6M15 10V15H10M6 15H1V10"
+              stroke="currentColor"
+              stroke-width="1.5"
+              fill="none"
+            >
+            </path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  attr :draft, :boolean, default: false
+
+  def overview(assigns) do
+    ~H"""
+    <div class="sm-bottom">
+      <span>Earlier</span>
+      <small data-metric>{if @draft, do: "Suggestions by step", else: "Sources by event"}</small>
+      <svg role="img" data-overview aria-label="Timeline overview"></svg>
+      <span>Latest</span>
     </div>
     """
   end
@@ -90,6 +151,7 @@ defmodule ChainagentWeb.Components.GraphViews do
           <title>{point.title}</title>
         </g>
       </svg>
+      <div hidden class="branch-tip" data-tip></div>
       <small class="graph-legend" data-legend></small>
     </div>
     """

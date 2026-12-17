@@ -123,38 +123,23 @@ defmodule ChainagentWeb.Components.SemanticChain do
         id={"map-#{@chain.id}"}
         class="sm"
         phx-hook="SemanticMap"
-        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-graph"])}
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-graph", "data-expanded"])}
         data-map-data={Jason.encode!(@graph)}
         data-selected={@node_id}
         data-route={@route}
       >
-        <div class="sm-toolbar">
-          <div id={"graph-views-#{@chain.id}"} phx-update="ignore"><GraphViews.controls /></div>
-          <div class="sm-steps" role="group" aria-label="Map detail">
-            <button
-              :for={{name, level} <- [{"Overview", 0}, {"Events", 1}, {"Evidence", 2}]}
-              type="button"
-              data-level={level}
-            >{name}</button>
-          </div>
+        <GraphViews.toolbar id={"graph-views-#{@chain.id}"}>
           <span class="sm-meta">
             {Format.count(length(@graph.points), "event", "events")} · {if @demo?,
               do: "3 agents",
               else: Format.count(@chain.source_count, "source", "sources")}
           </span>
-          <div class="sm-zoom">
-            <button type="button" data-scale="-1" aria-label="Zoom out">−</button>
-            <button type="button" data-fit aria-label="Fit map">Fit</button>
-            <button type="button" data-scale="1" aria-label="Zoom in">+</button>
-          </div>
-        </div>
+        </GraphViews.toolbar>
         <div class="sm-stage" id={"map-stage-#{@chain.id}"} phx-update="ignore">
           <div class="sm-field">
             <GraphViews.stage id={"map-" <> @chain.id} points={@graph.points} />
             <a class="sm-selection" href="#event-inspector" data-selection></a>
-            <div class="sm-bottom">
-              <span>Earlier</span><svg role="img" data-overview aria-label="Timeline overview"></svg><span>Latest</span>
-            </div>
+            <GraphViews.overview />
           </div>
           <aside id="event-inspector" class="sm-detail">
             <div class="sm-index">
@@ -164,6 +149,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
             </div>
             <select aria-label="Jump to an event" data-jump></select>
             <div class="sm-reading" data-reading aria-live="polite"></div>
+            <a :if={@editable?} data-edit-step={~p"/app/chains/#{@chain.id}/edit"}>Edit selected event ↗</a>
             <a href={@route} data-permalink>Link to event ↗</a>
           </aside>
         </div>

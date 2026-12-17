@@ -8,7 +8,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   use ChainagentWeb, :verified_routes
 
   alias Chainagent.Research.{LiveQuotes, MarketPrice, TakeScaffold}
-  alias ChainagentWeb.Components.{GraphViews, ResearchDesk}
+  alias ChainagentWeb.Components.{DraftMap, GraphViews, ResearchDesk}
   alias ChainagentWeb.{Format, PublicDocuments}
   alias Regent.{Icons, Primitives}
 
@@ -17,6 +17,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   attr :scaffold, :map, required: true
   attr :signed_in?, :boolean, default: false
   attr :target, :any, default: nil
+  attr :studio?, :boolean, default: false
   attr :save_event, :string, default: "save_scaffold_chain"
   attr :show_agent_disclosure?, :boolean, default: true
   attr :notice, :string, default: nil
@@ -42,11 +43,6 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         params: %{name: "takes_scaffold", arguments: %{input: %{take: scaffold_input}}}
       })
 
-    preview =
-      if has_chain? do
-        scaffold |> TakeScaffold.preview_chain() |> ResearchDesk.preview()
-      end
-
     tokens_down = LiveQuotes.enrich_tokens(if(scaffold, do: scaffold.tokens_down, else: []))
     tokens_up = LiveQuotes.enrich_tokens(if(scaffold, do: scaffold.tokens_up, else: []))
 
@@ -56,7 +52,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         dirty?: dirty?,
         can_create?: can_create?,
         can_save?: can_save?,
-        preview: preview,
+        preview: preview(scaffold, has_chain?, assigns.studio?),
         tokens_down: tokens_down,
         tokens_up: tokens_up,
         curl_cmd: curl_cmd,
@@ -126,7 +122,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           <div class="take-result__heading">
             <h2 id={"#{@id}-result-title"} class="take-result__title">{@scaffold.title}</h2>
             <p
-              :if={@scaffold.active_steps < @scaffold.total_steps}
+              :if={@studio? || @scaffold.active_steps < @scaffold.total_steps}
               class="take-result__meta"
             >
               <span>
@@ -137,6 +133,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
                 )} active
               </span>
               <button
+                :if={@scaffold.active_steps < @scaffold.total_steps}
                 id={"#{@id}-reset-steps"}
                 type="button"
                 class="take-reset"
@@ -169,6 +166,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
                 disabled={not @can_save?}
                 data-account-target="sign-in"
                 data-pending-take={@scaffold.input}
+                data-pending-draft={if @studio?, do: DraftMap.handoff(@scaffold)}
                 phx-hook=".TakeHandoff"
               >
                 Sign in to save
@@ -179,7 +177,12 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
 
         <p :if={@notice} class="take-result__notice" role="status">{@notice}</p>
 
-        <div class="take-visual">
+        <p :if={@studio? && @dirty?} class="draft-pending" role="status">
+          Showing the previous draft. Creating a new map replaces its steps and branches.
+        </p>
+        <DraftMap.composer :if={@studio?} scaffold={@scaffold} target={@target} id={@id <> "-canvas"} />
+
+        <div :if={!@studio?} class="take-visual">
           <ol id={"#{@id}-steps"} class="take-chain" aria-label="Scaffolded Cause & Effect Chain">
             <li :for={step <- @scaffold.steps} class="take-chain__item">
               <button
@@ -215,7 +218,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
             id={"#{@id}-muted-empty"}
             class="take-muted-empty"
           >
-            All steps are turned off. Click any step above or
+            All steps are turned off. Restore a step above or
             <button
               type="button"
               class="take-reset"
@@ -224,11 +227,11 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
             >
               reset
             </button>
-            to restore affected tokens and predictions.
+            to bring the steps back.
           </p>
 
           <section
-            :if={@scaffold.active_steps > 0}
+            :if={@scaffold.active_steps > 0 && @scaffold.tokens != []}
             class="take-panel"
             aria-labelledby={"#{@id}-tokens-title"}
           >
@@ -290,7 +293,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           </section>
 
           <section
-            :if={@scaffold.active_steps > 0}
+            :if={@scaffold.active_steps > 0 && @scaffold.predictions != []}
             class="take-panel"
             aria-labelledby={"#{@id}-predictions-title"}
           >
@@ -329,7 +332,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         </div>
 
         <footer class="take-feeds">
-          <div class="take-feeds__list">
+          <div :if={@scaffold.feeds != []} class="take-feeds__list">
             <span class="take-feeds__label">Feeds</span>
             <ul id={"#{@id}-feeds"} class="take-feeds__items">
               <li :for={feed <- @scaffold.feeds}>
@@ -346,6 +349,9 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           >
             <summary>Use with your agent</summary>
             <div class="take-jit__body">
+              <p :if={@studio?}>
+                These commands use your starting question. Edits and new branches stay in your draft.
+              </p>
               <p>
                 Agents can scaffold any plain-English Take over HTTP, CLI, MCP, or WebMCP using <code>takes_scaffold</code>.
               </p>
@@ -408,7 +414,8 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
               this.el.addEventListener("click", () => {
                 const text = this.el.dataset.pendingTake || ""
                 try {
-                  sessionStorage.setItem(key, JSON.stringify({take: text, at: Date.now()}))
+                  const draft = JSON.parse(this.el.dataset.pendingDraft || "{}")
+                  sessionStorage.setItem(key, JSON.stringify({take: text, at: Date.now(), ...draft}))
                 } catch {}
               })
             }
@@ -513,6 +520,11 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
     </section>
     """
   end
+
+  defp preview(scaffold, true, false),
+    do: scaffold |> TakeScaffold.preview_chain() |> ResearchDesk.preview()
+
+  defp preview(_scaffold, _has_chain?, _studio?), do: nil
 
   defp distinct_detail?(label, text) do
     normalize = fn s ->

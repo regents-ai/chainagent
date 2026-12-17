@@ -1,13 +1,17 @@
 import {animate, type JSAnimation} from "animejs"
 import {BASE, EASE_OUT, still} from "./motion/shared"
-import {initialView, lighting, remember, views} from "./graph_views"
+import {draftInspector} from "./draft_inspector"
+import {branchPlan, drawBranches, drawHistory} from "./branch_map"
+import {add, initialView, lighting, remember, views} from "./graph_views"
 import {clamp} from "../telemetry/palette"
 
-type Reference = {title: string; by: string; quote?: string; status?: string; href?: string}
+type Reference = {code?: string; tone?: string; detail?: string; title: string; by: string; quote?: string; status?: string; href?: string}
 type Step = {
   id: string
   kind: string
   title: string
+  off?: boolean
+  blocked?: boolean
   lane?: number
   date?: string
   sourceCount?: number
@@ -20,21 +24,9 @@ type Step = {
   href?: string
 }
 type Link = {from: string; to: string; relation: string; leaving?: string; reaching?: string}
-type Graph = {points: Step[]; links: Link[]}
-type Place = Step & {row: number; index: number; x: number; y: number; links: Link[]}
+type Graph = {input?: string; points: Step[]; links: Link[]}
+export type Place = Step & {row: number; index: number; x: number; y: number; links: Link[]}
 
-function add<K extends keyof SVGElementTagNameMap>(
-  parent: SVGElement,
-  tag: K,
-  attrs: Record<string, string | number> = {},
-  words?: string,
-) {
-  const element = document.createElementNS("http://www.w3.org/2000/svg", tag)
-  for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, String(value))
-  if (words !== undefined) element.textContent = words
-  parent.append(element)
-  return element
-}
 function text(root: Element, tag: string, words: string, className = "") {
   const el = document.createElement(tag)
   el.textContent = words
@@ -79,12 +71,17 @@ export function mountMap(root: HTMLElement) {
   const jump = find<HTMLSelectElement>("jump")
   const mini = root.hasAttribute("data-mini")
   const preview = root.hasAttribute("data-preview")
+  const draft = root.hasAttribute("data-composer")
   const stage = root.querySelector<HTMLElement>(".graph-stage")
   const light = stage && lighting(stage)
   let view = stage ? initialView() : views[0]
+  const branches = () => view === "branches"
+  let rails: ReturnType<typeof branchPlan>
+  let selectedRef: number | undefined
   const count = (p: Step) => p.sourceCount ?? p.sources?.length ?? 0
   const events = new AbortController()
   const options = {signal: events.signal}
+  const inspectDraft = draft ? draftInspector(root, events.signal) : undefined
   let graph: Graph, plotted: ReturnType<typeof layout>
   let active: Place | undefined, serialized: string | undefined, chosen: string | undefined
   let w = 0,
@@ -95,20 +92,24 @@ export function mountMap(root: HTMLElement) {
   let transition: JSAnimation | undefined
   const level = () => {
     const [, events, evidence] = scales()
+    if (branches()) return scale >= evidence - 0.1 ? 2 : scale >= events - 0.08 ? 1 : 0
     if (scale >= evidence - Math.min(0.12, (evidence - events) / 2)) return 2
     return scale >= Math.min(events, 1.25) ? 1 : 0
   }
   const padding = () => Math.min(100, w * 0.115)
   const span = () => Math.max(1, w - 2 * padding())
   const space = () => Math.min(122, Math.max(1, (h - 158) / Math.max(1, plotted.rows - 1)))
-  const stretch = () => view === "orbit" ? scale : Math.min(1 + (scale - 1) * 0.21, Math.max(1, Math.min(145, (h - 158) / 2) / space()))
+  const railWidth = () => Math.min(230, span() / Math.max(1, rails.last))
+  const railGap = () => Math.min(114, Math.max(1, (h - (preview ? 108 : 140)) / Math.max(1, rails.bottom - rails.top)))
+  const stretch = () => branches() ? Math.min(scale, 205 / railGap()) : view === "orbit" ? scale : Math.min(1 + (scale - 1) * 0.21, Math.max(1, Math.min(145, (h - 158) / 2) / space()))
   const xAt = (i: number) =>
     plotted.nodes.length === 1 ? w / 2 : padding() + (span() * i) / (plotted.nodes.length - 1)
   const yAt = (r: number) => (r - (plotted.rows - 1) / 2) * space()
   const angle = (i: number) => (i / plotted.nodes.length - 0.25) * Math.PI * 2
   const radius = () => Math.min(h * 0.32, (h - 125) / 2)
-  const xOf = (p: Place) => view === "orbit" ? w / 2 + w * 0.346 * Math.cos(angle(p.index)) : xAt(p.index)
+  const xOf = (p: Place) => branches() ? w / 2 + (p.index - rails.last / 2) * railWidth() : view === "orbit" ? w / 2 + w * 0.346 * Math.cos(angle(p.index)) : xAt(p.index)
   const yOf = (p: Place) => {
+    if (branches()) return (rails.rows[p.index] - rails.middle) * railGap()
     if (view === "orbit") return radius() * Math.sin(angle(p.index))
     if (view === "terrain") return (xAt(p.index) - w / 2) * Math.min(0.26, h / w * 0.37) +
       yAt(p.row) * 0.47 - Math.min(count(p), 5) * 7
@@ -120,6 +121,10 @@ export function mountMap(root: HTMLElement) {
   const maxScale = () => Math.max(4, scales()[2] * 1.4)
   const fitsLabels = () => plotted.nodes.length <= 4 && span() / Math.max(1, plotted.nodes.length - 1) >= 210
   const scales = () => {
+    if (branches()) {
+      const steps = Math.max(1.46, 134 / railWidth() / (draft ? 1 : plotted.gap), 98 / railGap())
+      return [1, steps, Math.max(2.22, steps * 1.5, 174 / railGap())]
+    }
     const length = plotted.nodes.length
     const gap = view === "circuit" ? plotted.gap : 1
     if (fitsLabels()) return [1, 1.08, 1.18]
@@ -128,23 +133,30 @@ export function mountMap(root: HTMLElement) {
   }
   const pos = (point: Place) => `translate(${point.x} ${point.y})`
 
-  function inspect(point: Place) {
+  function inspect(point: Place, ref?: number) {
     active = point
+    selectedRef = ref
     if (preview) {
       const caption = find("selection")
       caption.textContent = number(point.index) + "   " + point.title + (root.dataset.route ? " ↗" : "")
       if (root.dataset.route) caption.setAttribute("href", root.dataset.route + "?node=" + encodeURIComponent(point.id) + "&graph=" + view)
     }
     if (mini) return
+    jump.value = point.id
+    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-move]")) {
+      btn.disabled = !plotted.nodes[point.index + Number(btn.dataset.move)]
+    }
+    if (inspectDraft) return inspectDraft(point, ref)
+    const editor = find("edit-step")
+    if (editor) {
+      editor.hidden = Boolean(point.personal)
+      editor.setAttribute("href", editor.dataset.editStep + "?show=timeline&node=" + encodeURIComponent(point.id))
+    }
     const detail = find("reading")
     detail.replaceChildren()
     detail.scrollTop = 0
     find("position").textContent = `Event ${number(point.index)} / ${plotted.nodes.length}`
     find("selection").textContent = `↓  ${number(point.index)}  ·  ${point.title}`
-    jump.value = point.id
-    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-move]")) {
-      btn.disabled = !plotted.nodes[point.index + Number(btn.dataset.move)]
-    }
     const heading = text(
       detail,
       "small",
@@ -195,6 +207,7 @@ export function mountMap(root: HTMLElement) {
     root.querySelectorAll<HTMLElement>("[data-view]").forEach(button =>
       button.setAttribute("aria-pressed", String(button.dataset.view === view)))
     find("legend").textContent = {
+      branches: "",
       circuit: "Time →  ·  Linked events",
       orbit: "Clockwise from 12  ·  Links cross the dial",
       terrain: "Time →  ·  Height by source count",
@@ -209,6 +222,30 @@ export function mountMap(root: HTMLElement) {
     const compact = mini && !preview
     const pad = compact ? 9 : padding()
     const tier = level()
+    if (branches()) {
+      const pitch = railWidth() * scale, dy = railGap() * stretch()
+      const range = (rails.bottom - rails.top) * dy / 2
+      const limitX = w * Math.max(0, scale - 1) / 2 + w * clamp(scale - 1, 0, 0.5)
+      const limitY = scale <= 1 ? 0 : range + 40
+      const centerX = w * (1 - scale) / 2
+      panX = clamp(panX, centerX - limitX, centerX + limitX)
+      panY = clamp(panY, -limitY, limitY)
+      for (const p of nodes) {
+        p.x = xOf(p) * scale + panX
+        p.y = h / 2 + yOf(p) * stretch() + panY
+      }
+      svg.setAttribute("viewBox", "0 0 " + w + " " + h)
+      svg.replaceChildren()
+      drawBranches({svg, nodes, lookup, plan: rails, selected: active, ref: selectedRef, pitch, dy, tier, width: w, height: h, draft, preview})
+      light?.plot({mode: views.indexOf(view), width: w, height: h,
+        sites: [active, ...nodes.filter(p => p !== active && p.x > 0 && p.x < w)].slice(0, 8)
+          .map(p => [p.x, p.y, count(p), p === active ? 1 : 0])})
+      if (!mini) {
+        drawHistory(overview, nodes, active)
+        markTier(tier)
+      }
+      return
+    }
     const vertical = compact ? (h - (compact ? 16 : 55)) / Math.max(1, rows - 1) : space() * stretch()
     const range = view === "orbit" ? radius() * scale : ((rows - 1) * vertical) / 2
     panX = clamp(panX, w * (1 - scale), 0)
@@ -449,20 +486,26 @@ export function mountMap(root: HTMLElement) {
       })
     }
     add(overview, "rect", {x: -panX / scale, y: 1, width: w / scale, height: 32})
+    markTier(tier)
+  }
+
+  function markTier(tier: number) {
     root
       .querySelectorAll<HTMLElement>("[data-level]")
       .forEach((btn) => btn.setAttribute("aria-pressed", String(Number(btn.dataset.level) === tier)))
   }
 
-  function zoom(to: number, x: number, y: number, smooth = false) {
+  function zoom(to: number, x: number, y: number, smooth = false, center = false) {
     transition?.cancel()
-    const end = clamp(to, 1, maxScale())
+    const end = clamp(to, branches() ? 0.4 : 1, maxScale())
+    const start = scale
     const worldX = (x - panX) / scale
     const worldY = (y - panY - h / 2) / stretch()
     const frame = (v: number) => {
       scale = v
-      panX = x - worldX * v
-      panY = y - h / 2 - worldY * stretch()
+      const f = center ? (start === end ? 1 : (v - start) / (end - start)) : 0
+      panX = x + f * (w / 2 - x) - worldX * v
+      panY = (y - h / 2) * (1 - f) - worldY * stretch()
       render()
     }
     if (smooth && !still(root)) {
@@ -471,10 +514,10 @@ export function mountMap(root: HTMLElement) {
     } else frame(end)
   }
 
-  function pick(point: Place, center = false) {
+  function pick(point: Place, center = false, ref?: number) {
     transition?.cancel()
-    inspect(point)
-    if (center || point.x < 45 || point.x > w - 45 || point.y < 45 || point.y > h - 45) {
+    inspect(point, ref)
+    if (ref === undefined && (center || point.x < 45 || point.x > w - 45 || point.y < 45 || point.y > h - 45)) {
       panX = w / 2 - xOf(point) * scale
       panY = -yOf(point) * stretch()
     }
@@ -486,18 +529,28 @@ export function mountMap(root: HTMLElement) {
     w = svg.clientWidth
     h = svg.clientHeight
     if (old) panX *= w / old
+    if (branches() && active && scale > 1 && old && old !== w) {
+      panX = w / 2 - xOf(active) * scale
+      panY = -yOf(active) * stretch()
+    }
     render()
   }
 
   function update() {
     if (root.dataset.mapData === serialized && chosen === root.dataset.selected && route === root.dataset.route) return
+    transition?.cancel()
     if (preview && route !== root.dataset.route) {
       route = root.dataset.route
       root.closest(".pulse-lead")?.scrollIntoView({block: "nearest"})
     }
+    const prior = graph?.input
+    const previousCount = plotted?.nodes.length || 0
     serialized = root.dataset.mapData!
     graph = JSON.parse(serialized)
     plotted = layout(graph)
+    rails = branchPlan(plotted.nodes, draft)
+    const restart = draft && graph.input !== prior
+    if (restart) { scale = 1; panX = panY = 0 }
     peak = plotted.nodes.reduce((max, p) => Math.max(max, count(p)), 1)
     const id = chosen === root.dataset.selected ? active?.id : root.dataset.selected
     chosen = root.dataset.selected
@@ -509,10 +562,11 @@ export function mountMap(root: HTMLElement) {
     }
     if (!mini)
       jump.replaceChildren(...plotted.nodes.map((p) => new Option(number(p.index) + "  " + p.title, p.id)))
-    const selected = plotted.lookup.get(id || "") || last
+    const selected = restart ? plotted.nodes.find(p => p.kind === "Effect") || last
+      : draft && plotted.nodes.length > previousCount ? last : plotted.lookup.get(id || "") || last
     inspect(selected)
     resize()
-    if (selected.x < 0 || selected.x > w) pick(selected, true)
+    if (selected.x < 0 || selected.x > w || selected.y < 0 || selected.y > h) pick(selected, true)
   }
 
   if (stage) {
@@ -530,6 +584,19 @@ export function mountMap(root: HTMLElement) {
       inspect(active)
       render()
     }, options)
+    const tip = find("tip")
+    svg.addEventListener("pointermove", e => {
+      const hint = (e.target as Element).closest<SVGElement>("[data-hint]")?.dataset.hint
+      tip.hidden = !hint || e.buttons !== 0 || e.pointerType === "touch"
+      if (tip.hidden) return
+      tip.textContent = hint!
+      const box = svg.getBoundingClientRect()
+      tip.style.left = clamp(e.clientX - box.left + 10, 0, Math.max(0, w - tip.offsetWidth)) + "px"
+      tip.style.top = Math.min(h - tip.offsetHeight, e.clientY - box.top + 15) + "px"
+    }, options)
+    for (const type of ["pointerleave", "pointerdown", "wheel"]) {
+      svg.addEventListener(type, () => { tip.hidden = true }, options)
+    }
     svg.addEventListener("keydown", (e) => {
       if (!active) return
       if (e.key === "ArrowRight" || e.key === "ArrowLeft")
@@ -555,6 +622,19 @@ export function mountMap(root: HTMLElement) {
     }, options)
   }
   if (!mini) {
+    const expand = find<HTMLButtonElement>("expand")
+    expand.hidden = false
+    const fill = (open: boolean) => {
+      root.toggleAttribute("data-expanded", open)
+      expand.title = open ? "Exit full screen" : "Full screen"
+      expand.setAttribute("aria-label", expand.title)
+      expand.focus({preventScroll: true})
+      if (!open) root.scrollIntoView({block: "nearest"})
+    }
+    expand.addEventListener("click", () => fill(!root.hasAttribute("data-expanded")), options)
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && root.hasAttribute("data-expanded")) fill(false)
+    }, options)
     root.addEventListener(
       "click",
       (e) => {
@@ -562,11 +642,15 @@ export function mountMap(root: HTMLElement) {
         if (!active || !target) return
         const d = target.dataset
         if (d.pick) pick(plotted.lookup.get(d.pick)!)
+        if (d.backToStep !== undefined) pick(active, true)
         if (d.move) pick(plotted.nodes[active.index + Number(d.move)], true)
-        if (d.fit !== undefined) zoom(1, 0, h / 2, false)
+        if (d.fit !== undefined) { transition?.cancel(); scale = 1; panX = panY = 0; render() }
         if (d.level !== undefined) {
           const target = scales()[Number(d.level)]
-          if (target > 1 && fitsLabels()) {
+          if (branches()) {
+            if (target === 1) zoom(1, 0, h / 2, e.detail > 0)
+            else zoom(target, active.x, active.y, e.detail > 0, true)
+          } else if (target > 1 && fitsLabels()) {
             panX = (w * (1 - scale)) / 2
             zoom(target, w / 2, h / 2, e.detail > 0)
           } else zoom(target, active.x, active.y, e.detail > 0)
@@ -580,7 +664,7 @@ export function mountMap(root: HTMLElement) {
       "wheel",
       (e) => {
         const factor = Math.exp(-clamp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0025), -0.4, 0.4))
-        if (scale === 1 && factor < 1 && !e.ctrlKey) return
+        if (scale <= (branches() ? 0.4 : 1) && factor < 1 && !e.ctrlKey) return
         e.preventDefault()
         const box = svg.getBoundingClientRect()
         zoom(scale * factor, e.clientX - box.left, e.clientY - box.top)
@@ -601,7 +685,7 @@ export function mountMap(root: HTMLElement) {
         transition?.cancel()
         tapped = pointers.size
           ? undefined
-          : (e.target as Element).closest<SVGElement>("[data-reference],[data-pick]") || undefined
+          : (e.target as Element).closest<SVGElement>("[data-new-branch],[data-reference],[data-pick]") || undefined
         pointers.set(e.pointerId, {x: e.clientX, y: e.clientY})
         distance = gap()
         svg.setPointerCapture(e.pointerId)
@@ -639,9 +723,14 @@ export function mountMap(root: HTMLElement) {
         const id = tapped?.closest<SVGElement>("[data-pick]")?.dataset.pick
         const point = id && plotted.lookup.get(id)
         if (point) {
-          pick(point)
+          if (tapped?.hasAttribute("data-new-branch")) {
+            root.querySelector<HTMLButtonElement>("[data-change=branch]")?.click()
+            tapped = undefined
+            return
+          }
           const index = tapped?.dataset.reference
-          if (index !== undefined) {
+          pick(point, false, index === undefined ? undefined : Number(index))
+          if (index !== undefined && !draft) {
             const ref = find("reading").querySelectorAll(".sm-ref")[Number(index)]
             ref.setAttribute("aria-current", "true")
             ref.scrollIntoView({block: "nearest"})
@@ -664,7 +753,8 @@ export function mountMap(root: HTMLElement) {
       (e) => {
         const box = overview.getBoundingClientRect()
         const x = ((e.clientX - box.left) / box.width) * w
-        const i = Math.round(clamp((x - padding()) / span(), 0, 1) * (plotted.nodes.length - 1))
+        const ratio = branches() ? (x / w * 248 - 12) / 224 : (x - padding()) / span()
+        const i = Math.round(clamp(ratio, 0, 1) * (plotted.nodes.length - 1))
         pick(plotted.nodes[i], true)
       },
       options,

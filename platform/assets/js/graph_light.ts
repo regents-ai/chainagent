@@ -56,6 +56,15 @@ fn hair(t: f32, w: f32) -> f32 {
   let shine = 0.8 + 0.2 * sin(t * 1.8);
   let cells = floor(q / 4.0);
   let dots = (1.0 - smoothstep(0.3, 1.25, length(fract(q / 4.0) * 4.0 - 2.0)));
+  // A quiet phosphor trace behind the selected rail. Labels and paths stay crisp.
+  if (mode > 3.5) {
+    let scan = 0.5 + 0.5 * cos(3.14 * p.y);
+    let beam = exp(-abs(home.y) * 0.066 - abs(home.x) * 0.004);
+    let drift = 0.5 + 0.5 * sin(home.x * 0.017 - t * 0.8);
+    let wash = vec3f(0.69, 0.9, 0.88) * (0.016 * field + 0.026 * lens + 0.005 * scan);
+    let gold = vec3f(1.0, 0.79, 0.31) * (0.045 * beam * drift + 0.14 * halo + 0.16 * glint);
+    return vec4f(wash + gold + grain(p) * 0.009, 1.0);
+  }
   var tint = vec3f(1.0, 0.69, 0.35);
   var lum = 0.0;
   if (mode < 0.5) {

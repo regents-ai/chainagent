@@ -1,9 +1,22 @@
 import {createCanvasIsland} from "../canvas_island"
 import type {GraphLight, LightPlot} from "../graph_light"
 
-export const views = ["circuit", "orbit", "terrain", "spectrum"] as const
+export const views = ["circuit", "orbit", "terrain", "spectrum", "branches"] as const
 export type View = (typeof views)[number]
 const preference = "chainagent.graph.view"
+
+export function add<K extends keyof SVGElementTagNameMap>(
+  parent: SVGElement,
+  tag: K,
+  attrs: Record<string, string | number> = {},
+  words?: string,
+) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag)
+  for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, String(value))
+  if (words !== undefined) element.textContent = words
+  parent.append(element)
+  return element
+}
 
 export function initialView(): View {
   const query = new URLSearchParams(location.search).get("graph")
@@ -11,8 +24,8 @@ export function initialView(): View {
   if (requested) return requested
   try {
     const stored = localStorage.getItem(preference)
-    return views.find((v) => v === stored) ?? views[0]
-  } catch { return views[0] }
+    return views.find((v) => v === stored) ?? "branches"
+  } catch { return "branches" }
 }
 
 export function remember(view: View) {

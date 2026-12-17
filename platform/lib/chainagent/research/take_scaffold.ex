@@ -636,24 +636,93 @@ defmodule Chainagent.Research.TakeScaffold do
     theme = detect_theme(lower)
     inverted? = theme_inverted?(theme, lower)
 
-    steps = build_steps(text, lower, theme, inverted?) |> date_steps(Date.utc_today())
-    tokens = build_tokens(text, lower, theme, inverted?)
-    predictions = build_predictions(text, lower, theme, inverted?, opts)
-    feeds = build_feeds(lower, theme)
+    custom? = is_nil(theme) and Keyword.get(opts, :studio?, false)
+
+    {steps, tokens, predictions, feeds} =
+      if custom? do
+        custom_draft(text, lower)
+      else
+        {build_steps(text, lower, theme, inverted?), build_tokens(text, lower, theme, inverted?),
+         build_predictions(text, lower, theme, inverted?, opts), build_feeds(lower, theme)}
+      end
 
     %{
       input: text,
-      title: build_title(text, theme),
+      title:
+        if(custom? and match?([_], steps),
+          do: safe_slice(text, 200),
+          else: build_title(text, theme)
+        ),
       claim: build_claim(text),
       mode: detect_mode(lower, theme),
       category: if(theme, do: theme.category, else: "markets"),
       theme_id: if(theme, do: theme.id, else: :custom),
-      steps: steps,
+      steps: date_steps(steps, Date.utc_today()),
       predictions: predictions,
       tokens: tokens,
       sector_note: if(theme, do: theme.sector_note, else: nil),
       feeds: feeds
     }
+  end
+
+  @doc "Start the interactive builder with matched inputs and markets."
+  def draft(text), do: build(text, include_db_markets?: true, studio?: true)
+
+  # A question without a matching theme need not be a trade. Leave room for
+  # the author to add consequences instead of seeding generic market moves.
+  defp custom_draft(text, lower) do
+    steps =
+      case split_clauses(text) do
+        [_, _ | _] ->
+          extract_clause_steps(text, lower)
+
+        _ ->
+          trigger = make_step("s1", :trigger, "Trigger", text, :neutral, 5)
+          [%{trigger | label: safe_slice(text, 300)}]
+      end
+
+    effect = Enum.find(steps, List.last(steps), &(&1.role == :effect))
+    tokens = Enum.map(mentioned_tokens(text, token_catalog()), &%{&1 | step_id: effect.id})
+
+    {steps, tokens, find_db_markets(lower), score_catalog_feeds(lower, :matched)}
+  end
+
+  @doc "Edit a draft step or add a consequence to the selected step before saving."
+  def change_step(scaffold, %{
+        "step_id" => id,
+        "operation" => action,
+        "label" => label,
+        "text" => text
+      }) do
+    label = safe_slice(label, 300)
+    text = safe_slice(text, 5000)
+
+    case {label, Enum.find(scaffold.steps, &(&1.id == id)), action} do
+      {"", _, _} ->
+        scaffold
+
+      {_, nil, _} ->
+        scaffold
+
+      {_, step, "edit"} ->
+        updated = Map.merge(step, %{label: label, text: text, edited?: true})
+        %{scaffold | steps: Enum.map(scaffold.steps, &if(&1.id == id, do: updated, else: &1))}
+
+      {_, step, "branch"} ->
+        branch = %{
+          id: "branch-#{length(scaffold.steps) + 1}",
+          parent_id: step.id,
+          label: label,
+          text: text,
+          role: :branch,
+          role_label: "Branch",
+          event_on: Date.utc_today(),
+          direction: :neutral,
+          importance: 3
+        }
+
+        %{scaffold | steps: scaffold.steps ++ [branch]}
+    end
   end
 
   @doc """
@@ -662,9 +731,18 @@ defmodule Chainagent.Research.TakeScaffold do
   """
   @spec apply_exclusions(map(), MapSet.t()) :: map()
   def apply_exclusions(scaffold, excluded \\ MapSet.new()) do
-    steps =
-      Enum.map(scaffold.steps, fn step ->
-        Map.put(step, :active?, not MapSet.member?(excluded, step.id))
+    # Branches are appended after their parent. Turning a parent back on
+    # restores its children without losing exclusions made on individual steps.
+    {steps, _} =
+      Enum.map_reduce(scaffold.steps, excluded, fn step, off ->
+        blocked? = MapSet.member?(off, Map.get(step, :parent_id))
+        active? = not (blocked? or MapSet.member?(off, step.id))
+
+        {Map.merge(step, %{
+           active?: active?,
+           blocked?: blocked?,
+           excluded?: MapSet.member?(excluded, step.id)
+         }), if(active?, do: off, else: MapSet.put(off, step.id))}
       end)
 
     active_ids = steps |> Enum.filter(& &1.active?) |> MapSet.new(& &1.id)
@@ -921,25 +999,36 @@ defmodule Chainagent.Research.TakeScaffold do
     end)
   end
 
-  defp step_link_pairs([s1, s2, s3, %{role: :counter} = s4]),
+  defp step_link_pairs(steps) do
+    {branches, original} = Enum.split_with(steps, &Map.has_key?(&1, :parent_id))
+    by_id = Map.new(steps, &{&1.id, &1})
+    original_pairs(original) ++ Enum.map(branches, &{Map.fetch!(by_id, &1.parent_id), &1})
+  end
+
+  defp original_pairs([s1, s2, s3, %{role: :counter} = s4]),
     do: [{s1, s2}, {s2, s3}, {s2, s4}]
 
-  defp step_link_pairs(steps) do
+  defp original_pairs([cause, %{role: :effect} = effect, %{role: :counter} = counter]),
+    do: [{cause, effect}, {cause, counter}]
+
+  defp original_pairs([%{role: :effect}, %{role: :counter}]), do: []
+
+  defp original_pairs(steps) do
     steps
     |> Enum.chunk_every(2, 1, :discard)
     |> Enum.map(fn [from_step, to_step] -> {from_step, to_step} end)
   end
 
   defp format_chain_description(view) do
-    down = Enum.map_join(view.tokens_down, ", ", & &1.symbol)
-    up = Enum.map_join(view.tokens_up, ", ", & &1.symbol)
+    down = view.tokens_down |> Enum.filter(& &1.active?) |> Enum.map_join(", ", & &1.symbol)
+    up = view.tokens_up |> Enum.filter(& &1.active?) |> Enum.map_join(", ", & &1.symbol)
     feeds = Enum.map_join(view.feeds, ", ", & &1.name)
 
     [
       "Take: #{view.input}",
       if(down != "", do: "Tokens pressured: #{down}"),
       if(up != "", do: "Tokens boosted: #{up}"),
-      if(feeds != "", do: "Watching feeds: #{feeds}")
+      if(feeds != "", do: "Suggested feeds: #{feeds}")
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join("\n")
@@ -1292,14 +1381,20 @@ defmodule Chainagent.Research.TakeScaffold do
     ]
   end
 
+  # Match whole words so a draft like "test" doesn't match "latest filings".
+  @common_words ~w(
+    will what when does would should could have that this than from with while more
+    fewer event events before after about into over under their they there which where
+  )
+  defp topic_words(lower) do
+    lower
+    |> String.split(~r/[^a-z0-9]+/, trim: true)
+    |> Enum.filter(&(String.length(&1) >= 4 and &1 not in @common_words))
+    |> Enum.uniq()
+  end
+
   defp find_db_markets(lower) do
-    words =
-      lower
-      |> String.replace(~r/[^a-z0-9\s]/, " ")
-      |> String.split()
-      |> Enum.filter(&(String.length(&1) >= 4))
-      |> Enum.uniq()
-      |> Enum.take(8)
+    words = lower |> topic_words() |> Enum.take(8)
 
     with [_ | _] <- words,
          {:ok, markets} <- safe_list_markets() do
@@ -1314,8 +1409,8 @@ defmodule Chainagent.Research.TakeScaffold do
   end
 
   defp market_matches_words?(market, words) do
-    name = String.downcase(market.name || "")
-    Enum.any?(words, &String.contains?(name, &1))
+    name = topic_words(String.downcase(market.name || ""))
+    Enum.any?(words, &(&1 in name))
   end
 
   defp format_db_market({market, idx}) do
@@ -1341,7 +1436,7 @@ defmodule Chainagent.Research.TakeScaffold do
 
   # ---- Data Feeds ----
 
-  defp build_feeds(lower, nil), do: score_catalog_feeds(lower)
+  defp build_feeds(lower, nil), do: score_catalog_feeds(lower, :general)
 
   defp build_feeds(_lower, theme) do
     Enum.flat_map(theme.feed_keys, &fetch_theme_feed/1)
@@ -1368,21 +1463,17 @@ defmodule Chainagent.Research.TakeScaffold do
 
   @general_fallback_feeds ~w(fed_press sec_edgar hn_frontpage)
 
-  defp score_catalog_feeds(lower) do
-    words =
-      lower
-      |> String.replace(~r/[^a-z0-9\s]/, " ")
-      |> String.split()
-      |> Enum.filter(&(String.length(&1) >= 4))
-      |> Enum.uniq()
+  defp score_catalog_feeds(lower, selection) do
+    words = topic_words(lower)
 
     DataCatalog.list()
     |> Enum.map(fn feed ->
-      haystack = String.downcase("#{feed.name} #{feed.description} #{feed.category}")
-      hits = Enum.count(words, &String.contains?(haystack, &1))
+      topics = topic_words(String.downcase("#{feed.name} #{feed.description} #{feed.category}"))
+      hits = Enum.count(words, &(&1 in topics))
       general_boost = if feed.key in @general_fallback_feeds, do: 1, else: 0
       {hits * 3 + general_boost, feed}
     end)
+    |> Enum.filter(fn {score, _} -> selection == :general or score >= 3 end)
     |> Enum.sort_by(fn {score, feed} -> {-score, feed.name} end)
     |> Enum.take(3)
     |> Enum.map(fn {_score, feed} ->

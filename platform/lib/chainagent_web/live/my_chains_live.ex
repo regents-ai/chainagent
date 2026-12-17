@@ -34,7 +34,7 @@ defmodule ChainagentWeb.MyChainsLive do
        chains: %Read{},
        form: nil,
        take_text: default_take,
-       scaffold: TakeScaffold.build(default_take, include_db_markets?: true),
+       scaffold: TakeScaffold.draft(default_take),
        excluded_steps: MapSet.new(),
        save_notice: nil
      )}
@@ -53,7 +53,7 @@ defmodule ChainagentWeb.MyChainsLive do
         assign(socket,
           question: question,
           take_text: question,
-          scaffold: TakeScaffold.build(question, include_db_markets?: true),
+          scaffold: TakeScaffold.draft(question),
           excluded_steps: MapSet.new()
         )
       else
@@ -82,7 +82,7 @@ defmodule ChainagentWeb.MyChainsLive do
          save_notice: "Write at least a short sentence (5+ characters) to create a C&E Chain."
        )}
     else
-      scaffold = TakeScaffold.build(clean, include_db_markets?: true)
+      scaffold = TakeScaffold.draft(clean)
 
       {:noreply,
        socket
@@ -101,7 +101,7 @@ defmodule ChainagentWeb.MyChainsLive do
 
   def handle_event("pick_starter", %{"id" => id}, socket) do
     text = TakeScaffold.starter_text(id)
-    scaffold = TakeScaffold.build(text, include_db_markets?: true)
+    scaffold = TakeScaffold.draft(text)
 
     {:noreply,
      assign(socket,
@@ -110,6 +110,17 @@ defmodule ChainagentWeb.MyChainsLive do
        excluded_steps: MapSet.new(),
        save_notice: nil
      )}
+  end
+
+  def handle_event("change_step", %{"operation" => action} = change, socket)
+      when action in ["branch", "edit"] do
+    draft = TakeScaffold.change_step(socket.assigns.scaffold, change)
+
+    if draft == socket.assigns.scaffold do
+      {:noreply, assign(socket, save_notice: "Give the step a title.")}
+    else
+      {:noreply, assign(socket, scaffold: draft, save_notice: nil)}
+    end
   end
 
   def handle_event("toggle_scaffold_step", %{"id" => id}, socket) do
@@ -123,19 +134,21 @@ defmodule ChainagentWeb.MyChainsLive do
     {:noreply, assign(socket, :excluded_steps, next)}
   end
 
-  def handle_event("restore_pending_take", %{"take" => text}, socket) when is_binary(text) do
+  def handle_event("restore_pending_take", %{"take" => text} = pending, socket)
+      when is_binary(text) do
     clean = text |> String.trim() |> String.slice(0, 1000)
 
     if clean == "" do
       {:noreply, socket}
     else
-      scaffold = TakeScaffold.build(clean, include_db_markets?: true)
+      initial = TakeScaffold.draft(clean)
+      scaffold = Enum.reduce(pending["changes"] || [], initial, &TakeScaffold.change_step(&2, &1))
 
       {:noreply,
        assign(socket,
          take_text: clean,
          scaffold: scaffold,
-         excluded_steps: MapSet.new(),
+         excluded_steps: MapSet.new(pending["excluded"] || []),
          save_notice: nil
        )}
     end
@@ -212,11 +225,7 @@ defmodule ChainagentWeb.MyChainsLive do
     >
       <header class="studio-head">
         <div>
-          <small><.link navigate={~p"/"}>Pulse</.link> / New chain</small>
           <h1>Build a chain</h1>
-          <p>
-            Start with a question. Switch steps on or off to see which markets and tokens could be affected.
-          </p>
         </div>
         <nav aria-label="Research tools">
           <.link navigate={~p"/feed?tab=deck"}>Signal Deck ↗</.link>
@@ -227,6 +236,7 @@ defmodule ChainagentWeb.MyChainsLive do
       <section id="chain-new" aria-label="Plain-English C&E Chain composer">
         <TakeWorkbench.workbench
           id="studio-workbench"
+          studio?
           take_text={@take_text}
           scaffold={@scaffold_view}
           signed_in?={not is_nil(@actor)}
@@ -357,7 +367,7 @@ defmodule ChainagentWeb.MyChainsLive do
               sessionStorage.removeItem(key)
               const pending = JSON.parse(raw)
               if (pending && pending.take && Date.now() - pending.at < 30 * 60 * 1000) {
-                this.pushEventTo(this.el, "restore_pending_take", {take: pending.take})
+                this.pushEventTo(this.el, "restore_pending_take", pending)
               }
             } catch {}
           }
