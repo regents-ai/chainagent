@@ -14,13 +14,14 @@ defmodule ChainagentWeb.Components.ChainMonitor do
   attr :attachments, :list, required: true
   attr :closes, :map, required: true
   attr :back, :string, required: true
+  attr :demo_events, :list, default: nil
   attr :stale, :boolean, required: true
 
   def monitor(assigns) do
     chain = assigns.chain
     graph = assigns.graph
     nodes = Map.new(graph.nodes, &{&1.id, &1})
-    events = activity(chain, nodes, assigns.attachments)
+    events = assigns.demo_events || activity(chain, nodes, assigns.attachments)
     agents = Enum.count(events, & &1.machine)
 
     counts = [
@@ -54,12 +55,18 @@ defmodule ChainagentWeb.Components.ChainMonitor do
       aria-labelledby="cm-title"
       phx-hook="ChainMonitor"
       phx-mounted={JS.ignore_attributes(["open", "data-glass-ready"])}
+      data-demo={@demo_events && "true"}
       data-scene={Jason.encode!(@scene)}
       data-stale={to_string(@stale)}
     >
       <header class="cm-top">
         <div class="cm-brand"><Icons.icon name="activity" /> Chain Monitor</div>
-        <span class="cm-ref">REV {String.pad_leading(to_string(@chain.revision), 3, "0")}</span>
+        <span :if={@demo_events} class="cm-private">Simulated demo</span>
+        <span :if={!@demo_events} class="cm-ref">REV {String.pad_leading(
+          to_string(@chain.revision),
+          3,
+          "0"
+        )}</span>
         <h1 id="cm-title">{@chain.title}</h1>
         <span :if={@chain.visibility == :private} class="cm-private">Private</span>
         <span class="cm-status" data-status>{if @stale, do: "Stale", else: "Connecting"}</span>
@@ -68,7 +75,8 @@ defmodule ChainagentWeb.Components.ChainMonitor do
         </button>
         <.link
           class="cm-action"
-          patch={@back}
+          patch={(!@demo_events && @back) || nil}
+          navigate={@demo_events && @back}
           data-exit
           aria-label="Close monitor"
           title="Close monitor (Esc)"
@@ -197,7 +205,8 @@ defmodule ChainagentWeb.Components.ChainMonitor do
             <h2><Icons.icon name="audio-lines" /> Activity <span>UTC</span></h2>
             <div class="cm-tabs" role="group" aria-label="Activity filter">
               <button type="button" data-filter="all" aria-pressed="true">All {length(@events)}</button>
-              <button type="button" data-filter="agents" aria-pressed="false">Agents &amp; Jev {@agents}</button>
+              <button :if={!@demo_events} type="button" data-filter="agents" aria-pressed="false">Agents &amp; Jev {@agents}</button>
+              <button :if={@demo_events} type="button" data-filter="decisions" aria-pressed="false">Decisions {@chain.source_count}</button>
             </div>
             <div class="cm-list" data-log>
               <button
@@ -210,6 +219,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
                 data-origin={event.from}
                 data-tone={event.tone}
                 data-machine={to_string(event.machine)}
+                data-decision={@demo_events && event.kind == "Reviewer · Decision" && "true"}
                 data-description={event.detail}
                 data-source-path={event.source && ~p"/sources/#{event.source.id}"}
                 title={event.title}
@@ -239,7 +249,21 @@ defmodule ChainagentWeb.Components.ChainMonitor do
               phx-hook="ParticleChart"
             />
           </section>
-          <section class="cm-sources">
+          <section :if={@demo_events} class="cm-sources">
+            <h2>Decision log</h2>
+            <div class="cm-list">
+              <button
+                :for={event <- Enum.reverse(@demo_events)}
+                :if={event.kind == "Reviewer · Decision"}
+                type="button"
+                data-jump={event.id}
+                data-tone={event.tone}
+              >
+                <span>{event.title}</span>
+              </button>
+            </div>
+          </section>
+          <section :if={!@demo_events} class="cm-sources">
             <h2><Icons.icon name="radio" /> Sources <span>{@chain.source_count}</span></h2>
             <div class="cm-list">
               <.link

@@ -204,6 +204,9 @@ defmodule ChainagentWeb.MyChainsLive do
         <:subtitle>
           Write a Take in plain English to create a C&amp;E Chain with affected predictions and tokens.
         </:subtitle>
+        <:actions>
+          <.link navigate={~p"/chains/demo"} class="explore-cta explore-cta--secondary">Watch demo chain</.link>
+        </:actions>
       </.page_head>
 
       <section id="chain-new" aria-label="Plain-English C&E Chain composer">

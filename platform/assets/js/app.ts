@@ -231,6 +231,22 @@ const AutotakeChart = {
   },
 }
 
+type ScopeHook = {
+  el: HTMLElement
+  scope?: ReturnType<typeof import("./hooks/inventory_scope").mountInventory>
+}
+
+const InventoryScope = {
+  async mounted(this: ScopeHook) {
+    const {mountInventory} = await import("./hooks/inventory_scope")
+    if (this.el.isConnected) this.scope = mountInventory(this.el)
+  },
+  updated(this: ScopeHook) { this.scope?.update() },
+  disconnected(this: ScopeHook) { this.scope?.connection(false) },
+  reconnected(this: ScopeHook) { this.scope?.connection(true); this.scope?.update() },
+  destroyed(this: ScopeHook) { this.scope?.destroy() },
+}
+
 // Design composes presentation behavior here; the Ash-owned behavior remains first.
 const showcaseHooks = window.location.pathname.startsWith("/showcase")
   ? (await import("./showcase")).hooks : {}
@@ -275,6 +291,7 @@ const hooks = {
   Conversation,
   ShellBehavior: shellBehavior,
   ChainMonitor,
+  InventoryScope,
   TelemetryStage,
   ThemeSwitch,
   Tour,

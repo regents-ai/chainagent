@@ -2,6 +2,12 @@
 
 Changes to Chainagent, newest first.
 
+## 17 December 2026
+
+- **[Public Chain Monitor demo]({{origin}}/chains/demo).** Follow three simulated agents through a fictional network upgrade. Pause on any of 45 actions or filter the log to the 15 decisions.
+- **[Take signals]({{origin}}/inventory).** Follow the 18 catalog inputs across a demo or a published Take. Choose an input to inspect its evidence and see why it rose, fell or stayed level.
+- **[Data lake]({{origin}}/inventory?show=lake).** Watch recent arrivals replay between updates. Select a drop to read the headline, time, publisher and source. Signed-in readers can also switch to their own pulls.
+
 ## 16 December 2026
 
 - **Signal Deck.** Compare sources side by side in the [Deck]({{origin}}/feed?tab=deck) tab. Pin columns, filter or highlight keywords, and send an item to a chain. Share a layout with its public sources and keyword rules. Private feeds stay private.

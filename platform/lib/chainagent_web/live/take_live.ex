@@ -7,6 +7,7 @@ defmodule ChainagentWeb.TakeLive do
 
   alias Chainagent.Autotake
   alias Chainagent.Autotake.{Evidence, Operations}
+  alias Chainagent.Research.DataCatalog
   alias ChainagentWeb.AutotakeJSON
   alias ChainagentWeb.Components.{AgentCopy, AutotakeParts}
   alias ChainagentWeb.{Format, Read}
@@ -210,7 +211,18 @@ defmodule ChainagentWeb.TakeLive do
 
   defp action("evidence", id, _, params) do
     fields = params |> Map.take(~w(content url kind)) |> Map.reject(fn {_k, v} -> v == "" end)
-    {:takes_add_evidence, Map.put(fields, "id", id)}
+
+    metadata =
+      case DataCatalog.fetch(params["catalog_key"]) do
+        {:ok, feed} ->
+          bearing = if params["bearing"] in ["supports", "contradicts"], do: params["bearing"]
+          %{"catalog_key" => feed.key, "bearing" => bearing}
+
+        :error ->
+          %{}
+      end
+
+    {:takes_add_evidence, Map.merge(fields, %{"id" => id, "metadata" => metadata})}
   end
 
   defp action("simulate", id, operation_id, params) do
@@ -480,6 +492,21 @@ defmodule ChainagentWeb.TakeLive do
           </option></select></label>
           <label>Evidence <textarea name="content" minlength="2" maxlength="4000" required></textarea></label>
           <label>Source URL <input type="url" name="url" maxlength="2048" /></label>
+          <label>
+            Inventory input
+            <select name="catalog_key">
+              <option value="">No catalog input</option>
+              <option :for={feed <- DataCatalog.list()} value={feed.key}>{feed.name}</option>
+            </select>
+          </label>
+          <label>
+            Effect on this Take in Inventory
+            <select name="bearing">
+              <option value="">No change</option>
+              <option value="supports">Supports</option>
+              <option value="contradicts">Challenges</option>
+            </select>
+          </label>
           <Regent.Primitives.button type="submit" variant="secondary">Add evidence</Regent.Primitives.button>
         </form>
       </details>

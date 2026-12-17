@@ -1,0 +1,227 @@
+defmodule ChainagentWeb.Components.InventoryScope do
+  @moduledoc "A Take's attributed evidence or arrivals in one selected collection."
+  use ChainagentWeb, :html
+
+  alias Chainagent.Autotake
+  alias Chainagent.Autotake.Evidence
+  alias Chainagent.Research
+  alias Chainagent.Research.DataCatalog
+  alias ChainagentWeb.Components.MonitorDemo
+  alias ChainagentWeb.Read
+  alias Regent.Icons
+
+  def read(socket, "lake") do
+    now = DateTime.utc_now()
+
+    Read.now(socket, :arrivals, :public, fn ->
+      with {:ok, page} <-
+             Research.list_lake(DateTime.add(now, -72, :hour), now, %{},
+               actor: nil,
+               page: [limit: 50],
+               load: [:stream]
+             ) do
+        {:ok, Enum.map(page.results, &arrival/1)}
+      end
+    end)
+  end
+
+  def read(socket, "pulls"), do: socket
+
+  def read(socket, "riders") do
+    socket =
+      Read.now(socket, :scope_takes, :public, fn ->
+        Autotake.list_published_takes(%{limit: 50}, actor: nil)
+      end)
+
+    choose(socket, socket.assigns.scope_take)
+  end
+
+  def choose(socket, id) do
+    if Enum.any?(socket.assigns.scope_takes.value || [], &(&1.id == id)) do
+      socket
+      |> assign(:scope_take, id)
+      |> Read.now(:impacts, id, fn -> impacts(id) end)
+    else
+      socket |> assign(:scope_take, "demo") |> Read.clear(:impacts)
+    end
+  end
+
+  defp impacts(id) do
+    with {:ok, evidence} <- Autotake.list_take_evidence(id, actor: nil) do
+      {:ok, Enum.map(evidence, &impact/1)}
+    end
+  end
+
+  defp impact(item) do
+    meta = item.metadata
+    direction = %{"supports" => 1, "contradicts" => -1}[meta["bearing"]]
+
+    input =
+      case DataCatalog.fetch(meta["catalog_key"]) do
+        {:ok, feed} -> feed.key
+        :error -> nil
+      end
+
+    %{
+      id: item.id,
+      title: item.content,
+      at: item.observed_at,
+      input: input,
+      delta: input && direction,
+      detail: "Take evidence",
+      url: web_link(item.url)
+    }
+  end
+
+  defp arrival(item) do
+    stream = item.stream
+
+    input =
+      case DataCatalog.fetch_by_url(stream && stream.url) do
+        {:ok, feed} -> feed.key
+        :error -> nil
+      end
+
+    %{
+      id: item.id,
+      title: item.title,
+      at: item.inserted_at,
+      input: input,
+      publisher: item.publisher || (stream && stream.name) || "Public Lake",
+      detail: item.summary || item.excerpt,
+      label: item.label,
+      url: ~p"/sources/#{item.id}"
+    }
+  end
+
+  defp pulled(item) do
+    feed = item.user_feed
+
+    %{
+      id: item.id,
+      title: item.title,
+      at: item.inserted_at,
+      input: feed.catalog_key,
+      publisher: feed.name,
+      detail: item.summary,
+      label: feed.visibility,
+      url: web_link(item.url)
+    }
+  end
+
+  defp web_link(url), do: if(Evidence.web_url?(url), do: url)
+
+  defp records(%{scope_mode: "lake", arrivals: read}), do: read.value || []
+
+  defp records(%{scope_mode: "pulls", items: read}) do
+    (read.value || [])
+    |> Enum.sort_by(& &1.inserted_at, {:desc, DateTime})
+    |> Enum.take(50)
+    |> Enum.map(&pulled/1)
+  end
+
+  defp records(%{scope_take: "demo"}), do: MonitorDemo.observations()
+  defp records(%{impacts: read}), do: read.value || []
+
+  defp stale?(%{scope_mode: "lake", arrivals: read}), do: unavailable?(read)
+  defp stale?(%{scope_mode: "pulls", items: read}), do: unavailable?(read)
+  defp stale?(assigns), do: unavailable?(assigns.scope_takes) or unavailable?(assigns.impacts)
+  defp unavailable?(read), do: read.state in [:stale, :error]
+
+  def scope(assigns) do
+    payload = %{
+      inputs: Enum.map(DataCatalog.list(), &Map.take(&1, [:name, :key, :description])),
+      events: records(assigns),
+      mode: assigns.scope_mode,
+      take: assigns.scope_take
+    }
+
+    assigns =
+      assign(assigns,
+        payload: Jason.encode!(payload),
+        stale?: stale?(assigns),
+        riders?: assigns.scope_mode == "riders"
+      )
+
+    ~H"""
+    <section
+      id="inventory-scope"
+      class="iv"
+      phx-hook="InventoryScope"
+      data-scope={@payload}
+      aria-label="Data input visualizer"
+    >
+      <header class="iv-head">
+        <nav aria-label="Data views">
+          <.link patch={~p"/inventory"} aria-current={@riders? && "page"}>
+            <Icons.icon name="activity" /> Take signals
+          </.link>
+          <.link patch={~p"/inventory?show=lake"} aria-current={!@riders? && "page"}>
+            <Icons.icon name="layers" /> Data lake
+          </.link>
+        </nav>
+        <form :if={@riders?} id="inventory-take-form" phx-change="scope_take" phx-target={@target}>
+          <label>
+            <span>Take</span>
+            <select name="take_id" id="inventory-take">
+              <option value="demo" selected={@scope_take == "demo"}>
+                Demo · {MonitorDemo.title()}
+              </option>
+              <option
+                :for={take <- @scope_takes.value || []}
+                value={take.id}
+                selected={take.id == @scope_take}
+              >
+                {take.title}
+              </option>
+            </select>
+          </label>
+        </form>
+        <nav :if={!@riders? && @actor} aria-label="Lake collection">
+          <.link patch={~p"/inventory?show=lake"} aria-current={@scope_mode == "lake" && "page"}>Public Lake</.link>
+          <.link patch={~p"/inventory?show=pulls"} aria-current={@scope_mode == "pulls" && "page"}>My pulls</.link>
+        </nav>
+        <.link :if={@riders? && @scope_take == "demo"} navigate={~p"/chains/demo"} class="iv-open">Watch demo chain ↗</.link>
+        <.link
+          :if={@riders? && @scope_take != "demo"}
+          navigate={~p"/takes/#{@scope_take}"}
+          class="iv-open"
+        >Open Take ↗</.link>
+      </header>
+      <p :if={@stale?} role="status" class="iv-warning">
+        The latest records are unavailable.
+        <button type="button" phx-click="scope_refresh" phx-target={@target}>Retry</button>
+      </p>
+      <div id="inventory-stage" class="iv-main" phx-update="ignore">
+        <div class="iv-plot">
+          <div class="iv-tools">
+            <span data-status></span>
+            <span data-stats></span>
+            <button type="button" data-play>Pause</button>
+            <button type="button" data-reset>Reset view</button>
+          </div>
+          <svg data-scene role="img" aria-label="Interactive source history"></svg>
+          <div class="iv-legend"><span data-key></span><span>Drag to rotate</span></div>
+        </div>
+        <aside class="iv-readout" aria-label="Inspect input">
+          <div class="iv-label"><span data-number></span><span data-position></span></div>
+          <select data-choose aria-label="Inspect an input"></select>
+          <div class="iv-copy">
+            <strong data-kind></strong>
+            <h3 data-title></h3>
+            <p data-detail></p>
+            <a data-source target="_blank" rel="noopener noreferrer" hidden>Open source ↗</a>
+          </div>
+          <footer>
+            <button type="button" data-step="-1" aria-label="Previous record">←</button>
+            <time data-time></time>
+            <button type="button" data-step="1" aria-label="Next record">→</button>
+            <button type="button" data-follow>Latest</button>
+          </footer>
+        </aside>
+      </div>
+      <noscript>Turn on JavaScript to explore the graph. All catalog sources are listed below.</noscript>
+    </section>
+    """
+  end
+end

@@ -440,10 +440,20 @@ defmodule ChainagentWeb.ShellLive do
     changed = if topic == "autotake:buzz:feed", do: :buzz, else: :takes
 
     case socket.assigns.route_spec.route_id do
-      :board -> send_update(ChainagentWeb.BoardLive, id: "board", changed: changed)
-      :buzz -> send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: changed)
-      :feed when changed == :takes -> send_update(FeedLive, id: "feed", changed: :takes)
-      _left -> :ok
+      :board ->
+        send_update(ChainagentWeb.BoardLive, id: "board", changed: changed)
+
+      :buzz ->
+        send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: changed)
+
+      :inventory when changed == :takes ->
+        send_update(InventoryLive, id: "inventory", scope_changed: "riders")
+
+      :feed when changed == :takes ->
+        send_update(FeedLive, id: "feed", changed: :takes)
+
+      _left ->
+        :ok
     end
 
     {:noreply, socket}
@@ -465,8 +475,23 @@ defmodule ChainagentWeb.ShellLive do
     {:noreply, socket}
   end
 
+  def handle_info(%{topic: "autotake:evidence"}, socket) do
+    if socket.assigns.route_spec.route_id == :inventory,
+      do: send_update(InventoryLive, id: "inventory", scope_changed: "riders")
+
+    {:noreply, socket}
+  end
+
+  def handle_info(%{topic: "research:pulls:" <> _}, socket) do
+    if socket.assigns.route_spec.route_id == :inventory,
+      do: send_update(InventoryLive, id: "inventory", scope_changed: "pulls")
+
+    {:noreply, socket}
+  end
+
   def handle_info(%{topic: "research:arrivals", payload: kind}, socket) do
     case socket.assigns.route_spec.route_id do
+      :inventory -> send_update(InventoryLive, id: "inventory", scope_changed: "lake")
       :lake -> send_update(LakeLive, id: "lake", public_activity: true)
       :feed when kind == :placement -> send_update(FeedLive, id: "feed", public_activity: true)
       _other -> :ok
@@ -481,6 +506,9 @@ defmodule ChainagentWeb.ShellLive do
     case socket.assigns.route_spec.route_id do
       :board ->
         send_update(ChainagentWeb.WatchReactLive, id: "board-watch", refresh: true)
+
+      :inventory ->
+        send_update(InventoryLive, id: "inventory", scope_changed: "lake")
 
       :lake ->
         send_update(LakeLive, id: "lake", labelled: labelled)
@@ -749,6 +777,7 @@ defmodule ChainagentWeb.ShellLive do
           :if={@route_spec.route_id == :inventory}
           module={InventoryLive}
           id="inventory"
+          show={@show}
           lease={@session_lease}
           account={current_account(@access_context)}
           add_feed?={@add_feed?}
@@ -789,8 +818,11 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
         />
 
+        <ChainagentWeb.Components.MonitorDemo.page :if={
+          @route_spec.route_id == :chain and is_nil(@chain)
+        } />
         <.live_component
-          :if={@route_spec.route_id == :chain}
+          :if={@route_spec.route_id == :chain and not is_nil(@chain)}
           module={ChainLive}
           id="chain"
           lease={@session_lease}
@@ -924,6 +956,7 @@ defmodule ChainagentWeb.ShellLive do
     Phoenix.PubSub.subscribe(Chainagent.PubSub, RegentAgents.topic(account.privy_user_id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Keep.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, Chain.owner_topic(account.id))
+    Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:pulls:#{account.id}")
     Phoenix.PubSub.subscribe(Chainagent.PubSub, WatchlistItem.topic(account.id))
     Phoenix.PubSub.subscribe(Chainagent.PubSub, AlertRule.topic(account.id))
   end
@@ -983,6 +1016,7 @@ defmodule ChainagentWeb.ShellLive do
   # A chain opens for whoever may read it: anyone for a public one, its owner for
   # a private one. Its editor opens for its owner alone, and a visitor sees the
   # sign-in prompt. For anyone else it is not there.
+  defp chain_in(:chain, %{"id" => "demo"}, _actor), do: nil
   defp chain_in(:edit_chain, _params, nil), do: nil
 
   defp chain_in(action, %{"id" => id}, actor) when action in [:chain, :edit_chain] do
@@ -1115,7 +1149,7 @@ defmodule ChainagentWeb.ShellLive do
   end
 
   defp hear_autotake(socket, %{route_id: route}) do
-    wanted? = route in [:board, :buzz, :feed]
+    wanted? = route in [:board, :buzz, :feed, :inventory]
 
     if connected?(socket) and socket.assigns.hearing_autotake? != wanted? do
       listen = if wanted?, do: &Phoenix.PubSub.subscribe/2, else: &Phoenix.PubSub.unsubscribe/2
@@ -1132,6 +1166,7 @@ defmodule ChainagentWeb.ShellLive do
       case route do
         :feed -> ["research:arrivals", "research:public_chains"]
         :lake -> ["research:arrivals"]
+        :inventory -> ["research:arrivals", "autotake:evidence"]
         route when route in [:board, :buzz] -> ["research:public_chains"]
         _other -> []
       end
@@ -1150,7 +1185,7 @@ defmodule ChainagentWeb.ShellLive do
   # The page hears Jev's labels while the Lake, the Feed or Yours is open, and not elsewhere.
   defp hear_lake(socket, %{route_id: route}) do
     hearing? = socket.assigns.hearing_lake?
-    wanted? = route in [:lake, :feed, :feed_yours, :board]
+    wanted? = route in [:lake, :feed, :feed_yours, :board, :inventory]
 
     if connected?(socket) and hearing? != wanted? do
       if wanted?,
@@ -1214,6 +1249,13 @@ defmodule ChainagentWeb.ShellLive do
     do: [page_title: title, page_description: description]
 
   defp page_meta(_private_take, "/takes/:id"), do: PublicDocuments.page("/takes/:id")
+
+  defp page_meta(nil, "/chains/demo"),
+    do: [
+      page_title: "Chain Monitor demo",
+      page_description: "Follow three simulated agents reviewing a network upgrade."
+    ]
+
   defp page_meta(nil, path), do: PublicDocuments.page(path)
 
   # Every conversation shares the chat page's title, and a chain's editor shown

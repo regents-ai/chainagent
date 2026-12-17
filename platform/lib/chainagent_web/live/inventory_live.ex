@@ -19,6 +19,7 @@ defmodule ChainagentWeb.InventoryLive do
   alias Chainagent.Research
   alias Chainagent.Research.{DataCatalog, DeckCodec, SignalFilter, UserFeed}
   alias Chainagent.Research.Stream.Discover
+  alias ChainagentWeb.Components.InventoryScope
   alias ChainagentWeb.{Format, Read}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
@@ -71,6 +72,12 @@ defmodule ChainagentWeb.InventoryLive do
      socket
      |> Session.check_component_lease(&take_account/2)
      |> assign(
+       scope_mode: nil,
+       scope_take: "demo",
+       scope_takes: %Read{},
+       impacts: %Read{},
+       arrivals: %Read{},
+       scope_pending?: false,
        actor: nil,
        shown_actor: :nobody,
        time_zone: "Etc/UTC",
@@ -103,6 +110,19 @@ defmodule ChainagentWeb.InventoryLive do
   end
 
   @impl true
+  def update(%{scope_changed: change}, socket) do
+    active = socket.assigns.scope_mode == change || change == "pulls"
+
+    if active and not socket.assigns.scope_pending?,
+      do: send_update_after(__MODULE__, [id: socket.assigns.id, reload_scope: true], 700)
+
+    {:ok, assign(socket, :scope_pending?, active or socket.assigns.scope_pending?)}
+  end
+
+  def update(%{reload_scope: true}, socket) do
+    {:ok, socket |> assign(:scope_pending?, false) |> refresh_scope()}
+  end
+
   def update(%{id: id, lease: lease, account: account, time_zone: zone} = assigns, socket) do
     actor = account && Human.for_account(account)
 
@@ -111,6 +131,18 @@ defmodule ChainagentWeb.InventoryLive do
       |> assign(id: id, lease: lease, actor: actor, time_zone: zone)
       |> maybe_open_drawer(assigns[:add_feed?])
       |> maybe_apply_deck_param(assigns[:deck_param])
+
+    mode =
+      case assigns[:show] do
+        "lake" -> "lake"
+        "pulls" when not is_nil(actor) -> "pulls"
+        _ -> "riders"
+      end
+
+    socket =
+      if socket.assigns.scope_mode == mode,
+        do: socket,
+        else: socket |> assign(:scope_mode, mode) |> InventoryScope.read(mode)
 
     if socket.assigns.shown_actor == actor do
       {:ok, socket}
@@ -129,6 +161,12 @@ defmodule ChainagentWeb.InventoryLive do
        )
        |> read_inventory(actor)}
     end
+  end
+
+  defp refresh_scope(socket) do
+    socket
+    |> read_inventory(socket.assigns.actor)
+    |> InventoryScope.read(socket.assigns.scope_mode)
   end
 
   defp maybe_open_drawer(socket, true), do: assign(socket, :drawer_open?, true)
@@ -150,6 +188,11 @@ defmodule ChainagentWeb.InventoryLive do
   end
 
   @impl true
+  def handle_event("scope_take", %{"take_id" => id}, socket),
+    do: {:noreply, InventoryScope.choose(socket, id)}
+
+  def handle_event("scope_refresh", _params, socket), do: {:noreply, refresh_scope(socket)}
+
   def handle_event("toggle_drawer", _params, socket),
     do: {:noreply, update(socket, :drawer_open?, &(not &1))}
 
@@ -735,6 +778,17 @@ defmodule ChainagentWeb.InventoryLive do
           </.link>
         </:actions>
       </.page_head>
+
+      <InventoryScope.scope
+        scope_mode={@scope_mode}
+        scope_take={@scope_take}
+        scope_takes={@scope_takes}
+        impacts={@impacts}
+        arrivals={@arrivals}
+        items={@items}
+        actor={@actor}
+        target={@myself}
+      />
 
       <dl id="inventory-stats" class="board-stats">
         <div>

@@ -1,0 +1,152 @@
+.iv {
+  --iv-accent: var(--tele-fact);
+  --iv-type: var(--font-family-mono,monospace);
+  background: var(--tele-bg);
+  color: var(--tele-ink);
+  border: 1px solid var(--tele-border-strong);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+  overflow: hidden;
+  color-scheme: dark;
+  font-size: .82rem;
+}
+.iv :is(button, select, a) {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: .43rem .6rem;
+  text-decoration: none;
+}
+.iv :is(button, select, a):focus-visible {outline: 2px solid var(--tele-fact); outline-offset: -2px;}
+.iv button[aria-pressed=true], .iv a[aria-current] {
+  color: var(--tele-fact);
+  background: var(--tele-surface-hover);
+  border-color: var(--tele-border-strong);
+}
+.iv button:disabled {opacity: .45; cursor: default;}
+.iv a[hidden] {display: none;}
+.iv select {
+  background: var(--tele-surface);
+  border-color: var(--tele-border-strong);
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.iv-head, .iv-head nav, .iv-head label, .iv-head a, .iv-tools,
+.iv-legend, .iv-label, .iv-readout footer {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+}
+.iv-head {
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .75rem 1rem;
+  background: var(--tele-surface);
+  border-bottom: 1px solid var(--tele-border-strong);
+}
+.iv-head form {min-width: 0; flex: 1 1 15rem;}
+.iv-head label {color: var(--tele-ink-muted); gap: .65rem;}
+.iv-head select {color: var(--tele-ink); flex: 1;}
+.iv-head nav {gap: .25rem;}
+.iv .iv-open {color: var(--tele-fact); margin-inline-start: auto;}
+.iv-warning {margin: 0; padding: .6rem 1rem; color: var(--tele-signal);}
+.iv-main {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(17rem,24vw,22rem);
+}
+.iv-plot {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: radial-gradient(ellipse at 40% 56% in oklch,color-mix(in oklch,var(--tele-fact) 7%,transparent),transparent 72%),
+    radial-gradient(in oklch,var(--tele-grid) .7px,transparent .8px) center / 17px 17px;
+}
+.iv-tools,.iv-label,.iv-legend, .iv-readout footer {
+  font: .7rem/1.4 var(--iv-type);
+  color: var(--tele-ink-muted);
+}
+.iv-tools, .iv-legend {padding: .55rem 1rem; flex-wrap: wrap;}
+.iv-tools [data-status] {color: var(--tele-fact); text-transform: uppercase; letter-spacing: .07em;}
+.iv-tools [data-status]::before {
+  content: "";
+  display: inline-block;
+  width: .45rem;
+  height: .45rem;
+  margin-right: .5rem;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+.iv-tools [data-stats] {margin-right: auto;}
+.iv-tools button,.iv-readout button {border-color: var(--tele-border-strong); color: var(--tele-ink);}
+.iv-legend, .iv-label {justify-content: space-between;}
+.iv-legend [data-key] {white-space: pre-wrap;}
+.iv [data-scene] {
+  cursor: grab;
+  width: 100%;
+  height: clamp(26rem,32vw,32rem);
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+}
+.iv [data-scene]:active {cursor: grabbing;}
+.iv [data-scene] text {font: 11px var(--iv-type);}
+.iv-lane,.iv-packet {cursor: pointer;}
+.iv-rider,.iv-light {filter: drop-shadow(0 0 4px currentColor);}
+.iv-lane.iv-selected {opacity: 1; filter: drop-shadow(0 0 4px currentColor);}
+.iv-lane.iv-selected text {fill: var(--tele-ink);}
+.iv-picked circle:last-child {fill: currentColor;stroke:var(--tele-ink);r:5px;}
+.iv-callout {pointer-events: none;}
+.iv-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  min-width: 0;
+  border-inline-start: 1px solid var(--tele-border-strong);
+  background: var(--tele-surface);
+}
+.iv-label {text-transform: uppercase; letter-spacing: .1em;}
+.iv-label [data-number],.iv-copy strong,.iv-copy a {color: var(--iv-accent);}
+.iv-readout select {width: 100%; padding: .65rem; font-size: .91rem;}
+.iv-copy {
+  flex: 1;
+  overflow: auto;
+  max-height: 19rem;
+  overflow-wrap: anywhere;
+}
+.iv-copy strong {font: .78rem var(--iv-type);}
+.iv-copy h3 {margin: .55rem 0 .8rem; font: 500 1.18rem/1.4 var(--font-family-ui);}
+.iv-copy p {margin: 0 0 .75rem; font-size: .9rem; line-height: 1.55; color: var(--tele-ink-muted);}
+.iv-copy a {display: inline-block; padding-inline: 0;}
+.iv-readout footer {padding-top: .8rem; border-top: 1px solid var(--tele-border-strong);}
+.iv-readout footer time {text-align: center; flex: 1;}
+.iv-readout footer button {padding: .4rem .48rem;}
+.cm .cm-sources button[data-jump] {color:var(--tone);}
+@media (max-width: 64rem) {
+  .iv-main {grid-template-columns: minmax(0,1fr);}
+  .iv-readout {border-inline-start: none; border-top: 1px solid var(--tele-border-strong); padding: 1rem; gap:.75rem;}
+  .iv-copy {max-height: 12rem;}
+  .iv-head {gap:.6rem;}
+  .iv-legend {padding-bottom:.9rem;}
+}
+@media (max-width: 40rem) {
+  .iv-head {padding:.65rem;}
+  .iv-head form {flex-basis: 100%; order:3;}
+  .iv-head nav {flex-wrap: wrap;}
+  .iv .iv-open {margin:0;}
+  .iv-tools,.iv-legend {padding:.55rem .7rem; font-size:.66rem;}
+  .iv-tools [data-stats] {width:100%; order:2;}
+  .iv-tools [data-status] {margin-right:auto;}
+  .iv-tools button,.iv-head a {padding:.45rem;}
+  .iv-readout {padding:.85rem;}
+  .iv [data-scene] {height: 24rem;}
+}
+@media (hover: hover) and (pointer: fine) {
+  .iv :is(button, a):hover {color: var(--tele-fact); background: var(--tele-surface-hover);}
+  .iv-lane:hover,.iv-packet:hover {opacity: 1; filter: drop-shadow(0 0 4px currentColor);}
+}

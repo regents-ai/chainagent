@@ -7,7 +7,8 @@ defmodule Chainagent.Autotake.Evidence do
   use Ash.Resource,
     domain: Chainagent.Autotake,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    notifiers: [Ash.Notifier.PubSub]
 
   @shown_text "Use letters, numbers and marks you can see."
 
@@ -95,6 +96,15 @@ defmodule Chainagent.Autotake.Evidence do
                verify_take_ownership(changeset, context.actor)
              end)
     end
+  end
+
+  pub_sub do
+    module Phoenix.PubSub
+    name Chainagent.PubSub
+    prefix "autotake"
+    broadcast_type :broadcast
+    transform fn _notification -> :changed end
+    publish :create, ["evidence"]
   end
 
   policies do

@@ -14,6 +14,7 @@ defmodule Chainagent.Research.UserFeed do
     domain: Chainagent.Research,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
+    notifiers: [Ash.Notifier.PubSub],
     extensions: [AshOban]
 
   @every Application.compile_env!(:chainagent, [:streams, :collect_every_minutes])
@@ -259,6 +260,16 @@ defmodule Chainagent.Research.UserFeed do
         scheduler_module_name Chainagent.Research.UserFeed.Schedulers.Collect
       end
     end
+  end
+
+  pub_sub do
+    module Phoenix.PubSub
+    name Chainagent.PubSub
+    prefix "research"
+    broadcast_type :broadcast
+    transform fn _notification -> :changed end
+    publish :collect, ["pulls", :owner_id]
+    publish :remove, ["pulls", :owner_id]
   end
 
   policies do

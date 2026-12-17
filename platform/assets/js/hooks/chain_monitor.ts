@@ -1,3 +1,4 @@
+import {still} from "./motion/shared"
 import type {Hook} from "../hook_composition"
 import {monitorScene} from "../telemetry/monitor_scene"
 
@@ -8,6 +9,7 @@ function mount(root: HTMLDialogElement) {
   const options = {signal: events.signal}
   root.removeAttribute("open")
   root.showModal()
+  const demo = root.dataset.demo === "true"
   let online = true
   let timer: number | undefined
   let following = true
@@ -20,7 +22,7 @@ function mount(root: HTMLDialogElement) {
 
   function status() {
     const state = !online ? "Offline" : root.dataset.stale === "true" ? "Stale" :
-      timer ? "Replay" : following ? "Live" : "Inspecting"
+      timer ? "Replay" : following ? (demo ? "Demo" : "Live") : "Inspecting"
     const badge = get("[data-status]")
     badge.textContent = state
     badge.dataset.state = state
@@ -95,7 +97,10 @@ function mount(root: HTMLDialogElement) {
   function filterLog(next: string) {
     filter = next
     for (const tab of all("[data-filter]")) tab.setAttribute("aria-pressed", String(tab.dataset.filter === filter))
-    for (const r of rows) r.hidden = filter === "agents" && r.dataset.machine !== "true"
+    for (const r of rows) {
+      r.hidden = (filter === "agents" && r.dataset.machine !== "true") ||
+        (filter === "decisions" && r.dataset.decision !== "true")
+    }
     get("[data-no-events]").hidden = filter === "all" || !rows.length || rows.some(r => !r.hidden)
   }
   const index = () => rows.findIndex(r => r.dataset.event === current)
@@ -114,7 +119,8 @@ function mount(root: HTMLDialogElement) {
     timer = window.setInterval(() => {
       const next = index() + 1
       if (next < rows.length) show(next)
-      if (next >= rows.length - 1) stop()
+      if (demo && next === rows.length) show(0)
+      else if (!demo && next >= rows.length - 1) stop()
     }, 1250)
     status()
   }
@@ -136,7 +142,7 @@ function mount(root: HTMLDialogElement) {
     const btn = (e.target as Element).closest<HTMLElement>("button, [data-map] [data-pick]")
     if (!btn) return
     const d = btn.dataset
-    if (d.node || d.pick || d.event) {
+    if (d.node || d.pick || d.event || d.jump) {
       const body = get(".cm-body")
       if (get(".cm-detail").getBoundingClientRect().top < body.getBoundingClientRect().top) {
         body.scrollTop = 0
@@ -149,7 +155,8 @@ function mount(root: HTMLDialogElement) {
       following = false
       stop()
       show(index(), d.node || d.pick)
-    } else if (d.event) seekTo(rows.indexOf(btn))
+    } else if (d.jump) seekTo(rows.findIndex(r => r.dataset.event === d.jump))
+    else if (d.event) seekTo(rows.indexOf(btn))
     else if (d.step) seekTo(index() + Number(d.step))
     else if (d.filter) {
       if (timer) stop()
@@ -165,7 +172,10 @@ function mount(root: HTMLDialogElement) {
   }, options)
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop() }, options)
   following = !picked
-  show(rows.length - 1, picked)
+  if (demo && !still(root)) {
+    show(Math.floor(rows.length * .55))
+    replay()
+  } else show(rows.length - 1, picked)
   return {
     update() {
       syncFullscreen()
