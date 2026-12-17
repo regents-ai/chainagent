@@ -95,7 +95,16 @@ defmodule ChainagentWeb.ChainLive do
 
   alias ChainagentWeb.Canvas.ChainPicture
   alias ChainagentWeb.ChainAttachLive
-  alias ChainagentWeb.Components.{Canvas, ChainParts, SignalParts, TakeWorkbench, TelemetryStage}
+
+  alias ChainagentWeb.Components.{
+    Canvas,
+    ChainMonitor,
+    ChainParts,
+    SignalParts,
+    TakeWorkbench,
+    TelemetryStage
+  }
+
   alias ChainagentWeb.{Format, Motion, Read, ShellLive, TelemetryViews}
   alias ChainagentWeb.Live.Session
   alias Regent.{Icons, Primitives}
@@ -177,6 +186,7 @@ defmodule ChainagentWeb.ChainLive do
           lease: lease,
           account: account,
           chain_id: chain_id,
+          monitor?: monitor?,
           node_id: node_id,
           hide: hide,
           layers: layers,
@@ -194,6 +204,7 @@ defmodule ChainagentWeb.ChainLive do
         account: account,
         actor: actor,
         chain_id: chain_id,
+        monitor?: monitor?,
         node_id: node_id,
         hidden: hidden(hide),
         layers: layers,
@@ -461,6 +472,32 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   @impl true
+  def render(%{monitor?: true, chain: %Read{value: %Chain{} = chain}} = assigns) do
+    {attached, _} = assigns.attached.value || {[], nil}
+    to = &chain_path(assigns, &1)
+
+    assigns =
+      assign(assigns,
+        shown_chain: chain,
+        graph: TelemetryViews.chain_payload(chain, attached, assigns.node_id, [], to_path: to),
+        attachments: attached,
+        back: to.([])
+      )
+
+    ~H"""
+    <article id="chain-monitor-page">
+      <ChainMonitor.monitor
+        chain={@shown_chain}
+        graph={@graph}
+        attachments={@attachments}
+        back={@back}
+        stale={@chain.state == :stale}
+        closes={@closes.value || %{}}
+      />
+    </article>
+    """
+  end
+
   def render(%{chain: %Read{value: %Chain{} = chain}} = assigns) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
     {attached, more_attached} = assigns.attached.value || {[], nil}
@@ -515,7 +552,14 @@ defmodule ChainagentWeb.ChainLive do
     ~H"""
     <article id="chain-page" class="chain-page" data-inspecting={to_string(@selected != nil)}>
       <.page_head title={@shown_chain.claim}>
-        <:actions :if={@editable? or @standing?}>
+        <:actions>
+          <.link
+            id="chain-monitor-open"
+            patch={@to.(monitor?: true)}
+            class="rg-button rg-button--quiet"
+          >
+            <Icons.icon name="activity" /> Monitor
+          </.link>
           <a
             :if={@shown_chain.supporting_count > 0}
             id="chain-supporting"
@@ -541,7 +585,7 @@ defmodule ChainagentWeb.ChainLive do
             </span>
           </a>
           <ChainParts.link_button
-            :if={@shown_chain.visibility == :public}
+            :if={@shown_chain.visibility == :public and (@editable? or @standing?)}
             id="chain-new-autotake"
             navigate={~p"/board?new=1"}
           >
@@ -1397,6 +1441,7 @@ defmodule ChainagentWeb.ChainLive do
       |> Enum.reject(&(elem(&1, 1) in [nil, "", false]))
 
     query = if layers, do: query ++ [layers: layers], else: query
+    query = if changes[:monitor?], do: [show: "monitor"] ++ query, else: query
     ~p"/chains/#{chain_id}?#{query}"
   end
 

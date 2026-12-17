@@ -11,7 +11,7 @@ defmodule ChainagentWeb.Components.SignalParts do
   use ChainagentWeb, :verified_routes
 
   alias ChainagentWeb.Format
-  alias Regent.Icons
+  alias Regent.{Charts, Icons, Primitives}
 
   attr :id, :string, required: true
   attr :markers, :list, default: []
@@ -62,12 +62,34 @@ defmodule ChainagentWeb.Components.SignalParts do
 
   attr :id, :string, required: true
   attr :pulse, :map, required: true
+  attr :order, :string, default: nil
+  attr :target, :any, default: nil
 
   @doc "Compact live Market Pulse bar combining Hyperliquid majors and active Polymarket catalysts."
   def market_pulse(assigns) do
     hl = Map.get(assigns.pulse, :hyperliquid, [])
     pm = Map.get(assigns.pulse, :polymarket, [])
-    assigns = assign(assigns, hl: hl, pm: pm, empty?: hl == [] and pm == [])
+
+    hl =
+      if assigns.order == "best" do
+        Enum.sort_by(hl, &{is_number(&1.change_24h_pct), &1.change_24h_pct}, :desc)
+      else
+        hl
+      end
+
+    changes =
+      for %{change_24h_pct: value} = m <- hl,
+          is_number(value),
+          do: %{label: m.label, value: value, figure: m.delta_text}
+
+    assigns =
+      assign(assigns,
+        hl: hl,
+        pm: pm,
+        changes: changes,
+        chart?: assigns.order != nil and match?([_, _ | _], changes),
+        empty?: hl == [] and pm == []
+      )
 
     ~H"""
     <div
@@ -76,8 +98,29 @@ defmodule ChainagentWeb.Components.SignalParts do
       class="signal-pulse"
       aria-label="Live Hyperliquid and Polymarket markers"
     >
+      <Charts.bars
+        :if={@chart?}
+        id={"#{@id}-changes"}
+        label="Hyperliquid · 24h change (%)"
+        points={@changes}
+        phx-hook="ParticleChart"
+        signed
+      >
+        <:period>
+          <form id={"#{@id}-sort"} phx-change="pulse_order" phx-target={@target}>
+            <Primitives.segmented
+              id={"#{@id}-order"}
+              label="Token order"
+              name="order"
+              phx-hook="MotionTravel"
+              options={[%{value: "market", label: "Default"}, %{value: "best", label: "Best first"}]}
+              value={@order}
+            />
+          </form>
+        </:period>
+      </Charts.bars>
       <div :if={@hl != []} class="signal-pulse__group">
-        <span class="signal-pulse__group-label">Hyperliquid</span>
+        <span :if={!@chart?} class="signal-pulse__group-label">Hyperliquid</span>
         <ul class="signal-markers__list">
           <li
             :for={marker <- @hl}

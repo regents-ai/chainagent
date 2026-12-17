@@ -218,7 +218,7 @@ defmodule ChainagentWeb.AskLabLive do
       id={@id}
       class="ask-block ask-block--chart"
       label={@block.props.label}
-      phx-hook="MotionChart"
+      phx-hook="ParticleChart"
       series={[%{name: @block.props.label, points: @block.props.points}]}
       fill
     />

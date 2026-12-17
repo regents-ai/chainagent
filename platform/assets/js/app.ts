@@ -3,6 +3,7 @@ import "../vendor/regent_ui/confirm.mjs"
 import "../vendor/regent_ui/discussion.mjs"
 import "../vendor/regent_ui/pill_select.mjs"
 import "../vendor/regent_ui/tip.mjs"
+import {ParticleChart} from "../vendor/regent_ui/particle_charts.mjs"
 
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
@@ -40,6 +41,7 @@ import {OnchainSteps} from "./hooks/onchain_steps"
 import {MenuAgents} from "./hooks/menu_agents"
 import {PublicName} from "./hooks/public_name"
 import {ProductsMenu} from "./hooks/products_menu"
+import {ChainMonitor} from "./hooks/chain_monitor"
 import {TelemetryStage} from "./hooks/telemetry_stage"
 import {ThemeSwitch} from "./hooks/theme_switch"
 import {Tour} from "./hooks/tour"
@@ -257,6 +259,7 @@ const hooks = {
   MotionActivity,
   MotionCascade,
   MotionChart,
+  ParticleChart,
   MotionCount,
   MotionCrumbs,
   MotionList,
@@ -271,6 +274,7 @@ const hooks = {
   PublicName,
   Conversation,
   ShellBehavior: shellBehavior,
+  ChainMonitor,
   TelemetryStage,
   ThemeSwitch,
   Tour,

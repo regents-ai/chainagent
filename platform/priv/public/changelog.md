@@ -2,6 +2,13 @@
 
 Changes to Chainagent, newest first.
 
+## 16 December 2026
+
+- **Signal Deck.** Compare sources side by side in the [Deck]({{origin}}/feed?tab=deck) tab. Pin columns, filter or highlight keywords, and send an item to a chain. Share a layout with its public sources and keyword rules. Private feeds stay private.
+- **Chain Monitor.** Explore a chain in full screen with time as the third axis. Rotate the map, scrub through recorded activity and trace an action back to its source. Switch between elapsed time and event order to separate bursts, or follow changes as they arrive.
+- **Market charts.** Compare 24-hour token changes in Daily Signals and sort by gain. Market price graphs mark the opening level and the last reading. Changing the view briefly scatters the marks into particles. Keyboard changes and reduced motion show the result immediately.
+- **Daily Signals.** Show or hide tickers, publishers and phrases, then bookmark the filtered feed. Matching words are highlighted. The category counts and **Show more** now cover the same results, including signals beyond the first 24.
+
 ## 8 December 2026
 
 - **Live Signal Hook, Supertake-Style SMS/Telegram/Webhook Push, and Sticky 30-to-120-Minute Agent Heartbeat.** Added a live Hyperliquid & Polymarket signal tape and zero-friction **Push Capture** right on `/` supporting mobile Text (SMS) with double-opt-in confirmation and one-click `GET /push/unsubscribe/:token` opt-out, Telegram, and SSRF-checked HMAC-SHA256 signed HTTPS webhooks (`PushSubscription`, `PushDispatch`, `PushDispatcher`), with automatic fan-out from `DailySweep`, `AlertEvaluator`, and periodic `PushDigest` Oban jobs, plus full Push Channel & Outbox management on `/account/wallets`. Added the token-efficient **Agent Heartbeat** protocol (`GET /api/v1/heartbeat` and `POST /api/v1/heartbeat`, persisted on `AgentHeartbeat` and visible on `/account/agents`) with `has_updates` fast exit, adaptive 30-to-120-minute `recommended_next_poll_seconds` (1800s active, 3600s normal, 7200s quiet), and concrete `action_items`. Shipped the installable `chainagent-heartbeat` skill (`/.well-known/agent-skills/chainagent-heartbeat/SKILL.md`), a **Heartbeat** automation modal inside the homepage **Agent-native** panel, real-time `signal_sweep` and `alert_triggered` SSE push frames on `GET /api/v1/feed`, and 4 new tools across HTTP, WebMCP (now 75 browser tools), hosted `/mcp`, public `/mcp/research` (now 7 public tools), and `regents-cli`: `stream_heartbeat`, `stream_heartbeat_checkin`, `markets_push_subscribe`, and `markets_push_mine`.

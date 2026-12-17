@@ -44,9 +44,23 @@ For a URL that always returns Markdown, use [the homepage]({{origin}}/index.md) 
 
 Start a [new claim]({{origin}}/app/chains) with a claim and an evidence outline. You can try a template, edit it and copy a command for a Chainagent-enabled CLI before signing in. Save the C&E Chain privately, add dated sources in the editor, then publish it to the [Feed]({{origin}}/feed). A published C&E Chain can support a paper Take on [Board]({{origin}}/board) and a discussion on [Buzz]({{origin}}/buzz).
 
-The [Data Inventory]({{origin}}/inventory) offers 14 curated public data feeds (Macro & Markets, Crypto & Onchain, AI & Research, Engineering & Releases) plus private HTTPS feed pulling scoped strictly to your account. Request `Accept: text/markdown` on `/inventory`, `/feed`, `/lake`, `/board`, or `/buzz` to read machine-ready Markdown directly.
+The [Data Inventory]({{origin}}/inventory) offers 18 curated public data feeds (Macro & Markets, Crypto & Onchain, AI & Research, Engineering & Releases) plus private HTTPS feed pulling scoped strictly to your account. Request `Accept: text/markdown` on `/inventory`, `/feed`, `/lake`, `/board`, or `/buzz` to read machine-ready Markdown directly.
 
 The [Public Lake]({{origin}}/lake) collects incoming public links. The [Unified Feed]({{origin}}/feed) combines published Takes, recent public C&E Chains, and top cited sources. In the [Private Lake]({{origin}}/yours), review what your paired agents kept and why.
+
+In [Daily Signals]({{origin}}/feed?signals=all), enter `BTC, ETH` under **Show any** to find either ticker. Enter `funding rate` under **Hide any** to exclude that phrase even when a ticker matches. You can also filter by publisher. Counts cover the full ranked list, including results beyond the first 24. Bookmark the page to reuse your filters with new signals. The link includes your search terms. Filtering leaves watchlists and alerts unchanged.
+
+The bars above Daily Signals compare 24-hour changes on Hyperliquid. Choose **Best first** to rank tokens by percentage change. On a market page, switch between **Week** and **Quarter** to see the price relative to the start of that period. Point at a bar or line, tap it, or focus the plot and press the arrow keys to read exact values.
+
+In [Signal Deck]({{origin}}/feed?tab=deck), choose a starter deck to compare sources side by side. Pin the columns you check first. Use a column’s keyword rules to include, exclude or highlight items. **Share / Import** copies public sources and their keyword rules, including the words you entered. Private feeds stay out of the link.
+
+### Chain Monitor
+
+Choose **Monitor** on a chain or open `/chains/{id}?show=monitor`. The **Time map** uses the same layout as the causal map. Each square marks a node or the original claim. Short bars on a node’s track mark actions such as links, citations and Jev labels. Newer records sit higher. The moving plane marks the selected time. Later records stay dimmed for context.
+
+**Elapsed** spaces records by the time between them. **Order** gives every record equal space, which helps separate bursts. Drag the ruler on the left to scrub, or use the previous and next buttons. Select a mark to see its activity entry. Select a node in the index to trace its links. Drag the map or use the arrow keys to rotate it. Set **Time depth** to zero to flatten it. **Reset** restores the original view.
+
+**Live** follows changes to the chain. **Replay** steps through the recorded activity behind its current graph, oldest first, at a fixed pace. It includes citations and their original Jev label times, which can precede the citation. It does not reconstruct deleted items or earlier versions. **Latest** resumes following changes. **Agents & Jev** filters the log to actions attributed to a paired agent and recorded source classifications. Private keep reasons stay private.
 
 ### C&E Chains and sources
 

@@ -153,9 +153,10 @@ defmodule ChainagentWeb.MarketLive do
           <Charts.line
             id="market-chart"
             label={"#{@shown_market.outcome} (#{if @shown_market.unit == :usd, do: "USD", else: "%"})"}
-            phx-hook="MotionChart"
+            phx-hook="ParticleChart"
             series={series(@prices, @shown_market.outcome, @shown_market.unit || :percent)}
             fill
+            trend
           >
             <:period :if={!@day}>
               <form id="market-period" phx-change="period" phx-target={@myself}>

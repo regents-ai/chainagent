@@ -334,38 +334,6 @@ export function createChainGraphRenderer(
 
   const activeFocusId = (): string | null => hoverNodeId ?? railFocusId ?? selectedNodeId
 
-  const collectLineage = (targetId: string): {nodes: Set<string>; edges: Set<string>} => {
-    const nodes = new Set<string>([targetId])
-    const edges = new Set<string>()
-    const upQueue = [targetId]
-    while (upQueue.length > 0) {
-      const cur = upQueue.shift()!
-      for (const e of payload.edges) {
-        if (e.to === cur && !edges.has(e.id)) {
-          edges.add(e.id)
-          if (!nodes.has(e.from)) {
-            nodes.add(e.from)
-            upQueue.push(e.from)
-          }
-        }
-      }
-    }
-    const downQueue = [targetId]
-    while (downQueue.length > 0) {
-      const cur = downQueue.shift()!
-      for (const e of payload.edges) {
-        if (e.from === cur && !edges.has(e.id)) {
-          edges.add(e.id)
-          if (!nodes.has(e.to)) {
-            nodes.add(e.to)
-            downQueue.push(e.to)
-          }
-        }
-      }
-    }
-    return {nodes, edges}
-  }
-
   const emitLock = () => {
     const id = activeFocusId()
     if (!id) {
@@ -486,7 +454,7 @@ export function createChainGraphRenderer(
   // ---- Build vGPU 0.6 Scene Snapshot for WebGPU Shader ----
   const buildVgpuScene = (): ReconVgpuScene => {
     const focusId = activeFocusId()
-    const lineage = focusId ? collectLineage(focusId) : null
+    const lineage = focusId ? collectLineage(payload.edges, focusId) : null
     const slices: number[] = []
     for (const [, wx] of [...sliceCenterXs.entries()].sort((a, b) => a[0] - b[0])) {
       slices.push(worldToViewport({x: wx, y: 0}).x)
@@ -764,7 +732,7 @@ export function createChainGraphRenderer(
 
   const updateCurvesState = () => {
     const focusId = activeFocusId()
-    const lineage = focusId ? collectLineage(focusId) : null
+    const lineage = focusId ? collectLineage(payload.edges, focusId) : null
 
     for (const edge of payload.edges) {
       const group = edgeGroups.get(edge.id)
@@ -811,7 +779,7 @@ export function createChainGraphRenderer(
 
   const syncVisualStates = () => {
     const focusId = activeFocusId()
-    const lineage = focusId ? collectLineage(focusId) : null
+    const lineage = focusId ? collectLineage(payload.edges, focusId) : null
 
     for (const [id, cardEl] of cardElements.entries()) {
       const isFocused = id === focusId
@@ -1448,3 +1416,22 @@ export function createChainGraphRenderer(
 }
 
 export {BASE, FAST}
+
+/** Follow upstream and downstream separately, so siblings stay out of the highlighted path. */
+export function collectLineage(links: Pick<ChainGraphEdge, "id" | "from" | "to">[], targetId: string) {
+  const nodes = new Set([targetId])
+  const edges = new Set<string>()
+  for (const [start, end] of [["to", "from"], ["from", "to"]] as const) {
+    const queue = [targetId]
+    for (const id of queue) {
+      for (const link of links) {
+        if (link[start] !== id || edges.has(link.id)) continue
+        edges.add(link.id)
+        if (nodes.has(link[end])) continue
+        nodes.add(link[end])
+        queue.push(link[end])
+      }
+    }
+  }
+  return {nodes, edges}
+}

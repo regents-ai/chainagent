@@ -6,7 +6,7 @@ defmodule Chainagent.MixProject do
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
   @elixir_utils_ref "a5afa2b96ac2535c6414cc37081f69264b3c9956"
   @design_system "https://github.com/regents-ai/design-system.git"
-  @design_system_ref "f56749ab9a3899cf1a0508d653fc875d2210fdb1"
+  @design_system_ref "e9cfb20bc9c5dffe0593c79eebc8875836b141df"
 
   def project do
     [
@@ -45,6 +45,8 @@ defmodule Chainagent.MixProject do
       # by sibling paths; these pins replace them.
       {:regent_oauth,
        git: @elixir_utils, ref: @elixir_utils_ref, sparse: "oauth", override: true},
+      # regent_oauth still pins 2.3.8. Use the patched release until its pin moves.
+      {:boruta, "== 2.3.9", override: true},
       # The Claude connector's identity tools at /mcp (Chainagent.Agents.Connection).
       {:regent_mcp_agents, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "mcp_agents"},
       {:lumis, "~> 0.1"},

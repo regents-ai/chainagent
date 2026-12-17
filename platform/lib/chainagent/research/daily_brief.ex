@@ -44,6 +44,14 @@ defmodule Chainagent.Research.DailyBrief do
     filter = Keyword.get(opts, :filter, "all")
     query_str = opts |> Keyword.get(:q, "") |> to_string() |> String.trim()
     limit = opts |> Keyword.get(:limit, @default_limit) |> max(1) |> min(50)
+    {ranked, sweep} = snapshot(opts)
+    {events, counts} = ranked |> filter_query(query_str) |> select(filter)
+
+    %{events: Enum.take(events, limit), sweep: sweep, counts: counts}
+  end
+
+  @doc "The full ranked window and its latest sweep, for browsing without repeating the reads."
+  def snapshot(opts) do
     watchlist = Keyword.get(opts, :watchlist, [])
     my_chains = Keyword.get(opts, :my_chains, [])
     default_chain_id = Keyword.get(opts, :default_chain_id)
@@ -63,26 +71,12 @@ defmodule Chainagent.Research.DailyBrief do
         _ -> []
       end
 
-    enriched =
+    ranked =
       raw_sources
       |> Enum.reject(&Polymarket.sports_or_esports?/1)
       |> dedupe_sources()
       |> Enum.map(&enrich_source(&1, watchlist, my_chains, default_chain_id, now))
-      |> filter_query(query_str)
-
-    counts = %{
-      all: length(enriched),
-      signal: Enum.count(enriched, &(&1.source.label == :signal)),
-      fact: Enum.count(enriched, &(&1.source.label == :fact)),
-      movers: Enum.count(enriched, & &1.market_mover?),
-      watchlist: Enum.count(enriched, &(&1.watchlist_matches != []))
-    }
-
-    events =
-      enriched
-      |> apply_filter(filter)
       |> Enum.sort_by(&{&1.rank_score, &1.timestamp_unix}, :desc)
-      |> Enum.take(limit)
 
     sweep =
       case Research.latest_sweep_run() do
@@ -90,7 +84,20 @@ defmodule Chainagent.Research.DailyBrief do
         _ -> nil
       end
 
-    %{events: events, sweep: sweep, counts: counts}
+    {ranked, sweep}
+  end
+
+  @doc "Selects one category and counts every category in the same search results."
+  def select(events, filter) do
+    counts = %{
+      all: length(events),
+      signal: Enum.count(events, &(&1.source.label == :signal)),
+      fact: Enum.count(events, &(&1.source.label == :fact)),
+      movers: Enum.count(events, & &1.market_mover?),
+      watchlist: Enum.count(events, &(&1.watchlist_matches != []))
+    }
+
+    {apply_filter(events, filter), counts}
   end
 
   defp dedupe_sources(sources) do

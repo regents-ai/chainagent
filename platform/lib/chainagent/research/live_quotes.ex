@@ -307,6 +307,7 @@ defmodule Chainagent.Research.LiveQuotes do
       label: q.symbol,
       price_text: MarketPrice.figure(q.mark_px, :usd),
       raw_price: q.mark_px,
+      change_24h_pct: q.change_24h_pct,
       delta_text: format_pct_delta(q.change_24h_pct),
       delta_dir: delta_dir(q.change_24h_pct),
       funding_text: format_funding(q.funding_apr),

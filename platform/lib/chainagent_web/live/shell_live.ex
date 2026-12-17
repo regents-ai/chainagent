@@ -148,6 +148,7 @@ defmodule ChainagentWeb.ShellLive do
        page_data: ChainagentWeb.ProductMetadata.take(take),
        node_id: params["node"],
        show: params["show"],
+       signals: params["signals"],
        lake_label: params["label"],
        hide: params["hide"],
        layers: params["layers"],
@@ -721,6 +722,9 @@ defmodule ChainagentWeb.ShellLive do
           :if={@route_spec.route_id == :feed}
           module={FeedLive}
           id="feed"
+          signals={@signals}
+          show={@show}
+          hide={@hide}
           lease={@session_lease}
           account={current_account(@access_context)}
           view={@view}
@@ -792,6 +796,7 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
           account={current_account(@access_context)}
           chain_id={@chain.id}
+          monitor?={@show == "monitor"}
           node_id={@node_id}
           hide={@hide}
           layers={@layers}

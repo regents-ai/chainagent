@@ -30,6 +30,7 @@
 @import "./components/river.css";
 @import "./components/signal_deck.css";
 @import "./components/telemetry_stage.css";
+@import "./components/chain_monitor.css";
 @import "./pages/chat.css";
 @import "./pages/animations.css";
 @import "./pages/foil_cards.css";
