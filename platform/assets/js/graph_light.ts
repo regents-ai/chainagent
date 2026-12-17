@@ -5,7 +5,14 @@ import {pageDevice} from "./value_cards/shared_device"
 
 // The inspector, labels and every edge remain in the SVG. The shader only
 // gets drawing coordinates and counts. No story text or account data crosses.
-export type LightPlot = {mode: number; width: number; height: number; sites: number[][]}
+export type LightPlot = {
+  mode: number
+  width: number
+  height: number
+  sites: number[][]
+  hero?: number[]
+  traces?: number[][][]
+}
 export type GraphLight = IslandRenderer & {
   plot(data: LightPlot): void
   cursor(x: number, y: number): void
@@ -14,7 +21,7 @@ export type GraphLight = IslandRenderer & {
 
 const fragment = /* wgsl */ `
 struct Plot {
-  view: vec4f, pointer: vec4f,
+  view: vec4f, pointer: vec4f, hero: vec4f, flow: vec4f,
   a: vec4f, b: vec4f, c: vec4f, d: vec4f,
   e: vec4f, f: vec4f, g: vec4f, h: vec4f,
 }
@@ -27,6 +34,21 @@ fn grain(p: vec2f) -> f32 {
 }
 fn hair(t: f32, w: f32) -> f32 {
   return 1.0 - smoothstep(0.0, w, abs(fract(t + 0.5) - 0.5));
+}
+
+// Each band is a sheaf of fine engraved lines, with intermittent moving grains.
+// Filter by screen-space width so compressed folds don't turn into moiré.
+fn threads(y: f32, radius: f32, x: f32, phase: f32) -> f32 {
+  let depth = y / radius;
+  let strand = depth * 11.0;
+  let width = max(fwidth(strand), 0.03);
+  let lines = hair(strand, min(0.48, width * 1.12)) * (1.0 - smoothstep(0.30, 0.95, width));
+  let index = floor(strand + 0.5);
+  let along = x * 0.0036 + index * 0.193 - phase;
+  let head = hair(along, 0.045);
+  let fleck = hair(along, 0.009) * hair(strand, 0.36);
+  let fade = 1.0 - smoothstep(0.64, 1.04, abs(depth));
+  return (lines * (0.4 + 0.74 * head) + 0.9 * fleck + 0.042) * fade;
 }
 
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
@@ -56,6 +78,39 @@ fn hair(t: f32, w: f32) -> f32 {
   let shine = 0.8 + 0.2 * sin(t * 1.8);
   let cells = floor(q / 4.0);
   let dots = (1.0 - smoothstep(0.3, 1.25, length(fract(q / 4.0) * 4.0 - 2.0)));
+  if (plot.hero.x > 0.0) {
+    let story = plot.hero.x;
+    let top = plot.hero.y;
+    let band = plot.hero.z;
+    let x = q.x / size.x;
+    let edge = smoothstep(0.19, 0.52, abs(x - 0.5));
+    let t0 = t * 0.37 + story * 1.81;
+    let phi = x * (8.2 + 0.69 * story) + 0.63 * sin(x * 14.0 - t0) - t0;
+    let twist = sin(1.22 * phi + t0 * 1.41);
+    let crest = 13.0 + 5.0 * sin(phi) + edge * top * (0.35 + 0.27 * sin(phi * 0.83));
+    let bend = 8.0 * sin(phi - t0) + edge * top * 0.21 * twist;
+    let cut = 0.15 + 0.85 * edge + 0.32 * lens;
+    let upper = threads(q.y - crest, 20.0 + edge * 47.0 + 13.0 * twist, q.x, 0.45 * t0) +
+      0.62 * threads(q.y - crest + bend, 24.0 + edge * 19.0, q.x, 0.8 * t0);
+    let base = top + band - 10.0 + 24.0 * sin(phi * 0.61) + field * 12.0;
+    let lower = threads(q.y - base, 22.0 + 13.0 * twist, -q.x, t0 * 0.62);
+    let stratum = hair(field * 4.4 - t * 0.3, 0.14) * min(1.0, field);
+    let pin = dots * step(0.966, grain(cells)) * (0.4 + 0.6 * sin(cells.x + t * 1.7));
+    let shineX = exp(-abs(home.y) / 3.0 - abs(home.x) / 47.0);
+    let axis = exp(-abs(q.y - top - band * 0.5) / (band * 0.43));
+    var ink = vec3f(1.0, 0.58, 0.17);
+    if (story == 2.0) { ink = vec3f(0.12, 0.78, 0.98); }
+    if (story == 3.0) { ink = vec3f(0.13, 0.85, 0.56); }
+    if (story == 4.0) { ink = vec3f(0.69, 0.47, 1.0); }
+    if (story == 5.0) { ink = vec3f(1.0, 0.37, 0.19); }
+    let fog = 0.019 * field + 0.03 * lens + 0.003 * grain(p);
+    let rays = upper * cut + lower * (0.18 + edge * 0.62);
+    let beacon = 0.23 * halo + (0.25 * shineX + glint * 0.42) * shine;
+    let pulse = min(distance(p, plot.flow.xy), distance(p, plot.flow.zw));
+    let glimmer = 0.54 * exp(-pulse * 0.084) + 0.85 * exp(-pulse * pulse * 0.08);
+    let light = rays + beacon + fog + glimmer + axis * (0.066 * stratum + 0.15 * pin);
+    return vec4f(ink * light + vec3f(fog * 0.48 + 0.16 * beacon), 1.0);
+  }
   // A quiet phosphor trace behind the selected rail. Labels and paths stay crisp.
   if (mode > 3.5) {
     let scan = 0.5 + 0.5 * cos(3.14 * p.y);
@@ -138,9 +193,19 @@ export async function illuminate(canvas: HTMLCanvasElement, size: readonly [numb
         return !held
       },
       present() {
-        const {width, height, mode, sites} = plot
+        const {width, height, mode, sites, hero = [0,0,0,0]} = plot
         const [a,b,c,d,e,f,g,h] = Array.from({length: 8}, (_, i) => sites[i] ?? absent)
-        pass.set({plot: {view: [width, height, t, mode], pointer, a,b,c,d,e,f,g,h}})
+        const {traces} = plot
+        let flow = [-10000, -10000, -10000, -10000]
+        if (traces?.length) {
+          const along = (time: number) => {
+            const track = traces[Math.floor(time) % traces.length]
+            return track[Math.round((time % 1) * (track.length - 1))]
+          }
+          const lead = t * 0.53
+          flow = [...along(lead), ...along(lead + traces.length / 2)]
+        }
+        pass.set({plot: {view: [width, height, t, mode], pointer, hero, flow, a,b,c,d,e,f,g,h}})
         frame(gpu, current => current.pass(stage, pass))
       },
       settled: () => gpu.settled(),

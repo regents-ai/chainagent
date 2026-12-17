@@ -73,7 +73,8 @@ export function mountMap(root: HTMLElement) {
   const preview = root.hasAttribute("data-preview")
   const draft = root.hasAttribute("data-composer")
   const stage = root.querySelector<HTMLElement>(".graph-stage")
-  const light = stage && lighting(stage)
+  const hero = root.hasAttribute("data-hero")
+  const light = stage && lighting(hero ? root : stage)
   let view = stage ? initialView() : views[0]
   const branches = () => view === "branches"
   let rails: ReturnType<typeof branchPlan>
@@ -96,11 +97,12 @@ export function mountMap(root: HTMLElement) {
     if (scale >= evidence - Math.min(0.12, (evidence - events) / 2)) return 2
     return scale >= Math.min(events, 1.25) ? 1 : 0
   }
-  const padding = () => Math.min(100, w * 0.115)
+  const padding = () => hero && branches() ? Math.min(142, w / (2 * plotted.nodes.length)) : Math.min(100, w * 0.115)
   const span = () => Math.max(1, w - 2 * padding())
   const space = () => Math.min(122, Math.max(1, (h - 158) / Math.max(1, plotted.rows - 1)))
-  const railWidth = () => Math.min(230, span() / Math.max(1, rails.last))
-  const railGap = () => Math.min(114, Math.max(1, (h - (preview ? 108 : 140)) / Math.max(1, rails.bottom - rails.top)))
+  const railWidth = () => Math.min(hero ? 340 : 230, span() / Math.max(1, rails.last))
+  const railMargin = () => hero ? (railWidth() < 92 ? 96 : 152) : preview ? 108 : 140
+  const railGap = () => Math.min(hero ? 85 : 114, Math.max(1, (h - railMargin()) / Math.max(1, rails.bottom - rails.top)))
   const stretch = () => branches() ? Math.min(scale, 205 / railGap()) : view === "orbit" ? scale : Math.min(1 + (scale - 1) * 0.21, Math.max(1, Math.min(145, (h - 158) / 2) / space()))
   const xAt = (i: number) =>
     plotted.nodes.length === 1 ? w / 2 : padding() + (span() * i) / (plotted.nodes.length - 1)
@@ -236,7 +238,7 @@ export function mountMap(root: HTMLElement) {
       }
       svg.setAttribute("viewBox", "0 0 " + w + " " + h)
       svg.replaceChildren()
-      drawBranches({svg, nodes, lookup, plan: rails, selected: active, ref: selectedRef, pitch, dy, tier, width: w, height: h, draft, preview})
+      drawBranches({svg, nodes, lookup, plan: rails, selected: active, ref: selectedRef, pitch, dy, tier, width: w, height: h, draft, preview, hero})
       light?.plot({mode: views.indexOf(view), width: w, height: h,
         sites: [active, ...nodes.filter(p => p !== active && p.x > 0 && p.x < w)].slice(0, 8)
           .map(p => [p.x, p.y, count(p), p === active ? 1 : 0])})
@@ -539,10 +541,7 @@ export function mountMap(root: HTMLElement) {
   function update() {
     if (root.dataset.mapData === serialized && chosen === root.dataset.selected && route === root.dataset.route) return
     transition?.cancel()
-    if (preview && route !== root.dataset.route) {
-      route = root.dataset.route
-      root.closest(".pulse-lead")?.scrollIntoView({block: "nearest"})
-    }
+    route = root.dataset.route
     const prior = graph?.input
     const previousCount = plotted?.nodes.length || 0
     serialized = root.dataset.mapData!

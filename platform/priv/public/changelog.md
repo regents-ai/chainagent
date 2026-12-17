@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 17 December 2026
 
+- **[Pulse]({{origin}}/).** Follow five public questions and their graphs on the homepage. Use the arrows to switch questions or select an event to open its evidence. The carousel advances every seven seconds and pauses while you explore. Reduced motion keeps it still.
+
 - **[Build a chain]({{origin}}/app/chains).** Select a step in Branches to edit it, add a consequence or exclude it. Zoom in to inspect suggested inputs and outcomes. Save the active steps and their links as a private draft. On a saved chain, zoom in to inspect the actual sources for an event.
 
 - **[Pulse]({{origin}}/) and [Signal Deck]({{origin}}/feed?tab=deck).** Pause updates on Pulse and filter news separately from market moves. Switch to Compact in Signal Deck to scan more headlines.

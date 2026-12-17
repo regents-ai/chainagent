@@ -1,31 +1,15 @@
 /* The front page leads with a question people can actually investigate. */
-.rd-home #home-content {width:100%;padding:0 var(--site-gutter);margin:0;}
-.pulse-lead {
-  display:grid;grid-template-columns:minmax(0, .9fr) minmax(0, 1.18fr);
-  align-items:center;gap:clamp(2.5rem,5vw,6rem);isolation:isolate;
-  padding-block:clamp(2.25rem,4.8vw,5rem) clamp(1.7rem,3vw,3.5rem);position:relative;
-}
-.pulse-lead::before {
-  content:"";position:absolute;inset:0;pointer-events:none;z-index:var(--rg-layer-under);
-  --trace:color-mix(in oklch,var(--rd-rule) 27%,transparent);
-  background:linear-gradient(90deg in oklch,var(--trace) 1px,transparent 1px) center / 8.3rem 100%,
-    linear-gradient(in oklch,var(--trace) 1px,transparent 1px) center / 100% 8.3rem;
-  mask-image:linear-gradient(100deg in oklch,transparent 10%,currentColor 55%,transparent);
-}
-.pulse-question {min-width:0;}
-.pulse-question small {display:flex;align-items:baseline;gap:.8rem;line-height:1.6;}
-.pulse-question .rd-beacon {flex:none;}
-.pulse-question h1,.rd-chain .rd-heading h1,.studio-head h1 {
+.rd-home #home-content {width:100%;padding:0;margin:0;}
+.rd-home .rd-pulse > :not(.pulse-lead) {margin-inline:var(--site-gutter);}
+.rd-chain .rd-heading h1,.studio-head h1 {
   margin:1.32rem 0;font:400 clamp(2.35rem,3.95vw,4.75rem)/1.035 var(--font-family-serif);
   letter-spacing:-.052em;text-wrap:pretty;
 }
-.pulse-question p {font-size:.91rem;}
-.pulse-question .rd-actions {margin-top:2rem;}
-.pulse-question .pulse-brief {color:var(--rd-soft);}
 .rd .rd-main {background:var(--tele-ink);color:var(--tele-bg);border-color:transparent;}
-.pulse-bar {display:flex;align-items:center;gap:1.3rem;padding-block:1.2rem;border-top:1px solid var(--rd-rule);font-size:.88rem;}
+.pulse-bar {display:flex;flex-wrap:wrap;align-items:center;gap:1.3rem;padding-block:1.2rem;border-top:1px solid var(--rd-rule);font-size:.88rem;}
+.pulse-shortcuts {display:flex;align-items:center;gap:1.3rem;}
 .pulse-bar h2 {letter-spacing:-.04em;font-weight:var(--font-weight-medium);}
-.pulse-bar .rd-search {margin:0 auto 0 .8rem;padding:.15rem .45rem .15rem .78rem;gap:.6rem;border-radius:var(--radius-sm);border-color:var(--rd-rule);width:min(28rem,48%);}
+.pulse-bar .rd-search {margin:0 auto 0 .8rem;padding:.15rem .45rem .15rem .78rem;gap:.6rem;border-radius:var(--radius-sm);border-color:var(--rd-rule);width:min(28rem,38%);}
 .pulse-bar .rd-search input {font-size:.94rem;}
 .pulse-bar .rd-search button {background:none;color:var(--rd-soft);width:1.9rem;height:2.15rem;font-size:1.1rem;}
 .pulse-bar .pulse-pause {color:var(--rd-soft);}
@@ -76,21 +60,16 @@
 .take-workbench .take-step__detail {font-size:.85rem;}
 .take-workbench .take-panel {border-inline:0;border-bottom:0;padding-inline:0;background:transparent;}
 @media (width < 62rem) {
-  .pulse-lead {grid-template-columns:minmax(0,1fr);gap:2rem;}
-  .pulse-question h1 {font-size:clamp(2.25rem,6vw,3.65rem);max-width:28ch;}
   .pulse-columns {grid-template-columns:repeat(3,minmax(min(21rem,91%),1fr));overflow-x:auto;scroll-snap-type:x proximity;}
   .pulse-lane {scroll-snap-align:start;scroll-margin-top:8rem;}
   .pulse-rails {display:flex;gap:1.15rem;padding:0 0 1rem;font-size:.86rem;color:var(--rd-soft);}
   .rd-pulse:has(.pulse-lane:target) .pulse-rails {position:sticky;top:4.25rem;background:var(--rd-paper);z-index:var(--rg-layer-card);padding-block:1rem;}
-  .pulse-bar {gap:1rem;flex-wrap:wrap;}
-}
-@media (width < 48rem) {
-  .pulse-lead {padding-top:1.55rem;gap:1.5rem;}
-  .pulse-question h1 {margin:1rem 0;}
-  .pulse-question .rd-actions {gap:.7rem;margin-top:1.3rem;}
-  .pulse-question .rd-action {padding-inline:.7rem;}
+  .pulse-bar {gap:1rem;}
   .pulse-bar .rd-search {width:100%;margin:0;order:4;}
   .pulse-bar .pulse-pause {margin-left:auto;}
+}
+@media (width < 48rem) {
+  .pulse-shortcuts {order:5;justify-content:space-between;width:100%;gap:.4rem;}
   .pulse-bar {font-size:.79rem;gap:.7rem;}
   .pulse-bar .rd-search input,.pulse-lane header input {font-size:1rem;}
   .pulse-lane header input {width:5.3rem;}
@@ -99,7 +78,6 @@
   .take-workbench .graph-preview {grid-row:1;}
 }
 @media (hover:hover) and (pointer:fine) {
-  .pulse-question .pulse-brief:hover {color:var(--tele-ink);}
   .pulse-bar a:hover {color:var(--rd-gold);}
   .pulse-items :is(.rd-source,.pulse-choice):hover {background:var(--tele-surface-hover);}
   .pulse-choice :is(a,button):hover {color:var(--rd-gold);}

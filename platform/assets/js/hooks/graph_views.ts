@@ -70,7 +70,31 @@ export function lighting(stage: HTMLElement) {
   controller.mount()
   sync()
   return {
-    plot(value: LightPlot) { current = value; apply?.() },
+    plot(value: LightPlot) {
+      current = value
+      if (stage.hasAttribute("data-hero")) {
+        // The same island extends above and below the graph on Pulse.
+        const box = stage.getBoundingClientRect()
+        const area = stage.querySelector("[data-drawing]")!.getBoundingClientRect()
+        const x = area.left - box.left, y = area.top - box.top
+        current = {
+          ...value, width: box.width, height: box.height,
+          hero: [Number(stage.dataset.ink) + 1, y, area.height, 0],
+          // Sample actual incoming paths once when the selection changes.
+          // Frames use only coordinates, never a DOM read or a layout pass.
+          traces: Array.from(stage.querySelectorAll<SVGPathElement>(".bm-links .bm-trace"))
+            .slice(0, 8).map(path => {
+              const length = path.getTotalLength()
+              return Array.from({length: 121}, (_, i) => {
+                const at = path.getPointAtLength(i / 120 * length)
+                return [x + at.x, y + at.y]
+              })
+            }),
+          sites: value.sites.map(([px, py, n, selected]) => [px + x, py + y, n, selected]),
+        }
+      }
+      apply?.()
+    },
     connection(on: boolean) { connected = on; sync() },
     destroy() { motion.disconnect(); controller.destroy() },
   }

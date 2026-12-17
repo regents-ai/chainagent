@@ -35,6 +35,7 @@
 @import "./components/graph_views.css";
 @import "./components/pulse.css";
 @import "./components/branch_map.css";
+@import "./components/pulse_hero.css";
 @import "./components/morning_edition.css";
 @import "./components/inventory_scope.css";
 @import "./pages/inputs.css";

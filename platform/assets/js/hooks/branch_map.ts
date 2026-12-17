@@ -58,6 +58,7 @@ type Scene = {
   height: number
   draft: boolean
   preview: boolean
+  hero: boolean
 }
 
 export function drawBranches(scene: Scene) {
@@ -152,6 +153,24 @@ export function drawBranches(scene: Scene) {
     add(g, "rect", {x: -21, y: -34, width: 42, height: 58, fill: "transparent"})
     add(g, "path", {d: station, class: "bm-ring", transform: tiny ? "scale(.65)" : tier === 2 ? "scale(1.24)" : "scale(1)"})
     if (!tiny) add(g, "path", {d: "M-2.5 0H2.5M0-2.5V2.5", class: "bm-cross"})
+    if (scene.hero) {
+      // Keep each headline in its own column, away from the incoming line.
+      const cap = Math.floor((pitch - 15) / 6.95)
+      const under = p.y > height / 2
+      const sign = under ? 1 : -1
+      const stop = num(p.index)
+      if (cap >= 11) {
+        const words = p.title.split(/\s+/)
+        let top = words.shift()!
+        while (words.length && top.length + words[0].length + 1 <= cap) top += " " + words.shift()
+        const rest = words.join(" ")
+        const baseline = under ? 39 : rest ? -45 : -31
+        label(g, clip(top, cap), baseline)
+        if (rest) label(g, clip(rest, cap), baseline + 15)
+      }
+      if (pitch >= 30) label(g, stop, sign * 20 + 3, "bm-count")
+      continue
+    }
     const chars = Math.min(44, Math.floor((labelGap[p.index] * pitch - 12) / 7.25))
     if (tiny && !current && (chars < 2 || dy < 40)) continue
     if ((start || draft) && dy >= (draft ? 56 : 72) && chars >= 10) {

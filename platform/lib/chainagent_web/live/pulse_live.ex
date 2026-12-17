@@ -6,7 +6,19 @@ defmodule ChainagentWeb.PulseLive do
   alias Chainagent.Research.DailyBrief
   alias ChainagentWeb.Components.{ChainParts, GraphViews, MonitorDemo, ResearchDesk}
   alias ChainagentWeb.{Format, Read}
+  alias Phoenix.LiveView.JS
   alias Regent.Icons
+
+  # Editorial order, independent of new publications. Only public reads may
+  # supply a slide. A local installation can use its own published questions.
+  @features ~w(
+    8823e278-ede7-44b6-aabe-ec5811bed75d
+    8b611c48-c5f8-46ff-bef5-6107cd166610
+    a582234c-ea36-45d9-a45e-889e86114ed9
+    d5ac2e7f-cfb7-472a-ae21-dbeefbf5ebc3
+    9e526f8e-cb3f-4845-b17a-1773ccd5e3fe
+  )
+  @preview [:links, :source_count, :supporting_count, :disputing_count, nodes: :citations]
 
   @impl true
   def mount(socket),
@@ -18,7 +30,6 @@ defmodule ChainagentWeb.PulseLive do
          takes: %Read{},
          wire: %Read{},
          paused?: false,
-         focus: nil,
          filters: %{}
        )}
 
@@ -38,25 +49,35 @@ defmodule ChainagentWeb.PulseLive do
 
   def featured_path do
     case public_chains() do
-      {:ok, questions} -> ~p"/chains/#{featured(questions).id}"
+      {:ok, questions} -> ~p"/chains/#{hd(lineup(questions)).id}"
       _ -> ~p"/chains/demo"
     end
   end
 
-  defp featured(questions) do
-    Enum.find(questions, &(Enum.count_until(&1.graph.points, 5) == 5)) || List.first(questions) ||
-      demo()
+  defp lineup(questions) do
+    candidates = Enum.reject(questions, &(&1.graph.points == []))
+    by_id = Map.new(candidates, &{&1.id, &1})
+    pinned = for id <- @features, Map.has_key?(by_id, id), do: by_id[id]
+
+    cond do
+      candidates == [] -> [demo()]
+      pinned == [] -> Enum.take(candidates, 5)
+      true -> pinned
+    end
+  end
+
+  defp older_features(recent) do
+    case @features -- Enum.map(recent, & &1.id) do
+      [] -> {:ok, []}
+      ids -> Research.list_public_chains_listed(ids, actor: nil, load: @preview)
+    end
   end
 
   defp public_chains do
-    with {:ok, page} <-
-           Research.list_public_chains(
-             actor: nil,
-             page: [limit: 12],
-             load: [:links, :source_count, :supporting_count, :disputing_count, nodes: :citations]
-           ) do
+    with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 12], load: @preview),
+         {:ok, older} <- older_features(page.results) do
       {:ok,
-       Enum.map(page.results, fn chain ->
+       Enum.map(page.results ++ older, fn chain ->
          %{
            id: chain.id,
            title: chain.claim,
@@ -94,9 +115,6 @@ defmodule ChainagentWeb.PulseLive do
 
   def handle_event("clear", _, socket), do: {:noreply, assign(socket, query: "", filters: %{})}
 
-  def handle_event("focus", %{"chain" => id}, socket),
-    do: {:noreply, assign(socket, focus: id)}
-
   def handle_event("pause", _, %{assigns: %{paused?: true}} = socket),
     do: {:noreply, socket |> assign(paused?: false) |> refresh()}
 
@@ -111,11 +129,38 @@ defmodule ChainagentWeb.PulseLive do
   defp tally(%{id: "demo"}), do: "Three agents"
   defp tally(chain), do: Format.count(chain.sources, "source", "sources")
 
+  defp stats(item) do
+    events = Format.count(length(item.graph.points), "event", "events")
+    "#{events} · #{tally(item)} · #{item.at}"
+  end
+
+  defp question(assigns) do
+    # Keep the exact wording of the published question, including its threshold.
+    assigns =
+      assign(
+        assigns,
+        :parts,
+        Regex.split(~r/\$[\d,.]+(?: million)?|unchanged|OpenAI/, assigns.text,
+          include_captures: true,
+          parts: 2
+        )
+      )
+
+    ~H"""
+    <%= case @parts do %>
+      <% [before, metric, rest] -> %>
+        {before}<em>{metric}</em>{rest}
+      <% _ -> %>
+        {@text}
+    <% end %>
+    """
+  end
+
   @impl true
   def render(assigns) do
     public = assigns.questions.value || []
     all = public ++ [demo()]
-    featured = Enum.find(all, &(&1.id == assigns.focus)) || featured(public)
+    slides = lineup(public)
     q = String.trim(assigns.query)
     words = ResearchDesk.terms(q)
 
@@ -154,30 +199,94 @@ defmodule ChainagentWeb.PulseLive do
       end
 
     assigns =
-      assign(assigns, q: q, featured: featured, matches: questions, shots: takes, lanes: lanes)
+      assign(assigns,
+        q: q,
+        slides: slides,
+        featured: hd(slides),
+        matches: questions,
+        shots: takes,
+        lanes: lanes
+      )
 
     ~H"""
     <article class="rd rd-pulse" id={@id}>
-      <header :if={@q == ""} class="pulse-lead">
-        <div class="pulse-question">
-          <small><span class="rd-beacon"></span> {if @featured.id == "demo",
-            do: "Fictional demo",
-            else: "Public chain"} / {@featured.summary}</small>
-          <h1>{@featured.title}</h1>
-          <p>
-            {Format.count(length(@featured.graph.points), "event", "events")} · {tally(@featured)} · {@featured.at}
-          </p>
-          <div class="rd-actions">
-            <a class="rd-action rd-main" href={~p"/chains/#{@featured.id}"}>Explore chain →</a>
-            <a class="rd-action" href="/app/chains">New chain</a>
-            <a class="pulse-brief" href="/watching">Morning briefing ↗</a>
+      <header
+        :if={@q == ""}
+        id="pulse-hero-map"
+        class="pulse-lead"
+        aria-label="Featured questions"
+        aria-roledescription="carousel"
+        role="region"
+        phx-hook="PulseHero"
+        phx-mounted={
+          JS.ignore_attributes([
+            "data-graph",
+            "data-graph-ready",
+            "data-ink",
+            "data-map-data",
+            "data-route"
+          ])
+        }
+        data-hero={@featured.id}
+        data-preview
+        data-mini
+        data-feed-paused={to_string(@paused?)}
+      >
+        <canvas id="pulse-light" phx-update="ignore" data-graph-canvas aria-hidden="true"></canvas>
+        <div class="pulse-mast">
+          <button
+            :if={length(@slides) > 1}
+            type="button"
+            data-turn="-1"
+            aria-label="Previous question"
+          >
+            <Icons.icon name="arrow-right" />
+          </button>
+          <div class="pulse-question">
+            <h1 aria-live="off" aria-atomic="true">
+              <span
+                :for={item <- @matches}
+                data-question={item.id}
+                data-stats={stats(item)}
+                data-extra={item not in @slides}
+                aria-hidden={to_string(item.id != @featured.id)}
+              ><.question text={item.title} /></span>
+            </h1>
+            <p data-stats-label>{stats(@featured)}</p>
+          </div>
+          <button :if={length(@slides) > 1} type="button" data-turn="1" aria-label="Next question">
+            <Icons.icon name="arrow-right" />
+          </button>
+        </div>
+        <div class="pulse-map" id="pulse-graph" phx-update="ignore">
+          <GraphViews.stage id="pulse-hero" points={@featured.graph.points} canvas={false} />
+          <div class="pulse-readout">
+            <GraphViews.controls />
+            <div class="graph-caption">
+              <button type="button" data-move="-1" aria-label="Previous event"><Icons.icon name="chevron-left" /></button>
+              <button type="button" data-move="1" aria-label="Next event"><Icons.icon name="chevron-right" /></button>
+              <a data-selection href={~p"/chains/#{@featured.id}"}></a>
+            </div>
+            <a data-explore class="rd-action rd-main" href={~p"/chains/#{@featured.id}"}>Explore chain
+            <Icons.icon name="arrow-right" /></a>
           </div>
         </div>
-        <GraphViews.preview
-          id="pulse-hero-map"
-          graph={@featured.graph}
-          route={~p"/chains/#{@featured.id}"}
-        />
+        <nav :if={length(@slides) > 1} aria-label="Choose a question" class="pulse-sequence">
+          <button
+            :for={{item, index} <- Enum.with_index(@slides, 1)}
+            type="button"
+            aria-label={"Show question #{index} — #{item.title}"}
+            aria-current={to_string(item.id == @featured.id)}
+            data-story={item.id}
+            title={item.title}
+          >
+            <span>0{index}</span><strong>{item.summary |> String.split(" · ") |> hd()}</strong>
+            <i aria-hidden="true"></i>
+          </button>
+          <button data-autoplay type="button" aria-label="Pause carousel" title="Pause carousel">
+            <Icons.icon name="pause" /><Icons.icon name="play" />
+          </button>
+        </nav>
       </header>
       <div class="pulse-bar">
         <h2>Pulse</h2>
@@ -218,7 +327,11 @@ defmodule ChainagentWeb.PulseLive do
         >
           {if @paused?, do: "▶ Resume", else: "Ⅱ Pause"}
         </button>
-        <a href="/feed?tab=deck">Open Signal Deck ↗</a>
+        <nav class="pulse-shortcuts" aria-label="Pulse shortcuts">
+          <a href="/app/chains">New chain</a>
+          <a href="/watching">Morning briefing</a>
+          <a href="/feed?tab=deck">Signal Deck ↗</a>
+        </nav>
       </div>
       <section :if={@q != ""} class="rd-feature rd-ask">
         <small>Research question</small>
@@ -260,11 +373,9 @@ defmodule ChainagentWeb.PulseLive do
               aria-current={to_string(@featured.id == item.id)}
             >
               <button
-                :if={@q == ""}
+                :if={@q == "" and item.graph.points != []}
                 type="button"
-                phx-click="focus"
-                phx-target={@myself}
-                phx-value-chain={item.id}
+                data-preview-question={item.id}
                 title="Preview graph"
                 aria-label={"Preview " <> item.title}
                 aria-pressed={to_string(@featured.id == item.id)}

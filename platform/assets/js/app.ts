@@ -237,6 +237,22 @@ type MapHook = {
   map?: ReturnType<typeof import("./hooks/semantic_map").mountMap>
 }
 
+type HeroHook = {
+  el: HTMLElement
+  hero?: ReturnType<typeof import("./hooks/pulse_hero").mountHero>
+}
+
+const PulseHero = {
+  async mounted(this: HeroHook) {
+    const {mountHero} = await import("./hooks/pulse_hero")
+    if (this.el.isConnected) this.hero = mountHero(this.el)
+  },
+  updated(this: HeroHook) { this.hero?.update() },
+  disconnected(this: HeroHook) { this.hero?.connection(false) },
+  reconnected(this: HeroHook) { this.hero?.connection(true) },
+  destroyed(this: HeroHook) { this.hero?.destroy() },
+}
+
 const SemanticMap = {
   async mounted(this: MapHook) {
     const {mountMap} = await import("./hooks/semantic_map")
@@ -309,6 +325,7 @@ const hooks = {
   ShellBehavior: shellBehavior,
   ChainMonitor,
   SemanticMap,
+  PulseHero,
   WatchDesk,
   DeviceWatch: WatchDesk,
   InventoryScope,

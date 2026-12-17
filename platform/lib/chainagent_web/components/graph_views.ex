@@ -124,6 +124,10 @@ defmodule ChainagentWeb.Components.GraphViews do
     """
   end
 
+  attr :id, :string, required: true
+  attr :points, :list, required: true
+  attr :canvas, :boolean, default: true
+
   def stage(assigns) do
     points = Enum.take(assigns.points, 14)
     assigns = assign(assigns, :still, Enum.with_index(points))
@@ -134,7 +138,7 @@ defmodule ChainagentWeb.Components.GraphViews do
       id={@id <> "-plot"}
       phx-mounted={JS.ignore_attributes(["data-graph-ready"])}
     >
-      <canvas data-graph-canvas aria-hidden="true"></canvas>
+      <canvas :if={@canvas} data-graph-canvas aria-hidden="true"></canvas>
       <svg
         data-drawing
         role="img"
