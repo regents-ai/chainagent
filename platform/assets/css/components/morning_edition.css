@@ -1,0 +1,96 @@
+/* Watching · one day of activity. The horizon is decorative, the 24 bars are Jev's actual decisions. */
+#morning {margin:0 0 clamp(3rem,6vw,6rem);border-bottom:1px solid var(--rd-rule);padding-bottom:clamp(2rem,4vw,4rem);}
+.mb-dawn,.mb-reading {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.17fr);gap:clamp(1.6rem,4vw,4.5rem);}
+.mb-dawn {align-items:center;padding:.5rem 0 2rem;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);}
+.mb-dawn small span,.mb-dawn .rd-actions,.mb-num {color:var(--rd-soft);}
+.mb-dawn h1 {margin:.55rem 0 .9rem;font-size:clamp(2.35rem,5vw,5.65rem);letter-spacing:-.064em;line-height:1.02;}
+.mb-dawn em {color:var(--rd-gold);font-family:var(--font-family-serif);font-weight:400;letter-spacing:-.055em;}
+.mb-dawn p {max-width:45ch;font-size:clamp(.97rem,1.25vw,1.19rem);text-wrap:pretty;}
+.mb-dawn .rd-actions {margin-top:1rem;font:.73rem/1.4 var(--rd-mono);}
+.mb-dawn .rd-actions button {color:var(--rd-gold);min-height:2rem;}
+.mb-horizon {position:relative;isolation:isolate;align-self:center;}
+.mb-sky {height:clamp(7rem,10vw,11rem);position:relative;overflow:hidden;color:var(--rd-gold);}
+.mb-sky svg {position:absolute;inset:0;width:100%;height:100%;}
+.mb-sky .mb-lines {fill:none;stroke:currentColor;stroke-width:.65;opacity:.54;}
+.mb-bars {display:grid;grid-template-columns:repeat(24,minmax(0,1fr));width:100%;height:clamp(3.1rem,4.6vw,5rem);border-top:1px solid var(--rd-rule);}
+.mb-quote-source {font-size:.81rem;}
+.mb-back {display:none;}
+.mb-source p {font-size:.865rem;}
+.mb-focus:focus {outline:0;}
+.mb-row,#brief-focus {scroll-margin-top:5rem;}
+.mb-bars > * {display:block;position:relative;}
+.mb-bars > ::before {content:"";position:absolute;inset-block:6px 0;left:50%;border-left:1px dotted var(--rd-rule);}
+.mb-bars > span::after {content:"";position:absolute;bottom:0;left:40%;width:20%;height:2px;background:var(--rd-soft);}
+.mb-bars svg {position:absolute;inset:0;width:100%;height:100%;stroke:var(--rd-gold);stroke-width:5;}
+.mb-bars button[aria-pressed=true] {background:var(--tele-surface-hover);}
+.mb-bars button[aria-pressed=true] svg {stroke:var(--tele-ink);}
+.mb-focus .mb-return {font-size:.85rem;color:var(--rd-soft);}
+.mb-horizon figcaption {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:.55rem;text-align:center;text-wrap:balance;margin:.45rem .45rem 0;}
+.mb-horizon figcaption small {overflow-wrap:normal;}
+.mb-links {display:flex;gap:1rem;}
+.mb-horizon small {font-size:.65rem;letter-spacing:.045em;}
+.mb-reading {align-items:start;}
+.mb-queue {min-width:0;}
+.mb-queue .rd-between {padding-bottom:1.1rem;}
+.mb-queue .mb-row {display:grid;align-items:center;grid-template-columns:2rem 1fr auto;gap:.75rem;text-align:left;width:100%;padding:1.1rem .9rem;border-top:1px solid var(--rd-rule);border-inline-start:2px solid transparent;border-radius:var(--radius-sm);}
+.mb-row strong {display:block;font-size:clamp(.98rem,1.16vw,1.2rem);font-weight:var(--font-weight-medium);line-height:1.36;letter-spacing:-.02em;text-wrap:pretty;}
+.mb-row small {display:block;margin-bottom:.33rem;font-size:.67rem;}
+.mb-row[aria-pressed=true] {background:color-mix(in oklch,var(--rd-gold) 7%,transparent);border-inline-start-color:var(--rd-gold);}
+.mb-row[aria-pressed=true] :is(.mb-num,small),.mb-focus small b {color:var(--rd-gold);font-weight:400;}
+.mb-num {font:.82rem var(--rd-mono);}
+.mb-next {color:var(--rd-soft);}
+.mb-delta {font:500 1.1rem var(--rd-mono);text-align:right;}
+.mb-delta small {margin:0;color:inherit;}
+.mb-queue .mb-more,.mb-focus summary {color:var(--rd-soft);font-size:.84rem;}
+.mb-queue .mb-more {color:var(--rd-gold);padding:1rem 0;border-top:1px solid var(--rd-rule);text-align:left;width:100%;}
+.mb-focus {min-width:0;position:sticky;top:5rem;background:var(--tele-surface);padding:clamp(1rem,2vw,2rem);border:1px solid var(--rd-rule);border-radius:var(--radius-md);}
+.mb-focus .rd-between {gap:.5rem;}
+.mb-focus h2 {margin:1rem 0 1.2rem;text-wrap:pretty;}
+.mb-price {padding:1rem 0;border-block:1px solid var(--rd-rule);display:flex;gap:1rem;align-items:center;flex-wrap:wrap;justify-content:space-between;}
+.mb-quote {display:flex;gap:.85rem;align-items:baseline;flex-wrap:wrap;font-size:clamp(2rem,2.9vw,3.5rem);line-height:1.25;letter-spacing:-.05em;}
+.mb-quote span,.mb-lean strong {font:.85rem/1.42 var(--rd-mono);letter-spacing:normal;}
+.mb-lean strong {display:block;margin-top:.5rem;}
+.mb-price p {font-size:.8rem;}
+.mb-focus .mb-reason {border-left:2px solid var(--rd-gold);padding-left:1rem;margin-block:1.15rem;color:var(--tele-ink);}
+.mb-source {display:grid;gap:.22rem;padding:.85rem 0;font-size:.93rem;text-wrap:pretty;}
+.mb-source + .mb-source {border-top:1px solid var(--rd-rule);}
+.mb-source small {font-size:.66rem;}
+.mb-source .mb-supplied {font-size:.78rem;color:var(--rd-soft);}
+.mb-focus summary {padding:.48rem 0;}
+.mb-focus .rd-actions {margin-top:1rem;gap:.61rem;}
+.mb-prompt {margin-top:.6rem;}
+.mb-prompt p {font-size:.82rem;white-space:pre-wrap;}
+.mb-empty {border-top:1px solid var(--rd-rule);padding-top:1.6rem;}
+#watch-list,#morning,#watch-brief {scroll-margin-top:6rem;}
+@media (hover:hover) {
+  .mb-bars button:hover {background:var(--tele-surface-hover);}
+  .mb-bars button:hover svg {stroke:var(--tele-ink);}
+  .mb-queue .mb-row:hover {background-color:var(--tele-surface-hover);}
+  .mb-source:hover,.mb-focus summary:hover,.mb-dawn .rd-actions button:hover,.mb-queue .mb-more:hover {color:var(--rd-gold);}
+}
+@media (max-width:55rem) {
+  .mb-reading {grid-template-columns:minmax(0,1fr);}
+  .mb-focus {position:static;}
+  .mb-back {display:inline-block;margin-top:1rem;font-size:.84rem;}
+  .mb-queue .mb-row {grid-template-columns:1.45rem 1fr auto;padding:1rem .65rem;gap:.6rem;}
+  .mb-row strong {font-size:1rem;}
+  .mb-dawn {gap:1rem;}
+  .mb-horizon small {font-size:.62rem;}
+}
+@media (max-width:42rem) {
+  .mb-dawn {grid-template-columns:minmax(0,1fr);gap:0;padding-top:0;}
+  .mb-dawn h1 {font-size:clamp(2.15rem,10.5vw,4rem);}
+  .mb-dawn .rd-actions {margin-top:.45rem;}
+  .mb-sky {height:5.7rem;}
+  .mb-bars {height:2.6rem;}
+  .mb-reading {gap:.85rem;}
+  .mb-queue .rd-between {padding-bottom:.8rem;}
+  .mb-num,.mb-row small {font-size:.65rem;}
+  .mb-focus h2 {font-size:1.4rem;}
+  .mb-quote {font-size:2.4rem;}
+  .mb-delta {font-size:.94rem;}
+  .mb-row strong {font-size:.94rem;}
+  .mb-price {gap:.65rem;}
+  .mb-lean {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;}
+  .mb-lean strong {margin:0;}
+}

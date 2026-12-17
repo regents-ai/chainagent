@@ -10,24 +10,7 @@ defmodule ChainagentWeb.Components.MarketTrail do
   alias Chainagent.Research.{LiveQuotes, Polymarket, Source}
   alias ChainagentWeb.Components.{ChainParts, ResearchDesk}
 
-  def series(%{visibility: :public} = chain) do
-    # Each sweep appends ?day= to the venue URL. Two distinct dates distinguish a
-    # series from a single comparison, even if the claims or strikes look alike.
-    for node <- chain.nodes,
-        %{source: s} <- node.citations,
-        {:ok, slug} <- [Polymarket.slug(s.url)],
-        String.starts_with?(s.url, Polymarket.url(slug) <> "?day=") do
-      %{slug: slug, node: node.id, source: s}
-    end
-    |> Enum.uniq_by(& &1.source.id)
-    |> Enum.group_by(& &1.slug)
-    |> Map.values()
-    |> Enum.filter(&match?([_, _ | _], &1))
-    |> Enum.max_by(&length/1, fn -> [] end)
-    |> Enum.max_by(& &1.source.inserted_at, DateTime, fn -> nil end)
-  end
-
-  def series(_), do: nil
+  defdelegate series(chain), to: Polymarket
 
   def arrivals(series) do
     prefix = Polymarket.url(series.slug) <> "?day="
@@ -65,13 +48,8 @@ defmodule ChainagentWeb.Components.MarketTrail do
 
   def reading(%{label: :signal, label_reason: :market_move, summary: summary})
       when is_binary(summary) do
-    case Regex.run(
-           ~r/market odds: Yes (\d+(?:\.\d+)?%), .*24h shift ([+-]?\d+(?:\.\d+)?) percentage points/,
-           summary
-         ) do
-      [_, odds, delta] ->
-        {move, _} = Float.parse(delta)
-
+    case Polymarket.movement(summary) do
+      %{odds: odds, change: move} ->
         direction =
           cond do
             move > 0 -> "up #{move} points"

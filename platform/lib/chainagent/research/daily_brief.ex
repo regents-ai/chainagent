@@ -52,6 +52,23 @@ defmodule Chainagent.Research.DailyBrief do
 
   @doc "The full ranked window and its latest sweep, for browsing without repeating the reads."
   def snapshot(opts) do
+    ranked =
+      case ranked(opts) do
+        {:ok, events} -> events
+        _ -> []
+      end
+
+    sweep =
+      case Research.latest_sweep_run() do
+        {:ok, run} -> run
+        _ -> nil
+      end
+
+    {ranked, sweep}
+  end
+
+  @doc "The ranked Lake window, with read failures preserved for personalized views."
+  def ranked(opts) do
     watchlist = Keyword.get(opts, :watchlist, [])
     my_chains = Keyword.get(opts, :my_chains, [])
     default_chain_id = Keyword.get(opts, :default_chain_id)
@@ -66,25 +83,17 @@ defmodule Chainagent.Research.DailyBrief do
       |> Ash.Query.limit(120)
       |> Ash.Query.load([:stream, :public_chain_count])
       |> Ash.read()
-      |> case do
-        {:ok, list} -> list
-        _ -> []
-      end
 
-    ranked =
-      raw_sources
-      |> Enum.reject(&Polymarket.sports_or_esports?/1)
-      |> dedupe_sources()
-      |> Enum.map(&enrich_source(&1, watchlist, my_chains, default_chain_id, now))
-      |> Enum.sort_by(&{&1.rank_score, &1.timestamp_unix}, :desc)
+    with {:ok, sources} <- raw_sources do
+      ranked =
+        sources
+        |> Enum.reject(&Polymarket.sports_or_esports?/1)
+        |> dedupe_sources()
+        |> Enum.map(&enrich_source(&1, watchlist, my_chains, default_chain_id, now))
+        |> Enum.sort_by(&{&1.rank_score, &1.timestamp_unix}, :desc)
 
-    sweep =
-      case Research.latest_sweep_run() do
-        {:ok, run} -> run
-        _ -> nil
-      end
-
-    {ranked, sweep}
+      {:ok, ranked}
+    end
   end
 
   @doc "Selects one category and counts every category in the same search results."

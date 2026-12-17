@@ -491,6 +491,9 @@ defmodule ChainagentWeb.ShellLive do
 
   def handle_info(%{topic: "research:pulls:" <> _}, socket) do
     case socket.assigns.route_spec.route_id do
+      :watching ->
+        send_update(ChainagentWeb.WatchingLive, id: "watching", changed: true)
+
       :inventory ->
         send_update(InventoryLive, id: "inventory", scope_changed: "pulls")
 
@@ -532,6 +535,9 @@ defmodule ChainagentWeb.ShellLive do
   # Yours reads its slice again.
   def handle_info(%{topic: "research:lake", payload: labelled}, socket) do
     case socket.assigns.route_spec.route_id do
+      :watching ->
+        send_update(ChainagentWeb.WatchingLive, id: "watching", changed: true)
+
       :chain when not is_nil(socket.assigns.chain) ->
         send_update(ChainLive, id: "chain", market_changed: true)
 
@@ -1226,10 +1232,10 @@ defmodule ChainagentWeb.ShellLive do
     end
   end
 
-  # The page hears Jev's labels while the Lake, the Feed or Yours is open, and not elsewhere.
+  # Subscribe to Jev's labels only while viewing a page that uses them.
   defp hear_lake(socket, %{route_id: route}) do
     hearing? = socket.assigns.hearing_lake?
-    wanted? = route in [:lake, :feed, :feed_yours, :board, :inventory, :chain]
+    wanted? = route in [:lake, :feed, :feed_yours, :board, :inventory, :chain, :watching]
 
     if connected?(socket) and hearing? != wanted? do
       if wanted?,

@@ -46,10 +46,15 @@ defmodule ChainagentWeb.WatchChainLive do
         else: Research.follow_chain(%{subject_chain_id: a.chain_id}, actor: a.actor)
 
     case result do
-      {:ok, follow} -> {:noreply, assign(socket, follow: follow, error: nil)}
-      :ok -> {:noreply, assign(socket, follow: nil, error: nil)}
+      {:ok, follow} -> watched(socket, follow)
+      :ok -> watched(socket, nil)
       {:error, _} -> {:noreply, assign(socket, error: "Couldn’t change this watch. Try again.")}
     end
+  end
+
+  defp watched(socket, follow) do
+    if parent = socket.assigns[:notify], do: send_update(parent, changed: true)
+    {:noreply, assign(socket, follow: follow, error: nil)}
   end
 
   @impl true

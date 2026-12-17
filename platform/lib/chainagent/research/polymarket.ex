@@ -69,6 +69,44 @@ defmodule Chainagent.Research.Polymarket do
   @spec url(String.t()) :: String.t()
   def url(slug), do: "https://polymarket.com/market/" <> slug
 
+  @doc "The most frequently cited market with dated snapshots on a public chain."
+  def series(%{visibility: :public} = chain) do
+    # Each sweep appends ?day= to the venue URL. Two distinct dates distinguish a
+    # series from a single comparison, even if the claims or strikes look alike.
+    for node <- chain.nodes,
+        %{source: s} <- node.citations,
+        {:ok, slug} <- [slug(s.url)],
+        String.starts_with?(s.url, url(slug) <> "?day=") do
+      %{slug: slug, node: node.id, source: s}
+    end
+    |> Enum.uniq_by(& &1.source.id)
+    |> Enum.group_by(& &1.slug)
+    |> Map.values()
+    |> Enum.filter(&match?([_, _ | _], &1))
+    |> Enum.max_by(&length/1, fn -> [] end)
+    |> Enum.max_by(& &1.source.inserted_at, DateTime, fn -> nil end)
+  end
+
+  def series(_), do: nil
+
+  @doc "Yes price and signed 24-hour change as observed at the time of the sweep."
+  def movement(summary) when is_binary(summary) do
+    case Regex.run(
+           ~r/market odds: Yes (\d+(?:\.\d+)?%), .*24h shift ([+-]?\d+(?:\.\d+)?) percentage points/,
+           summary
+         ) do
+      [_, odds, delta] ->
+        {move, _} = Float.parse(delta)
+
+        %{odds: odds, change: move}
+
+      _ ->
+        nil
+    end
+  end
+
+  def movement(_), do: nil
+
   @doc "The market with this slug, as Gamma states it."
   @spec market(String.t()) :: {:ok, market()} | {:unavailable, atom()} | {:again, atom()}
   def market(slug) do

@@ -4,12 +4,12 @@ defmodule ChainagentWeb.WatchingLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.DailyBrief
-  alias ChainagentWeb.Components.{MonitorDemo, ResearchDesk}
+  alias Chainagent.Research.{DailyBrief, MorningBrief}
+  alias ChainagentWeb.Components.{MonitorDemo, MorningEdition, PrivateView, ResearchDesk}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.Read
 
-  @load [:source_count, :disputing_count, :nodes, :links]
+  @load [:source_count, :disputing_count, :links, nodes: [citations: :source]]
 
   @impl true
   def mount(socket) do
@@ -24,7 +24,9 @@ defmodule ChainagentWeb.WatchingLive do
        draft: "",
        trigger: "",
        watches: %Read{},
-       public: %Read{},
+       edition: %Read{},
+       selected: nil,
+       expanded?: false,
        account: nil,
        pending?: false
      )}
@@ -52,46 +54,96 @@ defmodule ChainagentWeb.WatchingLive do
         else: socket
 
     socket = socket |> assign(assigns) |> assign(actor: actor, owner: actor)
-    {:ok, if(changed, do: refresh(socket), else: socket)}
+
+    {:ok,
+     if(changed, do: socket |> assign(selected: nil, expanded?: false) |> refresh(), else: socket)}
   end
 
-  defp refresh(%{assigns: %{actor: actor}} = socket) do
-    socket
-    |> Read.now(:watches, actor, fn -> account_watches(actor) end)
-    |> read_device()
+  defp refresh(socket) do
+    %{actor: actor, device: device, saved: saved} = socket.assigns
+    now = DateTime.utc_now()
+
+    socket =
+      Read.now(socket, :watches, {actor, device, saved}, fn ->
+        with {:ok, account} <- account_watches(actor),
+             ids = Enum.uniq(account.ids ++ device ++ Map.keys(account.balances)) -- ["demo"],
+             {:ok, public} <- public_chains(ids),
+             {:ok, matches} <- matches(saved, account.watchlist) do
+          chains = Enum.uniq_by(public ++ account.owned, & &1.id)
+          {:ok, Map.merge(account, %{matches: matches, chains: chains})}
+        end
+      end)
+
+    case socket.assigns.watches do
+      %{state: :ready, value: data} ->
+        empty? = data.chains == [] and saved == [] and data.watchlist == []
+
+        Read.now(socket, :edition, {actor, device, saved, Enum.map(data.chains, & &1.id)}, fn ->
+          edition(data, empty?, actor, now)
+        end)
+
+      _ ->
+        Read.clear(socket, :edition)
+    end
   end
 
-  defp account_watches(nil), do: {:ok, %{owned: [], followed: [], watchlist: [], rules: []}}
+  defp edition(data, empty?, actor, now) do
+    with {:ok, keeps} <- MorningBrief.agent_keeps(actor, now),
+         sample? = empty? and keeps == [],
+         {:ok, chains} <- briefing_chains(data.chains, sample?),
+         {:ok, edition} <- MorningBrief.read(chains, data.matches, data.balances, keeps, now) do
+      {:ok, Map.merge(edition, %{sample?: sample?, questions: length(chains)})}
+    end
+  end
+
+  defp briefing_chains(_, true) do
+    with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 5], load: @load) do
+      {:ok, page.results}
+    end
+  end
+
+  defp briefing_chains(chains, false), do: {:ok, chains}
+
+  defp account_watches(nil),
+    do: {:ok, %{owned: [], ids: [], balances: %{}, watchlist: [], rules: []}}
 
   defp account_watches(actor) do
     with {:ok, followed} <- Research.list_my_follows_all(actor: actor),
-         ids = for(f <- followed, f.subject_kind == :chain, do: f.subject_chain_id),
-         {:ok, public} <- public_chains(ids),
          {:ok, mine} <-
            Research.list_chains_by_owner(actor.human_account_id,
              actor: actor,
              page: [limit: 50],
              load: @load
            ),
+         {:ok, balances} <- PrivateView.balances(actor),
          {:ok, watchlist} <- Research.list_my_watchlist(actor: actor),
          {:ok, rules} <- Research.list_my_alert_rules(actor: actor) do
-      {:ok, %{owned: mine.results, followed: public, watchlist: watchlist, rules: rules}}
+      ids = for f <- followed, f.subject_kind == :chain, do: f.subject_chain_id
+
+      {:ok,
+       %{owned: mine.results, ids: ids, watchlist: watchlist, rules: rules, balances: balances}}
+    end
+  end
+
+  defp matches([], []), do: {:ok, []}
+
+  defp matches(saved, watchlist) do
+    words = saved |> Enum.flat_map(&ResearchDesk.terms(&1.q)) |> Enum.uniq()
+
+    with {:ok, events} <- DailyBrief.ranked(watchlist: watchlist) do
+      matches =
+        for ev <- events,
+            s = ev.source,
+            ev.watchlist_matches != [] or
+              (words != [] and ResearchDesk.matches?(words, [s.title, s.publisher, s.summary])),
+            do: s
+
+      {:ok, Enum.take(matches, 50)}
     end
   end
 
   defp public_chains([]), do: {:ok, []}
   defp public_chains(ids), do: Research.list_public_chains_listed(ids, actor: nil, load: @load)
-
-  defp read_device(socket) do
-    ids = socket.assigns.device -- ["demo"]
-
-    watchlist =
-      if socket.assigns.watches.value, do: socket.assigns.watches.value.watchlist, else: []
-
-    socket
-    |> Read.now(:public, ids, fn -> public_chains(ids) end)
-    |> assign(signals: DailyBrief.list(watchlist: watchlist, limit: 50).events)
-  end
 
   @impl true
   def handle_event("device", %{"ids" => ids, "questions" => saved}, socket) do
@@ -102,7 +154,24 @@ defmodule ChainagentWeb.WatchingLive do
           is_binary(q) and is_binary(trigger),
           do: %{q: String.slice(q, 0, 300), trigger: String.slice(trigger, 0, 300)}
 
-    {:noreply, socket |> assign(device: ids, saved: saved) |> read_device()}
+    if ids == socket.assigns.device and saved == socket.assigns.saved do
+      {:noreply, socket}
+    else
+      {:noreply,
+       socket |> assign(device: ids, saved: saved, selected: nil, expanded?: false) |> refresh()}
+    end
+  end
+
+  def handle_event("open_update", %{"id" => id}, socket) do
+    {:noreply, socket |> assign(selected: id) |> push_event("brief:selected", %{})}
+  end
+
+  def handle_event("expand_updates", _, socket) do
+    {:noreply, assign(socket, expanded?: !socket.assigns.expanded?, selected: nil)}
+  end
+
+  def handle_event("refresh_brief", _, socket) do
+    {:noreply, refresh(socket)}
   end
 
   def handle_event("draft", %{"question" => q, "trigger" => trigger}, socket) do
@@ -118,25 +187,16 @@ defmodule ChainagentWeb.WatchingLive do
   @impl true
   def render(assigns) do
     account = assigns.watches.value
-    followed = if account, do: account.followed, else: []
+    chains = if account, do: account.chains, else: []
     own = if account, do: account.owned, else: []
-    chains = Enum.uniq_by(followed ++ (assigns.public.value || []) ++ own, & &1.id)
     changes = for c <- chains, n <- c.nodes, do: {c, n}
-    words = assigns.saved |> Enum.flat_map(&ResearchDesk.terms(&1.q)) |> Enum.uniq()
-
-    matches =
-      for ev <- assigns.signals,
-          s = ev.source,
-          ev.watchlist_matches != [] or
-            (words != [] and ResearchDesk.matches?(words, [s.title, s.publisher, s.summary])),
-          do: s
 
     assigns =
       assign(assigns,
         chains: chains,
         owned_ids: MapSet.new(own, & &1.id),
         demo?: "demo" in assigns.device,
-        matches: matches,
+        matches: if(account, do: account.matches, else: []),
         active: account,
         changes:
           changes
@@ -150,11 +210,32 @@ defmodule ChainagentWeb.WatchingLive do
       <div class="rd-crumb">
         <span class="rd-beacon"></span>
         Watching / <span>{if @actor, do: "Your research", else: "On this device"}</span>
-        <a href="/inventory" class="rd-end">Data sources ↗</a>
+        <div class="rd-end mb-links">
+          <a href="#watch-list" class="rd-link">Following ↓</a>
+          <a href="/inventory">Data inputs ↗</a>
+        </div>
       </div>
-      <div class="rd-heading">
+      <MorningEdition.briefing
+        :if={@question == "" && @edition.value}
+        edition={@edition.value}
+        selected={@selected}
+        expanded?={@expanded?}
+        target={@myself}
+        account={@account}
+        lease={@lease}
+      />
+      <p
+        :if={@edition.state in [:error, :stale] || @watches.state in [:error, :stale]}
+        role="status"
+        class="rd-empty"
+      >
+        Couldn’t refresh all of your research.
+        <button type="button" class="rd-link" phx-click="refresh_brief" phx-target={@myself}>Try again ↻</button>
+      </p>
+      <div class="rd-heading" id="watch-list">
         <div>
-          <h1>Watching</h1>
+          <h1 :if={@question != "" || !@edition.value}>Watching</h1>
+          <h2 :if={@question == "" && @edition.value}>Your watchlist</h2>
           <p class="rd-sub">
             Revisit your questions, inspect new evidence and decide what your agent should check next.
           </p>
@@ -164,9 +245,6 @@ defmodule ChainagentWeb.WatchingLive do
           <a href="/account/agents" class="rd-action rd-main">Connect agent ↗</a>
         </div>
       </div>
-      <p :if={@watches.state in [:error, :stale] || @public.state in [:error, :stale]} role="status">
-        Some watches could not be refreshed.
-      </p>
       <div class={["rd-watch-grid", @question != "" && "rd-composing"]}>
         <div>
           <section class="rd-section">
@@ -175,12 +253,8 @@ defmodule ChainagentWeb.WatchingLive do
             </div>
             <div :if={!@demo? && @chains == [] && @saved == []} class="rd-empty">
               <h3>Start with one question</h3>
-              <p>Try following the fictional Meridian upgrade or save a question of your own.</p>
-              <a href="/chains/demo" class="rd-question"><strong>{MonitorDemo.title()}</strong><ResearchDesk.mini
-                id="watch-sample"
-                graph={MonitorDemo.story()}
-              /></a>
-              <ResearchDesk.watch id="sample-watch" chain="demo" />
+              <p>Watch a public chain or save a question here to personalize your next briefing.</p>
+              <a href="/" class="rd-link">Explore public questions ↗</a>
             </div>
             <div :if={@demo?} class="rd-entry">
               <a href="/chains/demo" class="rd-question">
@@ -208,7 +282,13 @@ defmodule ChainagentWeb.WatchingLive do
                 <div>
                   <small>{if MapSet.member?(@owned_ids, c.id),
                     do: "Your #{c.visibility} chain",
-                    else: "Following"} · {ResearchDesk.stamp(c.updated_at)}</small>
+                    else:
+                      if(
+                        Map.has_key?(@active.balances, c.id) and c.id not in @active.ids and
+                          c.id not in @device,
+                        do: "Private view",
+                        else: "Following"
+                      )} · {ResearchDesk.stamp(c.updated_at)}</small>
                   <h3>{c.claim}</h3>
                 </div>
                 <ResearchDesk.mini id={"watch-" <> c.id} graph={ResearchDesk.preview(c)} />

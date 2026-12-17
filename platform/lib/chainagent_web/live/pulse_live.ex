@@ -145,7 +145,7 @@ defmodule ChainagentWeb.PulseLive do
           </form>
           <div class="rd-actions">
             <a :if={@q == ""} class="rd-link" href="/app/chains">New chain ↗</a>
-            <a :if={@q == ""} href="/watching">Give your agent a question →</a>
+            <a :if={@q == ""} href="/watching">Morning briefing →</a>
             <button :if={@q != ""} type="button" phx-click="clear" phx-target={@myself}>Clear search</button>
           </div>
         </div>

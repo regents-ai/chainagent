@@ -23,24 +23,51 @@ defmodule ChainagentWeb.Components.PrivateView do
     Read.now(socket, :personal, {actor.human_account_id, id}, fn ->
       with {:ok, inputs} <- Research.list_private_inputs(id, actor: actor),
            {:ok, feeds} <- Research.list_my_user_feeds(actor: actor),
-           {:ok, items} <- entries(inputs, actor) do
-        rows = Enum.map(inputs, &row(&1, feeds, items))
-        linked = MapSet.new(inputs, & &1.feed_id)
-        available = Enum.reject(feeds, &MapSet.member?(linked, &1.id))
-        {:ok, %{rows: rows, feeds: available, yes: total(rows, :yes), no: total(rows, :no)}}
+           {:ok, items} <- entries(inputs, feeds, actor) do
+        {:ok, balance(inputs, feeds, items)}
       end
     end)
   end
 
   def refresh(socket), do: reset(socket)
 
-  defp entries(inputs, actor) do
-    ids = for input <- inputs, input.feed_id, do: input.feed_id
+  # Read the same account-scoped balance for Watching, without copying notes into briefs.
+  def balances(actor) do
+    with {:ok, inputs} <-
+           Research.list_my_private_inputs(
+             actor: actor,
+             query: [select: [:id, :chain_id, :kind, :feed_id, :side, :weight]]
+           ),
+         {:ok, feeds} <- Research.list_my_user_feeds(actor: actor),
+         {:ok, items} <- entries(inputs, feeds, actor) do
+      groups =
+        inputs
+        |> Enum.group_by(& &1.chain_id)
+        |> Map.new(fn {id, rows} ->
+          data = balance(rows, feeds, items)
+          latest = data.rows |> Enum.map(& &1.latest) |> Enum.reject(&is_nil/1)
+          {id, %{yes: data.yes, no: data.no, latest: latest}}
+        end)
 
-    if ids == [] do
-      {:ok, []}
-    else
-      Research.list_my_user_feed_items(actor: actor, query: [filter: [user_feed_id: [in: ids]]])
+      {:ok, groups}
+    end
+  end
+
+  defp balance(inputs, feeds, items) do
+    rows = Enum.map(inputs, &row(&1, feeds, items))
+    linked = MapSet.new(inputs, & &1.feed_id)
+    available = Enum.reject(feeds, &MapSet.member?(linked, &1.id))
+    %{rows: rows, feeds: available, yes: total(rows, :yes), no: total(rows, :no)}
+  end
+
+  defp entries(inputs, feeds, actor) do
+    # Limit each feed independently so a busy feed cannot hide another's latest match.
+    ids = MapSet.new(inputs, & &1.feed_id)
+    linked = Enum.filter(feeds, &MapSet.member?(ids, &1.id))
+    items = Ash.Query.for_read(Research.UserFeedItem, :mine, %{}, actor: actor)
+
+    with {:ok, loaded} <- Ash.load(linked, [items: items], actor: actor) do
+      {:ok, Map.new(loaded, &{&1.id, &1.items})}
     end
   end
 
@@ -49,10 +76,10 @@ defmodule ChainagentWeb.Components.PrivateView do
 
     latest =
       if feed && feed.state == :active do
-        Enum.find(items, fn item ->
-          item.user_feed_id == feed.id &&
-            SignalFilter.passes_shaping?(item, feed.include_keywords, feed.exclude_keywords)
-        end)
+        Enum.find(
+          items[feed.id],
+          &SignalFilter.passes_shaping?(&1, feed.include_keywords, feed.exclude_keywords)
+        )
       end
 
     label = if feed, do: feed.name, else: "Disconnected feed"

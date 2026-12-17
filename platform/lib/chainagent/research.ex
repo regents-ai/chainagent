@@ -319,6 +319,7 @@ defmodule Chainagent.Research do
     end
 
     resource PrivateInput do
+      define :list_my_private_inputs, action: :read
       define :list_private_inputs, action: :mine, args: [:chain_id]
       define :add_private_input, action: :add
       define :edit_private_input, action: :edit

@@ -78,7 +78,7 @@ export function installDeviceWatches() {
 
 type WatchHook = {
   el: HTMLElement
-  pushEventTo: (target: HTMLElement, event: string, data: Saved | ReturnType<typeof readBrief>) => void
+  pushEventTo: (target: HTMLElement, event: string, data: Saved | ReturnType<typeof readBrief> | Record<string, never>) => void
   dispose?: () => void
   sync?: () => void
 }
@@ -94,6 +94,16 @@ function mount(this: WatchHook) {
     else this.pushEventTo(root, "device", saved)
   }
   if (!id) {
+    window.addEventListener("phx:brief:selected", () => {
+      if (matchMedia("(max-width: 55rem)").matches) {
+        const section = root.querySelector<HTMLElement>("#brief-focus")
+        section?.focus({preventScroll: true})
+        section?.scrollIntoView({block: "start"})
+      }
+    }, options)
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && root.querySelector("#morning")) this.pushEventTo(root, "refresh_brief", {})
+    }, options)
     opening.abort()
     if (pending) {
       root.querySelector<HTMLTextAreaElement>("[name=question]")!.value = pending.question
