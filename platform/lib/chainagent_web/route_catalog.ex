@@ -163,6 +163,8 @@ defmodule ChainagentWeb.RouteCatalog do
     feed_yours:
       {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Private Lake"}},
     feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
+    watching:
+      {:chains, %{route_id: :watching, destination: "/watching", page_display_label: "Watching"}},
     lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Public Lake"}},
     inventory:
       {:feed,

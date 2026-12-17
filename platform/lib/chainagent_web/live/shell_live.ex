@@ -148,6 +148,8 @@ defmodule ChainagentWeb.ShellLive do
        page_data: ChainagentWeb.ProductMetadata.take(take),
        node_id: params["node"],
        show: params["show"],
+       research_question:
+         if(is_binary(params["question"]), do: String.slice(params["question"], 0, 300), else: ""),
        signals: params["signals"],
        lake_label: params["label"],
        hide: params["hide"],
@@ -467,6 +469,7 @@ defmodule ChainagentWeb.ShellLive do
 
     case route do
       :feed -> send_update(FeedLive, id: "feed", changed: :chains)
+      :watching -> send_update(ChainagentWeb.WatchingLive, id: "watching", changed: true)
       :board -> send_update(ChainagentWeb.BoardLive, id: "board", changed: :chains)
       :buzz -> send_update(ChainagentWeb.BuzzLive, id: "buzz", changed: :chains)
       _other -> :ok
@@ -492,6 +495,7 @@ defmodule ChainagentWeb.ShellLive do
   def handle_info(%{topic: "research:arrivals", payload: kind}, socket) do
     case socket.assigns.route_spec.route_id do
       :inventory -> send_update(InventoryLive, id: "inventory", scope_changed: "lake")
+      :watching -> send_update(ChainagentWeb.WatchingLive, id: "watching", changed: true)
       :lake -> send_update(LakeLive, id: "lake", public_activity: true)
       :feed when kind == :placement -> send_update(FeedLive, id: "feed", public_activity: true)
       _other -> :ok
@@ -544,6 +548,7 @@ defmodule ChainagentWeb.ShellLive do
     case socket.assigns.route_spec.route_id do
       :feed_yours -> send_update(YoursLive, id: "yours", chains_changed: true)
       :my_chains -> send_update(MyChainsLive, id: "my-chains", chains_changed: true)
+      :watching -> send_update(ChainagentWeb.WatchingLive, id: "watching", changed: true)
       _other -> :ok
     end
 
@@ -818,9 +823,19 @@ defmodule ChainagentWeb.ShellLive do
           lease={@session_lease}
         />
 
-        <ChainagentWeb.Components.MonitorDemo.page :if={
-          @route_spec.route_id == :chain and is_nil(@chain)
-        } />
+        <.live_component
+          :if={@route_spec.route_id == :watching}
+          module={ChainagentWeb.WatchingLive}
+          id="watching"
+          question={@research_question}
+          lease={@session_lease}
+          account={current_account(@access_context)}
+        />
+        <ChainagentWeb.Components.MonitorDemo.page
+          :if={@route_spec.route_id == :chain and is_nil(@chain)}
+          monitor?={@show == "monitor"}
+          node_id={@node_id}
+        />
         <.live_component
           :if={@route_spec.route_id == :chain and not is_nil(@chain)}
           module={ChainLive}
@@ -829,6 +844,7 @@ defmodule ChainagentWeb.ShellLive do
           account={current_account(@access_context)}
           chain_id={@chain.id}
           monitor?={@show == "monitor"}
+          workbench?={@show == "workbench" or @full? or not is_nil(@layers) or not is_nil(@hide)}
           node_id={@node_id}
           hide={@hide}
           layers={@layers}
@@ -857,6 +873,7 @@ defmodule ChainagentWeb.ShellLive do
           :if={@route_spec.route_id == :my_chains}
           module={MyChainsLive}
           id="my-chains"
+          question={@research_question}
           lease={@session_lease}
           account={current_account(@access_context)}
         />
@@ -1164,7 +1181,7 @@ defmodule ChainagentWeb.ShellLive do
   defp hear_public_research(socket, %{route_id: route}) do
     wanted =
       case route do
-        :feed -> ["research:arrivals", "research:public_chains"]
+        route when route in [:feed, :watching] -> ["research:arrivals", "research:public_chains"]
         :lake -> ["research:arrivals"]
         :inventory -> ["research:arrivals", "autotake:evidence"]
         route when route in [:board, :buzz] -> ["research:public_chains"]
@@ -1252,7 +1269,7 @@ defmodule ChainagentWeb.ShellLive do
 
   defp page_meta(nil, "/chains/demo"),
     do: [
-      page_title: "Chain Monitor demo",
+      page_title: "Meridian · Demo chain",
       page_description: "Follow three simulated agents reviewing a network upgrade."
     ]
 

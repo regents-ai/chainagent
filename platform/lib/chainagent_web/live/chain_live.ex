@@ -100,6 +100,8 @@ defmodule ChainagentWeb.ChainLive do
     Canvas,
     ChainMonitor,
     ChainParts,
+    ResearchDesk,
+    SemanticChain,
     SignalParts,
     TakeWorkbench,
     TelemetryStage
@@ -187,6 +189,7 @@ defmodule ChainagentWeb.ChainLive do
           account: account,
           chain_id: chain_id,
           monitor?: monitor?,
+          workbench?: workbench?,
           node_id: node_id,
           hide: hide,
           layers: layers,
@@ -205,6 +208,7 @@ defmodule ChainagentWeb.ChainLive do
         actor: actor,
         chain_id: chain_id,
         monitor?: monitor?,
+        workbench?: workbench?,
         node_id: node_id,
         hidden: hidden(hide),
         layers: layers,
@@ -498,6 +502,35 @@ defmodule ChainagentWeb.ChainLive do
     """
   end
 
+  def render(%{workbench?: false, chain: %Read{value: %Chain{} = chain}} = assigns) do
+    {attached, _} = assigns.attached.value || {[], nil}
+    assigns = assign(assigns, shown_chain: chain, graph: SemanticChain.graph(chain, attached))
+
+    ~H"""
+    <div id="semantic-chain">
+      <SemanticChain.page
+        chain={@shown_chain}
+        graph={@graph}
+        node_id={@node_id}
+        editable?={@editable?}
+        stale?={@chain.state == :stale}
+      >
+        <:watch :if={@shown_chain.visibility == :public && !@editable?}>
+          <.live_component
+            :if={@actor}
+            module={ChainagentWeb.WatchChainLive}
+            id={"follow-#{@shown_chain.id}"}
+            account={@account}
+            lease={@lease}
+            chain_id={@shown_chain.id}
+          />
+          <ResearchDesk.watch :if={!@actor} id={"watch-#{@shown_chain.id}"} chain={@shown_chain.id} />
+        </:watch>
+      </SemanticChain.page>
+    </div>
+    """
+  end
+
   def render(%{chain: %Read{value: %Chain{} = chain}} = assigns) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
     {attached, more_attached} = assigns.attached.value || {[], nil}
@@ -553,6 +586,7 @@ defmodule ChainagentWeb.ChainLive do
     <article id="chain-page" class="chain-page" data-inspecting={to_string(@selected != nil)}>
       <.page_head title={@shown_chain.claim}>
         <:actions>
+          <.link patch={~p"/chains/#{@shown_chain.id}"} class="rg-button rg-button--quiet">Map</.link>
           <.link
             id="chain-monitor-open"
             patch={@to.(monitor?: true)}
@@ -1441,7 +1475,14 @@ defmodule ChainagentWeb.ChainLive do
       |> Enum.reject(&(elem(&1, 1) in [nil, "", false]))
 
     query = if layers, do: query ++ [layers: layers], else: query
-    query = if changes[:monitor?], do: [show: "monitor"] ++ query, else: query
+
+    query =
+      cond do
+        changes[:monitor?] -> [show: "monitor"] ++ query
+        assigns.workbench? -> [show: "workbench"] ++ query
+        true -> query
+      end
+
     ~p"/chains/#{chain_id}?#{query}"
   end
 

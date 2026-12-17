@@ -62,7 +62,6 @@ defmodule ChainagentWeb.HomeLive do
   alias Regent.{Icons, Primitives}
 
   # The site's one line, on the page and in the agent copy.
-  @line "Build a cause & effect chain."
   @subtitle "Live Hyperliquid & Polymarket movers mapped to cause & effect theses. Pushed to your phone by text and polled by your AI agents every 30 min."
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @shown 4
@@ -86,9 +85,11 @@ defmodule ChainagentWeb.HomeLive do
     """
     # Chainagent
 
-    #{@line}
+    Pulse · What would change your mind?
 
-    #{@subtitle}
+    Follow a question, trace the evidence and give your agent a research brief.
+    [Example chain](#{PublicDocuments.url("/chains/demo")}) · [Watching](#{PublicDocuments.url("/watching")})
+    Start with [recent signals](#{PublicDocuments.url("/api/v1/signals/daily")}) and look for independent sources in the [public lake](#{PublicDocuments.url("/api/v1/lake?slice=day")}). Distinguish evidence from changes in market odds.
 
     [Feed](#{PublicDocuments.url("/feed")}) · [New Claim](#{PublicDocuments.url("/app/chains")})
 
@@ -98,7 +99,7 @@ defmodule ChainagentWeb.HomeLive do
 
     ## Live signal tape & push alerts
 
-    Track live Hyperliquid perps, Polymarket catalyst odds, and ranked Daily Signals, or subscribe to instant SMS, Telegram, and signed HTTPS webhook pushes directly from the homepage.
+    Track live Hyperliquid perps, Polymarket catalyst odds, and ranked Daily Signals, or subscribe to instant SMS, Telegram, and signed HTTPS webhook pushes from the [workbench](#{PublicDocuments.url("/?show=workbench")}).
 
     ## Cause & Effect Chain
 
@@ -135,7 +136,7 @@ defmodule ChainagentWeb.HomeLive do
   end
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(%{"show" => "workbench"}, _session, socket) do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:public_chains")
       Phoenix.PubSub.subscribe(Chainagent.PubSub, "research:lake")
@@ -177,6 +178,16 @@ defmodule ChainagentWeb.HomeLive do
      |> assign_journey()
      |> read()
      |> read_lake()}
+  end
+
+  def mount(_params, _session, socket) do
+    if connected?(socket) do
+      for topic <- ["research:public_chains", "research:arrivals", "autotake:takes:board"],
+          do: Phoenix.PubSub.subscribe(Chainagent.PubSub, topic)
+    end
+
+    {:ok,
+     socket |> assign(PublicDocuments.page("/")) |> assign(pulse?: true, refresh_pending?: false)}
   end
 
   @impl true
@@ -457,6 +468,16 @@ defmodule ChainagentWeb.HomeLive do
 
   # A read that fails shows here as such; the page has no bar of its own to tell.
   @impl true
+  def handle_info(%{topic: _}, %{assigns: %{pulse?: true}} = socket) do
+    unless socket.assigns.refresh_pending?, do: Process.send_after(self(), :refresh_pulse, 750)
+    {:noreply, assign(socket, refresh_pending?: true)}
+  end
+
+  def handle_info(:refresh_pulse, socket) do
+    send_update(ChainagentWeb.PulseLive, id: "pulse", refresh: true)
+    {:noreply, assign(socket, refresh_pending?: false)}
+  end
+
   def handle_info(%{topic: "research:public_chains"}, socket), do: {:noreply, read(socket)}
   def handle_info(%{topic: "research:lake"}, socket), do: {:noreply, read_lake(socket)}
   def handle_info({Read, :failed}, socket), do: {:noreply, socket}
@@ -466,6 +487,23 @@ defmodule ChainagentWeb.HomeLive do
     do: {:noreply, Read.settle(socket, name, result)}
 
   @impl true
+  def render(%{pulse?: true} = assigns) do
+    ~H"""
+    <div id="public-home" class="home rd-home">
+      <a class="shell-skip" href="#home-content">Skip to content</a>
+      <SiteChrome.top_bar active="Pulse" brand_id="home-brand">
+        <Shell.account_control account_control={@account_control} menu={false} href={~p"/account"} />
+      </SiteChrome.top_bar>
+      <main id="home-content">
+        <.live_component module={ChainagentWeb.PulseLive} id="pulse" />
+      </main>
+      <SiteChrome.footer>
+        <:theme><Shell.theme_toggle id="footer-theme-control" /></:theme>
+      </SiteChrome.footer>
+    </div>
+    """
+  end
+
   def render(assigns) do
     shown = assigns.chains.value || %{chain: nil, others: [], total: 0}
     chain = shown.chain

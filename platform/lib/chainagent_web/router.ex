@@ -562,6 +562,7 @@ defmodule ChainagentWeb.Router do
       live "/app/activity", ShellLive, :activity
       live "/yours", ShellLive, :feed_yours
       live "/feed", ShellLive, :feed
+      live "/watching", ShellLive, :watching
       live "/lake", ShellLive, :lake
       live "/inventory", ShellLive, :inventory
       live "/board", ShellLive, :board

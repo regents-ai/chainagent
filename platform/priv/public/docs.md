@@ -10,7 +10,11 @@ Find the [Chainagent documentation connector in the official MCP Registry](https
 
 A filing, a forecast and a sales pitch can sit side by side in a feed. A week later, the headline is easy to find and the reason you believed it is gone. A Cause & Effect Chain (C&E Chain) keeps that reasoning with the claim. Each node records evidence, a point, a reference to another C&E Chain or a Series, a market's price from a start day. Links show which step depends on which source.
 
-Try it on the [homepage]({{origin}}/). Say whether each new item supports or disputes the thesis, switch off a weak block, then watch the conviction and the running Autotake change. Nothing you choose there is saved, and the published C&E Chain stays in its author's hands.
+Search [Pulse]({{origin}}/) for a question, a published Take or a recent signal. Open a chain and zoom from **Overview** to **Events** to **Evidence**. Choose an event to see its sources and connections. **Link to event** opens that point directly.
+
+Save a question in [Watching]({{origin}}/watching) and describe what would change your mind. Copy the brief into your agent for a first pass with public sources. Questions stay on this device. Signed-in chain follows also appear in Watching. Saving a question doesn’t start an agent.
+
+Try the [interactive workbench]({{origin}}/?show=workbench). Say whether each new item supports or disputes the thesis, switch off a weak block, then watch the conviction and the running Autotake change. Nothing you choose there is saved, and the published C&E Chain stays in its author's hands.
 
 1. **Find a source.** The [Input Lake]({{origin}}/lake) collects incoming links and gives each classified item a label and a reason.
 2. **Build the case.** In [C&E Chain Studio]({{origin}}/app/chains), connect dated evidence to a single claim. Publish it when another reader can follow the argument.
@@ -19,7 +23,7 @@ Try it on the [homepage]({{origin}}/). Say whether each new item supports or dis
 
 ## Watch evidence arrive
 
-Open the [Chain Monitor demo]({{origin}}/chains/demo) to follow three simulated agents through a fictional network upgrade. Pause the replay, select **Decisions** and look for the repeated delay story. The reviewer counts the interview once. The example stays out of public feeds.
+Choose **3D Monitor** on the [example chain]({{origin}}/chains/demo) to follow three simulated agents through a fictional network upgrade. Pause the replay, select **Decisions** and look for the repeated delay story. The reviewer counts the interview once. The example stays out of public feeds.
 
 In [Take signals]({{origin}}/inventory), switch from the replay to a published Take. Each of the 18 inputs has its own baseline. A rise means support, a fall means a challenge, and an input without attributed evidence stays level. The height shows direction only. It does not set the forecast probability.
 

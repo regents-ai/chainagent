@@ -42,6 +42,7 @@ import {MenuAgents} from "./hooks/menu_agents"
 import {PublicName} from "./hooks/public_name"
 import {ProductsMenu} from "./hooks/products_menu"
 import {ChainMonitor} from "./hooks/chain_monitor"
+import {WatchDesk} from "./hooks/watch_desk"
 import {TelemetryStage} from "./hooks/telemetry_stage"
 import {ThemeSwitch} from "./hooks/theme_switch"
 import {Tour} from "./hooks/tour"
@@ -231,6 +232,20 @@ const AutotakeChart = {
   },
 }
 
+type MapHook = {
+  el: HTMLElement
+  map?: ReturnType<typeof import("./hooks/semantic_map").mountMap>
+}
+
+const SemanticMap = {
+  async mounted(this: MapHook) {
+    const {mountMap} = await import("./hooks/semantic_map")
+    if (this.el.isConnected) this.map = mountMap(this.el)
+  },
+  updated(this: MapHook) { this.map?.update() },
+  destroyed(this: MapHook) { this.map?.destroy() },
+}
+
 type ScopeHook = {
   el: HTMLElement
   scope?: ReturnType<typeof import("./hooks/inventory_scope").mountInventory>
@@ -291,6 +306,9 @@ const hooks = {
   Conversation,
   ShellBehavior: shellBehavior,
   ChainMonitor,
+  SemanticMap,
+  WatchDesk,
+  DeviceWatch: WatchDesk,
   InventoryScope,
   TelemetryStage,
   ThemeSwitch,

@@ -3,11 +3,9 @@ defmodule ChainagentWeb.Components.SiteChrome do
   use Phoenix.Component
 
   @primary [
-    {"Feed", "/feed"},
-    {"C&E Chains", "/app/chains"},
-    {"Board", "/board"},
-    {"Docs", "/docs"},
-    {"Agents", "/agents"}
+    {"Pulse", "/"},
+    {"Chain", "/chains/demo"},
+    {"Watching", "/watching"}
   ]
 
   attr :active, :string, default: nil
@@ -68,8 +66,8 @@ defmodule ChainagentWeb.Components.SiteChrome do
     ~H"""
     <.link
       :for={{label, href} <- @links}
-      href={!@patch && href}
-      patch={@patch && href}
+      href={(!@patch || href == "/") && href}
+      patch={@patch && href != "/" && href}
       aria-current={@active == label && "page"}
     >{label}</.link>
     """
@@ -87,6 +85,10 @@ defmodule ChainagentWeb.Components.SiteChrome do
       <div class="site-footer__brand"><a href="/">Chainagent</a>{render_slot(@theme)}</div>
       <div class="site-footer__details">
         <nav aria-label="Site links">
+          <a href="/feed">Feed</a>
+          <a href="/app/chains">My chains</a>
+          <a href="/board">Board</a>
+          <a href="/agents">Agents</a>
           <a href="/app">Workspace</a>
           <a href="/about">About</a>
           <a href="/docs">Docs</a>

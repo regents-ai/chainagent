@@ -4,7 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 17 December 2026
 
-- **[Public Chain Monitor demo]({{origin}}/chains/demo).** Follow three simulated agents through a fictional network upgrade. Pause on any of 45 actions or filter the log to the 15 decisions.
+- **[Pulse]({{origin}}/), [Chain]({{origin}}/chains/demo) and [Watching]({{origin}}/watching).** Search published research, zoom into events and sources, and save questions with a brief for your agent. The 3D Monitor is available from each map.
+- **[Public Chain Monitor demo]({{origin}}/chains/demo?show=monitor).** Follow three simulated agents through a fictional network upgrade. Pause on any of 45 actions or filter the log to the 15 decisions.
 - **[Take signals]({{origin}}/inventory).** Follow the 18 catalog inputs across a demo or a published Take. Choose an input to inspect its evidence and see why it rose, fell or stayed level.
 - **[Data lake]({{origin}}/inventory?show=lake).** Watch recent arrivals replay between updates. Select a drop to read the headline, time, publisher and source. Signed-in readers can also switch to their own pulls.
 

@@ -46,9 +46,21 @@ defmodule ChainagentWeb.MyChainsLive do
   def update(%{chains_changed: true}, socket),
     do: {:ok, socket |> Read.clear(:chains) |> read(nil)}
 
-  def update(%{id: id, lease: lease, account: account}, socket) do
+  def update(%{id: id, lease: lease, account: account, question: question}, socket) do
     actor = account && Human.for_account(account)
     socket = assign(socket, id: id, lease: lease, actor: actor)
+
+    socket =
+      if question != "" and socket.assigns[:question] != question do
+        assign(socket,
+          question: question,
+          take_text: question,
+          scaffold: TakeScaffold.build(question, include_db_markets?: true),
+          excluded_steps: MapSet.new()
+        )
+      else
+        assign(socket, :question, question)
+      end
 
     if socket.assigns.shown == actor,
       do: {:ok, socket},
@@ -205,7 +217,7 @@ defmodule ChainagentWeb.MyChainsLive do
           Write a Take in plain English to create a C&amp;E Chain with affected predictions and tokens.
         </:subtitle>
         <:actions>
-          <.link navigate={~p"/chains/demo"} class="explore-cta explore-cta--secondary">Watch demo chain</.link>
+          <.link navigate={~p"/chains/demo?show=monitor"} class="explore-cta explore-cta--secondary">Watch demo chain</.link>
         </:actions>
       </.page_head>
 

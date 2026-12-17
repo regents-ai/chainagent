@@ -181,7 +181,11 @@ defmodule ChainagentWeb.Components.InventoryScope do
           <.link patch={~p"/inventory?show=lake"} aria-current={@scope_mode == "lake" && "page"}>Public Lake</.link>
           <.link patch={~p"/inventory?show=pulls"} aria-current={@scope_mode == "pulls" && "page"}>My pulls</.link>
         </nav>
-        <.link :if={@riders? && @scope_take == "demo"} navigate={~p"/chains/demo"} class="iv-open">Watch demo chain ↗</.link>
+        <.link
+          :if={@riders? && @scope_take == "demo"}
+          navigate={~p"/chains/demo?show=monitor"}
+          class="iv-open"
+        >Watch demo chain ↗</.link>
         <.link
           :if={@riders? && @scope_take != "demo"}
           navigate={~p"/takes/#{@scope_take}"}

@@ -34,6 +34,9 @@ defmodule ChainagentWeb.PublicDocuments do
   # "Chainagent" alone; every subroute renders "Chainagent · <Subroute>".
   @pages %{
     "/" => {"Chainagent", @description},
+    "/watching" =>
+      {"Watching",
+       "Review changes to the questions you follow and give an agent a research assignment."},
     "/app" =>
       {"App", "Draft a Cause & Effect Chain, review agent research and compare published Takes."},
     "/app/activity" => {"Activity", "Your mentions in rooms lately, newest first."},

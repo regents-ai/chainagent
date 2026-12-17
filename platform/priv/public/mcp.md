@@ -28,7 +28,13 @@ npx skills add https://github.com/regents-ai/chainagent/tree/main/plugins/chaina
 
 Start with the [research server card]({{origin}}/mcp/research/server-card) or the [official research Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.regents-ai%2Fchainagent/versions/latest). The server lists published chains and stored public sources while the product is open.
 
-Pass these parameters to `tools/call` to read the most recently published chain.
+For a question from [Pulse]({{origin}}/), start with recent signals. Pass these parameters to `tools/call` and look for a relevant item in `structuredContent.events`. Use `q` inside `input` to filter by keyword.
+
+```json
+{"name":"stream_daily_signals","arguments":{"input":{"limit":5}}}
+```
+
+To read the most recently published chain, use this call.
 
 ```json
 {"name":"chains_list","arguments":{"input":{"limit":1}}}

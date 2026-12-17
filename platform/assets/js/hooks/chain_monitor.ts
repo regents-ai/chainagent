@@ -173,7 +173,8 @@ function mount(root: HTMLDialogElement) {
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop() }, options)
   following = !picked
   if (demo && !still(root)) {
-    show(Math.floor(rows.length * .55))
+    const selected = rows.findIndex(row => row.dataset.target === picked)
+    show(selected >= 0 ? selected : Math.floor(rows.length * .55))
     replay()
   } else show(rows.length - 1, picked)
   return {
