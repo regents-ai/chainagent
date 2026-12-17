@@ -268,6 +268,10 @@ defmodule Chainagent.Research.UserFeed do
     prefix "research"
     broadcast_type :broadcast
     transform fn _notification -> :changed end
+    publish :add, ["pulls", :owner_id]
+    publish :pause, ["pulls", :owner_id]
+    publish :resume, ["pulls", :owner_id]
+    publish :shape, ["pulls", :owner_id]
     publish :collect, ["pulls", :owner_id]
     publish :remove, ["pulls", :owner_id]
   end

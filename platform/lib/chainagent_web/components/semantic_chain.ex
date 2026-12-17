@@ -199,7 +199,8 @@ defmodule ChainagentWeb.Components.SemanticChain do
         <summary>All events · {length(@graph.points)}</summary>
         <div :for={point <- @graph.points} class="rd-entry">
           <small>{point.date}</small>
-          <.link patch={@route <> "?node=" <> point.id}>{point.title}</.link>
+          <strong :if={point[:personal]}>{point.title}</strong>
+          <.link :if={!point[:personal]} patch={@route <> "?node=" <> point.id}>{point.title}</.link>
           <p :if={point.detail}>{point.detail}</p>
           <div :for={source <- point.sources}>
             <a :if={source.href} href={source.href}>{source.title} ↗</a>

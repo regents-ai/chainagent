@@ -228,3 +228,28 @@
 @media (hover: hover) and (pointer: fine) {
   .market-trail a:hover {text-decoration:underline;}
 }
+
+.rd .rd-personal {
+  padding:1.25rem;
+  margin-bottom:1.5rem;
+  border:1px solid var(--rd-rule);
+  border-radius:var(--radius-md);
+  background:var(--tele-surface);
+  font-size:.85rem;
+}
+.rd .rd-personal h2 {font-size:1.3rem;}
+.rd .rd-personal .rd-between {margin-bottom:.45rem;}
+.rd-personal form,.rd-personal .pi-row {display:flex;flex-wrap:wrap;gap:.85rem; align-items:center;}
+.rd-personal form {margin-block:1rem .65rem;align-items:flex-end;}
+.rd-personal label {display:grid;gap:.3rem;font-size:.78rem;max-width:100%;}
+.rd-personal .pi-note,.pi-row>div {flex:1 1 20rem;min-width:0;}
+.rd .rd-personal :is(select,input) {
+  border:1px solid var(--tele-border-strong);border-radius:var(--radius-sm);
+  background:var(--rd-paper);color:var(--tele-ink);font-size:.87rem;
+  padding:.58rem .7rem;height:2.7rem;min-width:0;width:100%;
+}
+.rd-personal select[name=kind] {max-width:min(15rem, 100%);}
+.rd .rd-personal button {min-height:2.7rem;}
+.rd .rd-personal button:not(.rd-action){color:var(--rd-gold);}
+.rd-personal .pi-row {border-top:1px solid var(--rd-rule);padding-block:.7rem;margin-top:.7rem;}
+.rd-personal .pi-row p {color:var(--tele-ink);}

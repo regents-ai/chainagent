@@ -426,6 +426,7 @@ config :regent_mcp_agents, :config,
     "Call get_identity to see where this connection stands. Not paired: ask your person for a new code from Pair New Agent on their Agents page. Asked to connect: your person connects this app to Chainagent again."
 
 config :phoenix, :filter_parameters, [
+  "private_note",
   "password",
   "payment",
   "code",

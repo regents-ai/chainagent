@@ -80,6 +80,7 @@ defmodule Chainagent.Research do
     Market,
     MarketPrice,
     Node,
+    PrivateInput,
     PushDispatch,
     PushSubscription,
     Revision,
@@ -315,6 +316,13 @@ defmodule Chainagent.Research do
       define :list_feed_stream, action: :stream
       define :read_activity, action: :read_activity
       define :read_following_activity, action: :read_following_activity
+    end
+
+    resource PrivateInput do
+      define :list_private_inputs, action: :mine, args: [:chain_id]
+      define :add_private_input, action: :add
+      define :edit_private_input, action: :edit
+      define :remove_private_input, action: :remove
     end
 
     resource LibraryNode do

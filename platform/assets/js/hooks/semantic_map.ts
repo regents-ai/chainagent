@@ -14,6 +14,7 @@ type Step = {
   tone?: string
   verdict?: string
   agent?: boolean
+  personal?: boolean
   href?: string
 }
 type Link = {from: string; to: string; relation: string; leaving?: string; reaching?: string}
@@ -155,9 +156,12 @@ export function mountMap(root: HTMLElement) {
       }
     }
     const node = encodeURIComponent(point.id)
-    find("permalink").setAttribute("href", root.dataset.route + "?node=" + node)
+    const permalink = find("permalink")
+    permalink.hidden = Boolean(point.personal)
+    if (point.personal) permalink.removeAttribute("href")
+    else permalink.setAttribute("href", root.dataset.route + "?node=" + node)
     const monitor = root.closest("article")?.querySelector("#chain-monitor-open")
-    const selection = point === plotted.nodes.at(-1) && !chosen ? "" : "&node=" + node
+    const selection = point.personal || (point === plotted.nodes.at(-1) && !chosen) ? "" : "&node=" + node
     monitor?.setAttribute("href", root.dataset.route + "?show=monitor" + selection)
   }
 

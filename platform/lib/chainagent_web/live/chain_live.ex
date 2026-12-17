@@ -101,6 +101,7 @@ defmodule ChainagentWeb.ChainLive do
     ChainMonitor,
     ChainParts,
     MarketTrail,
+    PrivateView,
     ResearchDesk,
     SemanticChain,
     SignalParts,
@@ -157,6 +158,10 @@ defmodule ChainagentWeb.ChainLive do
        actor: nil,
        shown: :nobody,
        chain: %Read{},
+       personal: %Read{},
+       personal?: false,
+       editing: nil,
+       input_error: nil,
        series: nil,
        arrivals: %Read{},
        quotes: %Read{},
@@ -183,7 +188,9 @@ defmodule ChainagentWeb.ChainLive do
   # The chain changed: read again, keeping the references open as they are, since
   # each is pinned to its revision.
   @impl true
-  def update(%{changed: true}, socket), do: {:ok, read(socket)}
+  def update(%{changed: true}, socket), do: {:ok, socket |> read() |> PrivateView.refresh()}
+
+  def update(%{pulls: true}, socket), do: {:ok, PrivateView.refresh(socket)}
 
   def update(%{market_changed: true}, socket) do
     if socket.assigns.series && !socket.assigns.market_pending? do
@@ -240,7 +247,8 @@ defmodule ChainagentWeb.ChainLive do
 
     cond do
       socket.assigns.shown != {actor, chain_id} ->
-        {:ok, socket |> assign(shown: {actor, chain_id}, opened: %{}) |> read()}
+        {:ok,
+         socket |> PrivateView.reset() |> assign(shown: {actor, chain_id}, opened: %{}) |> read()}
 
       moved? ->
         {:ok, layer(socket)}
@@ -252,6 +260,10 @@ defmodule ChainagentWeb.ChainLive do
 
   # A layer turned on or off, in the address so the same layers open again.
   @impl true
+  def handle_event("input:" <> action, params, socket) do
+    {:noreply, PrivateView.event(action, params, socket)}
+  end
+
   def handle_event("layer", %{"layer" => key}, socket) do
     on = Canvas.toggle(layers_on(socket.assigns), key)
     {:noreply, push_patch(socket, to: layers_path(socket.assigns, on))}
@@ -530,7 +542,8 @@ defmodule ChainagentWeb.ChainLive do
 
   def render(%{workbench?: false, chain: %Read{value: %Chain{} = chain}} = assigns) do
     {attached, _} = assigns.attached.value || {[], nil}
-    assigns = assign(assigns, shown_chain: chain, graph: SemanticChain.graph(chain, attached))
+    graph = chain |> SemanticChain.graph(attached) |> PrivateView.overlay(assigns.personal.value)
+    assigns = assign(assigns, shown_chain: chain, graph: graph)
 
     ~H"""
     <div id="semantic-chain">
@@ -541,9 +554,30 @@ defmodule ChainagentWeb.ChainLive do
         editable?={@editable?}
         stale?={@chain.state == :stale}
       >
-        <:context :if={@series}>
-          <MarketTrail.panel series={@series} quotes={@quotes} arrivals={@arrivals} />
+        <:context>
+          <MarketTrail.panel :if={@series} series={@series} quotes={@quotes} arrivals={@arrivals} />
+          <PrivateView.panel
+            :if={@personal?}
+            data={@personal.value}
+            target={@myself}
+            error={@input_error}
+            edit={@editing}
+          />
         </:context>
+        <:watch :if={@shown_chain.visibility == :public}>
+          <button
+            :if={@actor}
+            type="button"
+            id="private-toggle"
+            class="rd-action"
+            phx-click="input:toggle"
+            phx-target={@myself}
+            aria-pressed={to_string(@personal?)}
+          >
+            {if @personal?, do: "Back to public", else: "My private view"}
+          </button>
+          <button :if={!@actor} type="button" class="rd-action" data-account-target="sign-in">My private view</button>
+        </:watch>
         <:watch :if={@shown_chain.visibility == :public && !@editable?}>
           <.live_component
             :if={@actor}

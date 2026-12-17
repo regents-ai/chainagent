@@ -490,8 +490,16 @@ defmodule ChainagentWeb.ShellLive do
   end
 
   def handle_info(%{topic: "research:pulls:" <> _}, socket) do
-    if socket.assigns.route_spec.route_id == :inventory,
-      do: send_update(InventoryLive, id: "inventory", scope_changed: "pulls")
+    case socket.assigns.route_spec.route_id do
+      :inventory ->
+        send_update(InventoryLive, id: "inventory", scope_changed: "pulls")
+
+      :chain when not is_nil(socket.assigns.chain) ->
+        send_update(ChainLive, id: "chain", pulls: true)
+
+      _ ->
+        :ok
+    end
 
     {:noreply, socket}
   end
