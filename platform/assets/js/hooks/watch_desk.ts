@@ -12,9 +12,73 @@ function read(): Saved {
   return {ids: [], questions: []}
 }
 
+function readBrief(form: HTMLFormElement) {
+  const data = new FormData(form)
+  return {question: String(data.get("question")), trigger: String(data.get("trigger"))}
+}
+
+// Saves belong to this browser. Handle them as soon as the page loads, even
+// while LiveView is joining. Keep unfinished typing in memory for its first patch.
+const opening = new AbortController()
+let pending: ReturnType<typeof readBrief> | undefined
+
+export function installDeviceWatches() {
+  const form = document.querySelector<HTMLFormElement>("#watch-brief")
+  if (form) {
+    const remember = () => {
+      pending = readBrief(form)
+      form.querySelector<HTMLButtonElement>("[data-save-brief]")!.disabled = !pending.question.trim()
+    }
+    if ([...form.querySelectorAll("textarea")].some((field) => field.value !== field.defaultValue)) remember()
+    form.addEventListener("input", remember, {signal: opening.signal})
+  }
+
+  document.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>(
+      "button[data-watch],button[data-remove-chain],button[data-remove-question],button[data-save-brief]",
+    )
+    if (!button) return
+    const {watch: id, removeQuestion, removeChain, saveBrief} = button.dataset
+    const root = button.closest<HTMLElement>("#watching") || button
+    const saved = read()
+    const status = (text: string) => {
+      const label = root.querySelector("#watch-status")
+      if (label) label.textContent = text
+      else root.title = text
+    }
+    const write = (message: string) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(saved))
+        if (id) button.setAttribute("aria-pressed", String(saved.ids.includes(id)))
+        status(message)
+        window.dispatchEvent(new Event("chainagent-watch"))
+      } catch {
+        status("This browser couldn’t save the watch.")
+      }
+    }
+    if (id || removeChain) {
+      const target = id || removeChain!
+      const adding = !!id && !saved.ids.includes(target)
+      saved.ids = adding ? [target, ...saved.ids] : saved.ids.filter((i) => i !== target)
+      write(adding ? "Saved in Watching" : "Removed from this device")
+    } else if (removeQuestion !== undefined) {
+      saved.questions = saved.questions.filter((item) => item.q !== removeQuestion)
+      write("Removed from this device")
+    } else if (saveBrief !== undefined) {
+      const draft = readBrief(button.form!)
+      const q = draft.question.trim()
+      const trigger = draft.trigger.trim()
+      if (q) {
+        saved.questions = [{q, trigger}, ...saved.questions.filter((item) => item.q !== q)]
+        write("Saved on this device")
+      }
+    }
+  })
+}
+
 type WatchHook = {
   el: HTMLElement
-  pushEventTo: (target: HTMLElement, event: string, data: Saved) => void
+  pushEventTo: (target: HTMLElement, event: string, data: Saved | ReturnType<typeof readBrief>) => void
   dispose?: () => void
   sync?: () => void
 }
@@ -24,52 +88,20 @@ function mount(this: WatchHook) {
   const id = root.dataset.watch
   const controller = new AbortController()
   const options = {signal: controller.signal}
-  const status = (text: string) => {
-    const label = root.querySelector("#watch-status")
-    if (label) label.textContent = text
-    else root.title = text
-  }
   const sync = () => {
     const saved = read()
     if (id) root.setAttribute("aria-pressed", String(saved.ids.includes(id)))
     else this.pushEventTo(root, "device", saved)
   }
-  const write = (saved: Saved, message: string) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(saved))
-      status(message)
-      window.dispatchEvent(new Event("chainagent-watch"))
-    } catch {
-      status("This browser couldn’t save the watch.")
+  if (!id) {
+    opening.abort()
+    if (pending) {
+      root.querySelector<HTMLTextAreaElement>("[name=question]")!.value = pending.question
+      root.querySelector<HTMLTextAreaElement>("[name=trigger]")!.value = pending.trigger
+      this.pushEventTo(root, "draft", pending)
+      pending = undefined
     }
   }
-  root.addEventListener(
-    "click",
-    (e) => {
-      const button = (e.target as Element).closest("button")
-      if (!button) return
-      const {removeQuestion, removeChain, saveBrief} = button.dataset
-      const saved = read()
-      if (id || removeChain) {
-        const target = id || removeChain!
-        const adding = !!id && !saved.ids.includes(target)
-        saved.ids = adding ? [target, ...saved.ids] : saved.ids.filter((i) => i !== target)
-        write(saved, adding ? "Saved in Watching" : "Removed from this device")
-      } else if (removeQuestion !== undefined) {
-        saved.questions = saved.questions.filter((item) => item.q !== removeQuestion)
-        write(saved, "Removed from this device")
-      } else if (saveBrief !== undefined) {
-        const data = new FormData(button.form!)
-        const q = String(data.get("question")).trim()
-        const trigger = String(data.get("trigger")).trim()
-        if (q) {
-          saved.questions = [{q, trigger}, ...saved.questions.filter((item) => item.q !== q)]
-          write(saved, "Saved on this device")
-        }
-      }
-    },
-    options,
-  )
   window.addEventListener(
     "storage",
     (e) => {

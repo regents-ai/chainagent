@@ -42,7 +42,7 @@ import {MenuAgents} from "./hooks/menu_agents"
 import {PublicName} from "./hooks/public_name"
 import {ProductsMenu} from "./hooks/products_menu"
 import {ChainMonitor} from "./hooks/chain_monitor"
-import {WatchDesk} from "./hooks/watch_desk"
+import {installDeviceWatches, WatchDesk} from "./hooks/watch_desk"
 import {TelemetryStage} from "./hooks/telemetry_stage"
 import {ThemeSwitch} from "./hooks/theme_switch"
 import {Tour} from "./hooks/tour"
@@ -348,6 +348,7 @@ holdAdoptionWhileLeaving()
 // Started before the first connect, so a page rendered for a refused cookie
 // holds its socket until that cookie is retired.
 void retireRefusedSession()
+installDeviceWatches()
 liveSocket.connect()
 installAccountAuthLazyLoader()
 installCrossTabCsrf()
