@@ -1,10 +1,10 @@
 .iv {
-  --iv-accent: var(--tele-fact);
+  --iv-accent: var(--rd-gold);
   --iv-type: var(--font-family-mono,monospace);
   background: var(--tele-bg);
   color: var(--tele-ink);
   border: 1px solid var(--tele-border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   min-width: 0;
   overflow: hidden;
   color-scheme: dark;
@@ -20,9 +20,9 @@
   padding: .43rem .6rem;
   text-decoration: none;
 }
-.iv :is(button, select, a):focus-visible {outline: 2px solid var(--tele-fact); outline-offset: -2px;}
+.iv :is(button, select, a):focus-visible {outline: 2px solid var(--rd-gold); outline-offset: -2px;}
 .iv button[aria-pressed=true], .iv a[aria-current] {
-  color: var(--tele-fact);
+  color: var(--rd-gold);
   background: var(--tele-surface-hover);
   border-color: var(--tele-border-strong);
 }
@@ -53,7 +53,7 @@
 .iv-head label {color: var(--tele-ink-muted); gap: .65rem;}
 .iv-head select {color: var(--tele-ink); flex: 1;}
 .iv-head nav {gap: .25rem;}
-.iv .iv-open {color: var(--tele-fact); margin-inline-start: auto;}
+.iv .iv-open {color: var(--rd-gold); margin-inline-start: auto;}
 .iv-warning {margin: 0; padding: .6rem 1rem; color: var(--tele-signal);}
 .iv-main {
   display: grid;
@@ -71,7 +71,7 @@
   color: var(--tele-ink-muted);
 }
 .iv-tools, .iv-legend {padding: .55rem 1rem; flex-wrap: wrap;}
-.iv-tools [data-status] {color: var(--tele-fact); text-transform: uppercase; letter-spacing: .07em;}
+.iv-tools [data-status] {color: var(--rd-gold); text-transform: uppercase; letter-spacing: .07em;}
 .iv-tools [data-status]::before {
   content: "";
   display: inline-block;
@@ -147,6 +147,6 @@
   .iv [data-scene] {height: 24rem;}
 }
 @media (hover: hover) and (pointer: fine) {
-  .iv :is(button, a):hover {color: var(--tele-fact); background: var(--tele-surface-hover);}
+  .iv :is(button, a):hover {color: var(--rd-gold); background: var(--tele-surface-hover);}
   .iv-lane:hover,.iv-packet:hover {opacity: 1; filter: drop-shadow(0 0 4px currentColor);}
 }

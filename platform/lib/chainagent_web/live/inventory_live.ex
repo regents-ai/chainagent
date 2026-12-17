@@ -13,8 +13,6 @@ defmodule ChainagentWeb.InventoryLive do
 
   use ChainagentWeb, :live_component
 
-  import ChainagentWeb.Components.PageHead
-
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.{DataCatalog, DeckCodec, SignalFilter, UserFeed}
@@ -26,9 +24,9 @@ defmodule ChainagentWeb.InventoryLive do
 
   @views [
     {"all", "All"},
-    {"public", "Public Catalog"},
-    {"private", "My Private Feeds"},
-    {"items", "Pulled Items"}
+    {"public", "Public feeds"},
+    {"private", "Private feeds"},
+    {"items", "Pulled items"}
   ]
 
   @kinds [
@@ -81,7 +79,7 @@ defmodule ChainagentWeb.InventoryLive do
        actor: nil,
        shown_actor: :nobody,
        time_zone: "Etc/UTC",
-       view: "all",
+       view: "public",
        category: "all",
        query: "",
        drawer_open?: false,
@@ -134,9 +132,9 @@ defmodule ChainagentWeb.InventoryLive do
 
     mode =
       case assigns[:show] do
-        "lake" -> "lake"
+        "riders" -> "riders"
         "pulls" when not is_nil(actor) -> "pulls"
-        _ -> "riders"
+        _ -> "lake"
       end
 
     socket =
@@ -750,73 +748,43 @@ defmodule ChainagentWeb.InventoryLive do
     assigns = assign(assigns, render_state(assigns))
 
     ~H"""
-    <article id="inventory-page" class="account-page board-page explore-page inventory-page">
-      <.page_head title="Data Inventory">
-        <:subtitle>
-          Choose public data feeds to pull into your research pipeline, or connect your own private RSS, Atom, JSON, or GitHub feeds. Private feeds stay scoped to your account and paired agents.
-        </:subtitle>
-        <:tip>
-          Curated public feeds plus your own private data feeds pulled automatically on schedule or on demand. Private entries never enter the Public Lake.
-        </:tip>
-        <:actions>
-          <button
-            id="inventory-add-private-cta"
-            type="button"
-            class="explore-cta explore-cta--primary"
-            phx-click="toggle_drawer"
-            phx-target={@myself}
-            aria-expanded={to_string(@drawer_open?)}
-            aria-controls="inventory-private-drawer"
-          >
-            <Icons.icon name="plus" />Add Private Feed
-          </button>
-          <.link navigate={~p"/feed?tab=deck"} class="explore-cta explore-cta--secondary">
-            <Icons.icon name="layers" />Signal Deck
-          </.link>
-          <.link navigate={~p"/lake"} class="explore-cta explore-cta--secondary">
-            <Icons.icon name="inbox" />Public Lake
-          </.link>
-        </:actions>
-      </.page_head>
+    <article id="inventory-page" class="rd board-page inventory-page">
+      <header>
+        <div class="rd-crumb">
+          <a href="/watching">Watching</a> / <span>Data inventory</span>
+          <a class="rd-end" href="/feed?tab=deck">Signal Deck ↗</a>
+        </div>
+        <div class="rd-heading">
+          <div>
+            <h1>Data inputs</h1>
+            <p class="rd-sub">Inspect incoming stories or see how each source moved a Take.</p>
+          </div>
+          <div class="rd-actions">
+            <a class="rd-action" href="#inventory-view-tabs">Browse {@catalog_count} feeds ↓</a>
+            <button
+              id="inventory-add-private-cta"
+              type="button"
+              class="rd-action rd-main"
+              phx-click="toggle_drawer"
+              phx-target={@myself}
+              aria-expanded={to_string(@drawer_open?)}
+              aria-controls="inventory-private-drawer"
+            >
+              {if @drawer_open?, do: "Close form", else: "+ Private feed"}
+            </button>
+          </div>
+        </div>
+      </header>
 
-      <InventoryScope.scope
-        scope_mode={@scope_mode}
-        scope_take={@scope_take}
-        scope_takes={@scope_takes}
-        impacts={@impacts}
-        arrivals={@arrivals}
-        items={@items}
-        actor={@actor}
-        target={@myself}
-      />
-
-      <dl id="inventory-stats" class="board-stats">
-        <div>
-          <dt>Public Catalog</dt>
-          <dd><Primitives.figure value={Format.int(@catalog_count)} /></dd>
-        </div>
-        <div>
-          <dt>Selected Public</dt>
-          <dd><Primitives.figure value={Format.int(@selected_public_count)} /></dd>
-        </div>
-        <div>
-          <dt>Private Feeds</dt>
-          <dd><Primitives.figure value={Format.int(length(@private_feeds))} /></dd>
-        </div>
-        <div>
-          <dt>Pulled Items</dt>
-          <dd><Primitives.figure value={Format.int(@total_items)} /></dd>
-        </div>
-      </dl>
-
-      <details
-        open={@drawer_open?}
+      <section
+        :if={@drawer_open?}
         id="inventory-private-drawer"
-        class="board-card board-new-take inventory-drawer"
+        class="inventory-drawer"
+        phx-mounted={Phoenix.LiveView.JS.focus(to: "#inventory-private-drawer input[name=url]")}
       >
-        <summary>Connect a private data feed</summary>
+        <h2>Connect a private feed</h2>
         <p class="board-meta">
-          Pull any private HTTPS RSS 2.0, Atom, JSON Feed, GitHub Releases feed, or article listing page. Entries pulled from private feeds remain private to your account and never appear in the Public Lake.
+          Add an RSS, Atom, JSON Feed, GitHub Releases or articles URL. Only you and your paired agents can see these entries.
         </p>
         <form
           id={if @actor, do: "inventory-private-form", else: "inventory-private-preview"}
@@ -834,7 +802,7 @@ defmodule ChainagentWeb.InventoryLive do
                 value={@private_url}
                 required
                 maxlength="2048"
-                placeholder="https://internal.example.com/feed.xml or https://github.com/org/repo"
+                placeholder="https://example.com/feed.xml"
                 inputmode="url"
                 autocomplete="off"
                 spellcheck="false"
@@ -899,7 +867,7 @@ defmodule ChainagentWeb.InventoryLive do
                 Add private feed
               </Primitives.button>
               <Primitives.button :if={!@actor} type="button" data-account-target="sign-in">
-                Sign in to save &amp; pull
+                Sign in to save
               </Primitives.button>
             </div>
           </div>
@@ -908,7 +876,18 @@ defmodule ChainagentWeb.InventoryLive do
           {@discover_notice}
         </p>
         <p :if={@form_notice} id="inventory-form-notice" role="alert">{@form_notice}</p>
-      </details>
+      </section>
+
+      <InventoryScope.scope
+        scope_mode={@scope_mode}
+        scope_take={@scope_take}
+        scope_takes={@scope_takes}
+        impacts={@impacts}
+        arrivals={@arrivals}
+        items={@items}
+        actor={@actor}
+        target={@myself}
+      />
 
       <Primitives.notice :if={@action_notice} id="inventory-action-notice" tone="info">
         {@action_notice}
@@ -916,7 +895,7 @@ defmodule ChainagentWeb.InventoryLive do
 
       <div
         id="inventory-view-tabs"
-        class="board-pills feed-stream-tabs"
+        class="inputs-tabs"
         role="group"
         aria-label="Data Inventory view"
       >
@@ -928,7 +907,7 @@ defmodule ChainagentWeb.InventoryLive do
           phx-value-view={value}
           aria-pressed={to_string(@view == value)}
         >
-          {view_label(value, label, @catalog_count, length(@private_feeds), length(@items_list))}
+          {view_label(value, label, @catalog_count, length(@private_feeds), @total_items)}
         </button>
       </div>
 
@@ -940,43 +919,12 @@ defmodule ChainagentWeb.InventoryLive do
       >
         <div class="inventory-section__head">
           <div>
-            <h2 id="inventory-catalog-title">Public Data Feeds</h2>
+            <h2 id="inventory-catalog-title">Public feeds</h2>
             <p class="board-meta">
-              Select from {@catalog_count} curated RSS, Atom, and GitHub Release feeds to pull automatically into your inventory.
+              <strong>{@selected_public_count} of {@catalog_count}</strong> selected for your agent.
             </p>
           </div>
           <div class="inventory-bulk-actions">
-            <div
-              id="inventory-agent-export"
-              class="board-copy"
-              role="group"
-              aria-label="Copy feeds for your agent"
-            >
-              <Primitives.copy_button
-                id="inventory-copy-md"
-                text={@export_markdown}
-                variant="quiet"
-                aria-label="Copy selected feeds as Markdown"
-              >
-                Copy MD
-              </Primitives.copy_button>
-              <Primitives.copy_button
-                id="inventory-copy-json"
-                text={@export_json}
-                variant="quiet"
-                aria-label="Copy selected feeds as JSON"
-              >
-                Copy JSON
-              </Primitives.copy_button>
-              <Primitives.copy_button
-                id="inventory-copy-curl"
-                text={@export_curl}
-                variant="quiet"
-                aria-label="Copy Markdown curl command"
-              >
-                curl
-              </Primitives.copy_button>
-            </div>
             <button
               :if={@actor && @has_active_feeds?}
               id="inventory-pull-all"
@@ -991,10 +939,42 @@ defmodule ChainagentWeb.InventoryLive do
               {if @pulling_all?, do: "Pulling all…", else: "Pull all"}
             </button>
             <details id="inventory-deck-share" class="signal-deck__share">
-              <summary class="inventory-chip-btn">Share / Import Deck</summary>
+              <summary class="inventory-chip-btn">Share or import ↓</summary>
               <div class="signal-deck__share-panel">
+                <div
+                  id="inventory-agent-export"
+                  class="board-copy"
+                  role="group"
+                  aria-label="Copy feeds for your agent"
+                >
+                  <Primitives.copy_button
+                    id="inventory-copy-md"
+                    text={@export_markdown}
+                    variant="quiet"
+                    aria-label="Copy selected feeds as Markdown"
+                  >
+                    Markdown
+                  </Primitives.copy_button>
+                  <Primitives.copy_button
+                    id="inventory-copy-json"
+                    text={@export_json}
+                    variant="quiet"
+                    aria-label="Copy selected feeds as JSON"
+                  >
+                    JSON
+                  </Primitives.copy_button>
+                  <Primitives.copy_button
+                    id="inventory-copy-curl"
+                    text={@export_curl}
+                    variant="quiet"
+                    aria-label="Copy Markdown curl command"
+                  >
+                    curl
+                  </Primitives.copy_button>
+                </div>
+
                 <p class="board-meta">
-                  Share selected public catalog feeds and keyword rules as a link or JSON. Private feeds are omitted.
+                  Share selected public feeds and keyword rules. Private feeds stay private.
                 </p>
                 <div class="signal-deck__share-copy">
                   <Primitives.copy_button
@@ -1044,15 +1024,6 @@ defmodule ChainagentWeb.InventoryLive do
               </div>
             </details>
             <button
-              id="inventory-select-starter"
-              type="button"
-              class="inventory-chip-btn"
-              phx-click="select_starter"
-              phx-target={@myself}
-            >
-              Select starter pack (4)
-            </button>
-            <button
               :if={@selected_public_count > 0}
               id="inventory-clear-public"
               type="button"
@@ -1065,40 +1036,51 @@ defmodule ChainagentWeb.InventoryLive do
           </div>
         </div>
 
-        <div :if={!@actor} class="inventory-preview-bar" role="status">
+        <div :if={!@actor && @selected_public_count > 0} class="inventory-preview-bar" role="status">
           <span>
-            Previewing <strong>{@selected_public_count}</strong>
-            selected public {if @selected_public_count == 1, do: "feed", else: "feeds"}. Sign in to save your Data Inventory and pull live entries automatically.
+            Sign in to save your selection and pull new items automatically.
           </span>
           <Primitives.button type="button" variant="secondary" data-account-target="sign-in">
             Sign in
           </Primitives.button>
         </div>
 
-        <div id="inventory-starter-decks" class="inventory-decks" aria-label="Starter Decks">
-          <article
-            :for={deck <- @starter_decks}
-            id={"inventory-deck-#{deck.key}"}
-            class="board-card inventory-deck-card"
+        <details class="inventory-presets">
+          <summary>Starter decks</summary>
+          <button
+            id="inventory-select-starter"
+            type="button"
+            class="inventory-chip-btn"
+            phx-click="select_starter"
+            phx-target={@myself}
           >
-            <h3>{deck.name}</h3>
-            <p>{deck.description}</p>
-            <div class="inventory-deck-card__foot">
-              <span class="board-meta">{Format.count(length(deck.columns), "feed", "feeds")}</span>
-              <button
-                id={"inventory-activate-deck-#{deck.key}"}
-                type="button"
-                class="inventory-chip-btn"
-                phx-click="activate_deck"
-                phx-value-key={deck.key}
-                phx-target={@myself}
-              >
-                {if @actor, do: "Activate deck", else: "Preview deck"}
-              </button>
-            </div>
-          </article>
-        </div>
+            Use the four default feeds
+          </button>
 
+          <div id="inventory-starter-decks" class="inventory-decks" aria-label="Starter Decks">
+            <article
+              :for={deck <- @starter_decks}
+              id={"inventory-deck-#{deck.key}"}
+              class="board-card inventory-deck-card"
+            >
+              <h3>{deck.name}</h3>
+              <p>{deck.description}</p>
+              <div class="inventory-deck-card__foot">
+                <span class="board-meta">{Format.count(length(deck.columns), "feed", "feeds")}</span>
+                <button
+                  id={"inventory-activate-deck-#{deck.key}"}
+                  type="button"
+                  class="inventory-chip-btn"
+                  phx-click="activate_deck"
+                  phx-value-key={deck.key}
+                  phx-target={@myself}
+                >
+                  {if @actor, do: "Activate deck", else: "Preview deck"}
+                </button>
+              </div>
+            </article>
+          </div>
+        </details>
         <div class="inventory-controls">
           <div id="inventory-categories" class="board-pills" role="group" aria-label="Feed category">
             <button
@@ -1162,9 +1144,9 @@ defmodule ChainagentWeb.InventoryLive do
       >
         <div class="inventory-section__head">
           <div>
-            <h2 id="inventory-private-title">My Private Data Feeds</h2>
+            <h2 id="inventory-private-title">Private feeds</h2>
             <p class="board-meta">
-              Custom HTTPS feeds pulled exclusively for your account and paired agents.
+              Only you and your paired agents can see these feeds.
             </p>
           </div>
           <button
@@ -1173,7 +1155,7 @@ defmodule ChainagentWeb.InventoryLive do
             phx-click="toggle_drawer"
             phx-target={@myself}
           >
-            <Icons.icon name="plus" />Add private feed
+            {if @drawer_open?, do: "Close form", else: "+ Private feed"}
           </button>
         </div>
 
@@ -1182,9 +1164,9 @@ defmodule ChainagentWeb.InventoryLive do
           id="inventory-private-empty"
           class="board-card inventory-empty"
         >
-          <h3>No private data feeds connected yet</h3>
+          <h3>No private feeds yet</h3>
           <p class="board-meta">
-            Add any private RSS, Atom, JSON Feed, GitHub Releases URL, or article listing page. Chainagent pulls it with conditional GET headers and keeps every pulled entry private to your account.
+            Connect an RSS, Atom, JSON Feed or GitHub Releases URL, or an articles page.
           </p>
         </div>
 
@@ -1302,7 +1284,7 @@ defmodule ChainagentWeb.InventoryLive do
       >
         <div class="inventory-section__head">
           <div>
-            <h2 id="inventory-items-title">Latest Pulled Items</h2>
+            <h2 id="inventory-items-title">Pulled items</h2>
             <p class="board-meta">
               Recent entries pulled from your selected public feeds and private data feeds.
             </p>
@@ -1403,6 +1385,11 @@ defmodule ChainagentWeb.InventoryLive do
           </Primitives.button>
         </div>
       </section>
+      <footer class="rd-footline">
+        <a class="rd-link" href="/lake">Public lake ↗</a>
+        <a :if={@actor} class="rd-link" href="/yours">Private lake ↗</a>
+        <a class="rd-link" href="/feed">Feed ↗</a>
+      </footer>
     </article>
     """
   end
@@ -1411,25 +1398,29 @@ defmodule ChainagentWeb.InventoryLive do
     ~H"""
     <article
       id={"catalog-feed-#{@entry.key}"}
-      class={["board-card inventory-card", @selected? && "inventory-card--selected"]}
+      class={["inventory-card", @selected? && "inventory-card--selected"]}
     >
+      <div>
+        <h3>{@entry.name}</h3>
+        <a
+          class="inventory-card__url"
+          href={@entry.url}
+          title={short_url(@entry.url)}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+        >
+          <span>{@entry.publisher}</span>
+          <Icons.icon name="arrow-up-right" />
+        </a>
+      </div>
+      <div>
+        <span class="inventory-card__format">{DataCatalog.category_label(@entry.category)}</span>
+        <p class="inventory-card__desc">{@entry.description}</p>
+      </div>
       <div class="inventory-card__meta">
-        <span class="board-tag">{DataCatalog.category_label(@entry.category)}</span>
-        <span class="inventory-card__format">{@entry.format}</span>
+        <span>{@entry.format}</span>
         <span class="board-meta">{@entry.cadence}</span>
       </div>
-      <h3>{@entry.name}</h3>
-      <p class="inventory-card__publisher">{@entry.publisher}</p>
-      <p class="inventory-card__desc">{@entry.description}</p>
-      <a
-        class="inventory-card__url"
-        href={@entry.url}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-      >
-        <span>{short_url(@entry.url)}</span>
-        <Icons.icon name="arrow-up-right" />
-      </a>
       <div class="inventory-card__foot">
         <span :if={@saved} class="inventory-card__status">
           {feed_status(@saved)}

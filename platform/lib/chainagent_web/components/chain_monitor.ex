@@ -6,7 +6,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
   use ChainagentWeb, :html
 
   alias Chainagent.Research.MarketPrice
-  alias ChainagentWeb.Components.ChainParts
+  alias ChainagentWeb.Components.{ChainParts, MarketTrail}
   alias Regent.{Charts, Icons}
 
   attr :chain, :map, required: true
@@ -14,6 +14,9 @@ defmodule ChainagentWeb.Components.ChainMonitor do
   attr :attachments, :list, required: true
   attr :closes, :map, required: true
   attr :back, :string, required: true
+  attr :series, :map, default: nil
+  attr :arrivals, :map, default: nil
+  attr :quotes, :map, default: nil
   attr :demo_events, :list, default: nil
   attr :stale, :boolean, required: true
 
@@ -21,7 +24,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
     chain = assigns.chain
     graph = assigns.graph
     nodes = Map.new(graph.nodes, &{&1.id, &1})
-    events = assigns.demo_events || activity(chain, nodes, assigns.attachments)
+    events = assigns.demo_events || activity(chain, nodes, assigns.attachments, assigns)
     agents = Enum.count(events, & &1.machine)
 
     counts = [
@@ -96,6 +99,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
               </div>
             </dl>
           </section>
+          <MarketTrail.panel :if={@series} series={@series} arrivals={@arrivals} quotes={@quotes} />
           <section class="cm-graph">
             <h2>
               <Icons.icon name="network" /> Causal map
@@ -328,7 +332,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
     end)
   end
 
-  defp activity(chain, nodes, attachments) do
+  defp activity(chain, nodes, attachments, assigns) do
     changes =
       for node <- chain.nodes do
         entry(node, node.id, "Node added", nodes[node.id].title, nodes[node.id].tone,
@@ -362,7 +366,21 @@ defmodule ChainagentWeb.Components.ChainMonitor do
         )
       end
 
-    Enum.sort_by(changes ++ links ++ related ++ source_activity(chain), & &1.at, DateTime)
+    fresh =
+      for s <- (assigns.arrivals && assigns.arrivals.value) || [], s.labelled_at do
+        entry(s, assigns.series.node, "Jev", MarketTrail.reading(s), to_string(s.label),
+          at: s.labelled_at,
+          source: s,
+          detail:
+            "#{ChainParts.label_reason(s.label_reason)} · #{s.label_model} · New market observation"
+        )
+      end
+
+    Enum.sort_by(
+      changes ++ links ++ related ++ source_activity(chain) ++ fresh,
+      & &1.at,
+      DateTime
+    )
   end
 
   defp source_activity(chain) do

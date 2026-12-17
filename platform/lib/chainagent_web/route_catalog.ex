@@ -167,7 +167,7 @@ defmodule ChainagentWeb.RouteCatalog do
       {:chains, %{route_id: :watching, destination: "/watching", page_display_label: "Watching"}},
     lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Public Lake"}},
     inventory:
-      {:feed,
+      {:chains,
        %{route_id: :inventory, destination: "/inventory", page_display_label: "Data Inventory"}},
     board: {:board, %{route_id: :board, destination: "/board", page_display_label: "Board"}},
     buzz: {:board, %{route_id: :buzz, destination: "/buzz", page_display_label: "Buzz Chat"}},

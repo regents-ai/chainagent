@@ -6,7 +6,7 @@ defmodule ChainagentWeb.Components.InventoryScope do
   alias Chainagent.Autotake.Evidence
   alias Chainagent.Research
   alias Chainagent.Research.DataCatalog
-  alias ChainagentWeb.Components.MonitorDemo
+  alias ChainagentWeb.Components.{ChainParts, MonitorDemo}
   alias ChainagentWeb.Read
   alias Regent.Icons
 
@@ -89,9 +89,16 @@ defmodule ChainagentWeb.Components.InventoryScope do
       input: input,
       publisher: item.publisher || (stream && stream.name) || "Public Lake",
       detail: item.summary || item.excerpt,
-      label: item.label,
+      label: classification(item),
       url: ~p"/sources/#{item.id}"
     }
+  end
+
+  defp classification(%{label: nil}), do: nil
+
+  defp classification(item) do
+    {name, _} = ChainParts.label_mark(item.label)
+    "Jev · #{name} · #{ChainParts.label_reason(item.label_reason)}"
   end
 
   defp pulled(item) do
@@ -153,11 +160,11 @@ defmodule ChainagentWeb.Components.InventoryScope do
     >
       <header class="iv-head">
         <nav aria-label="Data views">
-          <.link patch={~p"/inventory"} aria-current={@riders? && "page"}>
-            <Icons.icon name="activity" /> Take signals
-          </.link>
           <.link patch={~p"/inventory?show=lake"} aria-current={!@riders? && "page"}>
             <Icons.icon name="layers" /> Data lake
+          </.link>
+          <.link patch={~p"/inventory?show=riders"} aria-current={@riders? && "page"}>
+            <Icons.icon name="activity" /> Take signals
           </.link>
         </nav>
         <form :if={@riders?} id="inventory-take-form" phx-change="scope_take" phx-target={@target}>

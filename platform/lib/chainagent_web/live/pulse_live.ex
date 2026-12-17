@@ -23,6 +23,18 @@ defmodule ChainagentWeb.PulseLive do
      end)}
   end
 
+  def featured_path do
+    case public_chains() do
+      {:ok, questions} -> ~p"/chains/#{featured(questions).id}"
+      _ -> ~p"/chains/demo"
+    end
+  end
+
+  defp featured(questions) do
+    Enum.find(questions, &(Enum.count_until(&1.graph.points, 5) == 5)) || List.first(questions) ||
+      demo()
+  end
+
   defp public_chains do
     with {:ok, page} <-
            Research.list_public_chains(
@@ -91,7 +103,7 @@ defmodule ChainagentWeb.PulseLive do
     assigns =
       assign(assigns,
         q: q,
-        featured: Enum.find(all, &(Enum.count_until(&1.graph.points, 5) == 5)) || hd(all),
+        featured: featured(assigns.questions.value || []),
         matches: questions,
         shots: takes,
         wire: signals,

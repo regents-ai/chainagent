@@ -31,8 +31,9 @@
 @import "./components/signal_deck.css";
 @import "./components/telemetry_stage.css";
 @import "./components/chain_monitor.css";
-@import "./components/inventory_scope.css";
 @import "./components/research_desk.css";
+@import "./components/inventory_scope.css";
+@import "./pages/inputs.css";
 @import "./pages/chat.css";
 @import "./pages/animations.css";
 @import "./pages/foil_cards.css";

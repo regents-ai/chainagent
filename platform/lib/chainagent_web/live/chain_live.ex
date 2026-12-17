@@ -100,6 +100,7 @@ defmodule ChainagentWeb.ChainLive do
     Canvas,
     ChainMonitor,
     ChainParts,
+    MarketTrail,
     ResearchDesk,
     SemanticChain,
     SignalParts,
@@ -156,6 +157,10 @@ defmodule ChainagentWeb.ChainLive do
        actor: nil,
        shown: :nobody,
        chain: %Read{},
+       series: nil,
+       arrivals: %Read{},
+       quotes: %Read{},
+       market_pending?: false,
        attached: %Read{},
        attached_to: %Read{},
        supporting: %Read{},
@@ -179,6 +184,24 @@ defmodule ChainagentWeb.ChainLive do
   # each is pinned to its revision.
   @impl true
   def update(%{changed: true}, socket), do: {:ok, read(socket)}
+
+  def update(%{market_changed: true}, socket) do
+    if socket.assigns.series && !socket.assigns.market_pending? do
+      send_update_after(socket.assigns.myself, [market_arrivals: true], 750)
+      {:ok, assign(socket, market_pending?: true)}
+    else
+      {:ok, socket}
+    end
+  end
+
+  def update(%{market_arrivals: true}, socket), do: {:ok, read_arrivals(socket)}
+
+  def update(%{prices_for: slug}, socket) do
+    case socket.assigns.series do
+      %{slug: ^slug} -> {:ok, quote_series(socket)}
+      _ -> {:ok, socket}
+    end
+  end
 
   # The shell renders this with every update of its own, so the chain is read
   # again only for a different reader or chain.
@@ -497,6 +520,9 @@ defmodule ChainagentWeb.ChainLive do
         back={@back}
         stale={@chain.state == :stale}
         closes={@closes.value || %{}}
+        series={@series}
+        arrivals={@arrivals}
+        quotes={@quotes}
       />
     </article>
     """
@@ -515,6 +541,9 @@ defmodule ChainagentWeb.ChainLive do
         editable?={@editable?}
         stale?={@chain.state == :stale}
       >
+        <:context :if={@series}>
+          <MarketTrail.panel series={@series} quotes={@quotes} arrivals={@arrivals} />
+        </:context>
         <:watch :if={@shown_chain.visibility == :public && !@editable?}>
           <.live_component
             :if={@actor}
@@ -1598,6 +1627,7 @@ defmodule ChainagentWeb.ChainLive do
             else: NodeLibrary.list_for_actor(nil)
           )
         )
+        |> follow_market(MarketTrail.series(chain))
         |> read_closes(chain.market, ChainPicture.dates(chain))
         |> read_series(chain)
         |> ShellLive.cites(chain)
@@ -1605,9 +1635,39 @@ defmodule ChainagentWeb.ChainLive do
 
       _gone ->
         socket
+        |> follow_market(nil)
         |> assign(:editable?, false)
         |> assign(:library, NodeLibrary.list_for_actor(nil))
     end
+  end
+
+  defp follow_market(socket, nil) do
+    socket |> assign(series: nil) |> Read.clear(:quotes) |> Read.clear(:arrivals)
+  end
+
+  defp follow_market(socket, series) do
+    previous = socket.assigns.series
+    socket = socket |> assign(series: series) |> read_arrivals()
+
+    if connected?(socket) && (!previous || previous.slug != series.slug),
+      do: quote_series(socket),
+      else: socket
+  end
+
+  defp read_arrivals(socket) do
+    socket = assign(socket, market_pending?: false)
+
+    if series = socket.assigns.series do
+      Read.now(socket, :arrivals, series.slug, fn -> MarketTrail.arrivals(series) end)
+    else
+      socket
+    end
+  end
+
+  defp quote_series(socket) do
+    slug = socket.assigns.series.slug
+    send_update_after(socket.assigns.myself, [prices_for: slug], 60_000)
+    Read.start(socket, :quotes, slug, fn -> MarketTrail.prices(slug) end)
   end
 
   # The tied market's last price each day over the chain's dates, by day.

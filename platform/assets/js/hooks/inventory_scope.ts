@@ -82,7 +82,7 @@ export function mountInventory(root: HTMLElement) {
     if (item?.url) source.href = item.url
     else source.removeAttribute("href")
     choose.value = String(graph() ? lane : record)
-    root.style.setProperty("--iv-accent", lane >= 0 ? color(lane) : "var(--tele-fact)")
+    root.style.setProperty("--iv-accent", lane >= 0 ? color(lane) : "var(--rd-gold)")
     for (const button of buttons)
       button.disabled =
         count === 0 ||

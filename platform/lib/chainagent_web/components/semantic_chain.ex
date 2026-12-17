@@ -53,7 +53,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
     for citation <- node.citations, source = citation.source do
       %{
         title: source.title || source.url,
-        by: ChainParts.publisher(source),
+        by: publisher(source),
         quote: citation.quote,
         status: citation.quote_status,
         href: ~p"/sources/#{source.id}"
@@ -61,6 +61,14 @@ defmodule ChainagentWeb.Components.SemanticChain do
     end
   end
 
+  defp publisher(%{label: nil} = s), do: ChainParts.publisher(s)
+
+  defp publisher(s) do
+    {name, _icon} = ChainParts.label_mark(s.label)
+    "#{ChainParts.publisher(s)} · Jev · #{name} · #{ChainParts.label_reason(s.label_reason)}"
+  end
+
+  slot :context
   slot :watch
   attr :chain, :map, required: true
   attr :graph, :map, required: true
@@ -106,6 +114,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
           </.link>
         </div>
       </div>
+      {render_slot(@context)}
       <p :if={@stale?} role="status">
         Showing the last available version. The latest changes could not be loaded.
       </p>
@@ -179,7 +188,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
           Copy agent brief
         </ResearchDesk.copy>
         <.link :if={!@demo?} patch={@route <> "?show=workbench"} class="rd-action">Timeline &amp; tools ↗</.link>
-        <a :if={@demo?} href="/inventory" class="rd-action">Explore inputs ↗</a>
+        <a :if={@demo?} href="/inventory?show=riders" class="rd-action">Explore inputs ↗</a>
         <a href="/watching" class="rd-end">Watching →</a>
       </div>
       <section :if={@graph.responses != []} class="rd-section">

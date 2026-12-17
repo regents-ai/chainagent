@@ -88,7 +88,7 @@ defmodule ChainagentWeb.HomeLive do
     Pulse · What would change your mind?
 
     Follow a question, trace the evidence and give your agent a research brief.
-    [Example chain](#{PublicDocuments.url("/chains/demo")}) · [Watching](#{PublicDocuments.url("/watching")})
+    [Example chain](#{PublicDocuments.url("/chains/featured")}) · [Watching](#{PublicDocuments.url("/watching")})
     Start with [recent signals](#{PublicDocuments.url("/api/v1/signals/daily")}) and look for independent sources in the [public lake](#{PublicDocuments.url("/api/v1/lake?slice=day")}). Distinguish evidence from changes in market odds.
 
     [Feed](#{PublicDocuments.url("/feed")}) · [New Claim](#{PublicDocuments.url("/app/chains")})

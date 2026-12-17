@@ -4,7 +4,7 @@ defmodule ChainagentWeb.Components.SiteChrome do
 
   @primary [
     {"Pulse", "/"},
-    {"Chain", "/chains/demo"},
+    {"Chain", "/chains/featured"},
     {"Watching", "/watching"}
   ]
 

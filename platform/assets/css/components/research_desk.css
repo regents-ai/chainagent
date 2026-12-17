@@ -7,6 +7,7 @@
   --rd-mono: var(--font-family-mono);
   --site-ink: var(--tele-ink);
   --site-bg: var(--rd-paper);
+  --site-depth: var(--rd-paper);
   --site-rule: var(--rd-rule);
   --site-muted: var(--rd-soft);
   background: var(--rd-paper);
@@ -208,3 +209,22 @@
   .rd-feature .rd-crumb {font-size:.64rem;gap:.4rem;}
 }
 .sm-origin {stroke:var(--tele-ink-muted);stroke-dasharray:3 3;}
+
+.market-trail {
+  display:flex;
+  gap:1.25rem 3rem;
+  flex-wrap:wrap;
+  border-block:1px solid var(--tele-border-strong);
+  padding-block:1.1rem;
+  margin-bottom:1.5rem;
+}
+.market-trail > div {display:grid; gap:.2rem;}
+.market-trail > div:first-child {flex:1 1 20rem;}
+.market-trail small,.market-trail span {font-size:.77rem;color:var(--tele-ink-muted);}
+.market-trail details {flex-basis:100%;font-size:.85rem;}
+.market-trail a {display:block;color:var(--rd-gold,var(--tele-signal));}
+.cm .market-trail {margin:0;gap:.7rem; font-size:.78rem;}
+.cm .market-trail :is(small,span) {font-size:.7rem;}
+@media (hover: hover) and (pointer: fine) {
+  .market-trail a:hover {text-decoration:underline;}
+}
