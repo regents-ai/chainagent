@@ -8,8 +8,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
   use ChainagentWeb, :verified_routes
 
   alias Chainagent.Research.{LiveQuotes, MarketPrice, TakeScaffold}
-  alias ChainagentWeb.Canvas.ChainPicture
-  alias ChainagentWeb.Components.Canvas
+  alias ChainagentWeb.Components.{GraphViews, ResearchDesk}
   alias ChainagentWeb.{Format, PublicDocuments}
   alias Regent.{Icons, Primitives}
 
@@ -43,16 +42,9 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         params: %{name: "takes_scaffold", arguments: %{input: %{take: scaffold_input}}}
       })
 
-    preview_picture =
+    preview =
       if has_chain? do
-        scaffold
-        |> TakeScaffold.preview_chain()
-        |> ChainPicture.picture(
-          hidden: [],
-          layers: [],
-          closes: %{},
-          select: &{:click, "toggle_scaffold_step", &1, assigns.target}
-        )
+        scaffold |> TakeScaffold.preview_chain() |> ResearchDesk.preview()
       end
 
     tokens_down = LiveQuotes.enrich_tokens(if(scaffold, do: scaffold.tokens_down, else: []))
@@ -64,7 +56,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
         dirty?: dirty?,
         can_create?: can_create?,
         can_save?: can_save?,
-        preview_picture: preview_picture,
+        preview: preview,
         tokens_down: tokens_down,
         tokens_up: tokens_up,
         curl_cmd: curl_cmd,
@@ -90,7 +82,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
           rows="3"
           maxlength="1000"
           class="take-prompt__input"
-          placeholder="Describe any event or situation in plain English, e.g. rumors of cryptography breaking weaken blockchain security so crypto tokens fall while cybersecurity rises..."
+          placeholder="What might happen, and why?"
           phx-debounce="50"
         >{@take_text}</textarea>
 
@@ -214,14 +206,7 @@ defmodule ChainagentWeb.Components.TakeWorkbench do
             </li>
           </ol>
 
-          <Canvas.canvas
-            :if={@preview_picture}
-            id={"#{@id}-canvas"}
-            class="take-canvas"
-            title={@scaffold.title}
-            picture={@preview_picture}
-            still
-          />
+          <GraphViews.preview :if={@preview} id={@id <> "-canvas"} graph={@preview} draft={@id} />
         </div>
 
         <div id={"#{@id}-impact"} class="take-impact">

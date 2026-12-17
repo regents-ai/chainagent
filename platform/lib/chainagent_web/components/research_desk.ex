@@ -103,12 +103,21 @@ defmodule ChainagentWeb.Components.ResearchDesk do
   end
 
   def preview(chain) do
+    points = if is_struct(chain), do: events(chain), else: chain.nodes
+
     links =
       Enum.map(chain.links, &%{from: &1.from_node_id, to: &1.to_node_id, relation: &1.relation})
 
     %{
       points:
-        Enum.map(events(chain), &%{id: &1.id, title: &1.title || "Reference", kind: &1.kind}),
+        Enum.map(points, fn node ->
+          %{
+            id: node.id,
+            title: node.title || "Reference",
+            kind: node.kind,
+            sourceCount: length(node.citations)
+          }
+        end),
       links: links
     }
   end

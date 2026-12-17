@@ -243,6 +243,8 @@ const SemanticMap = {
     if (this.el.isConnected) this.map = mountMap(this.el)
   },
   updated(this: MapHook) { this.map?.update() },
+  disconnected(this: MapHook) { this.map?.pause() },
+  reconnected(this: MapHook) { this.map?.resume() },
   destroyed(this: MapHook) { this.map?.destroy() },
 }
 

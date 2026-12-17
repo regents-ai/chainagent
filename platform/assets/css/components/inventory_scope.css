@@ -7,7 +7,6 @@
   border-radius: var(--radius-md);
   min-width: 0;
   overflow: hidden;
-  color-scheme: dark;
   font-size: .82rem;
 }
 .iv :is(button, select, a) {

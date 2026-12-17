@@ -1,20 +1,9 @@
-/**
- * The colour theme. Until the visitor chooses, the page carries no theme and the
- * shared colours follow the device, dark unless it asks for light. A choice is
- * written to the cookie the server reads, so the next page is drawn in it, and
- * restated on the page at once.
- *
- * Every theme switch reads and chooses through here, and each one follows a
- * change made anywhere: by another switch, by live navigation, or by the device
- * while nothing is chosen.
- */
-
+/** A single theme for the whole site. A saved choice overrides the dark default. */
 export type Theme = "light" | "dark"
 
 export const THEME_COOKIE = "regent_theme"
 const themeMaxAge = 60 * 60 * 24 * 365
-const themeColors: Record<Theme, string> = {dark: "#070a0c", light: "#fcfefe"}
-const deviceLight = "(prefers-color-scheme: light)"
+const themeColors: Record<Theme, string> = {dark: "#040608", light: "#fcfefe"}
 
 /** The theme the visitor chose, from the cookie; none until they choose. */
 export function chosenTheme(): Theme | undefined {
@@ -27,39 +16,27 @@ export function chosenTheme(): Theme | undefined {
   return value === "light" || value === "dark" ? value : undefined
 }
 
-/** The theme on screen: the page's own when it states one, otherwise the device's. */
 export function showingTheme(): Theme {
-  const theme = document.documentElement.dataset.theme
-  if (theme === "light" || theme === "dark") return theme
-  return window.matchMedia(deviceLight).matches ? "light" : "dark"
-}
-
-function activeBackground(fallback: string): string {
-  const bg = getComputedStyle(document.documentElement).getPropertyValue("--color-bg").trim()
-  return bg || fallback
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark"
 }
 
 /**
  * Live navigation keeps the document, so each page restates its theme: the
- * visitor's choice, or none so the device decides.
+ * visitor's choice or the dark default.
  */
 export function syncTheme(): void {
   const root = document.documentElement
-  const theme = chosenTheme()
+  const theme = chosenTheme() ?? "dark"
   const prev = root.dataset.theme
   const changing = prev !== theme
   if (changing) root.dataset.themeSwitching = ""
-  if (theme) root.dataset.theme = theme
-  else delete root.dataset.theme
+  root.dataset.theme = theme
   if (changing) {
     void getComputedStyle(root).backgroundColor
     delete root.dataset.themeSwitching
   }
-  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme ?? "dark light")
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => {
-    const mode = theme ?? (meta.media.includes("light") ? "light" : "dark")
-    meta.content = theme ? activeBackground(themeColors[mode]) : themeColors[mode]
-  })
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColors[theme])
 }
 
 /** Saves the visitor's choice for every later page and shows it on this one. */
@@ -84,10 +61,5 @@ export function watchTheme(listener: (theme: Theme) => void): () => void {
   }
   const page = new MutationObserver(check)
   page.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]})
-  const device = window.matchMedia(deviceLight)
-  device.addEventListener("change", check)
-  return () => {
-    page.disconnect()
-    device.removeEventListener("change", check)
-  }
+  return () => page.disconnect()
 }

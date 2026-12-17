@@ -59,15 +59,14 @@ body > .site-footer { margin-block-start: auto; }
   font-size: 1.12rem;
   letter-spacing: -.035em;
 }
-/* Every section is a padded rounded press; the current one is a pill on the
-   design system's tint. */
+
 .site-primary { flex-wrap: wrap; min-width: 0; max-width: 100%; gap: var(--space-xs); }
 .site-primary a, .site-nav-sheet nav a {
   display: inline-flex;
   align-items: center;
   min-height: 2.5rem;
   padding-inline: var(--space-1);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   font-size: .875rem;
   color: var(--site-muted);
   transition:
@@ -951,7 +950,7 @@ body > .site-footer { margin-block-start: auto; }
 }
 
 
-@media (width < 64rem) {
+@media (width < 69rem) {
   .site-primary { display: none; }
   .site-menu-button { display: inline-grid; place-items: center; min-width: 2.75rem; }
 }

@@ -5,7 +5,9 @@ defmodule ChainagentWeb.Components.SiteChrome do
   @primary [
     {"Pulse", "/"},
     {"Chain", "/chains/featured"},
-    {"Watching", "/watching"}
+    {"Watching", "/watching"},
+    {"Signal Deck", "/feed?tab=deck"},
+    {"Inputs", "/inventory"}
   ]
 
   attr :active, :string, default: nil

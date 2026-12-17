@@ -133,6 +133,7 @@ defmodule ChainagentWeb.FeedLive do
        account: nil,
        actor: nil,
        tab: :everyone,
+       refreshing_deck?: false,
        slice: Slice.at(:day, DateTime.utc_now()),
        stream_filter: "all",
        items: %Read{},
@@ -215,6 +216,19 @@ defmodule ChainagentWeb.FeedLive do
     {:ok, if(empty?, do: read_slice(socket), else: socket)}
   end
 
+  # Reuse the current column layout and filters when the underlying data changes.
+  def update(%{deck_arrival: true}, socket), do: {:ok, refresh_columns(socket)}
+
+  def update(%{read_columns: true}, socket) do
+    socket = assign(socket, refreshing_deck?: false)
+
+    {:ok,
+     if(socket.assigns.tab == :deck,
+       do: socket |> load_user_feeds() |> load_daily_signals(),
+       else: socket
+     )}
+  end
+
   def update(%{refresh_watchlist: true}, socket) do
     {:ok, socket |> load_watchlist() |> load_daily_signals()}
   end
@@ -228,7 +242,8 @@ defmodule ChainagentWeb.FeedLive do
         placed -> placed
       end)
 
-    {:ok, assign(socket, :items, %{socket.assigns.items | value: {shown, more}})}
+    {:ok,
+     socket |> assign(:items, %{socket.assigns.items | value: {shown, more}}) |> refresh_columns()}
   end
 
   def update(
@@ -946,12 +961,17 @@ defmodule ChainagentWeb.FeedLive do
 
     ~H"""
     <article id="feed-page" class="account-page feed-page board-page">
-      <.page_head title="Feed">
+      <.page_head title={if @show_deck?, do: "Signal Deck", else: "Feed"}>
         <:subtitle>
-          Live feed of published Takes, recent public Cause &amp; Effect Chains, C&amp;E Chain moves, and public Data feeds. Switch to Top for ranked cited sources, or Public Lake and Private Lake above.
+          {if @show_deck?,
+            do: "Choose a set of feeds, filter each column and send evidence to a chain.",
+            else: "Follow public questions, published Takes and the sources behind them."}
         </:subtitle>
         <:tip>
-          Follow people or public C&amp;E Chains for a focused stream, place Lake items directly onto your C&amp;E Chain with Your call, or browse Top cited sources.
+          {if @show_deck?,
+            do:
+              "Pin a column to keep it first. Use keyword rules to include, exclude or highlight new arrivals.",
+            else: "Follow a chain for updates, or browse Top for the most cited sources."}
         </:tip>
         <:actions>
           <Tour.start_button for="feed-tour" />
@@ -1034,7 +1054,7 @@ defmodule ChainagentWeb.FeedLive do
       </div>
 
       <SignalParts.market_pulse
-        :if={@view == :list and is_nil(@link) and @tab in [:everyone, :signals, :deck]}
+        :if={@view == :list and is_nil(@link) and @tab in [:everyone, :signals]}
         id="feed-market-pulse"
         pulse={@market_pulse}
         order={if @tab == :signals, do: @pulse_order}
@@ -2012,7 +2032,7 @@ defmodule ChainagentWeb.FeedLive do
     flags = feed_section_flags(assigns, showcase?)
 
     telemetry_pipeline =
-      if assigns.view == :list do
+      if assigns.view == :list and assigns.tab != :deck do
         TelemetryViews.pipeline_payload(shown, takes, chains, assigns.slice,
           showcase?: showcase?,
           time_zone: assigns.time_zone
@@ -2288,6 +2308,13 @@ defmodule ChainagentWeb.FeedLive do
     end
   end
 
+  defp refresh_columns(%{assigns: %{tab: :deck, view: :list, refreshing_deck?: false}} = socket) do
+    send_update_after(__MODULE__, [id: socket.assigns.id, read_columns: true], 750)
+    assign(socket, refreshing_deck?: true)
+  end
+
+  defp refresh_columns(socket), do: socket
+
   defp load_daily_signals(socket) do
     {ranked, sweep} =
       DailyBrief.snapshot(
@@ -2384,7 +2411,7 @@ defmodule ChainagentWeb.FeedLive do
     SignalDeck.build(%{
       preset: assigns.deck_preset,
       shared_deck: assigns.shared_deck,
-      daily_events: Enum.take(assigns.daily_events, 50),
+      daily_events: assigns.daily_events,
       user_feeds: assigns.user_feeds,
       user_feed_items: assigns.user_feed_items,
       watchlist: assigns.watchlist,

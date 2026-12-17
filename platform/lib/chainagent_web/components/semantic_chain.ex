@@ -1,7 +1,7 @@
 defmodule ChainagentWeb.Components.SemanticChain do
   @moduledoc "Chronological map of a chain, its evidence and competing claims."
   use ChainagentWeb, :html
-  alias ChainagentWeb.Components.{ChainParts, ResearchDesk}
+  alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
   alias ChainagentWeb.Format
   alias Regent.Icons
 
@@ -123,11 +123,13 @@ defmodule ChainagentWeb.Components.SemanticChain do
         id={"map-#{@chain.id}"}
         class="sm"
         phx-hook="SemanticMap"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-graph"])}
         data-map-data={Jason.encode!(@graph)}
         data-selected={@node_id}
         data-route={@route}
       >
         <div class="sm-toolbar">
+          <div id={"graph-views-#{@chain.id}"} phx-update="ignore"><GraphViews.controls /></div>
           <div class="sm-steps" role="group" aria-label="Map detail">
             <button
               :for={{name, level} <- [{"Overview", 0}, {"Events", 1}, {"Evidence", 2}]}
@@ -148,12 +150,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
         </div>
         <div class="sm-stage" id={"map-stage-#{@chain.id}"} phx-update="ignore">
           <div class="sm-field">
-            <svg
-              data-drawing
-              role="img"
-              tabindex="0"
-              aria-label="Chain timeline. Use left and right to select events, plus or minus for detail."
-            ></svg>
+            <GraphViews.stage id={"map-" <> @chain.id} points={@graph.points} />
             <a class="sm-selection" href="#event-inspector" data-selection></a>
             <div class="sm-bottom">
               <span>Earlier</span><svg role="img" data-overview aria-label="Timeline overview"></svg><span>Latest</span>

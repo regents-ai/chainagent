@@ -1,5 +1,6 @@
 import {animate, type JSAnimation} from "animejs"
 import {BASE, EASE_OUT, still} from "./motion/shared"
+import {initialView, lighting, remember, views} from "./graph_views"
 import {clamp} from "../telemetry/palette"
 
 type Reference = {title: string; by: string; quote?: string; status?: string; href?: string}
@@ -9,6 +10,7 @@ type Step = {
   title: string
   lane?: number
   date?: string
+  sourceCount?: number
   sources?: Reference[]
   detail?: string
   tone?: string
@@ -76,6 +78,11 @@ export function mountMap(root: HTMLElement) {
   const overview = find<SVGSVGElement>("overview")
   const jump = find<HTMLSelectElement>("jump")
   const mini = root.hasAttribute("data-mini")
+  const preview = root.hasAttribute("data-preview")
+  const stage = root.querySelector<HTMLElement>(".graph-stage")
+  const light = stage && lighting(stage)
+  let view = stage ? initialView() : views[0]
+  const count = (p: Step) => p.sourceCount ?? p.sources?.length ?? 0
   const events = new AbortController()
   const options = {signal: events.signal}
   let graph: Graph, plotted: ReturnType<typeof layout>
@@ -94,15 +101,27 @@ export function mountMap(root: HTMLElement) {
   const padding = () => Math.min(100, w * 0.115)
   const span = () => Math.max(1, w - 2 * padding())
   const space = () => Math.min(122, Math.max(1, (h - 158) / Math.max(1, plotted.rows - 1)))
-  const stretch = () => Math.min(1 + (scale - 1) * 0.21, Math.max(1, Math.min(145, (h - 158) / 2) / space()))
+  const stretch = () => view === "orbit" ? scale : Math.min(1 + (scale - 1) * 0.21, Math.max(1, Math.min(145, (h - 158) / 2) / space()))
   const xAt = (i: number) =>
     plotted.nodes.length === 1 ? w / 2 : padding() + (span() * i) / (plotted.nodes.length - 1)
   const yAt = (r: number) => (r - (plotted.rows - 1) / 2) * space()
+  const angle = (i: number) => (i / plotted.nodes.length - 0.25) * Math.PI * 2
+  const radius = () => Math.min(h * 0.32, (h - 125) / 2)
+  const xOf = (p: Place) => view === "orbit" ? w / 2 + w * 0.346 * Math.cos(angle(p.index)) : xAt(p.index)
+  const yOf = (p: Place) => {
+    if (view === "orbit") return radius() * Math.sin(angle(p.index))
+    if (view === "terrain") return (xAt(p.index) - w / 2) * Math.min(0.26, h / w * 0.37) +
+      yAt(p.row) * 0.47 - Math.min(count(p), 5) * 7
+    if (view === "spectrum") return -Math.min(1, count(p) / peak) * radius() * 0.82
+    return yAt(p.row)
+  }
+  let peak = 1
+  let route = root.dataset.route
   const maxScale = () => Math.max(4, scales()[2] * 1.4)
   const fitsLabels = () => plotted.nodes.length <= 4 && span() / Math.max(1, plotted.nodes.length - 1) >= 210
   const scales = () => {
     const length = plotted.nodes.length
-    const gap = plotted.gap
+    const gap = view === "circuit" ? plotted.gap : 1
     if (fitsLabels()) return [1, 1.08, 1.18]
     const step = Math.max(1.45, ((length - 1) * 116) / (gap * span()))
     return [1, step, Math.max(2.4, step * 1.65, 1 + (122 / space() - 1) / 0.21)]
@@ -111,6 +130,11 @@ export function mountMap(root: HTMLElement) {
 
   function inspect(point: Place) {
     active = point
+    if (preview) {
+      const caption = find("selection")
+      caption.textContent = number(point.index) + "   " + point.title + (root.dataset.route ? " ↗" : "")
+      if (root.dataset.route) caption.setAttribute("href", root.dataset.route + "?node=" + encodeURIComponent(point.id) + "&graph=" + view)
+    }
     if (mini) return
     const detail = find("reading")
     detail.replaceChildren()
@@ -159,20 +183,34 @@ export function mountMap(root: HTMLElement) {
     const permalink = find("permalink")
     permalink.hidden = Boolean(point.personal)
     if (point.personal) permalink.removeAttribute("href")
-    else permalink.setAttribute("href", root.dataset.route + "?node=" + node)
+    else permalink.setAttribute("href", root.dataset.route + "?node=" + node + "&graph=" + view)
     const monitor = root.closest("article")?.querySelector("#chain-monitor-open")
     const selection = point.personal || (point === plotted.nodes.at(-1) && !chosen) ? "" : "&node=" + node
     monitor?.setAttribute("href", root.dataset.route + "?show=monitor" + selection)
   }
 
+  function style() {
+    if (!stage) return
+    root.dataset.graph = view
+    root.querySelectorAll<HTMLElement>("[data-view]").forEach(button =>
+      button.setAttribute("aria-pressed", String(button.dataset.view === view)))
+    find("legend").textContent = {
+      circuit: "Time →  ·  Linked events",
+      orbit: "Clockwise from 12  ·  Links cross the dial",
+      terrain: "Time →  ·  Height by source count",
+      spectrum: "Time →  ·  Bars by source count",
+    }[view]
+    if (root.dataset.draft) find("legend").textContent = "Select a node to exclude that step"
+  }
+
   function render() {
     if (!w || !h || !active) return
     const {nodes, rows, lookup} = plotted
-    const compact = mini && (h < 105 || w < 275)
+    const compact = mini && !preview
     const pad = compact ? 9 : padding()
     const tier = level()
-    const vertical = mini ? (h - (compact ? 16 : 55)) / Math.max(1, rows - 1) : space() * stretch()
-    const range = ((rows - 1) * vertical) / 2
+    const vertical = compact ? (h - (compact ? 16 : 55)) / Math.max(1, rows - 1) : space() * stretch()
+    const range = view === "orbit" ? radius() * scale : ((rows - 1) * vertical) / 2
     panX = clamp(panX, w * (1 - scale), 0)
     const offset = tier === 2 ? -10 : 0
     const maxY = Math.max(0, range + (tier === 2 ? 66 : 60) - h / 2)
@@ -183,21 +221,50 @@ export function mountMap(root: HTMLElement) {
     const routes = add(svg, "g", {class: "sm-routes"})
     const dots = add(svg, "g")
     const labels = add(svg, "g", {class: "sm-labels"})
+    // Terrain and Spectrum share horizontal space, even across branches.
+    const channel = (p: Place) => view === "circuit" ? p.row : 0
     const previous = new Map<number, number>()
     const next = new Map<number, number>()
     for (let i = nodes.length - 1; i >= 0; i--) {
       const p = nodes[i]
-      p.x = mini
+      p.x = compact
         ? pad + (w - 2 * pad) * (nodes.length === 1 ? 0.5 : i / (nodes.length - 1))
-        : xAt(i) * scale + panX
-      p.y = h / 2 + offset + panY + vertical * p.row - range
-      next.set(i, previous.get(p.row) ?? Infinity)
-      previous.set(p.row, p.x)
+        : xOf(p) * scale + panX
+      p.y = h / 2 + offset + panY + (compact ? vertical * p.row - range : yOf(p) * stretch())
+      next.set(i, previous.get(channel(p)) ?? Infinity)
+      previous.set(channel(p), p.x)
     }
     const visible = (p: Place) => p.x >= -130 && p.x <= w + 130 && p.y >= -140 && p.y < h + 50
+    if (light) {
+      const sites = [active, ...nodes.filter(p => p !== active && visible(p))].slice(0, 8)
+      light.plot({mode: views.indexOf(view), width: w, height: h,
+        sites: sites.map(p => [p.x, p.y, count(p), p === active ? 1 : 0])})
+    }
+    if (view === "orbit") {
+      const dial = add(tracks, "g", {transform: "translate(" + (w / 2 * scale + panX) + " " + (h / 2 + offset + panY) + ")"})
+      for (const size of [0.43, 0.87, 1, 1.12]) {
+        add(dial, "ellipse", {rx: size * w * 0.346 * scale, ry: size * radius() * scale, "stroke-dasharray": size === 1 ? "none" : "1 5"})
+      }
+      for (let i = 0; i < 96; i++) {
+        const theta = i * Math.PI / 48
+        const x = Math.cos(theta) * w * 0.346 * scale, y = Math.sin(theta) * radius() * scale
+        const tick = i % 8 === 0 ? 1.11 : 1.05
+        add(dial, "line", {x1: x * 1.025, y1: y * 1.025, x2: x * tick, y2: y * tick})
+      }
+    }
     let lastTick = -999
     for (const p of nodes) {
       if (!visible(p)) continue
+      if (view === "orbit") continue
+      if (view === "spectrum") {
+        const height = Math.min(1, count(p) / peak) * radius() * 1.64 * stretch()
+        add(tracks, "path", {d: "M" + p.x + " " + p.y + "v" + height, class: "graph-stem", "stroke-width": clamp(span() * scale / nodes.length * 0.36, 2, 28)})
+      }
+      if (view === "terrain") {
+        const rise = Math.min(count(p), 5) * 7 * stretch()
+        add(tracks, "path", {d: "M" + p.x + " " + p.y + "v" + rise, class: "graph-stem", "stroke-width": 18})
+        add(tracks, "path", {d: "M" + p.x + " " + (p.y + rise) + "l20 10 -20 10 -20 -10z"})
+      }
       if (!compact && (mini || (p.x >= 33 && p.x <= w - 33)) && p.x - lastTick >= (mini ? 48 : 101)) {
         add(tracks, "path", {d: `M${p.x} 0v${h}`, class: "sm-gridline"})
         if (!mini) {
@@ -211,7 +278,7 @@ export function mountMap(root: HTMLElement) {
         }
         lastTick = p.x
       }
-      if (!p.links.some((l) => l.to === p.id)) {
+      if (view === "circuit" && !p.links.some((l) => l.to === p.id)) {
         const x = pad * 0.16 * scale + panX
         const y = h / 2 + offset + panY
         const turn = Math.min(pad * 0.31, Math.abs(p.y - y) / 2)
@@ -231,23 +298,35 @@ export function mountMap(root: HTMLElement) {
         dy = b.y - a.y
       const turn = Math.min(Math.abs(dx) * 0.35, Math.abs(dy) * 0.4, compact ? 6 : 23)
       const elbow = a.x + dx * 0.4
-      const d =
+      let d =
         dy === 0
           ? `M${a.x} ${a.y}H${b.x}`
           : `M${a.x} ${a.y}H${elbow}l${Math.sign(dx) * turn} ${Math.sign(dy) * turn}V${b.y - Math.sign(dy) * turn}l${Math.sign(dx) * turn} ${Math.sign(dy) * turn}H${b.x}`
+      if (view === "orbit") {
+        const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2
+        d = "M" + a.x + " " + a.y + "Q" + (midX * 0.32 + (w * scale / 2 + panX) * 0.68) + " " +
+          (midY * 0.32 + (h / 2 + panY) * 0.68) + " " + b.x + " " + b.y
+      }
+      if (view === "terrain") d = "M" + a.x + " " + a.y + "l" + dx / 2 + " " + dx / 4 + "L" + b.x + " " + b.y
+      if (view === "spectrum") {
+        const arch = Math.min(h * 0.18, Math.abs(dx) / 3)
+        d = "M" + a.x + " " + a.y + "C" + (a.x + dx / 3) + " " + (a.y - arch) + " " +
+          (b.x - dx / 3) + " " + (b.y - arch) + " " + b.x + " " + b.y
+      }
+      if (!compact && nodes.length <= 64) add(routes, "path", {d, class: "graph-filament"})
       add(routes, "path", {
         d,
         "data-relation": l.relation,
         class: a === active || b === active ? "sm-current" : "",
       })
-      if (!mini && tier === 1 && Math.abs(dx) > 205 && Math.abs(dy) > 102 && Math.abs(a.row - b.row) === 1) {
+      if (view === "circuit" && !mini && tier === 1 && Math.abs(dx) > 205 && Math.abs(dy) > 102 && Math.abs(a.row - b.row) === 1) {
         add(labels, "text", {x: elbow + Math.sign(dx) * turn + 6, y: (a.y + b.y) / 2}, relation(l))
       }
     }
     previous.clear()
     for (const p of nodes) {
-      const before = previous.get(p.row)
-      previous.set(p.row, p.x)
+      const before = previous.get(channel(p))
+      previous.set(channel(p), p.x)
       if (!visible(p)) continue
       const current = p === active
       const tone = p.tone === "support" ? "rd-up" : p.tone === "dispute" ? "rd-down" : ""
@@ -256,36 +335,49 @@ export function mountMap(root: HTMLElement) {
         class: "sm-point " + (current ? "sm-chosen" : tone),
         "data-pick": p.id,
       })
-      const r = compact ? 2.5 : current ? 6 : 4
-      add(g, "circle", {r: compact ? 3 : 13, fill: "transparent"})
-      if (current && !compact) {
-        add(g, "circle", {r: 12, fill: "none", stroke: "currentColor", opacity: 0.46})
-        add(g, "path", {d: "M-17 0h3M14 0h3M0 -17v3M0 14v3", stroke: "currentColor"})
+      const r = compact ? 2.5 : current ? 7 : 5
+      add(g, "circle", {r: compact ? 3 : 16, fill: "transparent"})
+      if (!compact && current) {
+        add(g, "circle", {r: 15, fill: "none", stroke: "currentColor", opacity: 0.55, "stroke-dasharray": "1 2"})
+        add(g, "path", {d: "M-19 0h5M14 0h5M0 -19v5M0 14v5", stroke: "currentColor"})
       }
-      add(g, "circle", {
-        r,
-        fill: current ? "currentColor" : "var(--tele-bg)",
-        stroke: "currentColor",
-        "stroke-width": 1.6,
-      })
-      if (!compact && !current) add(g, "circle", {r: 1.45, fill: "currentColor"})
+      const mark = {fill: current ? "currentColor" : "var(--tele-bg)", stroke: "currentColor", "stroke-width": 1.5}
+      if (view === "terrain") add(g, "path", {...mark, d: "M0 -6l12 6 -12 6 -12 -6z"})
+      else if (view === "orbit") add(g, "circle", {...mark, r})
+      else add(g, "rect", {...mark, x: -r, y: -r, width: r * 2, height: r * 2, rx: 1})
+      if (!compact) add(g, "rect", {x: -1.65, y: -1.65, width: 3.3, height: 3.3, fill: current ? "var(--tele-bg)" : "currentColor"})
       add(g, "title", {}, p.title)
       if (compact || p.x < 0 || p.x > w) continue
+      if (view === "orbit" || (preview && view !== "circuit")) {
+        const limited = nodes.length > (w < 440 ? 7 : 14)
+        if (current || !limited) {
+          const y = p.y < h / 2 || tier === 2 ? -21 : 31
+          add(g, "text", {x: 0, y, "text-anchor": "middle", class: "sm-code"}, number(p.index))
+          if (tier && !mini && (current || nodes.length < 8)) {
+            const x = clamp(p.x, 70, w - 70) - p.x
+            add(g, "text", {x, y: y + (y > 0 ? 18 : -17), "text-anchor": "middle", class: "sm-name"}, short(p.title, 17))
+          }
+        }
+        if (view === "orbit" && (tier < 2 || !current)) continue
+        if (preview) continue
+      }
       // Two neighbouring events share the gap. Keep their captions and source lists
       // inside their own half, even at the edge of a narrow viewport.
-      const left = Math.max(6, (p.x + (before ?? -Infinity)) / 2 + 5)
-      const right = Math.min(w - 6, (p.x + next.get(p.index)!) / 2 - 5)
+      const left = view === "orbit" ? 6 : Math.max(6, (p.x + (before ?? -Infinity)) / 2 + 5)
+      const right = view === "orbit" ? w - 6 : Math.min(w - 6, (p.x + next.get(p.index)!) / 2 - 5)
       const room = right - left
       const first = before === undefined
       const overviewLabel = !tier && p.lane !== undefined
       const label = (value: string, y: number, className: string, width: number) => {
-        const tag = short(value, Math.floor(width / 7.5))
+        const tag = short(value, Math.floor(width / 8.4))
         const half = tag.length * 3.75
         const x = clamp(p.x, left + half, Math.max(right, left + width) - half) - p.x
         add(g, "text", {x, y, "text-anchor": "middle", class: className}, tag)
       }
-      if (vertical > (mini ? 23 : 39) && (mini || p.y > 47)) {
-        if (overviewLabel && first) {
+      if (view !== "orbit" && vertical > (mini ? 23 : 39) && (mini || p.y > 47)) {
+        if (preview && (nodes.length <= 12 || current)) {
+          label(number(p.index), -22, "sm-code", 38)
+        } else if (overviewLabel && first) {
           label(p.kind, mini ? -13 : -23, "sm-code", Math.min(w - left, Math.max(90, room)))
         } else if (room >= 60 && (tier || (!mini && nodes.length <= 6))) {
           label(p.title, -23, "sm-name", Math.min(room, tier === 2 ? 245 : 180))
@@ -383,8 +475,8 @@ export function mountMap(root: HTMLElement) {
     transition?.cancel()
     inspect(point)
     if (center || point.x < 45 || point.x > w - 45 || point.y < 45 || point.y > h - 45) {
-      panX = w / 2 - xAt(point.index) * scale
-      panY = -yAt(point.row) * stretch()
+      panX = w / 2 - xOf(point) * scale
+      panY = -yOf(point) * stretch()
     }
     render()
   }
@@ -398,10 +490,15 @@ export function mountMap(root: HTMLElement) {
   }
 
   function update() {
-    if (root.dataset.mapData === serialized && chosen === root.dataset.selected) return
+    if (root.dataset.mapData === serialized && chosen === root.dataset.selected && route === root.dataset.route) return
+    if (preview && route !== root.dataset.route) {
+      route = root.dataset.route
+      root.closest(".pulse-lead")?.scrollIntoView({block: "nearest"})
+    }
     serialized = root.dataset.mapData!
     graph = JSON.parse(serialized)
     plotted = layout(graph)
+    peak = plotted.nodes.reduce((max, p) => Math.max(max, count(p)), 1)
     const id = chosen === root.dataset.selected ? active?.id : root.dataset.selected
     chosen = root.dataset.selected
     const last = plotted.nodes.at(-1)
@@ -418,6 +515,45 @@ export function mountMap(root: HTMLElement) {
     if (selected.x < 0 || selected.x > w) pick(selected, true)
   }
 
+  if (stage) {
+    style()
+    root.addEventListener("click", (event) => {
+      const button = (event.target as Element).closest<HTMLElement>("[data-view]")
+      const next = views.find((name) => name === button?.dataset.view)
+      if (!active || !next) return
+      transition?.cancel()
+      view = next
+      remember(view)
+      scale = 1
+      panX = panY = 0
+      style()
+      inspect(active)
+      render()
+    }, options)
+    svg.addEventListener("keydown", (e) => {
+      if (!active) return
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft")
+        pick(plotted.nodes[clamp(active.index + (e.key === "ArrowLeft" ? -1 : 1), 0, plotted.nodes.length - 1)], true)
+      else if (mini) return
+      else if (["+", "=", "-"].includes(e.key))
+        zoom(scale * (e.key === "-" ? 1 / 1.45 : 1.45), active.x, active.y)
+      else if (e.key === "Home") zoom(1, 0, h / 2)
+      else return
+      e.preventDefault()
+    }, options)
+  }
+  if (preview) {
+    root.addEventListener("click", (event) => {
+      if (!active) return
+      const data = (event.target as Element).closest<HTMLElement>("[data-pick],[data-move]")?.dataset
+      if (data?.move) pick(plotted.nodes[(active.index + Number(data.move) + plotted.nodes.length) % plotted.nodes.length])
+      if (data?.pick) {
+        const point = plotted.lookup.get(data.pick)
+        if (point) pick(point)
+        if (root.dataset.draft) document.getElementById(root.dataset.draft + "-step-" + data.pick)?.click()
+      }
+    }, options)
+  }
   if (!mini) {
     root.addEventListener(
       "click",
@@ -440,23 +576,6 @@ export function mountMap(root: HTMLElement) {
       options,
     )
     jump.addEventListener("change", () => pick(plotted.lookup.get(jump.value)!, true), options)
-    svg.addEventListener(
-      "keydown",
-      (e) => {
-        if (!active) return
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft")
-          pick(
-            plotted.nodes[clamp(active.index + (e.key === "ArrowLeft" ? -1 : 1), 0, plotted.nodes.length - 1)],
-            true,
-          )
-        else if (["+", "=", "-"].includes(e.key))
-          zoom(scale * (e.key === "-" ? 1 / 1.45 : 1.45), active.x, active.y)
-        else if (e.key === "Home") zoom(1, 0, h / 2)
-        else return
-        e.preventDefault()
-      },
-      options,
-    )
     svg.addEventListener(
       "wheel",
       (e) => {
@@ -556,7 +675,10 @@ export function mountMap(root: HTMLElement) {
   observer.observe(svg)
   return {
     update,
+    pause() { light?.connection(false) },
+    resume() { light?.connection(true) },
     destroy() {
+      light?.destroy()
       events.abort()
       observer.disconnect()
       transition?.cancel()

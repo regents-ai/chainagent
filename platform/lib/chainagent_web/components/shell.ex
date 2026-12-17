@@ -312,8 +312,10 @@ defmodule ChainagentWeb.Components.Shell do
   defp tab_current(:take, :board), do: "location"
   defp tab_current(_, _), do: nil
 
-  defp primary_section(id) when id in [:board, :buzz, :take, :feed, :lake], do: "Pulse"
-  defp primary_section(id) when id in [:watching, :feed_yours, :inventory], do: "Watching"
+  defp primary_section(id) when id in [:board, :buzz, :take], do: "Pulse"
+  defp primary_section(:feed), do: "Signal Deck"
+  defp primary_section(id) when id in [:inventory, :lake], do: "Inputs"
+  defp primary_section(id) when id in [:watching, :feed_yours], do: "Watching"
 
   defp primary_section(id)
        when id in [:chain, :source, :market, :my_chains, :edit_chain], do: "Chain"

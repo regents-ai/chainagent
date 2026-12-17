@@ -1,0 +1,72 @@
+/* All four diagrams share a plot, navigation and evidence selection. */
+.graph-preview,.sm {--plot:var(--rd-gold);min-width:0;isolation:isolate;}
+[data-graph=orbit] {--plot:var(--chain-4-text);}
+[data-graph=terrain] {--plot:var(--chain-2-text);}
+[data-graph=spectrum] {--plot:var(--chain-5-text);}
+.graph-stage {
+  position:relative;isolation:isolate;min-width:0;overflow:hidden;
+  background:radial-gradient(ellipse at center in oklch,color-mix(in oklch,var(--plot) 4%,transparent),transparent 70%);
+}
+.graph-stage::before {
+  content:"";position:absolute;inset:0;z-index:var(--rg-layer-under);
+  background:radial-gradient(in oklch,var(--rd-rule) .75px,transparent .9px) center / 15px 15px;
+  mask-image:linear-gradient(90deg in oklch,transparent, currentColor 13% 87%,transparent);
+}
+.graph-stage canvas {
+  position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  width:100%;height:100%;transition:opacity var(--duration-normal) var(--ease-out);
+}
+:root[data-theme=light] .graph-stage canvas {filter:invert(1);mix-blend-mode:multiply;}
+.graph-stage[data-graph-ready=true] canvas {opacity:1;}
+.graph-stage [data-drawing] {display:block;position:relative;z-index:var(--rg-layer-card);width:100%;}
+.graph-stage .graph-legend {
+  position:absolute;bottom:.4rem;inset-inline:0;text-align:center;
+  pointer-events:none;font:400 .63rem/1.4 var(--rd-mono);text-transform:uppercase;
+  letter-spacing:.07em;color:var(--rd-soft);
+}
+.graph-stage .sm-point {color:var(--tele-ink);}
+.graph-stage .sm-chosen {color:var(--plot);}
+.graph-stage .sm-chosen {filter:drop-shadow(0 0 7px color-mix(in oklch,var(--plot) 60%,transparent));}
+.graph-stage .sm-current {stroke:var(--plot);}
+.graph-stage .graph-stem {stroke:var(--plot);opacity:.25;stroke-dasharray:2 2;}
+.graph-stage .graph-filament {stroke:var(--plot);stroke-width:6;opacity:.09;}
+.graph-stage .sm-routes [data-relation] {stroke-linecap:round;}
+.graph-stage .sm-tracks .sm-origin {stroke-dasharray:2 5;}
+.graph-stage .sm-code {font:.68rem var(--rd-mono);fill:currentColor;}
+.graph-views,.graph-caption {display:flex;align-items:center;gap:.18rem;}
+.graph-views {width:fit-content;max-width:100%;flex-wrap:wrap;}
+.graph-views button,.graph-caption button {
+  display:inline-flex;align-items:center;justify-content:center;gap:.4rem;cursor:pointer;
+  font:450 .79rem/1.4 var(--font-family-ui);letter-spacing:-.01em;
+  border-radius:var(--radius-sm);border:1px solid transparent;background:transparent;
+  color:var(--rd-soft);min-height:2.2rem;padding:.38rem .56rem;
+}
+.graph-views svg {width:1rem;height:1rem;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round;}
+.graph-views button[aria-pressed=true] {color:var(--plot);background:color-mix(in oklch,var(--plot) 7%,transparent);border-color:color-mix(in oklch,var(--plot) 22%,transparent);}
+.graph-preview {container-type:inline-size;align-self:center;}
+.graph-preview .graph-views {margin-inline:auto;}
+.graph-preview [data-drawing] {height:clamp(15rem,46cqi,25rem);user-select:none;}
+.graph-caption {padding-block:.6rem;border-top:1px solid var(--rd-rule);min-width:0;margin-top:.65rem;}
+.graph-caption button {font-size:1.02rem;min-width:2.1rem;padding:0;}
+.graph-caption [data-selection] {margin-left:.6rem;white-space:pre;overflow:hidden;text-overflow:ellipsis;font:.86rem var(--font-family-ui);color:var(--tele-ink);}
+.sm .sm-toolbar {gap:.75rem;}
+.sm .sm-key i {background:var(--plot);}
+.sm .sm-meta {margin-inline-start:auto;}
+@container (width < 27rem) {
+  .graph-views {justify-content:space-between;gap:0;width:100%;}
+  .graph-views button {padding:.38rem .32rem;font-size:.74rem;flex-direction:column;gap:.15rem;}
+}
+@media (width < 52rem) {
+  .sm .graph-views button {font-size:.74rem;padding:.37rem;flex-direction:column;gap:.15rem;}
+  .sm .graph-views {gap:0;}
+  .sm .sm-meta {display:none;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-stage canvas {display:none;}
+}
+[data-motion=reduced] .graph-stage canvas {display:none;}
+@media (hover:hover) and (pointer:fine) {
+  .graph-stage .sm-point:hover {color:var(--plot);}
+  .graph-views button:hover,.graph-caption button:hover {color:var(--tele-ink);border-color:var(--rd-rule);}
+  .graph-caption a:hover {color:var(--plot);}
+}

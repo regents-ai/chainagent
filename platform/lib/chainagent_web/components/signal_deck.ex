@@ -8,7 +8,7 @@ defmodule ChainagentWeb.Components.SignalDeck do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias ChainagentWeb.Components.SignalParts
+  alias ChainagentWeb.Components.{ChainParts, SignalParts}
   alias ChainagentWeb.Format
   alias Regent.{Icons, Primitives}
 
@@ -69,6 +69,10 @@ defmodule ChainagentWeb.Components.SignalDeck do
         </div>
 
         <div class="signal-deck__actions">
+          <label class="inventory-chip-btn" id={"#{@id}-compact"} phx-update="ignore">
+            <input type="checkbox" class="deck-compact" /> Compact
+          </label>
+
           <button
             :if={@actor && @unsaved_count > 0}
             id={"#{@id}-save-preset"}
@@ -467,9 +471,8 @@ defmodule ChainagentWeb.Components.SignalDeck do
                 :if={item.published_at}
                 datetime={DateTime.to_iso8601(item.published_at)}
               >
-                {DateTime.to_date(item.published_at)}
+                {Calendar.strftime(item.published_at, "%d %b · %H:%M UTC")}
               </time>
-              <SignalParts.hfs_scores :if={item.source} source={item.source} />
             </div>
 
             <h4 class="deck-item__title">
@@ -489,6 +492,15 @@ defmodule ChainagentWeb.Components.SignalDeck do
             <p :if={item.summary} class="deck-item__summary">
               {Format.truncate(item.summary, 180)}
             </p>
+
+            <div :if={item.source} class="deck-item__review">
+              <span :if={item.source.label}>
+                Jev · {elem(ChainParts.label_mark(item.source.label), 0)} / {ChainParts.label_reason(
+                  item.source.label_reason
+                )}
+              </span>
+              <SignalParts.hfs_scores source={item.source} />
+            </div>
 
             <p :if={item.highlighted?} class="deck-item__match">
               Matched: {Enum.join(Enum.uniq(item.watchlist_matches ++ item.matched_keywords), " · ")}

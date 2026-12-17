@@ -8,7 +8,7 @@
 <html
   lang="en"
   data-brand="platform"
-  data-theme={@theme}
+  data-theme={@theme || "dark"}
 >
   <head>
     <meta charset="utf-8" />
@@ -57,7 +57,7 @@
     />
     <link rel="alternate" type="application/feed+json" title="Chainagent Feed" href="/feed.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content={@theme || "dark light"} />
+    <meta name="color-scheme" content={@theme || "dark"} />
     <meta name="csrf-token" content={get_csrf_token()} />
     <meta :if={assigns[:session_refused]} name="session-refused" content="true" />
     <meta name="privy-app-id" content={Application.get_env(:chainagent, :privy, [])[:app_id]} />
@@ -72,18 +72,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href={~p"/favicon-32.png?v=4"} />
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href={~p"/favicon.ico?v=4"} />
     <link rel="apple-touch-icon" href={~p"/apple-touch-icon.png?v=4"} />
-    <meta
-      :if={@theme}
-      name="theme-color"
-      content={if @theme == "dark", do: "#070a0c", else: "#fcfefe"}
-    />
-    <meta
-      :if={!@theme}
-      name="theme-color"
-      media="(prefers-color-scheme: light)"
-      content="#fcfefe"
-    />
-    <meta :if={!@theme} name="theme-color" media="(prefers-color-scheme: dark)" content="#070a0c" />
+    <meta name="theme-color" content={if @theme == "light", do: "#fcfefe", else: "#040608"} />
     <link
       :for={
         font <- [

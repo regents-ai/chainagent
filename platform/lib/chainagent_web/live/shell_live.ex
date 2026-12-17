@@ -491,6 +491,9 @@ defmodule ChainagentWeb.ShellLive do
 
   def handle_info(%{topic: "research:pulls:" <> _}, socket) do
     case socket.assigns.route_spec.route_id do
+      :feed ->
+        send_update(FeedLive, id: "feed", deck_arrival: true)
+
       :watching ->
         send_update(ChainagentWeb.WatchingLive, id: "watching", changed: true)
 
@@ -521,8 +524,9 @@ defmodule ChainagentWeb.ShellLive do
       :lake ->
         send_update(LakeLive, id: "lake", public_activity: true)
 
-      :feed when kind == :placement ->
-        send_update(FeedLive, id: "feed", public_activity: true)
+      :feed ->
+        if kind == :placement, do: send_update(FeedLive, id: "feed", public_activity: true)
+        send_update(FeedLive, id: "feed", deck_arrival: true)
 
       _other ->
         :ok

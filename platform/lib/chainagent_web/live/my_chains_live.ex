@@ -8,8 +8,6 @@ defmodule ChainagentWeb.MyChainsLive do
 
   use ChainagentWeb, :live_component
 
-  import ChainagentWeb.Components.PageHead
-
   alias Chainagent.Actors.Human
   alias Chainagent.Research
   alias Chainagent.Research.TakeScaffold
@@ -212,14 +210,19 @@ defmodule ChainagentWeb.MyChainsLive do
       phx-hook=".StudioPendingTake"
       phx-target={@myself}
     >
-      <.page_head title="New Cause & Effect Chain">
-        <:subtitle>
-          Write a Take in plain English to create a C&amp;E Chain with affected predictions and tokens.
-        </:subtitle>
-        <:actions>
-          <.link navigate={~p"/chains/demo?show=monitor"} class="explore-cta explore-cta--secondary">Watch demo chain</.link>
-        </:actions>
-      </.page_head>
+      <header class="studio-head">
+        <div>
+          <small><.link navigate={~p"/"}>Pulse</.link> / New chain</small>
+          <h1>Build a chain</h1>
+          <p>
+            Start with a question. Switch steps on or off to see which markets and tokens could be affected.
+          </p>
+        </div>
+        <nav aria-label="Research tools">
+          <.link navigate={~p"/feed?tab=deck"}>Signal Deck ↗</.link>
+          <.link navigate={~p"/watching"}>Watching ↗</.link>
+        </nav>
+      </header>
 
       <section id="chain-new" aria-label="Plain-English C&E Chain composer">
         <TakeWorkbench.workbench

@@ -1,5 +1,5 @@
 /* The product's whole visual vocabulary: the design system's spacing and type
-   scales and the Graphite Teal palette.
+   scales and the Chainagent palette.
 
    Spacing: --space-0 to --space-8 (0, 8, 16, 24, 32, 40, 48, 56 and 64px). Every
    margin, padding and gap is one of them. Borders, outlines and the sizes of
@@ -37,14 +37,6 @@
 :root[data-theme="dark"] #app-shell,
 :root:not([data-theme]) #app-shell {
   color-scheme: dark;
-}
-
-/* Until the visitor chooses, a device that asks for light gets light. */
-@media (prefers-color-scheme: light) {
-  :root[data-brand="platform"]:not([data-theme]),
-  :root:not([data-theme]) #app-shell {
-    color-scheme: light;
-  }
 }
 
 @font-face {
@@ -117,27 +109,27 @@
   --amber-950: var(--rg-chainagent-amber-950);
 
   /* Roles used by pages, controls and status labels. */
-  --color-bg-page: light-dark(var(--graphite-20), var(--graphite-950));
-  --color-bg-surface: light-dark(var(--graphite-50), var(--graphite-900));
-  --color-bg-raised: light-dark(var(--graphite-10), var(--graphite-820));
-  --color-bg-sunken: light-dark(var(--graphite-100), var(--graphite-975));
-  --color-border-subtle: light-dark(var(--graphite-150), var(--graphite-720));
-  --color-border-default: light-dark(var(--graphite-250), var(--graphite-610));
+  --color-bg-page: light-dark(var(--graphite-20), var(--rg-chainagent-tele-bg));
+  --color-bg-surface: light-dark(var(--graphite-50), var(--rg-chainagent-tele-surface));
+  --color-bg-raised: light-dark(var(--graphite-10), var(--rg-chainagent-tele-surface-hover));
+  --color-bg-sunken: light-dark(var(--graphite-100), var(--rg-chainagent-tele-bg));
+  --color-border-subtle: light-dark(var(--graphite-150), var(--rg-chainagent-tele-border));
+  --color-border-default: light-dark(var(--graphite-250), var(--rg-chainagent-tele-border-strong));
   --color-border-strong: light-dark(var(--graphite-400), var(--graphite-500));
-  --color-text-primary: light-dark(var(--graphite-910), var(--graphite-60));
+  --color-text-primary: light-dark(var(--graphite-910), var(--rg-chainagent-tele-ink));
   --color-text-secondary: light-dark(var(--graphite-600), var(--graphite-300));
-  --color-accent-solid: light-dark(var(--teal-610), var(--teal-600));
-  --color-accent-solid-hover: light-dark(var(--teal-700), var(--teal-500));
-  --color-accent-text: light-dark(var(--teal-650), var(--teal-300));
-  --color-accent-subtle: light-dark(var(--teal-50), var(--teal-900));
-  --color-accent-border: light-dark(var(--teal-250), var(--teal-670));
+  --color-accent-solid: var(--color-text-primary);
+  --color-accent-solid-hover: color-mix(in oklch, var(--color-text-primary) 86%, var(--color-bg-page));
+  --color-accent-text: light-dark(var(--amber-700), var(--amber-300));
+  --color-accent-subtle: color-mix(in oklch, var(--color-accent-text) 10%, var(--color-bg-page));
+  --color-accent-border: color-mix(in oklch, var(--color-accent-text) 43%, var(--color-bg-page));
   --color-positive-subtle: light-dark(var(--emerald-50), var(--emerald-950));
   --color-positive-text: light-dark(var(--emerald-700), var(--emerald-350));
   --color-negative-subtle: light-dark(var(--crimson-50), var(--crimson-950));
   --color-negative-text: light-dark(var(--crimson-700), var(--crimson-300));
   --color-caution-subtle: light-dark(var(--amber-50), var(--amber-950));
   --color-caution-text: light-dark(var(--amber-700), var(--amber-300));
-  --color-text-on-accent: var(--graphite-0);
+  --color-text-on-accent: var(--color-bg-page);
   --color-scrim: color-mix(in srgb, var(--graphite-975) 58%, transparent);
 
   --ash-ground: var(--color-bg-page);
@@ -186,7 +178,7 @@
     --color-border-default: light-dark(var(--graphite-610), var(--graphite-300));
     --color-border-strong: light-dark(var(--graphite-720), var(--graphite-100));
     --color-accent-text: light-dark(var(--teal-800), var(--teal-150));
-    --color-accent-border: light-dark(var(--teal-650), var(--teal-300));
+    --color-accent-border: light-dark(var(--amber-700), var(--amber-300));
   }
 }
 

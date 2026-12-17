@@ -93,3 +93,15 @@
 }
 
 }
+
+/* Research pages and account pages share the same title and control scale. */
+.site-shell .page-head h1,.site-shell .rd-heading h1 {
+  font:400 clamp(2rem,3.3vw,3.45rem)/1.09 var(--font-family-serif);
+  letter-spacing:-.045em;text-wrap:pretty;
+}
+.site-shell .page-head__subtitle {color:var(--rd-soft);font-size:.96rem;}
+.site-shell :is(.shell-tabs a,.board-pills button,.inventory-chip-btn,.deck-col,.board-card,.lake-item) {border-radius:var(--radius-sm);}
+.site-shell .deck-col__head {background:var(--color-bg-raised);}
+.site-shell .signal-deck__board {gap:var(--space-1);}
+.site-shell .feed-page:has(.signal-deck) {gap:var(--space-2);}
+.site-shell .feed-page:has(.signal-deck) .page-head {margin-bottom:0;}
