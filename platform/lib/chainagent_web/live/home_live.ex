@@ -182,7 +182,12 @@ defmodule ChainagentWeb.HomeLive do
 
   def mount(_params, _session, socket) do
     if connected?(socket) do
-      for topic <- ["research:public_chains", "research:arrivals", "autotake:takes:board"],
+      for topic <- [
+            "research:public_chains",
+            "research:arrivals",
+            Research.Source.lake_topic(),
+            "autotake:takes:board"
+          ],
           do: Phoenix.PubSub.subscribe(Chainagent.PubSub, topic)
     end
 
