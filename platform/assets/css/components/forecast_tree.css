@@ -20,7 +20,10 @@
 .pt-wire.pt-dashed,.pt-snap {stroke-dasharray:3 5;}
 .pt-leaf,.pt-junction,.pt-stream {color:var(--rd-soft);}
 .pt-leaf {cursor:ns-resize;}
-.pt-leaf .pt-title {cursor:pointer;}
+.pt-leaf .pt-title {cursor:ns-resize;}
+.pt-feedback {pointer-events:none;}
+.pt-feedback path,.pt-feedback rect {stroke:var(--pt-accent);fill:var(--rd-paper);}
+.rd [data-tree] [data-drawing] .pt-feedback text {stroke:none;fill:var(--pt-accent);font-weight:var(--font-weight-semibold);}
 .pt-leaf.pt-lit,.pt-leaf.pt-added {color:var(--pt-accent);}
 .pt-front {fill:var(--rd-paper);stroke:currentColor;stroke-width:1.55;}
 .pt-mark {stroke:currentColor;stroke-width:1.3;}

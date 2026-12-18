@@ -10,7 +10,7 @@ export type Forecast = {
   stream: {history: [number, number][]; parent: string; value: string; at: string; href: string} | null
 }
 type Note = {id: string; parent: string; label: string; points: number}
-type Scenario = {weights: Record<string, number>; notes: Note[]}
+type Scenario = {impacts: Record<string, number>; weights: Record<string, number>; notes: Note[]}
 type Pixel = {x: number; y: number}
 type Position = Pixel & {depth: number}
 type Leaf = Position & {
@@ -25,9 +25,11 @@ const tone = (n: number) => n > 0 ? "rd-up" : n < 0 ? "rd-down" : ""
 const name = (agent: Agent) => agent.key === "direct" ? "Direct" : "Context"
 const label = (s: string, size: number) => s.length > size ? s.slice(0, size - 1) + "…" : s
 const translate = (p: Pixel) => "translate(" + p.x + " " + p.y + ")"
-const empty = (): Scenario => ({weights: {}, notes: []})
+const empty = (): Scenario => ({impacts: {}, weights: {}, notes: []})
+const levelOf = (leaf: Leaf) => leaf.original ? leaf.weight : leaf.weighted
+const edits = (scenario: Scenario) => scenario.notes.length + Object.keys(scenario.weights).length + Object.keys(scenario.impacts).length
 const read = (key: string): Scenario => {
-  try { return JSON.parse(sessionStorage.getItem(key) || "null") || empty() }
+  try { return {...empty(), ...JSON.parse(sessionStorage.getItem(key) || "null")} }
   catch { return empty() }
 }
 function decision(point: Place, agent: Agent) {
@@ -66,9 +68,9 @@ function leaves(points: Place[], agent: Agent, scenario: Scenario) {
     const items = branches.get(factor) || []
     const change = decision(p, agent)
     function insert(id: string, title: string, original?: number, note?: Note) {
-      const weight = scenario.weights[id] ?? 1
+      const weight = original ? scenario.weights[id] ?? 1 : 1
       items.push({id, parent: p, label: title, factor, note, original, weight,
-        weighted: round((original || 0) * weight), x: 0, y: 0, depth: 0})
+        weighted: original ? round(original * weight) : scenario.impacts[id] ?? 0, x: 0, y: 0, depth: 0})
     }
     insert(p.id, p.title, change && !counted.has(change) ? change.yes - change.previous : undefined)
     if (change) counted.add(change)
@@ -161,7 +163,7 @@ function junction(layer: SVGElement, at: Pixel, title: string, items: Leaf[], ki
   g.dataset.hint = title + " · View source · " + entry.parent.title
   add(g, "rect", {x: -room / 2, y: -42, width: room, height: 79, fill: "transparent"})
   const total = round(items.reduce((sum, item) => sum + item.weighted, 0))
-  const scored = items.some(item => item.original !== undefined)
+  const scored = items.some(item => item.original !== undefined || item.weighted !== 0)
   ring(g, kind === "factor" ? total : 0, kind === "factor" ? 1.16 : .9)
   const chars = Math.max(6, Math.floor(room / (kind === "factor" ? 9.6 : 7.4)))
   const words = title.split(" ")
@@ -177,8 +179,8 @@ function stationLabel(layer: SVGElement, item: Leaf, active: boolean, width: num
   const g = add(layer, "g", {transform: translate(item), "data-leaf": item.id,
     class: "pt-leaf" + (active ? " pt-lit" : "") + (item.note ? " pt-added" : "")})
   const day = item.parent.date?.slice(-5).replace("-", "/") || ""
-  const move = item.original === undefined ? (item.parent.group === "report" ? "Unscored" : "Context") : pts(item.weighted)
-  const multiplier = item.weight !== 1 ? item.weight + "×" : ""
+  const move = item.original === undefined && !item.weighted ? (item.parent.group === "report" ? "Unscored" : "Context") : pts(item.weighted)
+  const multiplier = !item.original && item.weighted ? "Yours" : item.weight !== 1 ? item.weight + "×" : ""
   const info = item.note ? "Personal" : mobile ? publisher(item) : day
   const room = Math.max(7, Math.floor(width / (mobile ? 7 : 7.5)))
   const meta = [multiplier || (info && label(info, Math.max(3, room - move.length - 3))), move].filter(Boolean).join(" · ")
@@ -233,7 +235,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
 
   function save() {
     try {
-      if (scenario.notes.length || Object.keys(scenario.weights).length) sessionStorage.setItem(key, JSON.stringify(scenario))
+      if (edits(scenario)) sessionStorage.setItem(key, JSON.stringify(scenario))
       else sessionStorage.removeItem(key)
     } catch { /* The current scene remains interactive with storage disabled. */ }
   }
@@ -241,16 +243,19 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
   function home() { yaw = 0; pitch = 0; zoom = 1 }
   function controls(agent: Agent, changed: boolean, adjustment: number, amount: number | null) {
     if (!active) return
-    const hasChanges = scenario.notes.length > 0 || Object.keys(scenario.weights).length > 0
+    const hasChanges = edits(scenario) > 0
     for (const btn of tools.querySelectorAll<HTMLButtonElement>("[data-agent]")) {
       btn.setAttribute("aria-pressed", String(agent.key === btn.dataset.agent))
     }
     find("weight-name").textContent = active.label
-    weight.value = String(active.weight)
-    weight.disabled = !active.original
-    find("weight-result").textContent = active.original === undefined
-      ? (active.parent.group === "report" ? "No decision yet" : "Context only")
-      : active.weight.toFixed(1) + "× · " + pts(active.weighted)
+    const scale = !!active.original
+    find("weight-mode").textContent = scale ? "Weight" : "Your impact"
+    weight.min = scale ? "0" : "-2"
+    weight.value = String(levelOf(active))
+    const result = scale ? active.weight.toFixed(1) + "× · " + pts(active.weighted)
+      : active.weighted ? pts(active.weighted) + " on Yes" : "0 pts · ↑ for Yes, ↓ against"
+    weight.setAttribute("aria-valuetext", result)
+    find("weight-result").textContent = result
     find("edit-note").hidden = !active.note
     find("reset-tree").hidden = !hasChanges
     find("local").textContent = changed ? "This tab · " + pts(adjustment) + " vs " + name(agent) : "Personal edits stay in this tab"
@@ -329,7 +334,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
       const hub = hubs[i]
       hubFor.set(items[0].factor, hub)
       const distance = Math.abs(i - middle)
-      const context = items.every(x => x.original === undefined)
+      const context = items.every(x => x.original === undefined && !x.weighted)
       if (mobile) {
         const corner = 12
         const above = i ? hubs[i - 1].y - corner : outcome.y
@@ -394,7 +399,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
     const full = points.length === all.length ? scene : leaves(all, agent, scenario).flat()
     const adjustment = round(full.reduce((n, item) => n + item.weighted - (item.note ? 0 : item.original || 0), 0))
     const amount = agent.yes === null ? null : round(clamp(agent.yes + adjustment, 0, 100))
-    const changed = full.some(item => item.note || item.weight !== 1)
+    const changed = full.some(item => item.note || item.weight !== 1 || (!item.original && item.weighted))
     const unseen = round((agent.yes ?? agent.opening) + adjustment - agent.opening - scene.reduce((n, item) => n + item.weighted, 0))
     const result = add(svg, "g", {class: "pt-outcome", transform: translate(outcome)})
     ring(result, 0, 1.32)
@@ -413,6 +418,16 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
       if (unseen) add(result, "text", {x, y: mobile ? 53 : 58, class: "pt-meta", "text-anchor": anchor}, "Other " + signed(unseen))
     }
     if (forecast.stream) drawStream(svg, links, forecast.stream, outcome, w, h, mobile)
+    if (drag?.leaf && drag.moved) {
+      const metric = (active.original ? active.weight.toFixed(1) + "×" : "Yours") +
+        " · " + pts(active.weighted) + (amount === null ? "" : " · " + yes + " Yes")
+      const x = clamp(active.x, 119, w - 119)
+      const y = clamp(active.y + (levelOf(drag.leaf) - levelOf(active)) * (active.original ? 90 : 45), 20, h - 20)
+      const feedback = add(svg, "g", {class: "pt-feedback"})
+      add(feedback, "path", {d: "M" + active.x + " " + active.y + "L" + x + " " + y})
+      add(feedback, "rect", {x: x - 114, y: y - 16, width: 228, height: 32, rx: 4})
+      add(feedback, "text", {x, y: y + 4, "text-anchor": "middle"}, metric)
+    }
     if (magnet) {
       add(svg, "path", {class: "pt-snap", d: "M" + magnet.to.x + " " + magnet.to.y + "L" + magnet.at.x + " " + magnet.at.y})
       add(svg, "circle", {cx: magnet.at.x, cy: magnet.at.y, r: 8, class: "pt-root"})
@@ -421,10 +436,12 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
   }
 
   function adjust(leaf: Leaf, next: number) {
-    if (!leaf.original) return
-    const value = round(clamp(next, 0, 2))
-    if (value === 1) delete scenario.weights[leaf.id]
-    else scenario.weights[leaf.id] = value
+    // A multiplier cannot move a zero. Let the reader set a signed personal
+    // contribution without attributing a new position to either agent.
+    const values = leaf.original ? scenario.weights : scenario.impacts
+    const value = round(clamp(next, leaf.original ? 0 : -2, 2))
+    if (value === (leaf.original ? 1 : 0)) delete values[leaf.id]
+    else values[leaf.id] = value
     redraw()
   }
 
@@ -520,7 +537,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
       }
       if (at.x < 0 || at.y < 0 || at.x > rect.width || at.y > rect.height) magnet = undefined
     } else if (drag.leaf) {
-      return adjust(drag.leaf, drag.leaf.weight - dy / 90)
+      return adjust(drag.leaf, levelOf(drag.leaf) - dy / (drag.leaf.original ? 90 : 45))
     } else {
       yaw = clamp(drag.yaw + dx * .006, -.55, .55)
       pitch = clamp(drag.pitch - dy * .004, -.31, .31)
@@ -533,7 +550,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
     const data = drag, target = magnet?.to
     drag = magnet = undefined
     if (e.type === "pointercancel") {
-      if (data.leaf) adjust(data.leaf, data.leaf.weight)
+      if (data.leaf) adjust(data.leaf, levelOf(data.leaf))
     } else if (data.sign) {
       if (target) open(target.parent, data.sign)
       else if (!data.moved && active) open(active.parent, data.sign)
@@ -561,7 +578,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
     if (tools.hidden || !active) return
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault()
-      adjust(active, active.weight + (e.key === "ArrowUp" ? .1 : -.1))
+      adjust(active, levelOf(active) + (e.key === "ArrowUp" ? .1 : -.1))
       save()
     }
   }, options)

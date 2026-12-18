@@ -86,7 +86,7 @@ defmodule ChainagentWeb.Components.GraphViews do
           <button type="button" data-agent="direct">Direct</button>
           <button type="button" data-agent="context">Context</button>
         </div>
-        <span class="pt-instructions">Drag to rotate · Drag nodes ↑↓ to adjust weight</span>
+        <span class="pt-instructions">Drag background to rotate · Drag events ↑↓</span>
         <div class="pt-insert" role="group" aria-label="Add a personal node">
           <button type="button" data-sign="1" title="Drag onto a branch or click to support Yes">+ For</button>
           <button type="button" data-sign="-1" title="Drag onto a branch or click to challenge Yes">− Against</button>
@@ -95,7 +95,7 @@ defmodule ChainagentWeb.Components.GraphViews do
       </div>
       <div class="pt-adjust">
         <span data-weight-name></span>
-        <label title="Personal weight scales the change in Yes from 0× to 2×">Weight
+        <label><span data-weight-mode>Weight</span>
         <input type="range" data-weight min="0" max="2" step="0.1" value="1" /></label>
         <output data-weight-result></output>
         <button type="button" data-edit-note hidden>Edit node</button>

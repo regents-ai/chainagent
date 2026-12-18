@@ -111,7 +111,7 @@ defmodule ChainagentWeb.Components.ForecastPanel do
           Each report shows the change in the agent’s Yes estimate when it read that report. A branch adds the changes from its reports. Earlier or filtered changes appear as “Other”. Dotted lines show context.
         </p>
         <p>
-          Drag a node upward to give it more weight or downward to give it less. A weight of 2× doubles its impact in your scenario. An unchanged estimate still contributes zero. Add a For or Against node to supply your own change. Your total stays between 0% and 100%.
+          Drag a node upward to give it more weight or downward to give it less. A weight of 2× doubles its impact in your scenario. For a zero-point event or context, drag up to add up to two points to Yes, or down to subtract up to two. These changes are yours. Add a For or Against node to supply your own change. Your total stays between 0% and 100%.
         </p>
       </details>
       <details :if={@owner? && !@result} id={"fc-resolve-#{@chain.id}"}>
