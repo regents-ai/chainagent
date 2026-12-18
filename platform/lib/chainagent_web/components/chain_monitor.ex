@@ -16,6 +16,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
   attr :back, :string, required: true
   attr :series, :map, default: nil
   attr :arrivals, :map, default: nil
+  attr :reports, :list, default: []
   attr :quotes, :map, default: nil
   attr :stale, :boolean, required: true
 
@@ -29,7 +30,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
     counts = [
       {"Nodes", length(chain.nodes)},
       {"Links", length(chain.links)},
-      {"Sources", chain.source_count},
+      {"Sources", chain.source_count + length(assigns.reports)},
       {"Agent / Jev", agents},
       {"Supporting", chain.supporting_count},
       {"Disputing", chain.disputing_count}
@@ -356,8 +357,18 @@ defmodule ChainagentWeb.Components.ChainMonitor do
         )
       end
 
+    reporting =
+      for s <- assigns.reports, s.labelled_at do
+        entry(s, "claim", "Jev", s.title, "fact",
+          at: s.labelled_at,
+          source: s,
+          detail:
+            "Public feed · #{ChainParts.publisher(s)} · #{ChainParts.label_reason(s.label_reason)}"
+        )
+      end
+
     Enum.sort_by(
-      changes ++ links ++ related ++ source_activity(chain) ++ fresh,
+      changes ++ links ++ related ++ source_activity(chain) ++ fresh ++ reporting,
       & &1.at,
       DateTime
     )

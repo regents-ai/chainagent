@@ -2,15 +2,21 @@ defmodule ChainagentWeb.Components.SemanticChain do
   @moduledoc "Chronological map of a chain, its evidence and competing claims."
   use ChainagentWeb, :html
   alias Chainagent.Autotake.Evidence
-  alias Chainagent.Research.Market
+  alias Chainagent.Research.{FeaturedReports, Market}
   alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
   alias ChainagentWeb.Format
   alias Regent.Icons
 
-  def graph(chain, attached) do
+  def graph(chain, attached, reports \\ []) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
 
-    points = Enum.map(ResearchDesk.events(chain), &point/1)
+    authored = Enum.map(ResearchDesk.events(chain), &point/1)
+
+    points =
+      case FeaturedReports.topic(chain.id) do
+        nil -> authored
+        topic -> combine(authored, reports, topic)
+      end
 
     links =
       for link <- chain.links do
@@ -31,13 +37,52 @@ defmodule ChainagentWeb.Components.SemanticChain do
     %{points: points, links: links, responses: responses}
   end
 
+  # Incoming reports remain public Lake records. They have no editable node,
+  # causal link, or bearing in the owner's version of the chain.
+  defp combine(authored, reports, topic) do
+    incoming =
+      for s <- reports do
+        %{
+          id: s.id,
+          kind: "Public feed",
+          group: :report,
+          feed: true,
+          title: s.title,
+          date: Date.to_iso8601(s.published_on),
+          detail: nil,
+          agent: false,
+          href: nil,
+          sources: [reference(s, nil, nil)]
+        }
+      end
+
+    (authored ++ incoming)
+    |> Enum.sort_by(& &1.date)
+    |> Enum.map(fn
+      %{group: :report} = point ->
+        Map.put(point, :factor, FeaturedReports.factor(topic, point.title))
+
+      point ->
+        point
+    end)
+    |> FeaturedReports.spotlight(topic)
+  end
+
   # These citations have a specific role in the published questions. A page
   # for checking the result later and a local forecast are not observations.
   # The vendor announcement documents a release, not its eventual ranking.
+  @fund_flow "2079428a-302c-4256-a347-ae9bb35214a1"
   @editorial %{
     {"c9050f06-b299-4b03-bb29-b5deee639413", ~D[2026-12-17]} => :context,
     {"d471a03b-0cc5-46ac-98f4-d8f252dd2a56", ~D[2026-12-17]} => :context,
-    {"6326b89b-f945-4172-91e3-49a953153e92", ~D[2026-12-11]} => :report
+    {"6326b89b-f945-4172-91e3-49a953153e92", ~D[2026-12-11]} => :report,
+    # Checked against the publishers, including two that declined a page preview.
+    {"7051fcd9-640c-476c-903f-4a2eadba4f60", ~D[2026-12-15]} => :report,
+    {"aafcb664-e8ea-41af-a9dd-cabd891022ba", ~D[2026-12-17]} => :report,
+    {"cd09d234-c44d-4492-bc55-7aa26272b798", ~D[2026-11-12]} => :report,
+    {"c3dde0cd-43f9-42c4-9851-0416143e754c", ~D[2026-12-17]} => :report,
+    # Spot ETF redemptions are fund flows, distinct from the price in the headline.
+    {@fund_flow, ~D[2026-12-16]} => :report
   }
 
   defp group(%{kind: :series}), do: :market
@@ -66,7 +111,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
   def market_source?(source) do
     host = String.downcase(URI.parse(source.url).host || "")
 
-    source.market_id != nil or source.label_reason == :market_move or
+    source.market_id != nil or (source.label_reason == :market_move and source.id != @fund_flow) or
       String.downcase(source.publisher || "") in ~w(polymarket kalshi hyperliquid) or
       Enum.any?(~w(polymarket.com kalshi.com hyperliquid.xyz), fn domain ->
         host == domain or String.ends_with?(host, "." <> domain)
@@ -106,20 +151,25 @@ defmodule ChainagentWeb.Components.SemanticChain do
   end
 
   defp sources(node) do
-    for citation <- node.citations, source = citation.source do
-      %{
-        title: source.title || source.url,
-        by: publisher(source),
-        publisher: ChainParts.publisher(source),
-        domain: URI.parse(source.url).host,
-        url: if(Evidence.web_url?(source.url), do: source.url),
-        excerpt: source.excerpt || source.summary,
-        published: source.published_on,
-        quote: citation.quote,
-        status: citation.quote_status,
-        href: ~p"/sources/#{source.id}"
-      }
-    end
+    for citation <- node.citations,
+        source = citation.source,
+        do: reference(source, citation.quote, citation.quote_status)
+  end
+
+  defp reference(source, quote, status) do
+    %{
+      title: source.title || source.url,
+      by: publisher(source),
+      publisher: ChainParts.publisher(source),
+      domain: URI.parse(source.url).host,
+      url: if(Evidence.web_url?(source.url), do: source.url),
+      excerpt: source.excerpt || source.summary,
+      published: source.published_on,
+      quote: quote,
+      status: status,
+      unavailable: source.fetch_state == :unavailable,
+      href: ~p"/sources/#{source.id}"
+    }
   end
 
   defp publisher(%{label: nil} = s), do: ChainParts.publisher(s)
@@ -129,6 +179,8 @@ defmodule ChainagentWeb.Components.SemanticChain do
     "#{ChainParts.publisher(s)} · Jev · #{name} · #{ChainParts.label_reason(s.label_reason)}"
   end
 
+  defp group_name(%{feed: true, factor: factor}), do: "Public feed · " <> factor
+  defp group_name(%{factor: factor}), do: "Report · " <> factor
   defp group_name(%{group: :report}), do: "Report"
   defp group_name(%{group: :market}), do: "Market data"
   defp group_name(%{group: :context}), do: "Background"
@@ -192,7 +244,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
         <GraphViews.toolbar id={"graph-views-#{@chain.id}"}>
           <span class="sm-meta">
             {Format.count(length(@graph.points), "entry", "entries")} · {Format.count(
-              @chain.source_count,
+              @chain.source_count + Enum.count(@graph.points, & &1[:feed]),
               "source",
               "sources"
             )}

@@ -109,6 +109,17 @@ export function drawBranches(scene: Scene) {
     }
   }
 
+  // Dashes show reading order only. Solid edges are reserved for authored links.
+  if (scene.hero && nodes[0]?.group === "report") {
+    for (const p of nodes.slice(1)) {
+      const previous = nodes[p.index - 1]
+      if (p.links.some(link => link.from === previous.id || link.to === previous.id)) continue
+      const guide = line(route(previous.x, previous.y, p.x, p.y), "bm-wire")
+      guide.setAttribute("stroke-dasharray", "3 5")
+      add(guide, "title", {}, "Report dates · " + previous.date + " – " + p.date)
+    }
+  }
+
   for (const {p, row} of plan.tracks) {
     const y = p.y + (row - plan.rows[p.index]) * dy
     const end = p.x + pitch * count(p)

@@ -8,7 +8,7 @@ import {clamp} from "../telemetry/palette"
 type Reference = {
   code?: string; tone?: string; detail?: string; title: string; by: string; quote?: string
   status?: string; href?: string; url?: string; domain?: string
-  published?: string; publisher?: string; excerpt?: string
+  published?: string; publisher?: string; excerpt?: string; unavailable?: boolean
 }
 type Step = {
   id: string
@@ -26,6 +26,10 @@ type Step = {
   verdict?: string
   agent?: boolean
   personal?: boolean
+  feed?: boolean
+  factor?: string
+  lead?: boolean
+  featured?: boolean
   href?: string
 }
 type Link = {from: string; to: string; relation: string; leaving?: string; reaching?: string}
@@ -142,13 +146,14 @@ export function mountMap(root: HTMLElement) {
   }
   const pos = (point: Place) => `translate(${point.x} ${point.y})`
 
-  const category = (point: Place) => point.group ? groupLabels[point.group] : point.kind
+  const category = (point: Place) =>
+    point.feed ? "Public feed" : point.group ? groupLabels[point.group] : point.kind
   const linkTo = (point: Place) => route + "?node=" + encodeURIComponent(point.id) + "&graph=" + view
 
   function showSources(point: Place, ref?: number) {
     if (!dialog) return
     find("tip").hidden = true
-    find("source-label").textContent = [category(point), point.date].filter(Boolean).join(" · ")
+    find("source-label").textContent = [category(point), point.factor, point.date].filter(Boolean).join(" · ")
     find("source-title").textContent = point.title
     find("source-detail").textContent = point.detail || ""
     const citations = find("citations")
@@ -166,6 +171,8 @@ export function mountMap(root: HTMLElement) {
       } else if (source.excerpt) {
         text(entry, "p", source.excerpt)
         text(entry, "small", "Saved excerpt")
+      } else if (source.unavailable) {
+        text(entry, "p", "Preview unavailable. Open the original to read the source.")
       }
       const links = text(entry, "div", "")
       if (source.url) {
@@ -213,7 +220,7 @@ export function mountMap(root: HTMLElement) {
     if (inspectDraft) return inspectDraft(point, ref)
     const editor = find("edit-step")
     if (editor) {
-      editor.hidden = Boolean(point.personal)
+      editor.hidden = Boolean(point.personal || point.feed)
       editor.setAttribute("href", editor.dataset.editStep + "?show=timeline&node=" + encodeURIComponent(point.id))
     }
     const detail = find("reading")
@@ -261,7 +268,7 @@ export function mountMap(root: HTMLElement) {
     if (point.personal) permalink.removeAttribute("href")
     else permalink.setAttribute("href", linkTo(point))
     const monitor = root.closest("article")?.querySelector("#chain-monitor-open")
-    const selection = point.personal || (point === plotted.nodes.at(-1) && !chosen) ? "" : "&node=" + node
+    const selection = point.personal || point.feed || (point === plotted.nodes.at(-1) && !chosen) ? "" : "&node=" + node
     monitor?.setAttribute("href", root.dataset.route + "?show=monitor" + selection)
   }
 
@@ -615,12 +622,14 @@ export function mountMap(root: HTMLElement) {
       const controls = root.querySelectorAll<HTMLButtonElement>("[data-group]")
       if (!graph.points.some(p => p.group === group)) group = "report"
       for (const control of controls) {
-        const size = graph.points.filter(p => p.group === control.dataset.group).length
+        const all = graph.points.filter(p => p.group === control.dataset.group)
+        const size = all.length
+        const shown = all.filter(p => p.featured !== false).length
         control.hidden = !size && control.dataset.group !== "report"
         control.setAttribute("aria-pressed", String(control.dataset.group === group))
-        control.querySelector("span")!.textContent = String(size)
+        control.querySelector("span")!.textContent = shown < size ? shown + " of " + size : String(size)
       }
-      const points = graph.points.filter(p => p.group === group)
+      const points = graph.points.filter(p => p.group === group && p.featured !== false)
       const ids = new Set(points.map(p => p.id))
       graph = {points, links: graph.links.filter(l => ids.has(l.from) && ids.has(l.to))}
       find("no-reports").hidden = points.length > 0
@@ -650,7 +659,9 @@ export function mountMap(root: HTMLElement) {
         const prefix = p.group ? category(p) + " · " : ""
         return new Option(number(p.index) + "  " + prefix + p.title, p.id)
       }))
-    const report = !mini && !draft && !last.personal && plotted.nodes.filter(p => p.group === "report").at(-1)
+    const report = !draft && !last.personal && (
+      plotted.nodes.find(p => p.lead) || (!mini && plotted.nodes.filter(p => p.group === "report").at(-1))
+    )
     const selected = restart ? plotted.nodes.find(p => p.kind === "Effect") || last
       : draft && plotted.nodes.length > previousCount ? last : plotted.lookup.get(id || "") || report || last
     if (dialog?.open && active?.id !== selected.id) dialog.close()

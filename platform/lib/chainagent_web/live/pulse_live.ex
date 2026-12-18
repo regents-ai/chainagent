@@ -3,7 +3,7 @@ defmodule ChainagentWeb.PulseLive do
   use ChainagentWeb, :live_component
 
   alias Chainagent.{Autotake, Research}
-  alias Chainagent.Research.DailyBrief
+  alias Chainagent.Research.{DailyBrief, FeaturedReports}
   alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk, SemanticChain}
   alias ChainagentWeb.{Format, Read}
   alias Phoenix.LiveView.JS
@@ -11,13 +11,6 @@ defmodule ChainagentWeb.PulseLive do
 
   # Editorial order, independent of new publications. Only public reads may
   # supply a slide. A local installation can use its own published questions.
-  @features ~w(
-    8823e278-ede7-44b6-aabe-ec5811bed75d
-    8b611c48-c5f8-46ff-bef5-6107cd166610
-    a582234c-ea36-45d9-a45e-889e86114ed9
-    d5ac2e7f-cfb7-472a-ae21-dbeefbf5ebc3
-    9e526f8e-cb3f-4845-b17a-1773ccd5e3fe
-  )
   @preview [
     :links,
     :source_count,
@@ -67,13 +60,13 @@ defmodule ChainagentWeb.PulseLive do
   defp lineup(questions) do
     candidates = Enum.reject(questions, &(&1.graph.points == []))
     by_id = Map.new(candidates, &{&1.id, &1})
-    pinned = for id <- @features, Map.has_key?(by_id, id), do: by_id[id]
+    pinned = for id <- FeaturedReports.ids(), Map.has_key?(by_id, id), do: by_id[id]
 
     if pinned == [], do: Enum.take(candidates, 5), else: pinned
   end
 
   defp older_features(recent) do
-    case @features -- Enum.map(recent, & &1.id) do
+    case FeaturedReports.ids() -- Enum.map(recent, & &1.id) do
       [] -> {:ok, []}
       ids -> Research.list_public_chains_listed(ids, actor: nil, load: @preview)
     end
@@ -82,16 +75,27 @@ defmodule ChainagentWeb.PulseLive do
   defp public_chains do
     with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 12], load: @preview),
          {:ok, older} <- older_features(page.results) do
+      by_topic =
+        case FeaturedReports.recent() do
+          {:ok, reports} -> reports
+          {:error, _} -> %{}
+        end
+
       {:ok,
        Enum.map(page.results ++ older, fn chain ->
+         reports = FeaturedReports.for_chain(chain, by_topic)
+
          %{
            id: chain.id,
            title: chain.claim,
-           graph: SemanticChain.graph(chain, []),
+           graph: SemanticChain.graph(chain, [], reports),
            summary: chain.title,
            description: chain.description,
-           sources: chain.source_count,
-           at: ResearchDesk.stamp(chain.updated_at),
+           sources: chain.source_count + length(reports),
+           at:
+             ResearchDesk.stamp(
+               Enum.max([chain.updated_at | Enum.map(reports, & &1.inserted_at)], DateTime)
+             ),
            support: chain.supporting_count,
            dispute: chain.disputing_count
          }
@@ -259,7 +263,9 @@ defmodule ChainagentWeb.PulseLive do
           </div>
           <GraphViews.stage
             id="pulse-hero"
-            points={Enum.filter(@featured.graph.points, &(&1.group == :report))}
+            points={
+              Enum.filter(@featured.graph.points, &(&1.group == :report and &1[:featured] != false))
+            }
             canvas={false}
             inspectable
           />

@@ -82,6 +82,7 @@ defmodule ChainagentWeb.ChainLive do
   alias Chainagent.Research.{
     Chain,
     Conflict,
+    FeaturedReports,
     LiveQuotes,
     Market,
     MarketPrice,
@@ -164,6 +165,7 @@ defmodule ChainagentWeb.ChainLive do
        input_error: nil,
        series: nil,
        arrivals: %Read{},
+       reports: %Read{},
        quotes: %Read{},
        market_pending?: false,
        attached: %Read{},
@@ -193,7 +195,8 @@ defmodule ChainagentWeb.ChainLive do
   def update(%{pulls: true}, socket), do: {:ok, PrivateView.refresh(socket)}
 
   def update(%{market_changed: true}, socket) do
-    if socket.assigns.series && !socket.assigns.market_pending? do
+    if (socket.assigns.series || FeaturedReports.topic(socket.assigns.chain_id)) &&
+         !socket.assigns.market_pending? do
       send_update_after(socket.assigns.myself, [market_arrivals: true], 750)
       {:ok, assign(socket, market_pending?: true)}
     else
@@ -534,6 +537,7 @@ defmodule ChainagentWeb.ChainLive do
         closes={@closes.value || %{}}
         series={@series}
         arrivals={@arrivals}
+        reports={@reports.value || []}
         quotes={@quotes}
       />
     </article>
@@ -542,7 +546,12 @@ defmodule ChainagentWeb.ChainLive do
 
   def render(%{workbench?: false, chain: %Read{value: %Chain{} = chain}} = assigns) do
     {attached, _} = assigns.attached.value || {[], nil}
-    graph = chain |> SemanticChain.graph(attached) |> PrivateView.overlay(assigns.personal.value)
+
+    graph =
+      chain
+      |> SemanticChain.graph(attached, assigns.reports.value || [])
+      |> PrivateView.overlay(assigns.personal.value)
+
     assigns = assign(assigns, shown_chain: chain, graph: graph)
 
     ~H"""
@@ -1676,7 +1685,11 @@ defmodule ChainagentWeb.ChainLive do
   end
 
   defp follow_market(socket, nil) do
-    socket |> assign(series: nil) |> Read.clear(:quotes) |> Read.clear(:arrivals)
+    socket
+    |> assign(series: nil)
+    |> Read.clear(:quotes)
+    |> Read.clear(:arrivals)
+    |> read_reports()
   end
 
   defp follow_market(socket, series) do
@@ -1688,8 +1701,18 @@ defmodule ChainagentWeb.ChainLive do
       else: socket
   end
 
+  defp read_reports(socket) do
+    chain = socket.assigns.chain.value
+
+    if chain && chain.visibility == :public && FeaturedReports.topic(chain.id) do
+      Read.now(socket, :reports, chain.id, fn -> FeaturedReports.recent_for(chain) end)
+    else
+      Read.clear(socket, :reports)
+    end
+  end
+
   defp read_arrivals(socket) do
-    socket = assign(socket, market_pending?: false)
+    socket = socket |> assign(market_pending?: false) |> read_reports()
 
     if series = socket.assigns.series do
       Read.now(socket, :arrivals, series.slug, fn -> MarketTrail.arrivals(series) end)

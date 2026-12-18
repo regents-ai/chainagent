@@ -23,6 +23,7 @@ defmodule Chainagent.Research.DailySweep do
   alias Chainagent.Research.{
     AlertEvaluator,
     DataCatalog,
+    FeaturedReports,
     Hyperliquid,
     LiveQuotes,
     MarketPrice,
@@ -76,7 +77,7 @@ defmodule Chainagent.Research.DailySweep do
     checkpoint = Map.put(checkpoint, "bootstrapped", true)
 
     {streams_checked, feed_items} =
-      if skip_streams?, do: {0, 0}, else: gather_due_streams(checkpoint)
+      if skip_streams?, do: {0, 0}, else: gather_due_streams(now)
 
     checkpoint = Map.put(checkpoint, "streams_done", true)
 
@@ -163,7 +164,7 @@ defmodule Chainagent.Research.DailySweep do
     :ok
   end
 
-  defp gather_due_streams(_checkpoint) do
+  defp gather_due_streams(now) do
     case Research.list_streams(actor: @system) do
       {:ok, streams} ->
         active = Enum.filter(streams, &(&1.state == :active))
@@ -178,8 +179,9 @@ defmodule Chainagent.Research.DailySweep do
             )
         end
 
+        feeds = FeaturedReports.collect(now, streams)
         after_count = count_recent_sources()
-        {length(active), max(after_count - before_count, 0)}
+        {length(active) + feeds, max(after_count - before_count, 0)}
 
       _ ->
         {0, 0}

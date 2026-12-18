@@ -2,6 +2,10 @@
 
 Changes to Chainagent, newest first.
 
+## 18 December 2026
+
+- **[Pulse]({{origin}}/) and Chain Monitor.** Follow new reporting on the five featured questions. Pulse shows up to five reports spanning different factors. Open the chain to see more and inspect each source. Public feed reports appear alongside the owner's entries without changing them.
+
 ## 17 December 2026
 
 - **[Pulse]({{origin}}/) and chains.** Select a graph node to read its sources and open the original publication. Pulse shows dated reports first. Choose Background for forecasts and reference material or Market data for prices and odds.
