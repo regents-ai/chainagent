@@ -26,7 +26,7 @@ defmodule ChainagentWeb.Components.ResearchDesk do
     do:
       brief(claim,
         subject:
-          "Start with the All events section of #{PublicDocuments.url("/chains/#{id}")} and cite its events and source links."
+          "Start with the All entries section of #{PublicDocuments.url("/chains/#{id}")} and cite its reports and source links."
       )
 
   def stamp(time), do: Calendar.strftime(time, "%d %b · %H:%M UTC")

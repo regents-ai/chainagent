@@ -125,7 +125,34 @@ defmodule ChainagentWeb.Components.GraphViews do
   end
 
   attr :id, :string, required: true
+
+  def source_dialog(assigns) do
+    ~H"""
+    <dialog id={@id} class="graph-source" data-source-dialog aria-labelledby={@id <> "-title"}>
+      <section>
+        <header>
+          <small data-source-label></small>
+          <button type="button" aria-label="Close sources" data-close-source>
+            <Regent.Icons.icon name="x" />
+          </button>
+        </header>
+        <div class="graph-body" data-source-body>
+          <h2 id={@id <> "-title"} data-source-title></h2>
+          <p data-source-detail></p>
+          <div data-citations></div>
+        </div>
+        <footer>
+          <a data-source-chain>View in chain →</a>
+          <button type="button" data-close-source>Done</button>
+        </footer>
+      </section>
+    </dialog>
+    """
+  end
+
+  attr :id, :string, required: true
   attr :points, :list, required: true
+  attr :inspectable, :boolean, default: false
   attr :canvas, :boolean, default: true
 
   def stage(assigns) do
@@ -144,7 +171,11 @@ defmodule ChainagentWeb.Components.GraphViews do
         role="img"
         tabindex="0"
         viewBox="0 0 600 300"
-        aria-label="Chain graph. Use left and right to select events. Use plus or minus for detail on a full chain."
+        aria-label={
+          if @inspectable,
+            do: "Chain graph. Use left and right to select an entry, then Enter to inspect sources.",
+            else: "Chain graph. Use left and right to select steps."
+        }
       >
         <g
           :for={{point, i} <- @still}

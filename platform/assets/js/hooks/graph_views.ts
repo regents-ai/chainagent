@@ -1,6 +1,7 @@
 import {createCanvasIsland} from "../canvas_island"
 import type {GraphLight, LightPlot} from "../graph_light"
 
+export const groupLabels = {report: "Report", context: "Background", market: "Market data"}
 export const views = ["circuit", "orbit", "terrain", "spectrum", "branches"] as const
 export type View = (typeof views)[number]
 const preference = "chainagent.graph.view"

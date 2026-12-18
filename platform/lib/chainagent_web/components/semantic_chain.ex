@@ -1,6 +1,8 @@
 defmodule ChainagentWeb.Components.SemanticChain do
   @moduledoc "Chronological map of a chain, its evidence and competing claims."
   use ChainagentWeb, :html
+  alias Chainagent.Autotake.Evidence
+  alias Chainagent.Research.Market
   alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
   alias ChainagentWeb.Format
   alias Regent.Icons
@@ -29,8 +31,51 @@ defmodule ChainagentWeb.Components.SemanticChain do
     %{points: points, links: links, responses: responses}
   end
 
+  # These citations have a specific role in the published questions. A page
+  # for checking the result later and a local forecast are not observations.
+  # The vendor announcement documents a release, not its eventual ranking.
+  @editorial %{
+    {"c9050f06-b299-4b03-bb29-b5deee639413", ~D[2026-12-17]} => :context,
+    {"d471a03b-0cc5-46ac-98f4-d8f252dd2a56", ~D[2026-12-17]} => :context,
+    {"6326b89b-f945-4172-91e3-49a953153e92", ~D[2026-12-11]} => :report
+  }
+
+  defp group(%{kind: :series}), do: :market
+
+  defp group(node) do
+    roles = for citation <- node.citations, s = citation.source, do: role(s, node.event_on)
+
+    cond do
+      :market in roles -> :market
+      :report in roles -> :report
+      true -> :context
+    end
+  end
+
+  defp role(source, day) do
+    cond do
+      market_source?(source) -> :market
+      is_nil(day) or Date.after?(day, Date.utc_today()) -> :context
+      role = @editorial[{source.id, day}] -> role
+      source.label == :fact and source.label_basis in [:page, :feed] -> :report
+      true -> :context
+    end
+  end
+
+  @doc "Identifies market data on Pulse and in the graph, including links awaiting a label."
+  def market_source?(source) do
+    host = String.downcase(URI.parse(source.url).host || "")
+
+    source.market_id != nil or source.label_reason == :market_move or
+      String.downcase(source.publisher || "") in ~w(polymarket kalshi hyperliquid) or
+      Enum.any?(~w(polymarket.com kalshi.com hyperliquid.xyz), fn domain ->
+        host == domain or String.ends_with?(host, "." <> domain)
+      end)
+  end
+
   defp point(node) do
     %{
+      group: group(node),
       id: node.id,
       kind: ChainParts.kind(node.kind),
       title: ChainParts.label(node) || "Reference",
@@ -49,11 +94,27 @@ defmodule ChainagentWeb.Components.SemanticChain do
     }
   end
 
+  defp sources(%{kind: :series, market: %Market{} = market}) do
+    [
+      %{
+        title: market.name,
+        by: Market.venue_name(market.venue),
+        url: if(Evidence.web_url?(market.url), do: market.url),
+        href: ~p"/markets/#{market.id}"
+      }
+    ]
+  end
+
   defp sources(node) do
     for citation <- node.citations, source = citation.source do
       %{
         title: source.title || source.url,
         by: publisher(source),
+        publisher: ChainParts.publisher(source),
+        domain: URI.parse(source.url).host,
+        url: if(Evidence.web_url?(source.url), do: source.url),
+        excerpt: source.excerpt || source.summary,
+        published: source.published_on,
         quote: citation.quote,
         status: citation.quote_status,
         href: ~p"/sources/#{source.id}"
@@ -67,6 +128,11 @@ defmodule ChainagentWeb.Components.SemanticChain do
     {name, _icon} = ChainParts.label_mark(s.label)
     "#{ChainParts.publisher(s)} · Jev · #{name} · #{ChainParts.label_reason(s.label_reason)}"
   end
+
+  defp group_name(%{group: :report}), do: "Report"
+  defp group_name(%{group: :market}), do: "Market data"
+  defp group_name(%{group: :context}), do: "Background"
+  defp group_name(point), do: point.kind
 
   slot :context
   slot :watch
@@ -125,7 +191,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
       >
         <GraphViews.toolbar id={"graph-views-#{@chain.id}"}>
           <span class="sm-meta">
-            {Format.count(length(@graph.points), "event", "events")} · {Format.count(
+            {Format.count(length(@graph.points), "entry", "entries")} · {Format.count(
               @chain.source_count,
               "source",
               "sources"
@@ -134,20 +200,21 @@ defmodule ChainagentWeb.Components.SemanticChain do
         </GraphViews.toolbar>
         <div class="sm-stage" id={"map-stage-#{@chain.id}"} phx-update="ignore">
           <div class="sm-field">
-            <GraphViews.stage id={"map-" <> @chain.id} points={@graph.points} />
+            <GraphViews.stage id={"map-" <> @chain.id} points={@graph.points} inspectable />
             <a class="sm-selection" href="#event-inspector" data-selection></a>
             <GraphViews.overview />
           </div>
+          <GraphViews.source_dialog id={"source-dialog-" <> @chain.id} />
           <aside id="event-inspector" class="sm-detail">
             <div class="sm-index">
               <span data-position></span>
-              <button type="button" data-move="-1" aria-label="Previous event">←</button>
-              <button type="button" data-move="1" aria-label="Next event">→</button>
+              <button type="button" data-move="-1" aria-label="Previous entry">←</button>
+              <button type="button" data-move="1" aria-label="Next entry">→</button>
             </div>
-            <select aria-label="Jump to an event" data-jump></select>
+            <select aria-label="Jump to an entry" data-jump></select>
             <div class="sm-reading" data-reading aria-live="polite"></div>
-            <a :if={@editable?} data-edit-step={~p"/app/chains/#{@chain.id}/edit"}>Edit selected event ↗</a>
-            <a href={@route} data-permalink>Link to event ↗</a>
+            <a :if={@editable?} data-edit-step={~p"/app/chains/#{@chain.id}/edit"}>Edit selected entry ↗</a>
+            <a href={@route} data-permalink>Link to entry ↗</a>
           </aside>
         </div>
         <div class="sm-key">
@@ -175,9 +242,9 @@ defmodule ChainagentWeb.Components.SemanticChain do
         <a :for={reply <- @graph.responses} class="rd-row" href={reply.href}><small>{reply.relation}</small>{reply.title} ↗</a>
       </section>
       <details :if={@graph.points != []} class="rd-list">
-        <summary>All events · {length(@graph.points)}</summary>
+        <summary>All entries · {length(@graph.points)}</summary>
         <div :for={point <- @graph.points} class="rd-entry">
-          <small>{point.date}</small>
+          <small>{point.date} · {group_name(point)}</small>
           <strong :if={point[:personal]}>{point.title}</strong>
           <.link :if={!point[:personal]} patch={@route <> "?node=" <> point.id}>{point.title}</.link>
           <p :if={point.detail}>{point.detail}</p>

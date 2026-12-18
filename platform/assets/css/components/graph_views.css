@@ -70,3 +70,52 @@
   .graph-views button:hover,.graph-caption button:hover {color:var(--tele-ink);border-color:var(--rd-rule);}
   .graph-caption a:hover {color:var(--plot);}
 }
+
+/* Keep market entries accessible while the selected report has the emphasis. */
+.sm [data-drawing] [data-kind=market]:not(.bm-hot,.sm-chosen) {color:var(--rd-soft);}
+.sm [data-kind=market]>.bm-ring {stroke-dasharray:3 1.5;}
+
+/* Source sheets share the graph's accent, including in full screen. */
+html:has(.graph-source[open]) {overflow:hidden;}
+.graph-source {
+  --accent:var(--ink,var(--plot));
+  --inset:clamp(1.15rem,4vw,2rem);
+  margin:auto;padding:0;overflow:hidden;
+  width:min(36rem,calc(100% - 1.5rem));max-width:none;max-height:none;
+  color:var(--tele-ink);background:var(--rd-paper);
+  border:1px solid var(--rd-rule);border-radius:var(--radius-md);
+}
+.graph-source::backdrop {background:var(--color-scrim);}
+.graph-source>section {display:flex;flex-direction:column;max-height:88dvh;}
+.graph-source :is(header,footer) {
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.6rem var(--inset);flex:none;
+}
+.graph-source header {border-bottom:1px solid var(--rd-rule);padding-right:.8rem;}
+.graph-source header small,.graph-source article small:first-child {color:var(--accent);}
+.graph-source header button {display:grid;place-items:center;width:2.65rem;height:2.65rem;border-radius:var(--radius-full);}
+.graph-source header svg {width:1.22rem;height:1.22rem;}
+.graph-source .graph-body {padding:1.4rem var(--inset);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;}
+.graph-source h2 {font:400 clamp(1.72rem,4vw,2.34rem)/1.08 var(--font-family-serif);letter-spacing:-.035em;}
+.graph-source p:not(:empty) {font-size:.93rem;margin-top:.72rem;}
+.graph-source article {
+  background:var(--tele-surface);border:1px solid var(--rd-rule);
+  margin-top:1rem;padding:1rem;border-radius:var(--radius-sm);
+}
+.graph-source article[aria-current] {border-color:var(--accent);}
+.graph-source article small {display:block;letter-spacing:.035em;}
+.graph-source article h3 {font-size:1.02rem;margin-top:.32rem;}
+.graph-source article p,.graph-source q {display:block;font-size:.86rem;margin-block:.5rem;}
+.graph-source article div {display:flex;gap:.55rem 1.25rem;flex-wrap:wrap;}
+.graph-source article div:not(:empty) {margin-top:.85rem;}
+.graph-source a {font-size:.86rem;color:var(--rd-soft);}
+.graph-source article a:first-child {color:var(--accent);font-weight:var(--font-weight-medium);}
+.graph-source footer {border-top:1px solid var(--rd-rule);}
+.graph-source footer button {
+  color:var(--rd-paper);background:var(--tele-ink);border-radius:var(--radius-sm);
+  font-size:.89rem;padding:.62rem 1.3rem;margin-left:auto;
+}
+@media (hover:hover) {
+  .graph-source a:hover {text-decoration:underline;text-underline-offset:3px;}
+  .graph-source header button:hover {background:var(--tele-surface-hover);}
+}

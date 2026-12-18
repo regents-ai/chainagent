@@ -41,6 +41,17 @@
 .pulse-question [data-extra][aria-hidden=true] {display:none;}
 .pulse-question em {font:inherit;font-style:italic;color:var(--ink);white-space:nowrap;}
 .pulse-question p {font:400 .74rem var(--rd-mono);letter-spacing:.035em;margin-top:1rem;}
+.pulse-groups {display:flex;align-items:center;justify-content:center;gap:clamp(.55rem,2vw,1.45rem);margin-top:.72rem;}
+.pulse-groups button {
+  display:flex;align-items:baseline;gap:.32rem;line-height:1.35;padding-block:.65rem;
+  font-size:clamp(.75rem,2.65vw,.9rem);border-bottom:2px solid transparent;color:var(--rd-soft);
+}
+.pulse-groups span {font:.78em var(--rd-mono);}
+.pulse-groups [aria-pressed=true] {color:var(--ink);border-bottom-color:currentColor;}
+.pulse-lead[data-empty] :is(.graph-stage,.graph-caption,.graph-views,canvas) {visibility:hidden;}
+.pulse-map {position:relative;}
+.pulse-wait {position:absolute;top:46%;transform:translateY(-50%);inset-inline:0;text-align:center;}
+.pulse-wait p {margin:.5rem auto 0;max-width:40ch;font-size:.93rem;}
 .pulse-lead .graph-stage {background:none;--plot:var(--ink);--phosphor:var(--rd-paper);}
 .pulse-lead .graph-stage::before {display:none;}
 .pulse-lead [data-drawing] {height:clamp(15rem,20vw,21rem);user-select:none;}
@@ -57,7 +68,8 @@
 }
 .pulse-readout .graph-caption {flex:1;justify-content:center;padding:0;margin:0;border:0;gap:.15rem;}
 .pulse-readout .graph-caption svg {width:1.1rem;height:1.1rem;}
-.pulse-readout .graph-caption a {margin-left:.32rem;}
+.pulse-readout .graph-caption [data-selection] {display:block;min-width:0;margin-left:.32rem;color:var(--ink);text-align:left;}
+.pulse-readout .graph-caption [hidden],.pulse-groups [hidden] {display:none;}
 .pulse-readout .graph-views {width:auto;gap:.2rem;}
 .pulse-readout .graph-views button {font-size:0;gap:0;width:2.45rem;min-height:2.45rem;padding:0;}
 .pulse-readout .graph-views svg {width:1.25rem;height:1.25rem;}
@@ -95,7 +107,7 @@
   .pulse-lead [data-drawing] {height:13rem;}
   .pulse-readout {flex-wrap:wrap;gap:.75rem .3rem;padding:0 0 .95rem;}
   .pulse-readout .graph-caption {order:-1;flex:1 0 100%;max-width:100%;justify-content:start;}
-  .pulse-readout .graph-caption a {font-size:.8rem;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
+  .pulse-readout .graph-caption [data-selection] {font-size:.8rem;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
   .pulse-readout .graph-caption {min-height:2.6rem;}
   .pulse-readout .graph-views button {width:clamp(1.73rem,8vw,2.38rem);min-height:2.35rem;}
   .pulse-readout .graph-views {gap:0;}
@@ -121,5 +133,6 @@
 [data-motion=reduced] .pulse-lead>canvas {display:none;}
 @media (hover:hover) and (pointer:fine) {
   .pulse-mast [data-turn]:hover {border-color:var(--ink);color:var(--ink);}
-  .pulse-sequence button:hover,.pulse-lead .bm-stop:hover {color:var(--ink);}
+  .pulse-readout [data-selection]:hover {text-decoration:underline;text-underline-offset:4px;}
+  .pulse-groups button:hover,.pulse-sequence button:hover,.pulse-lead .bm-stop:hover {color:var(--ink);}
 }

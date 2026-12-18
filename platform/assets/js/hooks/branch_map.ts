@@ -1,4 +1,4 @@
-import {add} from "./graph_views"
+import {add, groupLabels} from "./graph_views"
 import type {Place} from "./semantic_map"
 
 const count = (p: Place) => p.sourceCount ?? p.sources?.length ?? 0
@@ -148,14 +148,32 @@ export function drawBranches(scene: Scene) {
     const g = add(stops, "g", {
       transform: "translate(" + p.x + " " + p.y + ")",
       class: "bm-stop" + (current ? " bm-hot" : path.has(p) ? " bm-lit" : "") + (p.off ? " bm-off" : ""),
-      "data-pick": p.id, "data-hint": num(p.index) + " / " + p.title,
+      "data-pick": p.id, "data-kind": p.group || p.kind, "data-hint": num(p.index) + " / " + p.title,
     })
     add(g, "rect", {x: -21, y: -34, width: 42, height: 58, fill: "transparent"})
     add(g, "path", {d: station, class: "bm-ring", transform: tiny ? "scale(.65)" : tier === 2 ? "scale(1.24)" : "scale(1)"})
     if (!tiny) add(g, "path", {d: "M-2.5 0H2.5M0-2.5V2.5", class: "bm-cross"})
     if (scene.hero) {
+      // A single report can still show a real connection to its publisher.
+      const source = p.sources?.[0]
+      if (nodes.length === 1 && source) {
+        const wide = width >= 550
+        const dx = wide ? -Math.min(360, width * 0.45) : 0
+        const dy = wide ? 0 : 64
+        const length = Math.floor((wide ? Math.abs(dx) - 16 : width - 22) / 7.2)
+        const publisher = source.domain || source.publisher || source.by
+        line(route(p.x + dx, p.y + dy, p.x, p.y), "bm-trace")
+        const origin = add(g, "g", {transform: "translate(" + dx + " " + dy + ")"})
+        add(origin, "rect", {x: -30, y: -23, width: 60, height: 55, fill: "transparent"})
+        add(origin, "rect", {x: -5, y: -5, width: 10, height: 10, class: "bm-ring"})
+        if (wide) label(origin, "Source", -19, "bm-count")
+        label(origin, clip(publisher, length) + (count(p) > 1 ? " +" + (count(p) - 1) : ""), 26)
+        label(g, p.date || num(p.index), -21, "bm-count")
+      }
       // Keep each headline in its own column, away from the incoming line.
-      const cap = Math.floor((pitch - 15) / 6.95)
+      const single = nodes.length === 1 && source
+      const column = single ? width >= 550 ? Math.min(width * 0.45, 360) : width : pitch
+      const cap = Math.floor((column - 15) / 7.2)
       const under = p.y > height / 2
       const sign = under ? 1 : -1
       const stop = num(p.index)
@@ -164,17 +182,18 @@ export function drawBranches(scene: Scene) {
         let top = words.shift()!
         while (words.length && top.length + words[0].length + 1 <= cap) top += " " + words.shift()
         const rest = words.join(" ")
-        const baseline = under ? 39 : rest ? -45 : -31
+        const baseline = under ? 39 : rest ? -52 : -38
         label(g, clip(top, cap), baseline)
         if (rest) label(g, clip(rest, cap), baseline + 15)
       }
-      if (pitch >= 30) label(g, stop, sign * 20 + 3, "bm-count")
+      if (!single && pitch >= 30) label(g, stop, sign * 20 + 3, "bm-count")
       continue
     }
     const chars = Math.min(44, Math.floor((labelGap[p.index] * pitch - 12) / 7.25))
     if (tiny && !current && (chars < 2 || dy < 40)) continue
-    if ((start || draft) && dy >= (draft ? 56 : 72) && chars >= 10) {
-      const group = draft || p.lane !== undefined ? p.kind : p.row ? "Branch " + num(p.row - 1) : "Mainline"
+    if ((start || draft || p.group && pitch > 100) && dy >= (draft ? 56 : 72) && chars >= 10) {
+      const group = p.group ? groupLabels[p.group] :
+        draft || p.lane !== undefined ? p.kind : p.row ? "Branch " + num(p.row - 1) : "Mainline"
       label(g, clip(group, chars - 2), dy < 73 ? -32 : -40, "bm-rail")
     }
     const name = tier > 0 ? num(p.index) + " / " + p.title : p.title

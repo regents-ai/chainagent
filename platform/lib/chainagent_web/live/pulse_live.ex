@@ -4,7 +4,7 @@ defmodule ChainagentWeb.PulseLive do
 
   alias Chainagent.{Autotake, Research}
   alias Chainagent.Research.DailyBrief
-  alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
+  alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk, SemanticChain}
   alias ChainagentWeb.{Format, Read}
   alias Phoenix.LiveView.JS
   alias Regent.Icons
@@ -18,7 +18,13 @@ defmodule ChainagentWeb.PulseLive do
     d5ac2e7f-cfb7-472a-ae21-dbeefbf5ebc3
     9e526f8e-cb3f-4845-b17a-1773ccd5e3fe
   )
-  @preview [:links, :source_count, :supporting_count, :disputing_count, nodes: :citations]
+  @preview [
+    :links,
+    :source_count,
+    :supporting_count,
+    :disputing_count,
+    nodes: [:reading, :referenced_chain, :market, citations: :source]
+  ]
 
   @impl true
   def mount(socket),
@@ -81,7 +87,7 @@ defmodule ChainagentWeb.PulseLive do
          %{
            id: chain.id,
            title: chain.claim,
-           graph: ResearchDesk.preview(chain),
+           graph: SemanticChain.graph(chain, []),
            summary: chain.title,
            description: chain.description,
            sources: chain.source_count,
@@ -113,8 +119,7 @@ defmodule ChainagentWeb.PulseLive do
   defp tally(chain), do: Format.count(chain.sources, "source", "sources")
 
   defp stats(item) do
-    events = Format.count(length(item.graph.points), "event", "events")
-    "#{events} · #{tally(item)} · #{item.at}"
+    "#{tally(item)} across the chain · #{item.at}"
   end
 
   defp question(assigns) do
@@ -165,8 +170,8 @@ defmodule ChainagentWeb.PulseLive do
 
         sources =
           for event <- assigns.wire.value || [],
-              event.market_mover? == market?,
               s = event.source,
+              SemanticChain.market_source?(s) == market?,
               fields = [s.title, s.summary, s.publisher],
               ResearchDesk.matches?(words, fields),
               ResearchDesk.matches?(local, fields),
@@ -202,6 +207,7 @@ defmodule ChainagentWeb.PulseLive do
         phx-hook="PulseHero"
         phx-mounted={
           JS.ignore_attributes([
+            "data-empty",
             "data-graph",
             "data-graph-ready",
             "data-ink",
@@ -241,13 +247,33 @@ defmodule ChainagentWeb.PulseLive do
           </button>
         </div>
         <div class="pulse-map" id="pulse-graph" phx-update="ignore">
-          <GraphViews.stage id="pulse-hero" points={@featured.graph.points} canvas={false} />
+          <div class="pulse-groups" role="group" aria-label="Show evidence by type">
+            <button
+              :for={{key, label} <- [report: "Reports", context: "Background", market: "Market data"]}
+              type="button"
+              data-group={key}
+              aria-pressed={to_string(key == :report)}
+            >
+              {label} <span>{Enum.count(@featured.graph.points, &(&1.group == key))}</span>
+            </button>
+          </div>
+          <GraphViews.stage
+            id="pulse-hero"
+            points={Enum.filter(@featured.graph.points, &(&1.group == :report))}
+            canvas={false}
+            inspectable
+          />
+          <div class="pulse-wait" data-no-reports hidden>
+            <h2>No reported events yet</h2>
+            <p>Use the filters above to inspect the available evidence.</p>
+          </div>
+          <GraphViews.source_dialog id="pulse-source-dialog" />
           <div class="pulse-readout">
             <GraphViews.controls />
             <div class="graph-caption">
-              <button type="button" data-move="-1" aria-label="Previous event"><Icons.icon name="chevron-left" /></button>
-              <button type="button" data-move="1" aria-label="Next event"><Icons.icon name="chevron-right" /></button>
-              <a data-selection href={~p"/chains/#{@featured.id}"}></a>
+              <button type="button" data-move="-1" aria-label="Previous entry"><Icons.icon name="chevron-left" /></button>
+              <button type="button" data-move="1" aria-label="Next entry"><Icons.icon name="chevron-right" /></button>
+              <button type="button" data-selection aria-haspopup="dialog"></button>
             </div>
             <a data-explore class="rd-action rd-main" href={~p"/chains/#{@featured.id}"}>Explore chain
             <Icons.icon name="arrow-right" /></a>
@@ -368,9 +394,9 @@ defmodule ChainagentWeb.PulseLive do
               </button>
               <a href={~p"/chains/#{item.id}"}>
                 <small>{Format.count(item.sources, "source", "sources")} · {Format.count(
-                  length(item.graph.points),
-                  "event",
-                  "events"
+                  Enum.count(item.graph.points, &(&1.group == :report)),
+                  "report",
+                  "reports"
                 )}</small>
                 <span>{item.title} ↗</span>
                 <small :if={item.support + item.dispute > 0}>+ {item.support} supporting · − {item.dispute} disputing</small>

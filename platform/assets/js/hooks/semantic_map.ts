@@ -2,13 +2,18 @@ import {animate, type JSAnimation} from "animejs"
 import {BASE, EASE_OUT, still} from "./motion/shared"
 import {draftInspector} from "./draft_inspector"
 import {branchPlan, drawBranches, drawHistory} from "./branch_map"
-import {add, initialView, lighting, remember, views} from "./graph_views"
+import {add, groupLabels, initialView, lighting, remember, views} from "./graph_views"
 import {clamp} from "../telemetry/palette"
 
-type Reference = {code?: string; tone?: string; detail?: string; title: string; by: string; quote?: string; status?: string; href?: string}
+type Reference = {
+  code?: string; tone?: string; detail?: string; title: string; by: string; quote?: string
+  status?: string; href?: string; url?: string; domain?: string
+  published?: string; publisher?: string; excerpt?: string
+}
 type Step = {
   id: string
   kind: string
+  group?: keyof typeof groupLabels
   title: string
   off?: boolean
   blocked?: boolean
@@ -74,6 +79,8 @@ export function mountMap(root: HTMLElement) {
   const draft = root.hasAttribute("data-composer")
   const stage = root.querySelector<HTMLElement>(".graph-stage")
   const hero = root.hasAttribute("data-hero")
+  const dialog = find<HTMLDialogElement>("source-dialog")
+  let group: keyof typeof groupLabels = "report"
   const light = stage && lighting(hero ? root : stage)
   let view = stage ? initialView() : views[0]
   const branches = () => view === "branches"
@@ -135,13 +142,68 @@ export function mountMap(root: HTMLElement) {
   }
   const pos = (point: Place) => `translate(${point.x} ${point.y})`
 
+  const category = (point: Place) => point.group ? groupLabels[point.group] : point.kind
+  const linkTo = (point: Place) => route + "?node=" + encodeURIComponent(point.id) + "&graph=" + view
+
+  function showSources(point: Place, ref?: number) {
+    if (!dialog) return
+    find("tip").hidden = true
+    find("source-label").textContent = [category(point), point.date].filter(Boolean).join(" · ")
+    find("source-title").textContent = point.title
+    find("source-detail").textContent = point.detail || ""
+    const citations = find("citations")
+    citations.replaceChildren()
+    const sources = point.sources || []
+    for (const [i, source] of sources.entries()) {
+      const entry = text(citations, "article", "")
+      if (i === ref) entry.setAttribute("aria-current", "true")
+      const label = source.publisher || source.by || "Source"
+      text(entry, "small", [label, source.published].filter(Boolean).join(" · "))
+      text(entry, "h3", source.title)
+      if (source.quote) {
+        text(entry, "q", source.quote)
+        text(entry, "small", "Quote · " + (source.status || "unchecked"))
+      } else if (source.excerpt) {
+        text(entry, "p", source.excerpt)
+        text(entry, "small", "Saved excerpt")
+      }
+      const links = text(entry, "div", "")
+      if (source.url) {
+        const original = text(links, "a", "Open original ↗") as HTMLAnchorElement
+        original.href = source.url
+        original.target = "_blank"
+        original.rel = "noopener noreferrer"
+      }
+      if (source.href) text(links, "a", "Source record →").setAttribute("href", source.href)
+    }
+    if (point.href) text(citations, "a", "Open referenced chain →").setAttribute("href", point.href)
+    else if (!sources.length) text(citations, "p", "No source attached to this entry.")
+    const chain = find("source-chain")
+    chain.textContent = hero ? "View in chain →" : "Link to entry →"
+    chain.hidden = Boolean(point.personal)
+    if (point.personal) chain.removeAttribute("href")
+    else chain.setAttribute("href", linkTo(point))
+    if (!dialog.open) dialog.showModal()
+    find("source-body").scrollTop = 0
+    if (ref !== undefined) citations.children[ref]?.scrollIntoView({block: "nearest"})
+  }
+
+  dialog?.addEventListener("click", e => {
+    const target = e.target as Element
+    if (target === dialog || target.closest("[data-close-source]")) dialog.close()
+  }, options)
+
   function inspect(point: Place, ref?: number) {
     active = point
     selectedRef = ref
     if (preview) {
       const caption = find("selection")
-      caption.textContent = number(point.index) + "   " + point.title + (root.dataset.route ? " ↗" : "")
-      if (root.dataset.route) caption.setAttribute("href", root.dataset.route + "?node=" + encodeURIComponent(point.id) + "&graph=" + view)
+      const action = count(point) ? "View sources" : "View details"
+      caption.textContent = hero ? action + " · " + point.title : number(point.index) + "   " + point.title
+      if (hero) {
+        for (const btn of root.querySelectorAll<HTMLElement>("[data-move]")) btn.hidden = plotted.nodes.length < 2
+        svg.setAttribute("aria-label", point.title + ". Use left and right to select, Enter to inspect sources.")
+      } else if (route) caption.setAttribute("href", linkTo(point))
     }
     if (mini) return
     jump.value = point.id
@@ -157,7 +219,7 @@ export function mountMap(root: HTMLElement) {
     const detail = find("reading")
     detail.replaceChildren()
     detail.scrollTop = 0
-    find("position").textContent = `Event ${number(point.index)} / ${plotted.nodes.length}`
+    find("position").textContent = category(point) + " · " + number(point.index) + " / " + plotted.nodes.length
     find("selection").textContent = `↓  ${number(point.index)}  ·  ${point.title}`
     const heading = text(
       detail,
@@ -182,7 +244,7 @@ export function mountMap(root: HTMLElement) {
         text(el, "small", "Quote · " + (source.status || "unchecked"))
       }
     }
-    if (!sources.length) text(detail, "p", "No source attached to this event.")
+    if (!sources.length && !point.href) text(detail, "p", "No source attached to this entry.")
     for (const link of point.links) {
       const outgoing = link.from === point.id
       const other = plotted.lookup.get(outgoing ? link.to : link.from)
@@ -197,7 +259,7 @@ export function mountMap(root: HTMLElement) {
     const permalink = find("permalink")
     permalink.hidden = Boolean(point.personal)
     if (point.personal) permalink.removeAttribute("href")
-    else permalink.setAttribute("href", root.dataset.route + "?node=" + node + "&graph=" + view)
+    else permalink.setAttribute("href", linkTo(point))
     const monitor = root.closest("article")?.querySelector("#chain-monitor-open")
     const selection = point.personal || (point === plotted.nodes.at(-1) && !chosen) ? "" : "&node=" + node
     monitor?.setAttribute("href", root.dataset.route + "?show=monitor" + selection)
@@ -233,8 +295,9 @@ export function mountMap(root: HTMLElement) {
       panX = clamp(panX, centerX - limitX, centerX + limitX)
       panY = clamp(panY, -limitY, limitY)
       for (const p of nodes) {
-        p.x = xOf(p) * scale + panX
-        p.y = h / 2 + yOf(p) * stretch() + panY
+        const single = hero && nodes.length === 1 && count(p)
+        p.x = xOf(p) * scale + panX + (single && w >= 550 ? Math.min(180, w * 0.225) : 0)
+        p.y = h / 2 + yOf(p) * stretch() + panY - (single && w < 550 ? 15 : 0)
       }
       svg.setAttribute("viewBox", "0 0 " + w + " " + h)
       svg.replaceChildren()
@@ -372,6 +435,7 @@ export function mountMap(root: HTMLElement) {
       const g = add(dots, "g", {
         transform: pos(p),
         class: "sm-point " + (current ? "sm-chosen" : tone),
+        "data-kind": p.group || p.kind,
         "data-pick": p.id,
       })
       const r = compact ? 2.5 : current ? 7 : 5
@@ -541,11 +605,28 @@ export function mountMap(root: HTMLElement) {
   function update() {
     if (root.dataset.mapData === serialized && chosen === root.dataset.selected && route === root.dataset.route) return
     transition?.cancel()
+    if (route !== root.dataset.route) group = "report"
     route = root.dataset.route
     const prior = graph?.input
     const previousCount = plotted?.nodes.length || 0
     serialized = root.dataset.mapData!
     graph = JSON.parse(serialized)
+    if (hero) {
+      const controls = root.querySelectorAll<HTMLButtonElement>("[data-group]")
+      if (!graph.points.some(p => p.group === group)) group = "report"
+      for (const control of controls) {
+        const size = graph.points.filter(p => p.group === control.dataset.group).length
+        control.hidden = !size && control.dataset.group !== "report"
+        control.setAttribute("aria-pressed", String(control.dataset.group === group))
+        control.querySelector("span")!.textContent = String(size)
+      }
+      const points = graph.points.filter(p => p.group === group)
+      const ids = new Set(points.map(p => p.id))
+      graph = {points, links: graph.links.filter(l => ids.has(l.from) && ids.has(l.to))}
+      find("no-reports").hidden = points.length > 0
+      root.toggleAttribute("data-empty", !points.length)
+      svg.setAttribute("tabindex", points.length ? "0" : "-1")
+    }
     plotted = layout(graph)
     rails = branchPlan(plotted.nodes, draft)
     const restart = draft && graph.input !== prior
@@ -557,13 +638,25 @@ export function mountMap(root: HTMLElement) {
     if (!last) {
       active = undefined
       svg.replaceChildren()
+      dialog?.close()
+      if (hero) {
+        find("selection").textContent = ""
+        find("tip").hidden = true
+      }
       return
     }
     if (!mini)
-      jump.replaceChildren(...plotted.nodes.map((p) => new Option(number(p.index) + "  " + p.title, p.id)))
+      jump.replaceChildren(...plotted.nodes.map(p => {
+        const prefix = p.group ? category(p) + " · " : ""
+        return new Option(number(p.index) + "  " + prefix + p.title, p.id)
+      }))
+    const report = !mini && !draft && !last.personal && plotted.nodes.filter(p => p.group === "report").at(-1)
     const selected = restart ? plotted.nodes.find(p => p.kind === "Effect") || last
-      : draft && plotted.nodes.length > previousCount ? last : plotted.lookup.get(id || "") || last
-    inspect(selected)
+      : draft && plotted.nodes.length > previousCount ? last : plotted.lookup.get(id || "") || report || last
+    if (dialog?.open && active?.id !== selected.id) dialog.close()
+    const ref = dialog?.open && selectedRef !== undefined && selected.sources?.[selectedRef] ? selectedRef : undefined
+    inspect(selected, ref)
+    if (dialog?.open) showSources(selected, ref)
     resize()
     if (selected.x < 0 || selected.x > w || selected.y < 0 || selected.y > h) pick(selected, true)
   }
@@ -600,6 +693,7 @@ export function mountMap(root: HTMLElement) {
       if (!active) return
       if (e.key === "ArrowRight" || e.key === "ArrowLeft")
         pick(plotted.nodes[clamp(active.index + (e.key === "ArrowLeft" ? -1 : 1), 0, plotted.nodes.length - 1)], true)
+      else if (dialog && (e.key === "Enter" || e.key === " ")) showSources(active, selectedRef)
       else if (mini) return
       else if (["+", "=", "-"].includes(e.key))
         zoom(scale * (e.key === "-" ? 1 / 1.45 : 1.45), active.x, active.y)
@@ -610,12 +704,24 @@ export function mountMap(root: HTMLElement) {
   }
   if (preview) {
     root.addEventListener("click", (event) => {
+      const target = event.target as Element
+      const filter = target.closest<HTMLButtonElement>("[data-group]")?.dataset.group
+      if (filter && filter !== group) {
+        group = filter as keyof typeof groupLabels
+        serialized = undefined
+        update()
+        return
+      }
       if (!active) return
-      const data = (event.target as Element).closest<HTMLElement>("[data-pick],[data-move]")?.dataset
+      if (target.closest("[data-selection]")) showSources(active)
+      const data = target.closest<HTMLElement>("[data-pick],[data-move]")?.dataset
       if (data?.move) pick(plotted.nodes[(active.index + Number(data.move) + plotted.nodes.length) % plotted.nodes.length])
       if (data?.pick) {
         const point = plotted.lookup.get(data.pick)
-        if (point) pick(point)
+        if (point) {
+          pick(point)
+          showSources(point)
+        }
         if (root.dataset.draft) document.getElementById(root.dataset.draft + "-step-" + data.pick)?.click()
       }
     }, options)
@@ -632,7 +738,7 @@ export function mountMap(root: HTMLElement) {
     }
     expand.addEventListener("click", () => fill(!root.hasAttribute("data-expanded")), options)
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && root.hasAttribute("data-expanded")) fill(false)
+      if (e.key === "Escape" && !dialog?.open && root.hasAttribute("data-expanded")) fill(false)
     }, options)
     root.addEventListener(
       "click",
@@ -728,11 +834,12 @@ export function mountMap(root: HTMLElement) {
             return
           }
           const index = tapped?.dataset.reference
-          pick(point, false, index === undefined ? undefined : Number(index))
+          const reference = index === undefined ? undefined : Number(index)
+          pick(point, false, reference)
+          showSources(point, reference)
           if (index !== undefined && !draft) {
             const ref = find("reading").querySelectorAll(".sm-ref")[Number(index)]
             ref.setAttribute("aria-current", "true")
-            ref.scrollIntoView({block: "nearest"})
           }
         }
         tapped = undefined

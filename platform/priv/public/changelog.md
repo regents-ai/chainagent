@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 17 December 2026
 
+- **[Pulse]({{origin}}/) and chains.** Select a graph node to read its sources and open the original publication. Pulse shows dated reports first. Choose Background for forecasts and reference material or Market data for prices and odds.
+
 - **[Data inputs]({{origin}}/inventory).** Browse the feeds first, then inspect arrivals and Take evidence below the list. Pulse, Watching and the monitor now use published research in place of the fictional replay.
 
 - **[Pulse]({{origin}}/).** Follow five public questions and their graphs on the homepage. Use the arrows to switch questions or select an event to open its evidence. The carousel advances every seven seconds and pauses while you explore. Reduced motion keeps it still.
