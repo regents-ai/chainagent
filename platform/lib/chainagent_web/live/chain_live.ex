@@ -606,6 +606,20 @@ defmodule ChainagentWeb.ChainLive do
         editable?={@editable?}
         stale?={@chain.state == :stale}
       >
+        <:drivers :if={
+          @graph[:forecast] && FeaturedReports.topic(@shown_chain.id) == :bitcoin && !@personal?
+        }>
+          <.live_component
+            module={ChainagentWeb.BitcoinDriversLive}
+            id={"bitcoin-drivers-#{@shown_chain.claim_revision}"}
+            lease={@lease}
+            actor={@actor}
+            claim={@shown_chain.claim}
+            forecast={@graph.forecast}
+            points={@graph.points}
+            closed?={FeaturedReports.closed?(@shown_chain.id) || !is_nil(@graph.forecast.result)}
+          />
+        </:drivers>
         <:forecast :if={@graph[:forecast]}>
           <ForecastPanel.panel
             :if={@forecasts.value}

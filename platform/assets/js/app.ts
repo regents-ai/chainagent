@@ -264,6 +264,20 @@ const SemanticMap = {
   destroyed(this: MapHook) { this.map?.destroy() },
 }
 
+type DriverHook = {
+  el: HTMLElement
+  pushEventTo(target: HTMLElement, event: string, payload: object): void
+  plot?: ReturnType<typeof import("./hooks/driver_plot").mountDrivers>
+}
+const DriverPlot = {
+  async mounted(this: DriverHook) {
+    const {mountDrivers} = await import("./hooks/driver_plot")
+    if (this.el.isConnected) this.plot = mountDrivers(this.el, (event, payload) => this.pushEventTo(this.el, event, payload))
+  },
+  updated(this: DriverHook) { this.plot?.update() },
+  destroyed(this: DriverHook) { this.plot?.destroy() },
+}
+
 type ScopeHook = {
   el: HTMLElement
   scope?: ReturnType<typeof import("./hooks/inventory_scope").mountInventory>
@@ -329,6 +343,7 @@ const hooks = {
   WatchDesk,
   DeviceWatch: WatchDesk,
   InventoryScope,
+  DriverPlot,
   TelemetryStage,
   ThemeSwitch,
   Tour,

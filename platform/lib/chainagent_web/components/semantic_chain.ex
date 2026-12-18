@@ -151,6 +151,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
 
   slot :context
   slot :forecast
+  slot :drivers
   slot :watch
   attr :chain, :map, required: true
   attr :graph, :map, required: true
@@ -192,6 +193,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
         </div>
       </div>
       {render_slot(@context)}
+      {render_slot(@drivers)}
       <p :if={@stale?} role="status">
         Showing the last available version. The latest changes could not be loaded.
       </p>

@@ -4,6 +4,10 @@ Changes to Chainagent, newest first.
 
 ## 18 December 2026
 
+- **[Bitcoin drivers]({{origin}}/chains/9e526f8e-cb3f-4845-b17a-1773ccd5e3fe).** Explore how 100 variables relate to ten pressures on Bitcoin. Drag a node to change an assumption, or sign in to ask Jev about it. The personal scenario shows how the estimate changes under weaker and stronger links.
+
+- **Event weights.** On Pulse and in a public report tree, drag any event up or down. An event with no recorded effect now accepts a personal change of up to two points in either direction.
+
 - **[Data lake]({{origin}}/inventory?show=lake#inventory-scope).** Follow arrivals from each site to Jev’s labels. Hide a source or change the time window to see what remains. Select a site or a label to read its reports.
 
 - **[Forecast trees]({{origin}}/).** Trace each publisher’s reports through the factors that change the Yes probability. The five featured trees open face on. Drag the background to rotate through time, or select a report to compare the two agents’ reasoning. Drag up or down to change its weight, or drag For or Against onto a branch. Personal scenarios stay in this tab. The public chain keeps each decision and tracks calibration as questions resolve.
