@@ -3,8 +3,16 @@ defmodule ChainagentWeb.PulseLive do
   use ChainagentWeb, :live_component
 
   alias Chainagent.{Autotake, Research}
-  alias Chainagent.Research.{DailyBrief, FeaturedReports}
-  alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk, SemanticChain}
+  alias Chainagent.Research.{DailyBrief, FeaturedReports, Forecasts}
+
+  alias ChainagentWeb.Components.{
+    ChainParts,
+    GraphViews,
+    MarketTrail,
+    ResearchDesk,
+    SemanticChain
+  }
+
   alias ChainagentWeb.{Format, Read}
   alias Phoenix.LiveView.JS
   alias Regent.Icons
@@ -75,6 +83,12 @@ defmodule ChainagentWeb.PulseLive do
   defp public_chains do
     with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 12], load: @preview),
          {:ok, older} <- older_features(page.results) do
+      forecasts =
+        case Forecasts.read() do
+          {:ok, data} -> data
+          _ -> nil
+        end
+
       by_topic =
         case FeaturedReports.recent() do
           {:ok, reports} -> reports
@@ -84,11 +98,12 @@ defmodule ChainagentWeb.PulseLive do
       {:ok,
        Enum.map(page.results ++ older, fn chain ->
          reports = FeaturedReports.for_chain(chain, by_topic)
+         stream = if FeaturedReports.topic(chain.id), do: MarketTrail.latest_stream(chain)
 
          %{
            id: chain.id,
            title: chain.claim,
-           graph: SemanticChain.graph(chain, [], reports),
+           graph: SemanticChain.graph(chain, [], reports, forecasts, stream),
            summary: chain.title,
            description: chain.description,
            sources: chain.source_count + length(reports),
@@ -213,6 +228,7 @@ defmodule ChainagentWeb.PulseLive do
           JS.ignore_attributes([
             "data-empty",
             "data-graph",
+            "data-tree",
             "data-graph-ready",
             "data-ink",
             "data-map-data",
@@ -273,6 +289,7 @@ defmodule ChainagentWeb.PulseLive do
             <h2>No reported events yet</h2>
             <p>Use the filters above to inspect the available evidence.</p>
           </div>
+          <GraphViews.tree_tools />
           <GraphViews.source_dialog id="pulse-source-dialog" />
           <div class="pulse-readout">
             <GraphViews.controls />

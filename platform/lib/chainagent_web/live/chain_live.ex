@@ -83,6 +83,7 @@ defmodule ChainagentWeb.ChainLive do
     Chain,
     Conflict,
     FeaturedReports,
+    Forecasts,
     LiveQuotes,
     Market,
     MarketPrice,
@@ -101,6 +102,7 @@ defmodule ChainagentWeb.ChainLive do
     Canvas,
     ChainMonitor,
     ChainParts,
+    ForecastPanel,
     MarketTrail,
     PrivateView,
     ResearchDesk,
@@ -166,6 +168,8 @@ defmodule ChainagentWeb.ChainLive do
        series: nil,
        arrivals: %Read{},
        reports: %Read{},
+       forecasts: %Read{},
+       resolution_error: nil,
        quotes: %Read{},
        market_pending?: false,
        attached: %Read{},
@@ -251,7 +255,10 @@ defmodule ChainagentWeb.ChainLive do
     cond do
       socket.assigns.shown != {actor, chain_id} ->
         {:ok,
-         socket |> PrivateView.reset() |> assign(shown: {actor, chain_id}, opened: %{}) |> read()}
+         socket
+         |> PrivateView.reset()
+         |> assign(resolution_error: nil, shown: {actor, chain_id}, opened: %{})
+         |> read()}
 
       moved? ->
         {:ok, layer(socket)}
@@ -263,6 +270,34 @@ defmodule ChainagentWeb.ChainLive do
 
   # A layer turned on or off, in the address so the same layers open again.
   @impl true
+  def handle_event("resolve_question", params, socket) do
+    chain = socket.assigns.chain.value
+
+    with %Chain{} <- chain,
+         true <- params["revision"] == to_string(chain.claim_revision),
+         {:ok, at} <- utc_result_time(params["known_at"]),
+         {:ok, _} <-
+           Research.resolve_question(
+             %{
+               chain_id: chain.id,
+               claim_revision: chain.claim_revision,
+               url: params["url"],
+               outcome: params["outcome"],
+               known_at: at
+             },
+             actor: socket.assigns.actor
+           ) do
+      {:noreply, socket |> assign(resolution_error: nil) |> read_reports()}
+    else
+      _ ->
+        {:noreply,
+         assign(socket,
+           resolution_error:
+             "Could not record the result. Check the question, UTC time and public HTTPS source."
+         )}
+    end
+  end
+
   def handle_event("input:" <> action, params, socket) do
     {:noreply, PrivateView.event(action, params, socket)}
   end
@@ -538,6 +573,9 @@ defmodule ChainagentWeb.ChainLive do
         series={@series}
         arrivals={@arrivals}
         reports={@reports.value || []}
+        forecasts={
+          if @forecasts.value, do: Forecasts.history(@forecasts.value, @shown_chain), else: []
+        }
         quotes={@quotes}
       />
     </article>
@@ -549,7 +587,12 @@ defmodule ChainagentWeb.ChainLive do
 
     graph =
       chain
-      |> SemanticChain.graph(attached, assigns.reports.value || [])
+      |> SemanticChain.graph(
+        attached,
+        assigns.reports.value || [],
+        assigns.forecasts.value,
+        MarketTrail.stream(assigns.series, assigns.arrivals.value, assigns.quotes.value)
+      )
       |> PrivateView.overlay(assigns.personal.value)
 
     assigns = assign(assigns, shown_chain: chain, graph: graph)
@@ -563,6 +606,19 @@ defmodule ChainagentWeb.ChainLive do
         editable?={@editable?}
         stale?={@chain.state == :stale}
       >
+        <:forecast :if={@graph[:forecast]}>
+          <ForecastPanel.panel
+            :if={@forecasts.value}
+            data={@forecasts.value}
+            chain={@shown_chain}
+            owner?={@actor && @actor.human_account_id == @shown_chain.owner_id}
+            target={@myself}
+            error={@resolution_error}
+          />
+          <p :if={@forecasts.state in [:error, :stale]} role="status">
+            The latest forecasts are unavailable.
+          </p>
+        </:forecast>
         <:context>
           <MarketTrail.panel :if={@series} series={@series} quotes={@quotes} arrivals={@arrivals} />
           <PrivateView.panel
@@ -1701,13 +1757,23 @@ defmodule ChainagentWeb.ChainLive do
       else: socket
   end
 
+  defp utc_result_time(<<minute::binary-size(16)>>), do: utc_result_time(minute <> ":00")
+
+  defp utc_result_time(value) when is_binary(value) do
+    with {:ok, at} <- NaiveDateTime.from_iso8601(value), do: DateTime.from_naive(at, "Etc/UTC")
+  end
+
+  defp utc_result_time(_), do: :error
+
   defp read_reports(socket) do
     chain = socket.assigns.chain.value
 
     if chain && chain.visibility == :public && FeaturedReports.topic(chain.id) do
-      Read.now(socket, :reports, chain.id, fn -> FeaturedReports.recent_for(chain) end)
+      socket
+      |> Read.now(:reports, chain.id, fn -> FeaturedReports.recent_for(chain) end)
+      |> Read.now(:forecasts, {chain.id, chain.claim_revision}, &Forecasts.read/0)
     else
-      Read.clear(socket, :reports)
+      socket |> Read.clear(:reports) |> Read.clear(:forecasts)
     end
   end
 

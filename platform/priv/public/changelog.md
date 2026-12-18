@@ -4,7 +4,9 @@ Changes to Chainagent, newest first.
 
 ## 18 December 2026
 
-- **[Pulse]({{origin}}/) and Chain Monitor.** Follow new reporting on the five featured questions. Pulse shows up to five reports spanning different factors. Open the chain to see more and inspect each source. Public feed reports appear alongside the owner's entries without changing them.
+- **[Forecast trees]({{origin}}/).** Rotate the five featured questions to see dated reports converge on a Yes probability. Select a report to compare the two agents’ reasoning. Drag up or down to change its weight, or drag For or Against onto a branch. Personal scenarios stay in this tab. The public chain keeps each decision and tracks calibration as questions resolve.
+
+- **[Pulse]({{origin}}/) and Chain Monitor.** Follow new reporting on the five featured questions. Open the chain to see more and inspect each source. Public feed reports appear alongside the owner's entries without changing them.
 
 ## 17 December 2026
 

@@ -2,12 +2,12 @@ defmodule ChainagentWeb.Components.SemanticChain do
   @moduledoc "Chronological map of a chain, its evidence and competing claims."
   use ChainagentWeb, :html
   alias Chainagent.Autotake.Evidence
-  alias Chainagent.Research.{FeaturedReports, Market}
+  alias Chainagent.Research.{FeaturedReports, Forecasts, Market}
   alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
   alias ChainagentWeb.Format
   alias Regent.Icons
 
-  def graph(chain, attached, reports \\ []) do
+  def graph(chain, attached, reports \\ [], data \\ nil, stream \\ nil) do
     nodes = Map.new(chain.nodes, &{&1.id, &1})
 
     authored = Enum.map(ResearchDesk.events(chain), &point/1)
@@ -34,7 +34,13 @@ defmodule ChainagentWeb.Components.SemanticChain do
         %{title: c.claim, relation: a.stance, href: ~p"/chains/#{c.id}"}
       end
 
-    %{points: points, links: links, responses: responses}
+    graph = %{points: points, links: links, responses: responses}
+
+    if chain.visibility == :public && FeaturedReports.topic(chain.id) do
+      Map.put(graph, :forecast, Forecasts.plot(data, chain, stream))
+    else
+      graph
+    end
   end
 
   # Incoming reports remain public Lake records. They have no editable node,
@@ -68,59 +74,11 @@ defmodule ChainagentWeb.Components.SemanticChain do
     |> FeaturedReports.spotlight(topic)
   end
 
-  # These citations have a specific role in the published questions. A page
-  # for checking the result later and a local forecast are not observations.
-  # The vendor announcement documents a release, not its eventual ranking.
-  @fund_flow "2079428a-302c-4256-a347-ae9bb35214a1"
-  @editorial %{
-    {"c9050f06-b299-4b03-bb29-b5deee639413", ~D[2026-12-17]} => :context,
-    {"d471a03b-0cc5-46ac-98f4-d8f252dd2a56", ~D[2026-12-17]} => :context,
-    {"6326b89b-f945-4172-91e3-49a953153e92", ~D[2026-12-11]} => :report,
-    # Checked against the publishers, including two that declined a page preview.
-    {"7051fcd9-640c-476c-903f-4a2eadba4f60", ~D[2026-12-15]} => :report,
-    {"aafcb664-e8ea-41af-a9dd-cabd891022ba", ~D[2026-12-17]} => :report,
-    {"cd09d234-c44d-4492-bc55-7aa26272b798", ~D[2026-11-12]} => :report,
-    {"c3dde0cd-43f9-42c4-9851-0416143e754c", ~D[2026-12-17]} => :report,
-    # Spot ETF redemptions are fund flows, distinct from the price in the headline.
-    {@fund_flow, ~D[2026-12-16]} => :report
-  }
-
-  defp group(%{kind: :series}), do: :market
-
-  defp group(node) do
-    roles = for citation <- node.citations, s = citation.source, do: role(s, node.event_on)
-
-    cond do
-      :market in roles -> :market
-      :report in roles -> :report
-      true -> :context
-    end
-  end
-
-  defp role(source, day) do
-    cond do
-      market_source?(source) -> :market
-      is_nil(day) or Date.after?(day, Date.utc_today()) -> :context
-      role = @editorial[{source.id, day}] -> role
-      source.label == :fact and source.label_basis in [:page, :feed] -> :report
-      true -> :context
-    end
-  end
-
-  @doc "Identifies market data on Pulse and in the graph, including links awaiting a label."
-  def market_source?(source) do
-    host = String.downcase(URI.parse(source.url).host || "")
-
-    source.market_id != nil or (source.label_reason == :market_move and source.id != @fund_flow) or
-      String.downcase(source.publisher || "") in ~w(polymarket kalshi hyperliquid) or
-      Enum.any?(~w(polymarket.com kalshi.com hyperliquid.xyz), fn domain ->
-        host == domain or String.ends_with?(host, "." <> domain)
-      end)
-  end
+  defdelegate market_source?(source), to: FeaturedReports
 
   defp point(node) do
     %{
-      group: group(node),
+      group: FeaturedReports.group(node),
       id: node.id,
       kind: ChainParts.kind(node.kind),
       title: ChainParts.label(node) || "Reference",
@@ -158,9 +116,14 @@ defmodule ChainagentWeb.Components.SemanticChain do
 
   defp reference(source, quote, status) do
     %{
+      id: source.id,
       title: source.title || source.url,
       by: publisher(source),
-      publisher: ChainParts.publisher(source),
+      publisher:
+        if(FeaturedReports.market_source?(source),
+          do: URI.parse(source.url).host,
+          else: ChainParts.publisher(source)
+        ),
       domain: URI.parse(source.url).host,
       url: if(Evidence.web_url?(source.url), do: source.url),
       excerpt: source.excerpt || source.summary,
@@ -187,6 +150,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
   defp group_name(point), do: point.kind
 
   slot :context
+  slot :forecast
   slot :watch
   attr :chain, :map, required: true
   attr :graph, :map, required: true
@@ -236,7 +200,9 @@ defmodule ChainagentWeb.Components.SemanticChain do
         id={"map-#{@chain.id}"}
         class="sm"
         phx-hook="SemanticMap"
-        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["data-graph", "data-expanded"])}
+        phx-mounted={
+          Phoenix.LiveView.JS.ignore_attributes(["data-graph", "data-expanded", "data-tree"])
+        }
         data-map-data={Jason.encode!(@graph)}
         data-selected={@node_id}
         data-route={@route}
@@ -252,6 +218,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
         </GraphViews.toolbar>
         <div class="sm-stage" id={"map-stage-#{@chain.id}"} phx-update="ignore">
           <div class="sm-field">
+            <GraphViews.tree_tools :if={@graph[:forecast]} />
             <GraphViews.stage id={"map-" <> @chain.id} points={@graph.points} inspectable />
             <a class="sm-selection" href="#event-inspector" data-selection></a>
             <GraphViews.overview />
@@ -278,6 +245,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
       <div :if={@graph.points == []} class="rd-empty">
         This chain is waiting for its first event. {if @editable?, do: "Open Edit chain to add one."}
       </div>
+      {render_slot(@forecast)}
       <div class="rd-footline">
         <ResearchDesk.copy
           :if={!@private?}

@@ -3,9 +3,11 @@ import {BASE, EASE_OUT, still} from "./motion/shared"
 import {draftInspector} from "./draft_inspector"
 import {branchPlan, drawBranches, drawHistory} from "./branch_map"
 import {add, groupLabels, initialView, lighting, remember, views} from "./graph_views"
+import {explain, mountTree, type Forecast} from "./forecast_tree"
 import {clamp} from "../telemetry/palette"
 
 type Reference = {
+  id?: string
   code?: string; tone?: string; detail?: string; title: string; by: string; quote?: string
   status?: string; href?: string; url?: string; domain?: string
   published?: string; publisher?: string; excerpt?: string; unavailable?: boolean
@@ -33,7 +35,7 @@ type Step = {
   href?: string
 }
 type Link = {from: string; to: string; relation: string; leaving?: string; reaching?: string}
-type Graph = {input?: string; points: Step[]; links: Link[]}
+type Graph = {forecast?: Forecast; input?: string; points: Step[]; links: Link[]}
 export type Place = Step & {row: number; index: number; x: number; y: number; links: Link[]}
 
 function text(root: Element, tag: string, words: string, className = "") {
@@ -94,6 +96,7 @@ export function mountMap(root: HTMLElement) {
   const events = new AbortController()
   const options = {signal: events.signal}
   const inspectDraft = draft ? draftInspector(root, events.signal) : undefined
+  let allPoints: Place[] = []
   let graph: Graph, plotted: ReturnType<typeof layout>
   let active: Place | undefined, serialized: string | undefined, chosen: string | undefined
   let w = 0,
@@ -102,6 +105,11 @@ export function mountMap(root: HTMLElement) {
     panX = 0,
     panY = 0
   let transition: JSAnimation | undefined
+  const tree = find("tree-tools") ? mountTree(root, svg, events.signal, render, (point, open) => {
+    pick(point)
+    if (open) showSources(point)
+  }) : undefined
+  const treeOn = () => Boolean(tree && branches() && graph?.forecast)
   const level = () => {
     const [, events, evidence] = scales()
     if (branches()) return scale >= evidence - 0.1 ? 2 : scale >= events - 0.08 ? 1 : 0
@@ -158,6 +166,7 @@ export function mountMap(root: HTMLElement) {
     find("source-detail").textContent = point.detail || ""
     const citations = find("citations")
     citations.replaceChildren()
+    explain(citations, graph.forecast, point)
     const sources = point.sources || []
     for (const [i, source] of sources.entries()) {
       const entry = text(citations, "article", "")
@@ -235,6 +244,7 @@ export function mountMap(root: HTMLElement) {
     )
     heading.className = point.tone === "support" ? "rd-up" : point.tone === "dispute" ? "rd-down" : ""
     text(detail, "h3", point.title)
+    explain(detail, graph.forecast, point)
     if (point.verdict) text(detail, "strong", point.verdict, heading.className)
     if (point.detail) text(detail, "p", point.detail)
     if (point.href) text(detail, "a", "Open referenced chain ↗").setAttribute("href", point.href)
@@ -288,8 +298,14 @@ export function mountMap(root: HTMLElement) {
   }
 
   function render() {
+    tree?.show(treeOn() && !!active)
     if (!w || !h || !active) return
     const {nodes, rows, lookup} = plotted
+    if (tree && branches() && graph.forecast) {
+      const sites = tree.draw(graph.forecast, nodes, hero ? allPoints : nodes, active, w, h)
+      light?.plot({mode: views.indexOf(view), width: w, height: h, sites})
+      return
+    }
     const compact = mini && !preview
     const pad = compact ? 9 : padding()
     const tier = level()
@@ -590,7 +606,7 @@ export function mountMap(root: HTMLElement) {
   function pick(point: Place, center = false, ref?: number) {
     transition?.cancel()
     inspect(point, ref)
-    if (ref === undefined && (center || point.x < 45 || point.x > w - 45 || point.y < 45 || point.y > h - 45)) {
+    if (!treeOn() && ref === undefined && (center || point.x < 45 || point.x > w - 45 || point.y < 45 || point.y > h - 45)) {
       panX = w / 2 - xOf(point) * scale
       panY = -yOf(point) * stretch()
     }
@@ -618,20 +634,21 @@ export function mountMap(root: HTMLElement) {
     const previousCount = plotted?.nodes.length || 0
     serialized = root.dataset.mapData!
     graph = JSON.parse(serialized)
+    if (hero && graph.forecast) allPoints = layout(graph).nodes
     if (hero) {
       const controls = root.querySelectorAll<HTMLButtonElement>("[data-group]")
       if (!graph.points.some(p => p.group === group)) group = "report"
       for (const control of controls) {
         const all = graph.points.filter(p => p.group === control.dataset.group)
         const size = all.length
-        const shown = all.filter(p => p.featured !== false).length
+        const shown = treeOn() ? size : all.filter(p => p.featured !== false).length
         control.hidden = !size && control.dataset.group !== "report"
         control.setAttribute("aria-pressed", String(control.dataset.group === group))
         control.querySelector("span")!.textContent = shown < size ? shown + " of " + size : String(size)
       }
-      const points = graph.points.filter(p => p.group === group && p.featured !== false)
+      const points = graph.points.filter(p => p.group === group && (treeOn() || p.featured !== false))
       const ids = new Set(points.map(p => p.id))
-      graph = {points, links: graph.links.filter(l => ids.has(l.from) && ids.has(l.to))}
+      graph = {...graph, points, links: graph.links.filter(l => ids.has(l.from) && ids.has(l.to))}
       find("no-reports").hidden = points.length > 0
       root.toggleAttribute("data-empty", !points.length)
       svg.setAttribute("tabindex", points.length ? "0" : "-1")
@@ -646,6 +663,7 @@ export function mountMap(root: HTMLElement) {
     const last = plotted.nodes.at(-1)
     if (!last) {
       active = undefined
+      tree?.show(false)
       svg.replaceChildren()
       dialog?.close()
       if (hero) {
@@ -684,6 +702,7 @@ export function mountMap(root: HTMLElement) {
       scale = 1
       panX = panY = 0
       style()
+      if (hero) { serialized = undefined; update(); return }
       inspect(active)
       render()
     }, options)
@@ -705,6 +724,10 @@ export function mountMap(root: HTMLElement) {
       if (e.key === "ArrowRight" || e.key === "ArrowLeft")
         pick(plotted.nodes[clamp(active.index + (e.key === "ArrowLeft" ? -1 : 1), 0, plotted.nodes.length - 1)], true)
       else if (dialog && (e.key === "Enter" || e.key === " ")) showSources(active, selectedRef)
+      else if (tree && treeOn() && ["+", "=", "-", "Home"].includes(e.key)) {
+        if (e.key === "Home") { tree.home(); render() }
+        else tree.magnify(e.key === "-" ? 1 / 1.3 : 1.3)
+      }
       else if (mini) return
       else if (["+", "=", "-"].includes(e.key))
         zoom(scale * (e.key === "-" ? 1 / 1.45 : 1.45), active.x, active.y)
@@ -760,6 +783,12 @@ export function mountMap(root: HTMLElement) {
         if (d.pick) pick(plotted.lookup.get(d.pick)!)
         if (d.backToStep !== undefined) pick(active, true)
         if (d.move) pick(plotted.nodes[active.index + Number(d.move)], true)
+        if (tree && treeOn()) {
+          if (d.fit !== undefined) { tree.home(); render() }
+          if (d.scale) tree.magnify(Math.pow(1.3, Number(d.scale)))
+          if (d.level) tree.scale(1 + Number(d.level) * .48)
+          return
+        }
         if (d.fit !== undefined) { transition?.cancel(); scale = 1; panX = panY = 0; render() }
         if (d.level !== undefined) {
           const target = scales()[Number(d.level)]
@@ -780,6 +809,10 @@ export function mountMap(root: HTMLElement) {
       "wheel",
       (e) => {
         const factor = Math.exp(-clamp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0025), -0.4, 0.4))
+        if (tree && treeOn()) {
+          if (e.ctrlKey || e.metaKey) { e.preventDefault(); tree.magnify(factor) }
+          return
+        }
         if (scale <= (branches() ? 0.4 : 1) && factor < 1 && !e.ctrlKey) return
         e.preventDefault()
         const box = svg.getBoundingClientRect()
@@ -797,7 +830,7 @@ export function mountMap(root: HTMLElement) {
     svg.addEventListener(
       "pointerdown",
       (e) => {
-        if (e.button !== 0) return
+        if (treeOn() || e.button !== 0) return
         transition?.cancel()
         tapped = pointers.size
           ? undefined
@@ -835,6 +868,7 @@ export function mountMap(root: HTMLElement) {
     svg.addEventListener(
       "pointerup",
       (e) => {
+        if (treeOn()) return
         pointers.delete(e.pointerId)
         const id = tapped?.closest<SVGElement>("[data-pick]")?.dataset.pick
         const point = id && plotted.lookup.get(id)

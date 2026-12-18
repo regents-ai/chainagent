@@ -38,6 +38,9 @@ defmodule Chainagent.Research.FeaturedReports do
     {:bitcoin, "CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"}
   ]
 
+  def closes_on(id), do: Enum.find_value(@questions, fn {key, _, day} -> key == id && day end)
+  def closed?(id), do: Date.after?(Date.utc_today(), closes_on(id))
+
   def ids, do: Enum.map(@questions, &elem(&1, 0))
   def topic(id), do: Enum.find_value(@questions, fn {key, topic, _} -> key == id && topic end)
 
@@ -230,7 +233,7 @@ defmodule Chainagent.Research.FeaturedReports do
   @doc "Exclude cited links and repeat coverage of the same observation."
   def for_chain(%{visibility: :public} = chain, by_topic) do
     topic = topic(chain.id)
-    select_reports(chain, topic, Map.get(by_topic, topic, []))
+    select_reports(chain, topic, Map.get(by_topic, topic, [])) |> Enum.take(-12)
   end
 
   def for_chain(_, _), do: []
@@ -251,8 +254,91 @@ defmodule Chainagent.Research.FeaturedReports do
     |> Enum.sort_by(& &1.published_at, {:desc, DateTime})
     |> Enum.uniq_by(&observation(topic, &1.title, &1.published_on))
     |> Enum.reject(&MapSet.member?(events, observation(topic, &1.title, &1.published_on)))
-    |> Enum.take(12)
     |> Enum.reverse()
+  end
+
+  # These citations have a specific role in the published questions. A page
+  # for checking the result later and a local forecast are not observations.
+  # The vendor announcement documents a release, not its eventual ranking.
+  @fund_flow "2079428a-302c-4256-a347-ae9bb35214a1"
+  @editorial %{
+    {"c9050f06-b299-4b03-bb29-b5deee639413", ~D[2026-12-17]} => :context,
+    {"d471a03b-0cc5-46ac-98f4-d8f252dd2a56", ~D[2026-12-17]} => :context,
+    {"6326b89b-f945-4172-91e3-49a953153e92", ~D[2026-12-11]} => :report,
+    # Checked against the publishers, including two that declined a page preview.
+    {"7051fcd9-640c-476c-903f-4a2eadba4f60", ~D[2026-12-15]} => :report,
+    {"aafcb664-e8ea-41af-a9dd-cabd891022ba", ~D[2026-12-17]} => :report,
+    {"cd09d234-c44d-4492-bc55-7aa26272b798", ~D[2026-11-12]} => :report,
+    {"c3dde0cd-43f9-42c4-9851-0416143e754c", ~D[2026-12-17]} => :report,
+    # Spot ETF redemptions are fund flows, distinct from the price in the headline.
+    {@fund_flow, ~D[2026-12-16]} => :report
+  }
+
+  def group(%{kind: :series}), do: :market
+
+  def group(node) do
+    roles = for citation <- node.citations, s = citation.source, do: role(s, node.event_on)
+
+    cond do
+      :market in roles -> :market
+      :report in roles -> :report
+      true -> :context
+    end
+  end
+
+  defp role(source, day) do
+    cond do
+      market_source?(source) -> :market
+      is_nil(day) or Date.after?(day, Date.utc_today()) -> :context
+      role = @editorial[{source.id, day}] -> role
+      source.label == :fact and source.label_basis in [:page, :feed] -> :report
+      true -> :context
+    end
+  end
+
+  @doc "Identifies market data on Pulse and in the graph, including links awaiting a label."
+  def market_source?(source) do
+    host = String.downcase(URI.parse(source.url).host || "")
+
+    source.market_id != nil or (source.label_reason == :market_move and source.id != @fund_flow) or
+      String.downcase(source.publisher || "") in ~w(polymarket kalshi hyperliquid) or
+      Enum.any?(~w(polymarket.com kalshi.com hyperliquid.xyz), fn domain ->
+        host == domain or String.ends_with?(host, "." <> domain)
+      end)
+  end
+
+  # Use the same public evidence as the graph, before its display limits.
+  # Process by arrival, so a late publication never revises an earlier estimate.
+  def evidence(chain, by_topic) do
+    topic = topic(chain.id)
+
+    authored =
+      for n <- chain.nodes, group(n) == :report do
+        source = Enum.find(n.citations, &(role(&1.source, n.event_on) == :report)).source
+        report(topic, source, n.title || source.title, n.event_on, n.comment, n.inserted_at)
+      end
+
+    feeds =
+      for s <- select_reports(chain, topic, Map.get(by_topic, topic, [])) do
+        report(topic, s, s.title, s.published_on, s.summary, s.inserted_at)
+      end
+
+    (authored ++ feeds)
+    |> Enum.sort_by(&{DateTime.to_unix(&1.arrived, :microsecond), &1.id})
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.uniq_by(& &1.event)
+  end
+
+  defp report(topic, source, title, day, detail, added) do
+    %{
+      id: source.id,
+      event: inspect(observation(topic, title, day)),
+      arrived: Enum.max([added, source.labelled_at || added], DateTime),
+      title: title,
+      date: day,
+      publisher: source.publisher || URI.parse(source.url).host,
+      text: String.slice(detail || source.excerpt || source.summary || "", 0, 750)
+    }
   end
 
   # Separate updates to the same indicator from coverage by another outlet.
@@ -268,7 +354,7 @@ defmodule Chainagent.Research.FeaturedReports do
         :previews
 
       true ->
-        {factor(:film, title), day}
+        {day, title}
     end
   end
 
@@ -306,7 +392,8 @@ defmodule Chainagent.Research.FeaturedReports do
     models: [
       {"Text ranking", ~r/rating points|leaderboard|ranks? #?\d/i},
       {"Eligibility", ~r/joins Text Arena/i},
-      {"Model releases", ~r/./}
+      {"OpenAI releases", ~r/\bOpenAI\b|\bGPT[- ]?\d|\bAstra\b/i},
+      {"Rival releases", ~r/./}
     ],
     bitcoin: [
       {"Fund flows", ~r/funds?|ETFs?/i},

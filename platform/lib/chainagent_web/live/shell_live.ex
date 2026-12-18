@@ -511,6 +511,13 @@ defmodule ChainagentWeb.ShellLive do
     {:noreply, socket}
   end
 
+  def handle_info(%{topic: "research:forecasts"}, socket) do
+    if socket.assigns.route_spec.route_id == :chain && socket.assigns.chain,
+      do: send_update(ChainLive, id: "chain", market_changed: true)
+
+    {:noreply, socket}
+  end
+
   def handle_info(%{topic: "research:arrivals", payload: kind}, socket) do
     case socket.assigns.route_spec.route_id do
       :chain when not is_nil(socket.assigns.chain) ->
@@ -1214,7 +1221,8 @@ defmodule ChainagentWeb.ShellLive do
     wanted =
       case route do
         route when route in [:feed, :watching] -> ["research:arrivals", "research:public_chains"]
-        route when route in [:lake, :chain] -> ["research:arrivals"]
+        :chain -> ["research:arrivals", "research:forecasts"]
+        :lake -> ["research:arrivals"]
         :inventory -> ["research:arrivals", "autotake:evidence"]
         route when route in [:board, :buzz] -> ["research:public_chains"]
         _other -> []

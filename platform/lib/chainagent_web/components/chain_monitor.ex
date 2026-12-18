@@ -6,7 +6,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
   use ChainagentWeb, :html
 
   alias Chainagent.Research.MarketPrice
-  alias ChainagentWeb.Components.{ChainParts, MarketTrail}
+  alias ChainagentWeb.Components.{ChainParts, ForecastPanel, MarketTrail}
   alias Regent.{Charts, Icons}
 
   attr :chain, :map, required: true
@@ -17,6 +17,7 @@ defmodule ChainagentWeb.Components.ChainMonitor do
   attr :series, :map, default: nil
   attr :arrivals, :map, default: nil
   attr :reports, :list, default: []
+  attr :forecasts, :list, default: []
   attr :quotes, :map, default: nil
   attr :stale, :boolean, required: true
 
@@ -368,10 +369,25 @@ defmodule ChainagentWeb.Components.ChainMonitor do
       end
 
     Enum.sort_by(
-      changes ++ links ++ related ++ source_activity(chain) ++ fresh ++ reporting,
+      changes ++
+        links ++
+        related ++
+        source_activity(chain) ++ fresh ++ reporting ++ forecast_activity(assigns.forecasts),
       & &1.at,
       DateTime
     )
+  end
+
+  defp forecast_activity(rows) do
+    for row <- rows do
+      agent = String.capitalize(to_string(row.agent))
+
+      entry(row, "claim", agent, "Yes #{row.yes}% · #{ForecastPanel.movement(row)}", "signal",
+        source: %{id: row.source_id},
+        agent: true,
+        detail: "#{row.title} · #{row.reason}"
+      )
+    end
   end
 
   defp source_activity(chain) do

@@ -18,6 +18,7 @@ export function mountHero(root: HTMLElement) {
   const graph = find("[data-drawing]")
   const caption = find("[data-selection]")
   const dialog = find("[data-source-dialog]") as HTMLDialogElement
+  const nodeDialog = find("[data-node-dialog]") as HTMLDialogElement
   const slides = () => all("[data-story]").map(b => b.dataset.story!)
   let selected = "", map: ReturnType<typeof mountMap>
   let connected = true, visible = false, paused = false, hovering = false, touching = false
@@ -50,7 +51,7 @@ export function mountHero(root: HTMLElement) {
       toggle.toggleAttribute("data-paused", paused)
     }
     const running = toggle && !quiet && !paused && connected && visible && !document.hidden &&
-      !dialog.open && !hovering && !touching && !root.matches(":has(:focus-visible)") && root.dataset.feedPaused !== "true"
+      !dialog.open && !nodeDialog.open && !hovering && !touching && !root.matches(":has(:focus-visible)") && root.dataset.feedPaused !== "true"
     title.setAttribute("aria-live", running ? "off" : "polite")
     if (!running) return stop()
     if (timer !== undefined) return
@@ -118,7 +119,7 @@ export function mountHero(root: HTMLElement) {
     if (autoplay !== undefined) { paused = !paused; schedule() }
   }, options)
   root.addEventListener("keydown", e => {
-    if (dialog.open || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || slides().length < 2) return
+    if (dialog.open || nodeDialog.open || (e.target as Element).matches("input,select") || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || slides().length < 2) return
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
     e.preventDefault()
     turn(e.key === "ArrowRight" ? 1 : -1, false)
@@ -133,6 +134,7 @@ export function mountHero(root: HTMLElement) {
   const release = () => { if (touching) { touching = false; schedule() } }
   for (const name of ["pointerup", "pointercancel"]) window.addEventListener(name, release, options)
   dialog.addEventListener("close", schedule, options)
+  nodeDialog.addEventListener("close", schedule, options)
   root.addEventListener("focusin", schedule, options)
   root.addEventListener("focusout", () => queueMicrotask(schedule), options)
   motion.addEventListener("change", schedule, options)

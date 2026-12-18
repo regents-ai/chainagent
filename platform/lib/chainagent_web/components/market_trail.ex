@@ -10,11 +10,22 @@ defmodule ChainagentWeb.Components.MarketTrail do
   alias Chainagent.Research.{LiveQuotes, Polymarket, Source}
   alias ChainagentWeb.Components.{ChainParts, ResearchDesk}
 
-  defdelegate series(chain), to: Polymarket
+  def series(chain) do
+    with %{slug: slug} = series <- Polymarket.series(chain) do
+      cited =
+        for n <- chain.nodes,
+            %{source: source} <- n.citations,
+            String.starts_with?(source.url, Polymarket.url(slug) <> "?day="),
+            do: source
+
+      Map.put(series, :cited, cited)
+    end
+  end
 
   def arrivals(series) do
     prefix = Polymarket.url(series.slug) <> "?day="
     query = Ash.Query.filter(Source, contains(url, ^prefix))
+    cited = MapSet.new(series.cited, & &1.id)
 
     with {:ok, page} <-
            Research.list_lake(series.source.inserted_at, DateTime.utc_now(), %{},
@@ -25,7 +36,7 @@ defmodule ChainagentWeb.Components.MarketTrail do
       {:ok,
        Enum.filter(
          page.results,
-         &(&1.id != series.source.id and String.starts_with?(&1.url, prefix))
+         &(&1.id not in cited and String.starts_with?(&1.url, prefix))
        )}
     end
   end
@@ -66,9 +77,57 @@ defmodule ChainagentWeb.Components.MarketTrail do
 
   def reading(_), do: "No directional signal"
 
+  # Use the contract's matching series, never a comparison contract.
+  def stream(nil, _, _), do: nil
+
+  def stream(series, arrivals, quotes) do
+    latest = List.first(arrivals || []) || series.source
+    odds = quotes && quotes.odds
+
+    %{
+      history: history(series.cited ++ (arrivals || []), odds),
+      parent: series.node,
+      value: if(odds, do: odds.price_text, else: reading(latest) |> String.split(" · ") |> hd()),
+      at: if(odds, do: quotes.at, else: ResearchDesk.stamp(latest.inserted_at)),
+      href: if(odds, do: odds.url, else: ~p"/sources/#{latest.id}")
+    }
+  end
+
+  defp history(sources, odds) do
+    prices =
+      for s <- Enum.uniq_by(sources, & &1.id),
+          %{odds: value} <- [Polymarket.movement(s.summary)],
+          {percent, "%"} <- [Float.parse(value)] do
+        {DateTime.to_unix(s.inserted_at), percent}
+      end
+
+    prices =
+      if odds && odds.outcome == "Yes",
+        do: [{System.system_time(:second), Decimal.to_float(odds.raw_price)} | prices],
+        else: prices
+
+    prices |> Enum.sort() |> Enum.take(-32) |> Enum.map(&Tuple.to_list/1)
+  end
+
+  def latest_stream(chain) do
+    with series when not is_nil(series) <- series(chain) do
+      case arrivals(series) do
+        {:ok, updates} -> stream(series, updates, nil)
+        _ -> stream(series, [], nil)
+      end
+    end
+  end
+
   def panel(assigns) do
-    latest = List.first(assigns.arrivals.value || []) || assigns.series.source
-    assigns = assign(assigns, latest: latest, prices: assigns.quotes.value)
+    arrivals = Enum.uniq_by(assigns.arrivals.value || [], & &1.id)
+    latest = List.first(arrivals) || assigns.series.source
+
+    assigns =
+      assign(assigns,
+        latest: latest,
+        earlier: Enum.drop(arrivals, 1),
+        prices: assigns.quotes.value
+      )
 
     ~H"""
     <section class="market-trail" aria-label="Market updates">
@@ -92,11 +151,11 @@ defmodule ChainagentWeb.Components.MarketTrail do
         <a href={@prices.btc.url} target="_blank" rel="noopener noreferrer">{@prices.btc.price_text} ↗</a>
         <span>Futures · checked {@prices.at}</span>
       </div>
-      <details :if={@arrivals.value not in [nil, []]}>
+      <details :if={@earlier != []}>
         <summary>
-          {ChainagentWeb.Format.count(length(@arrivals.value), "new observation", "new observations")} since the last citation
+          {ChainagentWeb.Format.count(length(@earlier), "earlier observation", "earlier observations")} since the last citation
         </summary>
-        <a :for={s <- @arrivals.value} href={~p"/sources/#{s.id}"}>
+        <a :for={s <- @earlier} href={~p"/sources/#{s.id}"}>
           {ResearchDesk.stamp(s.inserted_at)} · {reading(s)} ↗
         </a>
       </details>

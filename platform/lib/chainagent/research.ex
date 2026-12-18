@@ -72,6 +72,7 @@ defmodule Chainagent.Research do
     Citation,
     FeedEntry,
     Follow,
+    Forecast,
     Keep,
     LabelAnswer,
     LakeChange,
@@ -83,6 +84,7 @@ defmodule Chainagent.Research do
     PrivateInput,
     PushDispatch,
     PushSubscription,
+    Resolution,
     Revision,
     SignalTool,
     Source,
@@ -144,6 +146,16 @@ defmodule Chainagent.Research do
       define :agent_place_keep, action: :agent_place
       define :my_keeps, action: :my_keeps
       define :chain_bearings, action: :chain_bearings
+    end
+
+    resource Forecast do
+      define :record_forecast, action: :record
+      define :list_forecasts, action: :history, args: [:ids]
+    end
+
+    resource Resolution do
+      define :resolve_question, action: :resolve
+      define :list_resolutions, action: :results, args: [:ids]
     end
 
     resource LabelAnswer do

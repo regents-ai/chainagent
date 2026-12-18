@@ -112,6 +112,7 @@ config :chainagent, Oban,
       {"* * * * *", Chainagent.SharedReading.Heal, args: %{kind: "points_board"}},
       # Durable daily market-research sweep (feeds + Polymarket + Hyperliquid movers).
       {"*/15 * * * *", Chainagent.Research.Workers.DailySweep},
+      {"* * * * *", Chainagent.Research.Workers.Forecast},
       # Threshold alerts and SSRF-safe webhook evaluator.
       {"*/5 * * * *", Chainagent.Research.Workers.EvaluateAlerts},
       # Scheduled 2-hour and daily SMS/Telegram/Webhook push digest fan-out.

@@ -185,6 +185,7 @@ defmodule ChainagentWeb.HomeLive do
       for topic <- [
             "research:public_chains",
             "research:arrivals",
+            "research:forecasts",
             Research.Source.lake_topic(),
             "autotake:takes:board"
           ],

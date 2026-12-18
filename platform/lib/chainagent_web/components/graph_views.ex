@@ -77,6 +77,59 @@ defmodule ChainagentWeb.Components.GraphViews do
     """
   end
 
+  def tree_tools(assigns) do
+    ~H"""
+    <div class="pt-tools" data-tree-tools hidden>
+      <span class="pt-summary" data-tree-total aria-live="polite"></span>
+      <div class="pt-bar">
+        <div class="pt-agents" role="group" aria-label="Forecast agent">
+          <button type="button" data-agent="direct">Direct</button>
+          <button type="button" data-agent="context">Context</button>
+        </div>
+        <span class="pt-instructions">Drag to rotate · Drag nodes ↑↓ to adjust weight</span>
+        <div class="pt-insert" role="group" aria-label="Add a personal node">
+          <button type="button" data-sign="1" title="Drag onto a branch or click to support Yes">+ For</button>
+          <button type="button" data-sign="-1" title="Drag onto a branch or click to challenge Yes">− Against</button>
+        </div>
+        <button type="button" data-home-tree title="Reset rotation">Recenter</button>
+      </div>
+      <div class="pt-adjust">
+        <span data-weight-name></span>
+        <label title="Personal weight scales the change in Yes from 0× to 2×">Weight
+        <input type="range" data-weight min="0" max="2" step="0.1" value="1" /></label>
+        <output data-weight-result></output>
+        <button type="button" data-edit-note hidden>Edit node</button>
+        <button type="button" data-reset-tree hidden>Reset scenario</button>
+        <span class="pt-local" data-local>Personal edits stay in this tab</span>
+      </div>
+      <dialog class="graph-source pt-dialog" data-node-dialog aria-label="Personal node">
+        <form>
+          <header>
+            <small data-node-heading></small>
+            <button type="button" data-cancel-node aria-label="Cancel">×</button>
+          </header>
+          <label>Connect to<select name="parent" required></select></label>
+          <label>
+            What changes the outcome?
+            <input type="text" name="label" required maxlength="120" autocomplete="off" />
+          </label>
+          <label>
+            Impact on Yes in percentage points
+            <input type="number" name="points" required min="0.1" max="100" step="0.1" />
+          </label>
+          <p>
+            Only your scenario in this tab changes. The agent’s record stays public and unchanged.
+          </p>
+          <footer>
+            <button type="button" data-remove-node>Remove node</button>
+            <button type="submit" class="rd-action rd-main" data-save-node>Attach node</button>
+          </footer>
+        </form>
+      </dialog>
+    </div>
+    """
+  end
+
   attr :draft, :boolean, default: false
 
   def overview(assigns) do
