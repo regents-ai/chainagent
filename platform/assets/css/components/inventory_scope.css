@@ -94,12 +94,11 @@
 }
 .iv [data-scene]:active {cursor: grabbing;}
 .iv [data-scene] text {font: 11px var(--iv-type);}
-.iv-lane,.iv-packet {cursor: pointer;}
-.iv-rider,.iv-light {filter: drop-shadow(0 0 4px currentColor);}
+.iv-lane {cursor: pointer;}
+.iv-rider {filter: drop-shadow(0 0 4px currentColor);}
 .iv-lane.iv-selected {opacity: 1; filter: drop-shadow(0 0 4px currentColor);}
 .iv-lane.iv-selected text {fill: var(--tele-ink);}
 .iv-picked circle:last-child {fill: currentColor;stroke:var(--tele-ink);r:5px;}
-.iv-callout {pointer-events: none;}
 .iv-readout {
   display: flex;
   flex-direction: column;
@@ -147,5 +146,203 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .iv :is(button, a):hover {color: var(--rd-gold); background: var(--tele-surface-hover);}
-  .iv-lane:hover,.iv-packet:hover {opacity: 1; filter: drop-shadow(0 0 4px currentColor);}
+  .iv-lane:hover {opacity: 1; filter: drop-shadow(0 0 4px currentColor);}
+}
+
+/* The lake and private pulls share a single instrument. */
+.iv {scroll-margin-top:5rem;}
+.iv[data-view=riders] .iv-streams,
+.iv:not([data-view=riders]) :is([data-scene],.iv-legend),
+.iv-streams [hidden] {display:none;}
+.iv:not([data-view=riders]) .iv-plot {background:var(--tele-bg);grid-template-rows:auto 1fr;}
+.iv-streams {
+  --stem:38%;
+  --out-0:color-mix(in oklch,var(--chain-1-line) 55%,var(--chain-4-text));
+  --out-1:var(--chain-3-line);
+  --out-2:var(--chain-6-text);
+  --out-3:var(--graphite-250);
+  --line:1px solid var(--graphite-720);
+  color-scheme:dark;
+  color:var(--graphite-20);
+  background:var(--graphite-910);
+  border-radius:var(--radius-md);
+  margin:0 .875rem .875rem;
+  overflow:hidden;
+  display:grid;
+  grid-template-rows:auto 1fr auto auto;
+  container-type:inline-size;
+  font-variant-numeric:tabular-nums;
+}
+.iv-guide,.iv-totals {
+  display:grid;
+  grid-template-columns:var(--stem) 1fr;
+  align-items:center;
+}
+.iv-guide {
+  grid-template-columns:var(--stem) 1fr auto;
+  font:.68rem var(--iv-type);
+  text-transform:uppercase;
+  color:var(--graphite-150);
+  letter-spacing:.07em;
+  border-bottom:var(--line);
+}
+.iv-guide span {padding:.8rem 1rem;}
+.iv-guide span:last-child {font:.78rem var(--font-family-ui);text-transform:none;letter-spacing:0;color:var(--graphite-250);}
+.iv-channels {position:relative;min-height:clamp(18rem,39cqw,24rem);}
+.iv-channels svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.iv-inlets {
+  width:var(--stem);
+  height:100%;
+  position:absolute;
+  display:grid;
+  grid-auto-rows:1fr;
+}
+.iv-inlets [data-inlet] {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(3.75rem,9cqw,5rem);
+  padding-right:clamp(1.6rem,6cqw,5rem);
+  align-items:center;
+}
+.iv .iv-streams button {
+  color:inherit;
+  background:transparent;
+  border:0;
+  border-radius:inherit;
+  padding:0;
+  min-width:0;
+}
+.iv .iv-streams button:focus-visible {outline-color:var(--amber-300);}
+.iv-streams [data-site] {
+  display:flex;
+  align-items:center;
+  height:100%;
+  gap:.55rem;
+}
+.iv-streams [data-site] b {
+  font:600 .7rem var(--iv-type);
+  color:var(--tone);
+  border:1px solid color-mix(in oklch,var(--tone) 36%,transparent);
+  background:color-mix(in oklch,var(--tone) 14%,transparent);
+  border-radius:var(--radius-sm);
+  display:grid;
+  place-items:center;
+  flex:0 0 1.7rem;
+  height:1.7rem;
+  margin-left:.9rem;
+}
+[data-inlet="0"] {--tone:var(--chain-1-text);}
+[data-inlet="1"] {--tone:var(--chain-3-text);}
+[data-inlet="2"] {--tone:var(--chain-4-text);}
+[data-inlet="3"] {--tone:var(--chain-6-text);}
+[data-inlet="4"] {--tone:var(--chain-5-text);}
+[data-inlet="5"] {--tone:var(--graphite-150);}
+.iv-streams [data-site] span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.iv-streams [data-site] small {margin:0 .7rem 0 auto;font:.73rem var(--iv-type);color:var(--graphite-250);}
+.iv-streams [data-site][data-active]:enabled span {color:var(--amber-300);}
+.iv-streams [data-site][data-active] b {border-color:var(--amber-300);}
+.iv .iv-streams [data-switch] {height:100%;touch-action:pan-y;cursor:ew-resize;}
+.iv-streams [data-switch] span {
+  display:block;
+  width:1.36rem;
+  height:clamp(1.8rem,4.5cqw,2.4rem);
+  position:relative;
+  left:var(--slide,0);
+  background:var(--graphite-610);
+  border:1px solid var(--graphite-500);
+  border-top-color:var(--graphite-400);
+  border-radius:var(--radius-sm);
+  pointer-events:none;
+}
+.iv-streams [data-switch] span::before {
+  content:"";
+  position:absolute;
+  inset:20% 32%;
+  border-inline:2px solid var(--graphite-950);
+}
+.iv-streams [data-switch][aria-checked=false] span {left:var(--slide,calc(100% - 1.36rem));}
+.iv-streams [data-switch][aria-checked=false] span::before {border-color:var(--crimson-300);}
+@media (hover:hover) and (pointer:fine) {
+  .iv-streams [data-switch]:hover span {border-color:var(--graphite-150);}
+  .iv-streams [data-site]:hover:enabled span,.iv .iv-ticks button:hover {color:var(--amber-300);}
+  .iv .iv-streams [data-outlet]:hover:enabled {background:var(--graphite-820);}
+}
+.iv-streams [data-empty] {
+  position:absolute;
+  top:50%;
+  left:var(--stem);
+  right:0;
+  text-align:center;
+  margin:0;
+  padding:.5rem;
+  background:var(--graphite-910);
+  color:var(--graphite-150);
+}
+.iv-totals {border-block:var(--line);background:var(--graphite-900);}
+.iv-totals>div:first-child {padding-left:1rem;}
+.iv-totals span,.iv-window>span {font-size:.76rem;color:var(--graphite-250);}
+.iv-totals strong {display:block;font:500 1rem var(--iv-type);margin-top:.2rem;}
+.iv-totals [data-outlets] {display:flex;}
+.iv .iv-streams [data-outlet] {flex:1;padding-block:.65rem;border-left:var(--line);position:relative;}
+.iv-streams [data-outlet="0"] {--out:var(--out-0);}
+.iv-streams [data-outlet="1"] {--out:var(--out-1);}
+.iv-streams [data-outlet="2"] {--out:var(--out-2);}
+.iv-streams [data-outlet="3"] {--out:var(--out-3);}
+.iv-streams [data-outlet] strong {color:var(--out);}
+.iv .iv-streams [data-outlet][data-active]:enabled {
+  background:color-mix(in oklch,var(--out) 9%,transparent);
+}
+.iv-streams [data-outlet][data-active]::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  border-top:2px solid var(--out);
+}
+.iv-window {display:grid;grid-template-columns:auto 1fr;align-items:center;padding:.5rem 1rem .8rem;gap:1.25rem;}
+.iv-ticks {display:flex;}
+.iv .iv-ticks button {flex:1;color:var(--graphite-250);font:.72rem/1.9rem var(--iv-type);}
+.iv .iv-ticks button[aria-pressed=true] {color:var(--amber-300);}
+.iv-window input {
+  display:block;
+  appearance:none;
+  margin:0 auto;
+  width:calc(100% * 6 / 7 + 1.8rem);
+  height:1.3rem;
+  cursor:ew-resize;
+  background:var(--graphite-975);
+  background-clip:content-box;
+  padding-block:.33rem;
+  accent-color:var(--amber-300);
+}
+.iv-window input::-webkit-slider-thumb {
+  appearance:none;
+  width:1.8rem;
+  height:1.15rem;
+  background:var(--graphite-610);
+  border:1px solid var(--graphite-400);
+  border-radius:var(--radius-sm);
+}
+.iv-window input::-moz-range-thumb {width:1.8rem;height:1.15rem;background:var(--graphite-500);border:var(--line);border-radius:var(--radius-sm);}
+@container (width < 47rem) {
+  .iv-inlets [data-inlet] {padding-right:4cqw;}
+  .iv-streams [data-site] b {display:none;}
+  .iv-streams [data-site] span {margin-left:.75rem;}
+}
+@container (width < 34rem) {
+  .iv-guide {grid-template-columns:var(--stem) 1fr;font-size:.62rem;}
+  .iv-guide span {padding:.75rem .6rem;}
+  .iv-guide span:last-child {display:none;}
+  .iv-inlets [data-inlet] {grid-template-columns:minmax(0,1fr) 2.7rem;padding-right:5cqw;}
+  .iv-streams [data-site] b {display:grid;flex-basis:1.5rem;height:1.5rem;margin-left:.45rem;}
+  .iv-streams [data-site] {gap:.2rem;}
+  .iv-streams [data-site] span {display:none;}
+  .iv-streams [data-site] small {margin:0 auto;font-size:.66rem;}
+  .iv-totals>div:first-child {padding-left:.55rem;}
+  .iv-totals strong {font-size:.82rem;}
+  .iv-totals span {font-size:.65rem;}
+  .iv-window {display:block;padding:.35rem .5rem .65rem;}
+  .iv-window>span {display:none;}
+  .iv .iv-ticks button {font-size:.68rem;}
+}
+@media (max-width:40rem) {
+  .iv-streams {margin:0 .4rem .5rem;}
 }

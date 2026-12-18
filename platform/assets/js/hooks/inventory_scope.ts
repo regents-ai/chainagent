@@ -1,6 +1,7 @@
 import {createTimer} from "animejs"
 import {still} from "./motion/shared"
-import {color, lake, number, riders, type Data} from "../telemetry/inventory_scene"
+import {streamView} from "../telemetry/inventory_flow"
+import {color, number, riders, type Data} from "../telemetry/inventory_scene"
 import {clamp} from "../telemetry/palette"
 
 export function mountInventory(root: HTMLElement) {
@@ -15,7 +16,7 @@ export function mountInventory(root: HTMLElement) {
   let paused = still(root),
     visible = false,
     online = true
-  let data: Data
+  let loaded: Data, data: Data
   let record = -1,
     lane = -1,
     following = true
@@ -28,6 +29,7 @@ export function mountInventory(root: HTMLElement) {
   const current = () => data.events[record]
   const channel = () => data.inputs.findIndex((input) => input.key === current()?.input)
   const render = () => draw?.(elapsed, record, lane)
+  const streams = streamView(root, refresh, controls.signal)
   const buttons = root.querySelectorAll<HTMLButtonElement>("[data-step]")
 
   function status() {
@@ -37,8 +39,8 @@ export function mountInventory(root: HTMLElement) {
     find("status").textContent = !online ? "Offline" : stale ? "Stale" : title
     find("stats").textContent = graph()
       ? `${data.inputs.length} inputs · ${data.events.length} records`
-      : data.events.length
-        ? `${data.events.length} arrivals · ${newArrival ? "New" : paused ? "Paused" : "Replay"}`
+      : loaded.events.length
+        ? `Latest ${loaded.events.length} · ${newArrival ? "New" : paused ? "Paused" : "Replay"}`
         : "No arrivals"
     find("play").textContent = paused ? "Play" : "Pause"
     find("follow").setAttribute("aria-pressed", String(following))
@@ -50,9 +52,11 @@ export function mountInventory(root: HTMLElement) {
     const count = data.events.length
     const empty = graph()
       ? count ? "No evidence attributed to this input." : "No evidence recorded for this Take."
-      : data.mode === "pulls"
-        ? "Pull a saved feed to see your items here."
-        : "No arrivals in the last 72 hours."
+      : loaded.events.length
+        ? "No arrivals match this view. Reset the view to see all sources."
+        : data.mode === "pulls"
+          ? "Pull a saved feed to see your items here."
+          : "No arrivals in the last 72 hours."
     find("number").textContent = graph()
       ? input
         ? "Input " + number(lane)
@@ -107,12 +111,17 @@ export function mountInventory(root: HTMLElement) {
   }
 
   function rebuild() {
+    if (!graph()) {
+      draw = streams.draw(data.events)
+      render()
+      return
+    }
     const width = Math.max(300, scene.clientWidth),
       height = scene.clientHeight
     if (!height) return
     scene.setAttribute("viewBox", `0 0 ${width} ${height}`)
     scene.replaceChildren()
-    draw = (graph() ? riders : lake)(scene, data, width, height, camera)
+    draw = riders(scene, data, width, height, camera)
     render()
   }
 
@@ -121,20 +130,34 @@ export function mountInventory(root: HTMLElement) {
       status()
       return
     }
-    const selected = data && current()?.id
-    const previous = data?.events
     serialized = root.dataset.scope!
     const next = JSON.parse(serialized) as Data
     const reset = data?.mode !== next.mode || data?.take !== next.take
-    data = next
-    data.events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    loaded = next
+    loaded.events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     if (reset) {
       elapsed = 0
       following = true
       newArrival = false
       camera.yaw = 0.52
       camera.pitch = 1
-    } else if (!graph() && data.events.length && !previous.some((e) => e.id === data.events.at(-1)?.id)) {
+      streams.reset()
+    }
+    show(!reset)
+  }
+
+  function refresh() {
+    elapsed = 0
+    newArrival = false
+    show(false)
+  }
+
+  function show(incoming: boolean) {
+    const selected = data && current()?.id
+    const previous = data?.events
+    data = loaded.mode === "riders" ? loaded : {...loaded, events: streams.filter(loaded)}
+    const latest = data.events.at(-1)
+    if (incoming && !graph() && latest && !previous.some((e) => e.id === latest.id)) {
       newArrival = true
       elapsed = 0
     }
@@ -147,15 +170,6 @@ export function mountInventory(root: HTMLElement) {
       if (!data.events.length) choose.add(new Option("No arrivals", "-1"))
     }
     choose.disabled = !choose.options.length || (!graph() && !data.events.length)
-    find("key").textContent = graph()
-      ? "↑ Supports   ↓ Challenges   — No effect"
-      : data.mode === "pulls"
-        ? "Private collection · recent pulls"
-        : "Recent arrivals · last 72h"
-    scene.setAttribute(
-      "aria-label",
-      graph() ? "Evidence by input, oldest to newest" : "Arrivals into the data lake",
-    )
     draw = undefined
     const saved = data.events.findIndex((item) => item.id === selected)
     if (!following && saved >= 0) select(saved)
@@ -226,9 +240,25 @@ export function mountInventory(root: HTMLElement) {
         sync()
       }
       if (d.reset !== undefined) {
-        camera.yaw = 0.52
-        camera.pitch = 1
-        rebuild()
+        if (graph()) {
+          camera.yaw = 0.52
+          camera.pitch = 1
+          rebuild()
+        } else {
+          streams.reset()
+          refresh()
+        }
+      }
+      if (d.site !== undefined || d.outlet !== undefined) {
+        const matches = (i: number) => streams.matches(d, data.events[i])
+        const start = !following && matches(record) ? record : data.events.length
+        for (let step = 1; step <= data.events.length; step++) {
+          const i = (start + data.events.length - step) % data.events.length
+          if (matches(i)) {
+            select(i)
+            break
+          }
+        }
       }
       if (d.follow !== undefined) {
         elapsed = 0
@@ -286,6 +316,7 @@ export function mountInventory(root: HTMLElement) {
   )
   update()
   resize.observe(scene)
+  resize.observe(find("channels"))
   visibility.observe(root)
   return {
     update,

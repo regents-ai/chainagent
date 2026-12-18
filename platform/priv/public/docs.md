@@ -29,7 +29,7 @@ In [Take signals]({{origin}}/inventory?show=riders), switch from the replay to a
 
 When adding evidence to your Take, choose **Inventory input** and its effect. Agents can send `{"catalog_key":"geth_releases","bearing":"supports"}` in the existing `metadata` field of `POST /api/v1/takes/:id/evidence`. Use `contradicts` for a challenge or omit `bearing` for no change. Evidence without a recognized catalog key remains available under **Other evidence**.
 
-In the [Data lake]({{origin}}/inventory?show=lake), recent public items replay between arrivals. Select a drop or choose a headline to hold its details, then use **Latest** to resume following. **My pulls** shows your own collection separately when you sign in.
+In the [Data lake]({{origin}}/inventory?show=lake), follow up to 50 recent arrivals from their source sites to Jev’s labels. Set a window of 1–72 hours. Slide a switch to hide a source from the view. Collection continues. Select a site or label to step through its headlines, or pick a headline to inspect its source. **Latest** resumes the replay. **My pulls** shows your own feeds separately, grouped by visibility.
 
 ## Quickstart
 

@@ -1,5 +1,3 @@
-import {clamp} from "./palette"
-
 type Input = {name: string; key: string; description: string}
 export type Reading = {
   id: string
@@ -9,6 +7,8 @@ export type Reading = {
   detail?: string
   delta?: number | null
   publisher?: string
+  origin?: string
+  group?: string
   label?: string
   url?: string
 }
@@ -18,8 +18,7 @@ type Group = SVGSVGElement | SVGGElement | SVGDefsElement | SVGLinearGradientEle
 type Point = [number, number]
 
 const ink = "var(--tele-ink)",
-  grid = "var(--tele-border-strong)",
-  water = "var(--tele-fact)"
+  grid = "var(--tele-border-strong)"
 const label: Record<string, string> = {
   fed_press: "Fed",
   sec_edgar: "EDGAR",
@@ -43,7 +42,7 @@ const label: Record<string, string> = {
 export const number = (i: number) => String(i + 1).padStart(2, "0")
 export const color = (i: number) =>
   `oklch(from var(--tele-fact) l c calc(h + ${(i * 140 + Math.floor(i / 3) * 3) % 360}))`
-function svg<K extends keyof SVGElementTagNameMap>(
+export function svg<K extends keyof SVGElementTagNameMap>(
   parent: Group,
   name: K,
   attrs: Record<string, string | number> = {},
@@ -191,197 +190,5 @@ export function riders(root: SVGSVGElement, data: Data, w: number, h: number, ca
       root.querySelector(`[data-record="${index}"]`)?.classList.add("iv-picked")
       selected = index
     }
-  }
-}
-
-// Orthographic projection of the pipe, falling packets, surface and lake bed.
-// The same camera maps the hit targets and the drawn geometry.
-export function lake(root: SVGSVGElement, data: Data, w: number, h: number, camera: Camera) {
-  const angle = camera.yaw * 0.54
-  const c = Math.cos(angle),
-    s = Math.sin(angle)
-  const scale = camera.pitch
-  const project = (x: number, y: number, z: number): Point => [
-    w * (0.5 + 0.385 * x * c - 0.196 * z * s),
-    h * (0.685 + scale * (0.17 * x * s + 0.142 * z * c) - y * 0.51),
-  ]
-  const surface = (y: number) =>
-    [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ].map(([x, z]) => project(x, y, z))
-  const defs = svg(root, "defs")
-  const metal = svg(defs, "linearGradient", {id: "iv-alloy", x1: 0, x2: 0, y1: 0, y2: 1})
-  for (const [offset, tone] of [
-    [0, grid],
-    [0.12, ink],
-    [0.28, grid],
-    [0.57, "var(--tele-bg)"],
-    [0.78, grid],
-    [1, water],
-  ] as const) {
-    svg(metal, "stop", {offset, "stop-color": tone})
-  }
-  const tray = svg(root, "g", {fill: "none", stroke: water, "stroke-width": 0.9})
-  for (let i = 0; i <= 9; i++) {
-    svg(tray, "path", {d: path(surface(-0.022 * i)) + "Z", opacity: i === 0 ? 0.8 : i === 9 ? 0.54 : 0.12})
-  }
-  svg(tray, "path", {d: path(surface(0)) + "Z", fill: water, "fill-opacity": 0.085, stroke: water})
-  for (let i = 0; i <= 24; i++) {
-    const z = (2 * i) / 24 - 1
-    svg(tray, "path", {
-      d: path([project(-1, 0, z), project(1, 0, z)]) + path([project(z, 0, -1), project(z, 0, 1)]),
-      opacity: 0.19,
-    })
-    svg(tray, "path", {d: path([project(z, 0, 1), project(z, -0.2, 1)]), opacity: 0.23})
-  }
-  const waves = Array.from({length: 15}, () => svg(tray, "path", {opacity: 0.28}))
-  const [ax, ay] = project(-1.1, 1, 0),
-    [bx, by] = project(1.1, 1, 0)
-  const length = Math.hypot(bx - ax, by - ay)
-  const pipe = svg(root, "g", {
-    transform: `translate(${ax},${ay}) rotate(${(Math.atan2(by - ay, bx - ax) * 180) / Math.PI})`,
-  })
-  const pipeWidth = Math.min(18, w / 31)
-  svg(pipe, "rect", {width: length, y: -pipeWidth, height: pipeWidth * 2, fill: "url(#iv-alloy)", stroke: grid})
-  const dots = svg(pipe, "path", {
-    d: "M0 0H" + length,
-    stroke: water,
-    "stroke-width": 3,
-    "stroke-dasharray": "8 6 1 4 2 15",
-    class: "iv-light",
-  })
-  for (let i = 0; i <= 10; i++) {
-    const socket = svg(pipe, "g", {transform: `translate(${(length * i) / 10} 0)`})
-    for (const x of [-4, 0, 3])
-      svg(socket, "ellipse", {
-        cx: x,
-        rx: 5,
-        ry: pipeWidth + 3,
-        stroke: x === 0 ? water : grid,
-        fill: i === 10 || x === -4 ? "var(--tele-surface)" : "none",
-      })
-    if (i > 0 && i < 10) {
-      svg(socket, "path", {d: `M-5 ${pipeWidth - 1}v7h10v-7`, stroke: grid, fill: "var(--tele-bg)"})
-      svg(socket, "path", {d: `M-4 ${pipeWidth + 6}h8`, stroke: water, "stroke-width": 2})
-    }
-  }
-  const arrivals = data.events.map((event, i) => {
-    const rank = data.events.length - 1 - i
-    const col = (rank * 5) % 9
-    const row = Math.floor(rank / 9)
-    const z = (((row * 5 + col * 3) % 6) - 2.5) * 0.31
-    const x = (col - 4) * 0.22
-    const [px, py] = project(x, 1, 0)
-    const [tx, ty] = project(x, 0, z)
-    const slot = data.inputs.findIndex((input) => input.key === event.input)
-    const group = svg(root, "g", {
-      "data-record": i,
-      color: slot >= 0 ? color(slot) : color(col),
-      class: "iv-packet",
-    })
-    const base = svg(group, "g", {transform: `translate(${tx} ${ty})`})
-    svg(base, "ellipse", {rx: 13, ry: 10, fill: "transparent"})
-    svg(base, "path", {d: "M-7 0L0 -3.5L7 0L0 3.5Z", fill: "currentColor"})
-    svg(base, "path", {d: "M-7 0L0 3.5L7 0V4L0 8L-7 4Z", fill: "currentColor", opacity: 0.52})
-    svg(base, "path", {d: "M0 8v15", stroke: "currentColor", opacity: 0.28})
-    const ring = svg(base, "ellipse", {rx: 15, ry: 7, stroke: "currentColor", fill: "none"})
-    const trail = svg(group, "path", {
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-dasharray": "2 5",
-      d: path([
-        [px, py + pipeWidth + 7],
-        [tx, ty],
-      ]),
-    })
-    const packet = svg(group, "g")
-    svg(packet, "rect", {x: -11, y: -16, width: 22, height: 32, fill: "transparent"})
-    svg(packet, "path", {d: "M0 -22V-8", stroke: "currentColor", "stroke-width": 1.6, opacity: 0.58})
-    svg(packet, "path", {d: "M-4 -9L1 -11L5 -9V1L0 5L-4 2Z", fill: "currentColor", class: "iv-light"})
-    svg(packet, "path", {d: "M-3 -7L0 -5V3L-3 1Z", fill: ink, opacity: 0.7})
-    return {group, base, ring, trail, packet, px, py: py + pipeWidth + 7, tx, ty}
-  })
-  const caption = svg(root, "g", {class: "iv-callout"})
-  const stem = svg(caption, "path", {fill: "none", stroke: water, opacity: 0.8})
-  const box = svg(caption, "g")
-  const boxW = Math.min(w * 0.66, 362)
-  svg(box, "rect", {
-    x: -boxW / 2,
-    y: -16,
-    width: boxW,
-    height: 32,
-    fill: "var(--tele-surface)",
-    stroke: water,
-    rx: 5,
-  })
-  const text = svg(box, "text", {"text-anchor": "middle", fill: ink, y: 4})
-  const short = (title: string) => {
-    const len = Math.floor((boxW - 26) / 7.6)
-    return title.length > len ? title.slice(0, len - 1) + "…" : title
-  }
-  const n = arrivals.length
-  const streams = Math.min(3, Math.ceil(n / 6))
-  return (elapsed: number, index: number, _input: number) => {
-    waves.forEach((line, j) => {
-      const z = (j - 7) / 7.5
-      line.setAttribute(
-        "d",
-        path(
-          Array.from({length: 40}, (_, k) => {
-            const x = k / 19.5 - 1
-            const y =
-              0.018 * Math.sin(x * 12 + z * 8 - elapsed * 1.5) + 0.012 * Math.cos(x * 6 - z * 4 + elapsed * 2)
-            return project(x, y, z)
-          }),
-        ),
-      )
-    })
-    dots.setAttribute("stroke-dashoffset", String(-elapsed * 46))
-    caption.style.display = index < 0 ? "none" : ""
-    arrivals.forEach((a, i) => {
-      const active = index === i
-      const rank = n - 1 - i
-      // A looping tour of the archive stays distinct from a new live arrival.
-      const phase = (elapsed / 3 + rank) % n
-      let age = phase * 3
-      for (let j = 1; j < streams; j++) {
-        const offset = Math.floor((n * j) / streams) + j / streams
-        age = Math.min(age, ((phase + n - offset) % n) * 3)
-      }
-      const f = Math.min(1, age / 2.15)
-      const t = f * f
-      const x = a.px + (a.tx - a.px) * t,
-        y = a.py + (a.ty - a.py) * t
-      const falling = f < 1
-      const burst = age >= 2.15 && age < 3.6
-      a.packet.style.display = falling ? "" : "none"
-      a.trail.setAttribute("opacity", falling ? ".5" : active ? ".34" : "0")
-      a.trail.style.pointerEvents = falling || active ? "stroke" : "none"
-      a.group.setAttribute("opacity", active || falling || burst ? "1" : ".65")
-      a.ring.style.display = burst || active ? "" : "none"
-      if (falling) move(a.packet, x, y)
-      if (burst || active) {
-        const wave = burst ? (age - 2.15) / 1.45 : 0.24
-        a.ring.setAttribute("transform", `scale(${0.5 + wave * 2.2} ${(0.5 + wave * 2.2) * scale})`)
-        a.ring.setAttribute("opacity", active ? ".95" : String(1 - wave))
-      }
-      if (active) {
-        const cx = clamp(x, boxW / 2 + 8, w - boxW / 2 - 8)
-        const cy = clamp(y - 53, h * 0.31, h * 0.49)
-        move(box, cx, cy)
-        stem.setAttribute(
-          "d",
-          path([
-            [cx, cy + 16],
-            [x, y],
-          ]),
-        )
-        const value = short(data.events[i].title)
-        if (text.textContent !== value) text.textContent = value
-      }
-    })
   }
 }

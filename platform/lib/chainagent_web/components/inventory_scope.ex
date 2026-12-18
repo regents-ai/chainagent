@@ -79,6 +79,8 @@ defmodule ChainagentWeb.Components.InventoryScope do
 
   defp arrival(item) do
     stream = item.stream
+    site = URI.parse(item.url).host
+    {label, _} = ChainParts.label_mark(item.label)
 
     input =
       case DataCatalog.fetch_by_url(stream && stream.url) do
@@ -91,7 +93,9 @@ defmodule ChainagentWeb.Components.InventoryScope do
       title: item.title,
       at: item.inserted_at,
       input: input,
-      publisher: item.publisher || (stream && stream.name) || "Public Lake",
+      origin: if(site, do: String.replace_prefix(site, "www.", ""), else: "Public Lake"),
+      group: label,
+      publisher: item.publisher || (stream && stream.name) || site,
       detail: item.summary || item.excerpt,
       label: classification(item),
       url: ~p"/sources/#{item.id}"
@@ -113,6 +117,8 @@ defmodule ChainagentWeb.Components.InventoryScope do
       title: item.title,
       at: item.inserted_at,
       input: feed.catalog_key,
+      origin: feed.name,
+      group: if(feed.visibility == :public, do: "Public", else: "Private"),
       publisher: feed.name,
       detail: item.summary,
       label: feed.visibility,
@@ -159,6 +165,7 @@ defmodule ChainagentWeb.Components.InventoryScope do
       class="iv"
       phx-hook="InventoryScope"
       data-scope={@payload}
+      data-view={@scope_mode}
       aria-label="Data input visualizer"
     >
       <header class="iv-head">
@@ -221,8 +228,11 @@ defmodule ChainagentWeb.Components.InventoryScope do
               <button type="button" data-play>Pause</button>
               <button type="button" data-reset>Reset view</button>
             </div>
-            <svg data-scene role="img" aria-label="Interactive source history"></svg>
-            <div class="iv-legend"><span data-key></span><span>Drag to rotate</span></div>
+            <.streams />
+            <svg data-scene role="img" aria-label="Evidence by input, oldest to newest"></svg>
+            <div class="iv-legend">
+              <span>↑ Supports   ↓ Challenges   — No effect</span><span>Drag to rotate</span>
+            </div>
           </div>
           <aside class="iv-readout" aria-label="Inspect input">
             <div class="iv-label"><span data-number></span><span data-position></span></div>
@@ -244,6 +254,61 @@ defmodule ChainagentWeb.Components.InventoryScope do
       </div>
       <noscript>Turn on JavaScript to explore the graph. All catalog sources are listed above.</noscript>
     </section>
+    """
+  end
+
+  defp streams(assigns) do
+    ~H"""
+    <div class="iv-streams">
+      <div class="iv-guide">
+        <span data-origins></span>
+        <span data-destinations></span>
+        <span>Slide to hide a source</span>
+      </div>
+      <div class="iv-channels" data-channels>
+        <svg data-flow aria-hidden="true"></svg>
+        <div class="iv-inlets" data-inlets>
+          <div :for={i <- 0..5} data-inlet={i} hidden>
+            <button type="button" data-site={i}>
+              <b aria-hidden="true"></b><span></span><small></small>
+            </button>
+            <button type="button" role="switch" data-switch={i} aria-checked="true">
+              <span></span>
+            </button>
+          </div>
+        </div>
+        <p data-empty hidden>No arrivals in this window</p>
+      </div>
+      <div class="iv-totals" aria-live="polite">
+        <div><span data-summary>Showing</span><strong data-count></strong></div>
+        <div data-outlets>
+          <button :for={i <- 0..3} type="button" data-outlet={i}>
+            <span></span><strong></strong>
+          </button>
+        </div>
+      </div>
+      <div class="iv-window">
+        <span>Look back</span>
+        <div>
+          <div class="iv-ticks">
+            <button
+              :for={{label, i} <- Enum.with_index(~w(1h 3h 6h 12h 24h 48h 72h))}
+              type="button"
+              data-tick={i}
+            >{label}</button>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="6"
+            value="6"
+            step="1"
+            aria-label="Arrival window"
+            data-window
+          />
+        </div>
+      </div>
+    </div>
     """
   end
 end

@@ -4,6 +4,8 @@ Changes to Chainagent, newest first.
 
 ## 18 December 2026
 
+- **[Data lake]({{origin}}/inventory?show=lake#inventory-scope).** Follow arrivals from each site to Jev’s labels. Hide a source or change the time window to see what remains. Select a site or a label to read its reports.
+
 - **[Forecast trees]({{origin}}/).** Trace each publisher’s reports through the factors that change the Yes probability. The five featured trees open face on. Drag the background to rotate through time, or select a report to compare the two agents’ reasoning. Drag up or down to change its weight, or drag For or Against onto a branch. Personal scenarios stay in this tab. The public chain keeps each decision and tracks calibration as questions resolve.
 
 - **[Pulse]({{origin}}/) and Chain Monitor.** Follow new reporting on the five featured questions. Open the chain to see more and inspect each source. Public feed reports appear alongside the owner's entries without changing them.
