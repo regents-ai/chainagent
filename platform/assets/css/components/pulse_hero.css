@@ -61,7 +61,9 @@
 }
 .pulse-lead .bm-count {color:var(--ink);letter-spacing:.06em;}
 .pulse-lead .bm-ring {stroke-width:1.8;}
-.pulse-lead .bm-hot>.bm-ring {filter:drop-shadow(0 0 8px var(--ink));}
+.pulse-lead[data-graph=branches] {--ink:var(--chain-6-text);background:var(--rd-paper);}
+.pulse-lead[data-graph=branches]::before {content:none;}
+.pulse-lead[data-graph=branches]>canvas {display:none;}
 .pulse-readout {
   display:flex;align-items:center;justify-content:space-between;gap:1.4rem;
   padding-block:.5rem 1.35rem;min-width:0;

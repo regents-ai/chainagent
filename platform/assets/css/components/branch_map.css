@@ -24,7 +24,7 @@
 .bm-add circle {fill:var(--phosphor);stroke:var(--plot);stroke-width:1;}
 .bm-add path {stroke:var(--plot);stroke-width:1.5;}
 .bm-cross {stroke:currentColor;stroke-width:1.2;}
-.bm-hot>.bm-ring {fill:var(--plot);filter:drop-shadow(0 0 5px color-mix(in oklch,var(--plot) 32%,transparent));}
+.bm-hot>.bm-ring {fill:var(--plot);}
 .bm-hot>.bm-add circle {fill:var(--phosphor);stroke:var(--plot);stroke-width:1;}
 .bm-add path {stroke:var(--plot);stroke-width:1.5;}
 .bm-cross {stroke:var(--phosphor);}

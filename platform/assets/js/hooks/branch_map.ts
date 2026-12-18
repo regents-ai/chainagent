@@ -4,7 +4,7 @@ import type {Place} from "./semantic_map"
 const count = (p: Place) => p.sourceCount ?? p.sources?.length ?? 0
 const num = (i: number) => String(i + 1).padStart(2, "0")
 const clip = (s: string, n: number) => s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…"
-const station = "M-3-6H3L6-3V3L3 6H-3L-6 3V-3Z"
+export const station = "M-3-6H3L6-3V3L3 6H-3L-6 3V-3Z"
 
 // Real steps keep their chronology. Suggested outcomes sit on separate dashed
 // rails. They never participate in the causal links or the saved chain.
@@ -29,12 +29,12 @@ export function branchPlan(nodes: Place[], draft: boolean) {
   return {top, bottom, rows, tracks, last, middle: (bottom + top) / 2}
 }
 
-function route(x: number, y: number, end: number, level: number) {
+export function route(x: number, y: number, end: number, level: number, bend = Math.min(Math.abs(end - x) * .55, 70)) {
   const dx = end - x, dy = level - y
   if (!dy) return "M" + x + " " + y + "H" + end
   const corner = Math.min(17, Math.abs(dy) / 3, Math.abs(dx) / 6)
   const a = Math.sign(dx) * corner, b = Math.sign(dy) * corner
-  const junction = x + Math.sign(dx) * Math.min(Math.abs(dx) * 0.55, 70)
+  const junction = x + Math.sign(dx) * bend
   return "M" + x + " " + y + "H" + (junction - a) + "l" + a + " " + b +
     "V" + (level - b) + "l" + a + " " + b + "H" + end
 }

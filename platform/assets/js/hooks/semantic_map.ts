@@ -87,7 +87,7 @@ export function mountMap(root: HTMLElement) {
   const hero = root.hasAttribute("data-hero")
   const dialog = find<HTMLDialogElement>("source-dialog")
   let group: keyof typeof groupLabels = "report"
-  const light = stage && lighting(hero ? root : stage)
+  let light: ReturnType<typeof lighting> | undefined
   let view = stage ? initialView() : views[0]
   const branches = () => view === "branches"
   let rails: ReturnType<typeof branchPlan>
@@ -285,6 +285,10 @@ export function mountMap(root: HTMLElement) {
   function style() {
     if (!stage) return
     root.dataset.graph = view
+    if (branches()) {
+      light?.destroy()
+      light = undefined
+    } else light ??= lighting(hero ? root : stage)
     root.querySelectorAll<HTMLElement>("[data-view]").forEach(button =>
       button.setAttribute("aria-pressed", String(button.dataset.view === view)))
     find("legend").textContent = {
@@ -302,8 +306,7 @@ export function mountMap(root: HTMLElement) {
     if (!w || !h || !active) return
     const {nodes, rows, lookup} = plotted
     if (tree && branches() && graph.forecast) {
-      const sites = tree.draw(graph.forecast, nodes, hero ? allPoints : nodes, active, w, h)
-      light?.plot({mode: views.indexOf(view), width: w, height: h, sites})
+      tree.draw(graph.forecast, nodes, hero ? allPoints : nodes, active, w, h)
       return
     }
     const compact = mini && !preview
@@ -325,9 +328,6 @@ export function mountMap(root: HTMLElement) {
       svg.setAttribute("viewBox", "0 0 " + w + " " + h)
       svg.replaceChildren()
       drawBranches({svg, nodes, lookup, plan: rails, selected: active, ref: selectedRef, pitch, dy, tier, width: w, height: h, draft, preview, hero})
-      light?.plot({mode: views.indexOf(view), width: w, height: h,
-        sites: [active, ...nodes.filter(p => p !== active && p.x > 0 && p.x < w)].slice(0, 8)
-          .map(p => [p.x, p.y, count(p), p === active ? 1 : 0])})
       if (!mini) {
         drawHistory(overview, nodes, active)
         markTier(tier)
