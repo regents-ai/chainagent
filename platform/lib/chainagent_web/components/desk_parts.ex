@@ -9,7 +9,7 @@ defmodule ChainagentWeb.Components.DeskParts do
   use Phoenix.Component
   use ChainagentWeb, :verified_routes
 
-  alias Chainagent.Research.StrategyDesk
+  alias Chainagent.Research.{ChartSliceRouter, StrategyDesk}
   alias Regent.Icons
 
   @mini_w 280.0
@@ -355,11 +355,15 @@ defmodule ChainagentWeb.Components.DeskParts do
   end
 
   attr :attribution, :map, required: true
+  attr :timeframe, :string, default: "1D"
   attr :side, :string, default: "right"
   attr :anchor_pct, :float, default: 50.0
   attr :target, :any, required: true
   attr :actor, :any, default: nil
   attr :my_chains, :list, default: []
+  attr :slice_chain_id, :string, default: nil
+  attr :slice_stance, :string, default: "supports"
+  attr :clipped_slice, :map, default: nil
   attr :routed_ids, :any, required: true
 
   def attribution_popover(assigns) do
@@ -452,6 +456,12 @@ defmodule ChainagentWeb.Components.DeskParts do
                   <span>{item.domain}</span>
                   <span>·</span>
                   <span>{item.date_label}</span>
+                  <span :if={Map.get(item, :cluster_count, 1) > 1} class="desk-news-item__cluster">
+                    +{item.cluster_count - 1} more
+                  </span>
+                  <span :if={Map.get(item, :catalyst_role) == :recap} class="desk-news-item__recap">
+                    Recap
+                  </span>
                   <button
                     :if={
                       item.source_id && @actor && @my_chains != [] &&
@@ -495,8 +505,148 @@ defmodule ChainagentWeb.Components.DeskParts do
           </ul>
         </section>
       </div>
+
+      <footer class="desk-popover__clip">
+        <div :if={@clipped_slice} id="desk-slice-clipped" class="desk-clip-done" role="status">
+          <span>Clipped to {@clipped_slice.chain_title}</span>
+          <.link
+            patch={~p"/chains/#{@clipped_slice.chain_id}?node=#{@clipped_slice.node_id}"}
+            class="desk-clip-done__link"
+          >
+            Open chain →
+          </.link>
+        </div>
+
+        <form
+          :if={!@clipped_slice && @actor && @my_chains != []}
+          id="desk-clip-slice-form"
+          class="desk-clip-form"
+          phx-submit="clip_slice_to_chain"
+          phx-target={@target}
+        >
+          <div class="desk-clip-form__row">
+            <label for="desk-clip-chain" class="visually-hidden">Target C&amp;E Chain</label>
+            <select id="desk-clip-chain" name="chain_id" class="desk-clip-select">
+              <option
+                :for={chain <- @my_chains}
+                value={chain.id}
+                selected={chain.id == @slice_chain_id}
+              >
+                {chain.title}
+              </option>
+            </select>
+            <label for="desk-clip-stance" class="visually-hidden">Stance</label>
+            <select id="desk-clip-stance" name="stance" class="desk-clip-stance">
+              <option value="supports" selected={@slice_stance == "supports"}>Supports</option>
+              <option value="disputes" selected={@slice_stance == "disputes"}>Disputes</option>
+            </select>
+          </div>
+          <button id="desk-clip-submit" type="submit" class="desk-clip-btn">
+            Add slice to C&amp;E Chain
+          </button>
+        </form>
+
+        <p :if={!@clipped_slice && @actor && @my_chains == []} class="desk-clip-hint">
+          <.link patch={~p"/app/chains"}>Create a C&amp;E Chain</.link>
+          to clip this {@timeframe} slice.
+        </p>
+
+        <p :if={!@clipped_slice && !@actor} class="desk-clip-hint">
+          Sign in to clip this {@attribution.symbol} slice onto a C&amp;E Chain.
+        </p>
+      </footer>
     </aside>
     """
+  end
+
+  attr :slice, :map, required: true
+
+  @doc "Compact embedded candlestick chart slice rendered on C&E Chain node cards."
+  def slice_card(assigns) do
+    slice = assigns.slice
+    candles = slice_candles(slice)
+    symbol = Map.get(slice, "symbol", "BTC")
+    timeframe = Map.get(slice, "timeframe", "1D")
+    pct = Map.get(slice, "pct_change", 0.0)
+    pct_label = Map.get(slice, "pct_label", StrategyDesk.format_signed_pct(pct))
+    from_px = Map.get(slice, "from_price", 0.0)
+    to_px = Map.get(slice, "to_price", 0.0)
+
+    date_label =
+      Map.get(slice, "date_label") ||
+        "#{Map.get(slice, "from_date", "")} to #{Map.get(slice, "to_date", "")}"
+
+    stance = Map.get(slice, "stance", "supports")
+    mini_asset = %{price: to_px, mini_candles: candles}
+
+    assigns =
+      assign(assigns,
+        symbol: symbol,
+        timeframe: timeframe,
+        pct: pct,
+        pct_label: pct_label,
+        from_px: from_px,
+        to_px: to_px,
+        date_label: date_label,
+        stance: stance,
+        desk_href: ChartSliceRouter.desk_url(slice),
+        mini_asset: mini_asset
+      )
+
+    ~H"""
+    <div class="desk-slice-card" data-chart-slice={@symbol}>
+      <div class="desk-slice-card__head">
+        <div class="desk-slice-card__id">
+          <.token_badge symbol={@symbol} size="xs" />
+          <strong>{@symbol}</strong>
+          <span class="desk-slice-card__tf">{@timeframe}</span>
+          <span class="desk-slice-card__dates">{@date_label}</span>
+        </div>
+        <div class="desk-slice-card__move">
+          <span class={["desk-delta", delta_class(@pct)]}>{@pct_label}</span>
+          <span class="desk-slice-card__px">
+            {StrategyDesk.format_price(@from_px)} to {StrategyDesk.format_price(@to_px)}
+          </span>
+        </div>
+      </div>
+
+      <div :if={@mini_asset.mini_candles != []} class="desk-slice-card__svg">
+        <.mini_candle_svg asset={@mini_asset} />
+      </div>
+
+      <div class="desk-slice-card__foot">
+        <span class={[
+          "desk-pill",
+          if(@stance == "disputes", do: "desk-pill--neg", else: "desk-pill--pos")
+        ]}>
+          {if @stance == "disputes", do: "Disputes", else: "Supports"}
+        </span>
+        <.link patch={@desk_href} class="desk-slice-card__link">
+          Inspect slice on Desk →
+        </.link>
+      </div>
+    </div>
+    """
+  end
+
+  defp slice_candles(slice) do
+    slice
+    |> Map.get("candles", [])
+    |> Enum.flat_map(fn
+      %{"o" => o, "h" => h, "l" => l, "c" => c} = row when is_number(o) and is_number(c) ->
+        [
+          %{
+            date: Map.get(row, "d", ""),
+            open: o * 1.0,
+            high: h * 1.0,
+            low: l * 1.0,
+            close: c * 1.0
+          }
+        ]
+
+      _ ->
+        []
+    end)
   end
 
   def side_label(:long), do: "Long"

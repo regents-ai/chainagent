@@ -16,7 +16,11 @@ defmodule Chainagent.Research.ChartAttribution do
 
   require Ash.Query
 
-  alias Chainagent.Research.{LiveQuotes, Market, MarketPrice, Polymarket, Source}
+  alias Chainagent.Actors.System, as: SystemActor
+  alias Chainagent.Limits
+  alias Chainagent.Research
+  alias Chainagent.Research.{ChartCatalyst, LiveQuotes, Market, MarketPrice, Polymarket, Source}
+  alias Chainagent.Research.Lookup.Events, as: LookupEvents
 
   @asset_terms %{
     "BTC" => ~w(bitcoin btc treasury clarity quantum cisa nsa etf fed ecb macro crypto),
@@ -315,7 +319,11 @@ defmodule Chainagent.Research.ChartAttribution do
     from_date = parse_iso_date(first.date)
     to_date = parse_iso_date(last.date)
 
-    lake_news = find_lake_sources(symbol, from_date, to_date, opts)
+    lake_news =
+      find_lake_sources(symbol, from_date, to_date, opts)
+      |> maybe_backfill_web_sources(symbol, from_date, to_date, opts)
+      |> rank_and_cluster_news(symbol, pct, format_date_range(from_date, to_date), opts)
+
     ref_events = matching_reference_events(symbol, candles, from_idx, to_idx)
     news = merge_news(lake_news, ref_events, first.date, last.date)
     prediction_markets = find_prediction_markets(symbol, from_date, to_date, ref_events)
@@ -355,14 +363,18 @@ defmodule Chainagent.Research.ChartAttribution do
 
   defp query_lake_sources(symbol, from_date, to_date) do
     terms = Map.get(@asset_terms, String.upcase(symbol), [String.downcase(symbol)])
-    start_dt = DateTime.new!(Date.add(from_date, -2), ~T[00:00:00], "Etc/UTC")
-    end_dt = DateTime.new!(Date.add(to_date, 2), ~T[23:59:59], "Etc/UTC")
+    start_dt = DateTime.new!(Date.add(from_date, -1), ~T[00:00:00], "Etc/UTC")
+    end_dt = DateTime.new!(Date.add(to_date, 1), ~T[23:59:59], "Etc/UTC")
 
     sources =
       Source
-      |> Ash.Query.filter(in_lake and inserted_at >= ^start_dt and inserted_at <= ^end_dt)
+      |> Ash.Query.filter(
+        in_lake and
+          ((not is_nil(published_at) and published_at >= ^start_dt and published_at <= ^end_dt) or
+             (is_nil(published_at) and inserted_at >= ^start_dt and inserted_at <= ^end_dt))
+      )
       |> Ash.Query.sort(inserted_at: :desc)
-      |> Ash.Query.limit(40)
+      |> Ash.Query.limit(60)
       |> Ash.read()
       |> case do
         {:ok, list} -> list
@@ -370,12 +382,16 @@ defmodule Chainagent.Research.ChartAttribution do
       end
 
     sources
+    |> Enum.filter(&ChartCatalyst.eligible_source?/1)
     |> Enum.reject(&Polymarket.sports_or_esports?/1)
     |> Enum.map(&score_source(&1, terms))
-    |> Enum.filter(fn {score, _} -> score > 0 end)
-    |> Enum.sort_by(fn {score, s} -> {score, DateTime.to_unix(s.inserted_at)} end, :desc)
-    |> Enum.take(5)
-    |> Enum.map(fn {_score, s} -> format_lake_source(s) end)
+    |> Enum.filter(fn {hits, _score, _} -> hits > 0 end)
+    |> Enum.sort_by(
+      fn {_hits, score, s} -> {score, DateTime.to_unix(ChartCatalyst.event_timestamp(s))} end,
+      :desc
+    )
+    |> Enum.take(12)
+    |> Enum.map(fn {_hits, _score, s} -> format_lake_source(s) end)
   rescue
     _ -> []
   end
@@ -383,27 +399,143 @@ defmodule Chainagent.Research.ChartAttribution do
   defp score_source(source, terms) do
     haystack = String.downcase("#{source.title} #{source.publisher} #{source.summary}")
     hits = Enum.count(terms, &String.contains?(haystack, &1))
-    {hits * 4 + label_boost(source.label), source}
+    fact_boost = if is_integer(source.fact_score) and source.fact_score >= 67, do: 2, else: 0
+    recap_penalty = if ChartCatalyst.recap_headline?(source.title), do: -3, else: 0
+    score = hits * 4 + label_boost(source.label) + fact_boost + recap_penalty
+    {hits, score, source}
   end
 
   defp label_boost(:signal), do: 3
-  defp label_boost(:fact), do: 2
+  defp label_boost(:fact), do: 3
   defp label_boost(_), do: 0
 
   defp format_lake_source(source) do
     domain = domain_of(source.url, source.publisher)
-    date = DateTime.to_date(source.published_at || source.inserted_at)
+    date = DateTime.to_date(ChartCatalyst.event_timestamp(source))
 
     %{
       title: source.title || domain,
       domain: domain,
+      summary: source.summary || source.excerpt || "",
       date_label: format_short_date(date),
       monogram: monogram_for(domain),
       url: source.url,
       source_id: source.id,
       jev_label: source.label,
+      catalyst_role: :catalyst,
+      cluster_count: 1,
       from_lake?: true
     }
+  end
+
+  defp maybe_backfill_web_sources(lake_news, symbol, from_date, to_date, opts) do
+    if Enum.count_until(lake_news, 2) >= 2 or not backfill_allowed?(opts) do
+      lake_news
+    else
+      backfilled = cached_web_backfill(symbol, from_date, to_date)
+      Enum.uniq_by(lake_news ++ backfilled, &String.downcase(&1.url || &1.title))
+    end
+  end
+
+  defp backfill_allowed?(opts) do
+    not Keyword.get(opts, :skip_db, false) and
+      (Keyword.get(opts, :force_backfill, false) or
+         (System.get_env("CHAINAGENT_WALK") != "true" and
+            not Application.get_env(:chainagent, :disable_live_quotes, false) and
+            lookup_key_present?()))
+  end
+
+  defp lookup_key_present? do
+    settings = Application.get_env(:chainagent, :lookup, [])
+    is_binary(settings[:api_key]) and settings[:api_key] != ""
+  end
+
+  defp cached_web_backfill(symbol, from_date, to_date) do
+    key =
+      {:chart_web_backfill, String.upcase(symbol), Date.to_iso8601(from_date),
+       Date.to_iso8601(to_date)}
+
+    case lookup_ets(key) do
+      {:hit, items} ->
+        items
+
+      :miss ->
+        items = run_web_backfill(symbol, from_date, to_date)
+        LiveQuotes.put_cache(key, items, 6 * 3_600_000)
+        items
+    end
+  end
+
+  defp run_web_backfill(symbol, from_date, to_date) do
+    query =
+      "#{String.upcase(symbol)} market catalyst news #{Date.to_iso8601(from_date)} to #{Date.to_iso8601(to_date)}"
+
+    with :ok <- Limits.spend(:chain_lookup_site, :everyone),
+         {:ok, %{events: events}} <- LookupEvents.find(query) do
+      events
+      |> Enum.take(4)
+      |> Enum.flat_map(&persist_lookup_event/1)
+    else
+      _ -> []
+    end
+  rescue
+    _ -> []
+  end
+
+  defp persist_lookup_event(ev) do
+    published_at = DateTime.new!(ev.on, ~T[12:00:00], "Etc/UTC")
+
+    case Research.collect_source(
+           %{
+             url: ev.url,
+             title: ev.title,
+             publisher: ev.publisher || domain_of(ev.url, nil),
+             summary: ev.page_title || ev.title,
+             published_at: published_at
+           },
+           actor: %SystemActor{}
+         ) do
+      {:ok, source} -> [format_lake_source(source)]
+      _ -> []
+    end
+  end
+
+  defp rank_and_cluster_news(items, symbol, pct, date_label, opts) do
+    items
+    |> ChartCatalyst.cluster_items()
+    |> Enum.map(fn item ->
+      verdict = ChartCatalyst.classify(item, symbol, pct, date_label, opts)
+      Map.merge(item, %{catalyst_role: verdict.role, catalyst_fit: verdict.fit})
+    end)
+    |> Enum.reject(&(&1.catalyst_role == :unrelated))
+    |> Enum.sort_by(
+      fn item ->
+        {role_rank(item.catalyst_role), fit_rank(item.catalyst_fit), item.cluster_count}
+      end,
+      :desc
+    )
+    |> Enum.take(6)
+  end
+
+  defp role_rank(:catalyst), do: 2
+  defp role_rank(:recap), do: 1
+  defp role_rank(_), do: 0
+
+  defp fit_rank(:explains), do: 2
+  defp fit_rank(:background), do: 1
+  defp fit_rank(_), do: 0
+
+  defp lookup_ets(key) do
+    now = System.monotonic_time(:millisecond)
+
+    if :ets.whereis(:chainagent_live_quotes) != :undefined do
+      case :ets.lookup(:chainagent_live_quotes, key) do
+        [{^key, val, exp}] when exp > now -> {:hit, val}
+        _ -> :miss
+      end
+    else
+      :miss
+    end
   end
 
   defp matching_reference_events(symbol, candles, from_idx, to_idx) do
@@ -445,11 +577,14 @@ defmodule Chainagent.Research.ChartAttribution do
         %{
           title: ev.title,
           domain: ev.domain,
+          summary: ev.summary,
           date_label: format_short_date(ev.event_date),
           monogram: ev.monogram,
           url: ev.url,
           source_id: nil,
           jev_label: :signal,
+          catalyst_role: :catalyst,
+          cluster_count: 1,
           from_lake?: false
         }
       end)

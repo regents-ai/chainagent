@@ -1,7 +1,14 @@
 defmodule Chainagent.Research.ChartSignalsTest do
   use ExUnit.Case, async: true
 
-  alias Chainagent.Research.{ChartAttribution, ChartIndicators, StrategyDesk}
+  alias Chainagent.Research.{
+    ChartAttribution,
+    ChartCatalyst,
+    ChartIndicators,
+    ChartSliceRouter,
+    DataCatalog,
+    StrategyDesk
+  }
 
   describe "ChartIndicators" do
     test "computes bounded RSI(14), moving averages, MACD state, trend, and returns" do
@@ -115,6 +122,60 @@ defmodule Chainagent.Research.ChartSignalsTest do
       fill = StrategyDesk.paper_fill_for_asset(favored, "BTC", btc.candles)
       assert fill.side == :sell
       assert fill.label =~ "Paper short"
+    end
+  end
+
+  describe "ChartCatalyst & DataCatalog" do
+    test "filters hype and suspect combos, flags price recaps, and clusters duplicate stories" do
+      refute ChartCatalyst.eligible_source?(%{label: :hype, suspect_combo: false})
+      refute ChartCatalyst.eligible_source?(%{label: :signal, suspect_combo: true})
+      assert ChartCatalyst.eligible_source?(%{label: :fact, suspect_combo: false})
+      assert ChartCatalyst.eligible_source?(%{label: :signal, suspect_combo: false})
+
+      assert ChartCatalyst.recap_headline?("Why Bitcoin plunged 8% today amid heavy selling")
+      assert ChartCatalyst.recap_headline?("Crypto Daily Market Wrap: top movers")
+
+      refute ChartCatalyst.recap_headline?(
+               "NSA advises immediate transition to post-quantum cryptography"
+             )
+
+      clustered =
+        ChartCatalyst.cluster_items([
+          %{title: "US Treasury doubles long-dated bond buybacks pushing yields lower"},
+          %{title: "US Treasury doubles long-dated bond buybacks as yields fall lower"},
+          %{title: "Senate cloture vote on CLARITY Act stalls digital asset bill"}
+        ])
+
+      assert length(clustered) == 2
+      assert hd(clustered).cluster_count == 2
+      assert Enum.at(clustered, 1).cluster_count == 1
+    end
+
+    test "DataCatalog exposes 46 curated keyless streams and the Chart Catalysts starter deck" do
+      feeds = DataCatalog.list()
+      assert length(feeds) == 46
+      assert length(Enum.uniq_by(feeds, & &1.key)) == 46
+      assert length(Enum.uniq_by(feeds, & &1.url)) == 46
+      assert {:ok, deck} = DataCatalog.fetch_deck("chart_catalysts")
+      assert Enum.any?(deck.columns, &(&1.catalog_key == "ecb_press"))
+      assert Enum.any?(deck.columns, &(&1.catalog_key == "cisa_advisories"))
+    end
+
+    test "ChartSliceRouter builds bounded slice payload and Desk deep-link URL" do
+      bundle = StrategyDesk.asset_bundle("BTC", "1D")
+      attr = ChartAttribution.explain("BTC", bundle.candles, 20, 85, skip_db: true)
+      slice = ChartSliceRouter.build_slice_payload(attr, bundle.candles, "1D", "supports")
+
+      assert slice["symbol"] == "BTC"
+      assert slice["timeframe"] == "1D"
+      assert slice["stance"] == "supports"
+      assert length(slice["candles"]) <= 40
+
+      url = ChartSliceRouter.desk_url(slice)
+      assert url =~ "/desk?"
+      assert url =~ "asset=BTC"
+      assert url =~ "from=#{slice["from_date"]}"
+      assert url =~ "to=#{slice["to_date"]}"
     end
   end
 end

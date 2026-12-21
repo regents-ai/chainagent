@@ -1,7 +1,7 @@
 import {mkdirSync} from "node:fs"
 import {join} from "node:path"
 import {expect, test} from "./support/test"
-import {ready, watch} from "./support/person"
+import {ready, signedIn, watch} from "./support/person"
 
 const shotsDir = process.env.DESK_SHOTS_DIR
 
@@ -111,4 +111,57 @@ test("Strategy Desk switches Strategy to Data grid, drags candlestick ranges, an
   expect(mobileOverflow).toBe(0)
 
   await problems.expect()
+})
+
+test.describe("signed-in chart slice to C&E Chain", () => {
+  test.use(signedIn)
+
+  test("clips a dragged BTC candlestick slice onto a C&E Chain and deep-links back to Desk", async ({
+    page,
+  }) => {
+    const problems = watch(page)
+    await page.setViewportSize({width: 1440, height: 900})
+    await page.emulateMedia({colorScheme: "dark"})
+
+    // Ensure the signed-in user has a C&E Chain via /app/chains.
+    await page.goto("/app/chains")
+    await ready(page)
+    await page.getByRole("button", {name: /Save C&E Chain/i}).click()
+    await expect(page).toHaveURL(/\/chains\/[0-9a-f-]{36}/)
+
+    // Open /desk in Data mode on BTC, drag a range, and clip the slice onto the chain.
+    await page.goto("/desk?mode=data&asset=BTC&tf=1D")
+    await ready(page)
+    await page.locator("#desk-range-toggle").click()
+    const canvas = page.locator(".desk-chart-canvas")
+    const box = await canvas.boundingBox()
+    expect(box).not.toBeNull()
+    if (box) {
+      const y = box.y + box.height * 0.5
+      await page.mouse.move(box.x + box.width * 0.25, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * 0.48, y, {steps: 8})
+      await page.mouse.up()
+    }
+
+    await expect(page.locator("#desk-clip-slice-form")).toBeVisible()
+    await snap(page, "07_dark_desk_clip_footer")
+    await page.locator("#desk-clip-submit").click()
+    await expect(page.locator("#desk-slice-clipped")).toBeVisible()
+
+    // Navigate to the chain and verify the embedded candlestick slice card renders.
+    await page.locator("#desk-slice-clipped a").click()
+    await expect(page).toHaveURL(/\/chains\/[0-9a-f-]{36}/)
+    const sliceCard = page.locator('[data-chart-slice="BTC"]').first()
+    await sliceCard.scrollIntoViewIfNeeded()
+    await expect(sliceCard).toBeVisible()
+    await snap(page, "08_dark_chain_chart_slice")
+
+    // Clicking "Inspect slice on Desk" deep-links straight back with the range open.
+    await sliceCard.getByRole("link", {name: /Inspect slice on Desk/i}).click()
+    await expect(page).toHaveURL(/\/desk\?.*asset=BTC/)
+    await expect(page.locator("#desk-attribution")).toBeVisible()
+
+    await problems.expect()
+  })
 })

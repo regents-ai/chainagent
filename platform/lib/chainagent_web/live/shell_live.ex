@@ -104,6 +104,8 @@ defmodule ChainagentWeb.ShellLive do
        desk_mode: nil,
        desk_asset: nil,
        desk_tf: nil,
+       desk_from: nil,
+       desk_to: nil,
        hearing_board?: false,
        pair_start: nil,
        verified_connections: %Read{},
@@ -174,6 +176,8 @@ defmodule ChainagentWeb.ShellLive do
        desk_mode: params["mode"],
        desk_asset: params["asset"],
        desk_tf: params["tf"],
+       desk_from: params["from"],
+       desk_to: params["to"],
        view: Edition.view(params)
      )
      |> assign(:pair_start, PairLive.start(params))
@@ -898,6 +902,8 @@ defmodule ChainagentWeb.ShellLive do
           desk_mode={@desk_mode}
           desk_asset={@desk_asset}
           desk_tf={@desk_tf}
+          desk_from={@desk_from}
+          desk_to={@desk_to}
         />
         <.live_component
           :if={@route_spec.route_id == :chain}

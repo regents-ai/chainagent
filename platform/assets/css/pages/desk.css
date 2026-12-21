@@ -1547,6 +1547,183 @@
   font-weight: var(--font-weight-medium);
 }
 
+.desk-news-item__cluster,
+.desk-news-item__recap {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-xs);
+  background: var(--desk-surface);
+  border: 1px solid var(--desk-border);
+  font-size: 0.68rem;
+  color: var(--desk-muted);
+}
+
+.desk-popover__clip {
+  padding: var(--space-1) var(--space-1-5) var(--space-1-25);
+  border-block-start: 1px solid var(--desk-border);
+  background: var(--desk-surface);
+}
+
+.desk-clip-form {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.desk-clip-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-xs);
+}
+
+.desk-clip-select,
+.desk-clip-stance {
+  min-width: 0;
+  min-block-size: 1.9rem;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--desk-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--desk-surface-sunken);
+  color: var(--desk-ink);
+  font-size: 0.75rem;
+}
+
+.desk-clip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2rem;
+  padding: 0 var(--space-1-25);
+  border: 1px solid var(--desk-accent-solid);
+  border-radius: var(--radius-sm);
+  background: var(--desk-accent-solid);
+  color: var(--color-text-on-accent);
+  font-size: 0.78rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.desk-clip-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: 0.78rem;
+  color: var(--desk-pos);
+}
+
+.desk-clip-done__link {
+  color: var(--desk-accent);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.desk-clip-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--desk-muted);
+}
+
+.desk-clip-hint a {
+  color: var(--desk-accent);
+}
+
+/* Embedded candlestick slice card rendered inside /chains/:id nodes */
+.desk-slices-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: var(--space-1-5);
+  margin-block-start: var(--space-1);
+}
+
+.desk-slice-entry {
+  display: grid;
+  gap: var(--space-xs);
+  align-content: start;
+}
+
+.desk-slice-entry__title {
+  font-size: 0.84rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.desk-slice-card {
+  --desk-candle-up: var(--color-positive-text);
+  --desk-candle-down: var(--color-negative-text);
+  --desk-pos: var(--color-positive-text);
+  --desk-pos-bg: var(--color-positive-subtle);
+  --desk-neg: var(--color-negative-text);
+  --desk-neg-bg: var(--color-negative-subtle);
+  --desk-chart-grid: color-mix(in oklab, var(--color-border-subtle) 65%, transparent);
+  --desk-muted: var(--color-text-secondary);
+  --desk-ink: var(--color-text-primary);
+  --desk-border: var(--color-border-subtle);
+
+  display: grid;
+  gap: var(--space-1);
+  margin-block: var(--space-xs);
+  padding: var(--space-1-25) var(--space-1-5);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  max-inline-size: 28rem;
+}
+
+.desk-slice-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-1);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-slice-card__id,
+.desk-slice-card__move {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.desk-slice-card__tf {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-sunken);
+  font-family: var(--font-family-mono);
+  font-size: 0.68rem;
+  color: var(--color-text-secondary);
+}
+
+.desk-slice-card__dates,
+.desk-slice-card__px {
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+}
+
+.desk-slice-card__svg {
+  block-size: 5.5rem;
+  inline-size: 100%;
+}
+
+.desk-slice-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-block-start: var(--space-xs);
+  border-block-start: 1px solid var(--color-border-subtle);
+  font-size: 0.76rem;
+}
+
+.desk-slice-card__link {
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
 .desk-pm-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

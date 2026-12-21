@@ -3,7 +3,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
   use ChainagentWeb, :html
   alias Chainagent.Autotake.Evidence
   alias Chainagent.Research.{FeaturedReports, Forecasts, Market}
-  alias ChainagentWeb.Components.{ChainParts, GraphViews, ResearchDesk}
+  alias ChainagentWeb.Components.{ChainParts, DeskParts, GraphViews, ResearchDesk}
   alias ChainagentWeb.Format
   alias Regent.Icons
 
@@ -89,6 +89,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
         ),
       detail: node.comment || if(node.kind == :series, do: ChainParts.sentence(node)),
       agent: not is_nil(node.via_agent_id),
+      chart_slice: Map.get(node, :chart_slice),
       sources: sources(node),
       href:
         if(node.kind == :chain and node.referenced_chain,
@@ -162,10 +163,16 @@ defmodule ChainagentWeb.Components.SemanticChain do
   def page(assigns) do
     id = assigns.chain.id
 
+    chart_slices =
+      for node <- assigns.chain.nodes,
+          is_map(Map.get(node, :chart_slice)),
+          do: node
+
     assigns =
       assign(assigns,
         route: ~p"/chains/#{id}",
-        private?: assigns.chain.visibility == :private
+        private?: assigns.chain.visibility == :private,
+        chart_slices: chart_slices
       )
 
     ~H"""
@@ -247,6 +254,17 @@ defmodule ChainagentWeb.Components.SemanticChain do
       <div :if={@graph.points == []} class="rd-empty">
         This chain is waiting for its first event. {if @editable?, do: "Open Edit chain to add one."}
       </div>
+      <section :if={@chart_slices != []} id="chain-chart-slices" class="rd-section">
+        <h2>Chart slices</h2>
+        <div class="desk-slices-grid">
+          <div :for={node <- @chart_slices} class="desk-slice-entry">
+            <.link patch={@route <> "?node=" <> node.id} class="desk-slice-entry__title">
+              {ChainParts.label(node)}
+            </.link>
+            <DeskParts.slice_card slice={node.chart_slice} />
+          </div>
+        </div>
+      </section>
       {render_slot(@forecast)}
       <div class="rd-footline">
         <ResearchDesk.copy
@@ -270,6 +288,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
           <strong :if={point[:personal]}>{point.title}</strong>
           <.link :if={!point[:personal]} patch={@route <> "?node=" <> point.id}>{point.title}</.link>
           <p :if={point.detail}>{point.detail}</p>
+          <DeskParts.slice_card :if={point[:chart_slice]} slice={point.chart_slice} />
           <div :for={source <- point.sources}>
             <a :if={source.href} href={source.href}>{source.title} ↗</a>
             <span :if={!source.href}>{source.by} · {source.title}</span>

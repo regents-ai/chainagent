@@ -142,6 +142,12 @@ defmodule Chainagent.Research.Node do
       description: "A Series' rise: which way a rise in its market's price reads for the claim."
 
     attribute :referenced_revision, :integer, public?: true
+
+    attribute :chart_slice, :map,
+      public?: true,
+      description:
+        "Optional clipped candlestick chart slice (symbol, timeframe, date range, move %, compact OHLC)."
+
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
   end
@@ -201,7 +207,8 @@ defmodule Chainagent.Research.Node do
         :importance,
         :referenced_chain_id,
         :market_id,
-        :rise
+        :rise,
+        :chart_slice
       ]
 
       argument :expected_revision, :integer, allow_nil?: false, constraints: [min: 0]

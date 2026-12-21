@@ -588,6 +588,10 @@ defmodule ChainagentWeb.Components.ChainParts do
         {render_slot(@reference, @node)}
       </div>
       <.series :if={@node.kind == :series} id={"#{@prefix}node-#{@node.id}"} node={@node} />
+      <ChainagentWeb.Components.DeskParts.slice_card
+        :if={@node.chart_slice}
+        slice={@node.chart_slice}
+      />
       <.sources :if={@node.kind == :evidence} citations={@node.citations} prefix={@prefix} />
       <p :if={@node.comment} class="chain-node__comment">{@node.comment}</p>
       <.links

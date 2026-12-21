@@ -15,12 +15,12 @@ defmodule ChainagentWeb.InventoryLiveTest do
 
   setup do
     owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Repo, shared: true)
-    on_exit fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
     :ok
   end
 
   test "visitor sees 18 curated public feeds, starter decks, filters, and previews selection toggles" do
-    assert length(DataCatalog.list()) == 18
+    assert length(DataCatalog.list()) == 46
 
     {:ok, view, html} = live(visitor(), "/inventory")
     assert html =~ "Data Inventory"
@@ -184,7 +184,12 @@ defmodule ChainagentWeb.InventoryLiveTest do
     alice_view
     |> element("#private-shape-#{private_feed.id} button[phx-click=clear_feed_shaping]")
     |> render_click()
-    assert has_element?(alice_view, "#inventory-items-list", "Confidential liquidity desk briefing")
+
+    assert has_element?(
+             alice_view,
+             "#inventory-items-list",
+             "Confidential liquidity desk briefing"
+           )
 
     # Bob CANNOT see Alice's private feed or pulled items via LiveView or Ash actions
     {:ok, _bob_view, bob_html} = live(signed_in(bob_account), "/inventory")

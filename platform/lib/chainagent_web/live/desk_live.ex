@@ -19,7 +19,7 @@ defmodule ChainagentWeb.DeskLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.{Autotake, Research}
-  alias Chainagent.Research.{ChartAttribution, SignalRouter, StrategyDesk}
+  alias Chainagent.Research.{ChartAttribution, ChartSliceRouter, SignalRouter, StrategyDesk}
   alias ChainagentWeb.Components.DeskParts
   alias ChainagentWeb.Live.Session
   alias Regent.Icons
@@ -55,6 +55,9 @@ defmodule ChainagentWeb.DeskLive do
        popover_anchor_pct: 50.0,
        my_chains: [],
        routed_ids: MapSet.new(),
+       slice_chain_id: nil,
+       slice_stance: "supports",
+       clipped_slice: nil,
        position: nil,
        ledger: %{realized_pnl_usd: 0.0, closed_trades: 0},
        activity: [],
@@ -94,7 +97,8 @@ defmodule ChainagentWeb.DeskLive do
         _ -> []
       end
 
-    assign(socket, my_chains: chains)
+    default_chain = List.first(chains)
+    assign(socket, my_chains: chains, slice_chain_id: default_chain && default_chain.id)
   end
 
   defp maybe_initialize(%{assigns: %{initialized?: true}} = socket, _assigns), do: socket
@@ -122,7 +126,9 @@ defmodule ChainagentWeb.DeskLive do
       |> maybe_auto_trigger()
 
     if is_binary(assigns[:desk_asset]) and assigns[:desk_asset] != "" do
-      open_asset(socket, assigns[:desk_asset], tf)
+      socket
+      |> open_asset(assigns[:desk_asset], tf)
+      |> maybe_select_date_range(assigns[:desk_from], assigns[:desk_to])
     else
       socket
     end
@@ -332,7 +338,8 @@ defmodule ChainagentWeb.DeskLive do
          attribution: attribution,
          popover_side: side,
          popover_anchor_pct: anchor_pct,
-         select_range?: false
+         select_range?: false,
+         clipped_slice: nil
        )}
     else
       _ -> {:noreply, socket}
@@ -350,7 +357,8 @@ defmodule ChainagentWeb.DeskLive do
        assign(socket,
          attribution: attribution,
          popover_side: side,
-         popover_anchor_pct: anchor_pct
+         popover_anchor_pct: anchor_pct,
+         clipped_slice: nil
        )}
     else
       _ -> {:noreply, socket}
@@ -358,7 +366,42 @@ defmodule ChainagentWeb.DeskLive do
   end
 
   def handle_event("close_attribution", _params, socket),
-    do: {:noreply, assign(socket, attribution: nil)}
+    do: {:noreply, assign(socket, attribution: nil, clipped_slice: nil)}
+
+  def handle_event("clip_slice_to_chain", params, socket) do
+    with %Human{} = actor <- socket.assigns.actor,
+         %{candles: candles} <- socket.assigns.active_asset,
+         attribution when not is_nil(attribution) <- socket.assigns.attribution,
+         chain_id when is_binary(chain_id) and chain_id != "" <-
+           params["chain_id"] || socket.assigns.slice_chain_id,
+         stance = params["stance"] || socket.assigns.slice_stance || "supports",
+         {:ok, %{chain: chain, node: node}} <-
+           ChartSliceRouter.add_slice(actor, chain_id, attribution, candles,
+             timeframe: socket.assigns.timeframe,
+             stance: stance
+           ) do
+      {:noreply,
+       socket
+       |> assign(
+         slice_chain_id: chain.id,
+         slice_stance: stance,
+         clipped_slice: %{chain_id: chain.id, chain_title: chain.title, node_id: node.id},
+         notice: "Clipped #{attribution.symbol} slice to #{chain.title}."
+       )
+       |> log_activity(
+         "Clipped #{attribution.symbol} (#{attribution.pct_label}) slice to #{chain.title}"
+       )}
+    else
+      nil ->
+        {:noreply, assign(socket, notice: "Sign in with a C&E Chain to clip chart slices.")}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, notice: "Could not clip that slice to the selected chain.")}
+
+      _ ->
+        {:noreply, assign(socket, notice: "Select a chain to clip this slice.")}
+    end
+  end
 
   def handle_event("route_source", %{"source-id" => source_id}, socket) do
     case {socket.assigns.actor, socket.assigns.my_chains} do
@@ -398,6 +441,53 @@ defmodule ChainagentWeb.DeskLive do
       attribution: nil,
       select_range?: false
     )
+  end
+
+  defp maybe_select_date_range(socket, from_str, to_str)
+       when is_binary(from_str) and from_str != "" do
+    case socket.assigns.active_asset do
+      %{symbol: sym, candles: [_ | _] = candles} ->
+        from_idx = closest_date_index(candles, from_str)
+
+        to_idx =
+          if is_binary(to_str) and to_str != "",
+            do: closest_date_index(candles, to_str),
+            else: from_idx
+
+        attribution = ChartAttribution.explain(sym, candles, from_idx, to_idx)
+        {side, anchor_pct} = popover_placement(attribution, length(candles))
+
+        assign(socket,
+          attribution: attribution,
+          popover_side: side,
+          popover_anchor_pct: anchor_pct
+        )
+
+      _ ->
+        socket
+    end
+  end
+
+  defp maybe_select_date_range(socket, _from, _to), do: socket
+
+  defp closest_date_index(candles, iso_str) do
+    case Date.from_iso8601(iso_str) do
+      {:ok, target} ->
+        candles
+        |> Enum.with_index()
+        |> Enum.min_by(fn {c, _idx} -> date_distance(c.date, target) end)
+        |> elem(1)
+
+      _ ->
+        max(length(candles) - 1, 0)
+    end
+  end
+
+  defp date_distance(iso_date, target) do
+    case Date.from_iso8601(iso_date) do
+      {:ok, d} -> abs(Date.diff(d, target))
+      _ -> 99_999
+    end
   end
 
   defp select_latest_notable(%{assigns: %{active_asset: asset}} = socket) do
@@ -1013,11 +1103,15 @@ defmodule ChainagentWeb.DeskLive do
             <DeskParts.attribution_popover
               :if={@attribution}
               attribution={@attribution}
+              timeframe={@timeframe}
               side={@popover_side}
               anchor_pct={@popover_anchor_pct}
               target={@myself}
               actor={@actor}
               my_chains={@my_chains}
+              slice_chain_id={@slice_chain_id}
+              slice_stance={@slice_stance}
+              clipped_slice={@clipped_slice}
               routed_ids={@routed_ids}
             />
           </div>

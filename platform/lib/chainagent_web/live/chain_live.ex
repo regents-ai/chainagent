@@ -1590,6 +1590,10 @@ defmodule ChainagentWeb.ChainLive do
         {@node.referenced_chain.claim}
       </.link>
     </p>
+    <ChainagentWeb.Components.DeskParts.slice_card
+      :if={@node.chart_slice}
+      slice={@node.chart_slice}
+    />
     <ChainParts.sources
       :if={@node.kind == :evidence}
       citations={@node.citations}
