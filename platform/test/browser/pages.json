@@ -26,6 +26,8 @@
     {"route": "/app/activity", "purpose": "See what happened on your account.", "check": "#activity-title", "signed_in": true},
     {"route": "/yours", "purpose": "See what your agents kept from the Lake for your chains, and steer each one.", "check": "#yours-counts", "signed_in": true},
     {"route": "/feed", "purpose": "See the links people placed on public chains, ranked by how many people built on each.", "check": "#feed-items"},
+    {"route": "/desk", "purpose": "Inspect a trading thesis, its causal strategy flow, and news-explained candlestick charts.", "check": "#signal-desk"},
+    {"route": "/watching", "purpose": "See your watched questions, evidence updates and agent briefs.", "check": ".rd-watching"},
     {"route": "/lake", "purpose": "See every link that arrived, labelled Hype, Fact or Signal, by slice of time.", "check": "#lake-counts"},
     {"route": "/inventory", "purpose": "Select curated public data feeds or add private data feeds to pull into your Data Inventory.", "check": "#inventory-catalog"},
     {"route": "/board", "purpose": "Compare published paper Takes and create a draft.", "check": "#route-content h1"},

@@ -28,6 +28,9 @@ defmodule Chainagent.Research.LiveQuotes do
     "WETH" => "ETH",
     "STETH" => "ETH",
     "SOL" => "SOL",
+    "GOLD" => "PAXG",
+    "XAU" => "PAXG",
+    "PAXG" => "PAXG",
     "HYPE" => "HYPE",
     "LINK" => "LINK",
     "AAVE" => "AAVE",
@@ -143,6 +146,36 @@ defmodule Chainagent.Research.LiveQuotes do
   end
 
   def hyperliquid_quote(_), do: nil
+
+  @doc """
+  Returns ETS-cached Hyperliquid OHLCV candles for `symbol` and timeframe
+  (`"1H"`, `"1D"`, or `"1W"`). Returns `[]` when live network fetches are disabled
+  or upstream is unavailable (callers may blend deterministic preview candles).
+  """
+  @spec hyperliquid_ohlc(String.t(), String.t()) :: [Hyperliquid.ohlc_candle()]
+  def hyperliquid_ohlc(symbol, timeframe \\ "1D") when is_binary(symbol) do
+    up = symbol |> String.trim() |> String.replace(~r/^\$/, "") |> String.upcase()
+    mapped = Map.get(@hl_aliases, up, up)
+    {interval, days} = ohlc_window(timeframe)
+
+    cached({:hl_ohlc, mapped, interval}, fn ->
+      now = DateTime.utc_now()
+      from = DateTime.add(now, -days * 86_400, :second)
+
+      try do
+        case Hyperliquid.ohlc_candles(mapped, interval, from, now) do
+          {:ok, list} when is_list(list) -> list
+          _ -> []
+        end
+      rescue
+        FunctionClauseError -> []
+      end
+    end)
+  end
+
+  defp ohlc_window("1H"), do: {"1h", 7}
+  defp ohlc_window("1W"), do: {"1w", 730}
+  defp ohlc_window(_), do: {"1d", 180}
 
   @doc "Returns active high-volume Polymarket live markets and odds."
   @spec polymarket_movers() :: [map()]
@@ -465,6 +498,7 @@ defmodule Chainagent.Research.LiveQuotes do
 
   defp empty_default(:hl_all), do: %{}
   defp empty_default(:pm_movers), do: []
+  defp empty_default({:hl_ohlc, _, _}), do: []
   defp empty_default(_), do: nil
 
   defp format_pct_delta(pct) when is_number(pct) do

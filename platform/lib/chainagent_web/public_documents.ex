@@ -43,6 +43,9 @@ defmodule ChainagentWeb.PublicDocuments do
     "/feed" =>
       {"Feed",
        "Unified live feed of published Takes, recent public C&E Chains, and top cited sources."},
+    "/desk" =>
+      {"Strategy Desk",
+       "Inspect a trading thesis, its causal strategy flow, and news-explained candlestick charts."},
     "/yours" =>
       {"Private Lake",
        "Your private data sources and agent review queue kept from the Public Lake."},

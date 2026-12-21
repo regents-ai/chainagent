@@ -163,6 +163,8 @@ defmodule ChainagentWeb.RouteCatalog do
     feed_yours:
       {:feed, %{route_id: :feed_yours, destination: "/yours", page_display_label: "Private Lake"}},
     feed: {:feed, %{route_id: :feed, destination: "/feed", page_display_label: "Feed"}},
+    desk:
+      {:chains, %{route_id: :desk, destination: "/desk", page_display_label: "Strategy Desk"}},
     watching:
       {:chains, %{route_id: :watching, destination: "/watching", page_display_label: "Watching"}},
     lake: {:feed, %{route_id: :lake, destination: "/lake", page_display_label: "Public Lake"}},
@@ -279,6 +281,7 @@ defmodule ChainagentWeb.RouteCatalog do
     %{label: "Activity", path: "/app/activity"},
     %{label: "Feed", path: "/feed"},
     %{label: "Signal Deck", path: "/feed?tab=deck"},
+    %{label: "Strategy Desk", path: "/desk"},
     %{label: "Private Lake", path: "/yours"},
     %{label: "Public Lake", path: "/lake"},
     %{label: "Data Inventory", path: "/inventory"},
@@ -303,6 +306,7 @@ defmodule ChainagentWeb.RouteCatalog do
 
   @actions [
     %{label: "Start a C&E Chain", path: "/app/chains"},
+    %{label: "Open Strategy Desk", path: "/desk"},
     %{label: "Connect a data feed", path: "/inventory"},
     %{label: "Write a note", path: "/notes"},
     %{label: "Start a chat", path: "/chat"},

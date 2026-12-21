@@ -33,6 +33,15 @@ defmodule Chainagent.Research.Hyperliquid do
         }
 
   @type point :: %{hour: DateTime.t(), price: Decimal.t()}
+  @type ohlc_candle :: %{
+          ts: integer(),
+          date: String.t(),
+          open: float(),
+          high: float(),
+          low: float(),
+          close: float(),
+          volume: float()
+        }
 
   @doc """
   Parses an explicit Hyperliquid reference (`hl:BTC`, `hyperliquid:ETH`, or
@@ -158,6 +167,42 @@ defmodule Chainagent.Research.Hyperliquid do
           |> Enum.sort_by(& &1.hour, DateTime)
 
         {:ok, points}
+
+      {:ok, _unexpected} ->
+        {:unavailable, :unreadable}
+
+      other ->
+        other
+    end
+  end
+
+  @doc """
+  Fetches full OHLCV candles (`candleSnapshot`) for `symbol` at interval `"1h"`,
+  `"1d"`, or `"1w"` from `from` to `to`.
+  """
+  @spec ohlc_candles(String.t(), String.t(), DateTime.t(), DateTime.t()) ::
+          {:ok, [ohlc_candle()]} | {:unavailable, atom()} | {:again, atom()}
+  def ohlc_candles(symbol, interval, %DateTime{} = from, %DateTime{} = to)
+      when interval in ["1h", "1d", "1w"] do
+    payload = %{
+      type: "candleSnapshot",
+      req: %{
+        coin: String.upcase(symbol),
+        interval: interval,
+        startTime: DateTime.to_unix(from, :millisecond),
+        endTime: DateTime.to_unix(to, :millisecond)
+      }
+    }
+
+    case post_info(payload) do
+      {:ok, rows} when is_list(rows) ->
+        candles =
+          rows
+          |> Enum.flat_map(&parse_ohlc_candle/1)
+          |> Enum.uniq_by(& &1.ts)
+          |> Enum.sort_by(& &1.ts)
+
+        {:ok, candles}
 
       {:ok, _unexpected} ->
         {:unavailable, :unreadable}
@@ -319,6 +364,43 @@ defmodule Chainagent.Research.Hyperliquid do
   end
 
   defp parse_candle(_), do: []
+
+  defp parse_ohlc_candle(
+         %{
+           "t" => ts_ms,
+           "o" => o,
+           "h" => h,
+           "l" => l,
+           "c" => c
+         } = row
+       )
+       when is_integer(ts_ms) do
+    open = parse_float(o)
+    high = parse_float(h)
+    low = parse_float(l)
+    close = parse_float(c)
+    vol = parse_float(row["v"])
+
+    with true <- open > 0.0 and high > 0.0 and low > 0.0 and close > 0.0,
+         ts_s = div(ts_ms, 1_000),
+         {:ok, dt} <- DateTime.from_unix(ts_s) do
+      [
+        %{
+          ts: ts_s,
+          date: Date.to_iso8601(DateTime.to_date(dt)),
+          open: Float.round(open, 4),
+          high: Float.round(max(high, max(open, close)), 4),
+          low: Float.round(min(low, min(open, close)), 4),
+          close: Float.round(close, 4),
+          volume: Float.round(max(vol, 0.0), 4)
+        }
+      ]
+    else
+      _ -> []
+    end
+  end
+
+  defp parse_ohlc_candle(_), do: []
 
   defp compute_change_pct(_mark, nil), do: 0.0
 

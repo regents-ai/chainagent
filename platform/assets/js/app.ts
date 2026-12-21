@@ -23,6 +23,7 @@ import {brandForShellApp} from "./shell_state"
 import {arriveAt, installShellPanels} from "./shell_panels"
 import {AccountPicture} from "./hooks/account_picture"
 import {Canvas} from "./hooks/canvas"
+import {ChartSignals} from "./hooks/chart_signals"
 import {Datascape} from "./hooks/datascape"
 import {HolographicCard} from "./hooks/holographic_card"
 import {HomeJourney} from "./hooks/home_journey"
@@ -312,6 +313,7 @@ const hooks = {
   AccountPicture,
   AutotakeChart,
   Canvas,
+  ChartSignals,
   Datascape,
   HolographicCard,
   HomeJourney,

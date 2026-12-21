@@ -27,6 +27,7 @@
 @import "./pages/dms.css";
 @import "./pages/polls.css";
 @import "./pages/chains.css";
+@import "./pages/desk.css";
 @import "./components/river.css";
 @import "./components/signal_deck.css";
 @import "./components/telemetry_stage.css";

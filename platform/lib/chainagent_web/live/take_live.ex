@@ -310,6 +310,9 @@ defmodule ChainagentWeb.TakeLive do
           </span>
         </p>
         <AutotakeParts.kpis take={@take} />
+        <.link patch={~p"/desk?take=#{@take.id}"} class="take-desk-link">
+          Open in Strategy Desk
+        </.link>
         <.link :if={@detail.parent} navigate={~p"/takes/#{@detail.parent.id}"}>Parent · {@detail.parent.title}</.link>
         <AgentCopy.controls
           :if={@take.status == :published}
