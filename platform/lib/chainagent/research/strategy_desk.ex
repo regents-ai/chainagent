@@ -434,6 +434,145 @@ defmodule Chainagent.Research.StrategyDesk do
     |> Enum.map(&asset_bundle(&1, "1D"))
   end
 
+  @doc """
+  Evaluates whether `odds_pct` satisfies `thesis.trigger.threshold_pct`.
+  """
+  @spec trigger_met?(map(), number()) :: boolean()
+  def trigger_met?(thesis, odds_pct) when is_number(odds_pct),
+    do: odds_pct >= thesis.trigger.threshold_pct
+
+  def trigger_met?(_, _), do: false
+
+  @doc """
+  Opens a simulated paper position across every leg of `thesis` at the current
+  mark prices in `assets_by_sym`, computing quantity, stop price, and take-profit
+  price per leg.
+  """
+  @spec open_paper_position(map(), map(), keyword()) :: map()
+  def open_paper_position(thesis, assets_by_sym, opts \\ []) do
+    now = Keyword.get(opts, :now, DateTime.utc_now())
+    trigger_odds = Keyword.get(opts, :trigger_odds_pct, thesis.trigger.threshold_pct * 1.0)
+
+    legs =
+      Enum.map(thesis.legs, fn leg ->
+        entry = current_leg_price(leg.symbol, assets_by_sym)
+        qty = if entry > 0.0, do: Float.round(leg.notional_usd / entry, 5), else: 0.0
+
+        {stop_px, tp_px} =
+          bracket_prices(leg.side, entry, leg.leverage, leg.stop_loss_pct, leg.take_profit_pct)
+
+        %{
+          symbol: leg.symbol,
+          side: leg.side,
+          notional_usd: leg.notional_usd,
+          margin_usd: leg.margin_usd,
+          leverage: leg.leverage,
+          entry_price: entry,
+          mark_price: entry,
+          qty: qty,
+          stop_price: stop_px,
+          take_profit_price: tp_px,
+          unrealized_pnl_usd: 0.0,
+          roe_pct: 0.0,
+          status: :open
+        }
+      end)
+
+    margin_used = Enum.reduce(legs, 0, &(&1.margin_usd + &2))
+    notional_total = Enum.reduce(legs, 0, &(&1.notional_usd + &2))
+
+    %{
+      status: :open,
+      opened_at: now,
+      trigger_odds_pct: Float.round(trigger_odds * 1.0, 1),
+      margin_used_usd: margin_used,
+      notional_usd: notional_total,
+      unrealized_pnl_usd: 0.0,
+      roe_pct: 0.0,
+      legs: legs
+    }
+  end
+
+  @doc """
+  Re-marks an open paper position either against fresh mark prices in
+  `assets_by_sym` (`shock: nil`) or against a directional thesis scenario
+  (`shock: :favor | :against`) while enforcing per-leg stop-loss and take-profit
+  brackets.
+  """
+  @spec mark_paper_position(map(), map(), keyword()) :: map()
+  def mark_paper_position(position, assets_by_sym, opts \\ [])
+
+  def mark_paper_position(%{status: :open} = position, assets_by_sym, opts) do
+    shock = Keyword.get(opts, :shock)
+
+    legs =
+      Enum.map(position.legs, fn leg ->
+        mark_single_leg(leg, assets_by_sym, shock)
+      end)
+
+    total_pnl =
+      legs
+      |> Enum.reduce(0.0, &(&1.unrealized_pnl_usd + &2))
+      |> Float.round(2)
+
+    roe =
+      if position.margin_used_usd > 0 do
+        Float.round(total_pnl / position.margin_used_usd * 100.0, 1)
+      else
+        0.0
+      end
+
+    all_closed? = Enum.all?(legs, &(&1.status != :open))
+
+    %{
+      position
+      | legs: legs,
+        unrealized_pnl_usd: total_pnl,
+        roe_pct: roe,
+        status: if(all_closed?, do: :closed, else: :open)
+    }
+  end
+
+  def mark_paper_position(position, _assets_by_sym, _opts), do: position
+
+  @doc "Closes an open paper position and returns `{closed_position, realized_pnl_usd}`."
+  @spec close_paper_position(map()) :: {map(), float()}
+  def close_paper_position(%{status: :open} = position) do
+    realized = Float.round(position.unrealized_pnl_usd * 1.0, 2)
+    closed_legs = Enum.map(position.legs, &close_open_leg/1)
+    {%{position | status: :closed, legs: closed_legs}, realized}
+  end
+
+  def close_paper_position(position), do: {position, 0.0}
+
+  @doc "Builds a candlestick chart trade-fill marker for an active paper leg, if present."
+  @spec paper_fill_for_asset(map() | nil, String.t(), [map()]) :: map() | nil
+  def paper_fill_for_asset(nil, _symbol, _candles), do: nil
+  def paper_fill_for_asset(_pos, _symbol, []), do: nil
+
+  def paper_fill_for_asset(%{legs: legs}, symbol, candles) do
+    up = String.upcase(symbol)
+
+    case Enum.find(legs, &(&1.symbol == up)) do
+      nil ->
+        nil
+
+      leg ->
+        last_idx = max(length(candles) - 1, 0)
+        last = Enum.at(candles, last_idx)
+        verb = if leg.side == :long, do: "Paper long", else: "Paper short"
+        side = if leg.side == :long, do: :buy, else: :sell
+
+        %{
+          index: last_idx,
+          side: side,
+          date: last.date,
+          price: leg.entry_price,
+          label: "#{verb} #{leg.qty} #{leg.symbol} at #{format_price(leg.entry_price)}"
+        }
+    end
+  end
+
   @doc "Formats a USD price cleanly according to asset magnitude."
   @spec format_price(number()) :: String.t()
   def format_price(price) when is_number(price) do
@@ -863,4 +1002,93 @@ defmodule Chainagent.Research.StrategyDesk do
     |> Enum.map_join(",", &Enum.join/1)
     |> String.reverse()
   end
+
+  defp current_leg_price(symbol, assets_by_sym) do
+    case Map.get(assets_by_sym, symbol) do
+      %{price: px} when is_number(px) and px > 0.0 -> px * 1.0
+      _ -> baseline_for(symbol).price
+    end
+  end
+
+  defp bracket_prices(:long, entry, leverage, sl_pct, tp_pct) do
+    lev = max(leverage * 1.0, 1.0)
+    sl_px = Float.round(entry * max(1.0 - sl_pct / (100.0 * lev), 0.05), price_decimals(entry))
+    tp_px = Float.round(entry * (1.0 + tp_pct / (100.0 * lev)), price_decimals(entry))
+    {sl_px, tp_px}
+  end
+
+  defp bracket_prices(:short, entry, leverage, sl_pct, tp_pct) do
+    lev = max(leverage * 1.0, 1.0)
+    sl_px = Float.round(entry * (1.0 + sl_pct / (100.0 * lev)), price_decimals(entry))
+    tp_px = Float.round(entry * max(1.0 - tp_pct / (100.0 * lev), 0.05), price_decimals(entry))
+    {sl_px, tp_px}
+  end
+
+  defp mark_single_leg(%{status: status} = leg, _assets_by_sym, _shock) when status != :open,
+    do: leg
+
+  defp mark_single_leg(leg, assets_by_sym, shock) do
+    raw_mark = next_mark_price(leg, assets_by_sym, shock)
+    {status, effective_mark} = apply_bracket(leg, raw_mark)
+    pnl = leg_pnl(leg.side, leg.entry_price, effective_mark, leg.qty)
+
+    roe =
+      if leg.margin_usd > 0 do
+        Float.round(pnl / leg.margin_usd * 100.0, 1)
+      else
+        0.0
+      end
+
+    %{
+      leg
+      | mark_price: effective_mark,
+        unrealized_pnl_usd: pnl,
+        roe_pct: roe,
+        status: status
+    }
+  end
+
+  defp next_mark_price(leg, _assets_by_sym, shock) when shock in [:favor, :against] do
+    beta = leg_beta(leg.symbol)
+    dir = shock_direction(leg.side, shock)
+    step = 1.0 + dir * 0.03 * beta
+    Float.round(max(leg.mark_price * step, 0.01), price_decimals(leg.entry_price))
+  end
+
+  defp next_mark_price(leg, assets_by_sym, _nil) do
+    current_leg_price(leg.symbol, assets_by_sym)
+  end
+
+  defp leg_beta("GOLD"), do: 0.65
+  defp leg_beta("BTC"), do: 1.0
+  defp leg_beta("ETH"), do: 1.15
+  defp leg_beta("SOL"), do: 1.35
+  defp leg_beta(_), do: 1.0
+
+  defp shock_direction(:long, :favor), do: 1.0
+  defp shock_direction(:short, :favor), do: -1.0
+  defp shock_direction(:long, :against), do: -1.0
+  defp shock_direction(:short, :against), do: 1.0
+
+  defp apply_bracket(%{side: :long, stop_price: sl, take_profit_price: tp}, mark) do
+    cond do
+      mark <= sl -> {:sl_hit, sl}
+      mark >= tp -> {:tp_hit, tp}
+      true -> {:open, mark}
+    end
+  end
+
+  defp apply_bracket(%{side: :short, stop_price: sl, take_profit_price: tp}, mark) do
+    cond do
+      mark >= sl -> {:sl_hit, sl}
+      mark <= tp -> {:tp_hit, tp}
+      true -> {:open, mark}
+    end
+  end
+
+  defp leg_pnl(:long, entry, mark, qty), do: Float.round((mark - entry) * qty, 2)
+  defp leg_pnl(:short, entry, mark, qty), do: Float.round((entry - mark) * qty, 2)
+
+  defp close_open_leg(%{status: :open} = leg), do: %{leg | status: :closed}
+  defp close_open_leg(leg), do: leg
 end

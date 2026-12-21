@@ -24,9 +24,23 @@ defmodule ChainagentWeb.DeskLiveTest do
     assert has_element?(view, "#desk-strategy-view")
     assert has_element?(view, "#desk-mode-strategy[aria-selected=true]")
 
-    # Pause control logs activity cleanly.
+    # Pause & Resume, then fire live paper trigger into Position card.
     view |> element("#desk-strategy-view button", "Pause") |> render_click()
     assert render(view) =~ "Strategy paused"
+
+    view |> element("#desk-position-fire-btn") |> render_click()
+    assert has_element?(view, "#desk-position-card .desk-pos-live")
+    assert render(view) =~ "Open (Paper)"
+    assert render(view) =~ "Triggered"
+
+    # Mark position +3% in favor of thesis and close to realize PnL into durable ledger.
+    view |> element("#desk-pos-favor") |> render_click()
+    assert render(view) =~ "Simulated +3% thesis move"
+    assert render(view) =~ "+$"
+
+    view |> element("#desk-pos-close") |> render_click()
+    assert render(view) =~ "Realized (1):"
+    assert render(view) =~ "Closed paper position"
 
     # Inline thesis editor updates budget & trigger threshold live.
     view |> element(".desk-edit-btn") |> render_click()

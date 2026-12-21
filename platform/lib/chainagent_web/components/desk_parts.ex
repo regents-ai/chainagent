@@ -139,18 +139,28 @@ defmodule ChainagentWeb.Components.DeskParts do
   attr :assets_by_sym, :map, required: true
   attr :run_state, :atom, required: true
   attr :exec_mode, :atom, required: true
+  attr :position, :map, default: nil
   attr :target, :any, required: true
 
   def strategy_flow(assigns) do
     legs = Enum.with_index(assigns.thesis.legs)
     edge_paths = build_fan_edges(length(legs))
-    odds = assigns.thesis.signal.odds_pct
+    pos_legs = position_legs_by_sym(assigns.position)
+    triggered? = assigns.position != nil and assigns.position.status == :open
+
+    odds =
+      if triggered?,
+        do: max(assigns.thesis.signal.odds_pct, assigns.position.trigger_odds_pct),
+        else: assigns.thesis.signal.odds_pct
+
     threshold = assigns.thesis.trigger.threshold_pct
 
     assigns =
       assign(assigns,
         indexed_legs: legs,
         edge_paths: edge_paths,
+        pos_legs: pos_legs,
+        triggered?: triggered?,
         odds_pct: min(max(odds, 0.0), 100.0),
         threshold_pct: min(max(threshold * 1.0, 5.0), 95.0)
       )
@@ -171,6 +181,16 @@ defmodule ChainagentWeb.Components.DeskParts do
           <span class="desk-status-pill__label">{status_text(@exec_mode, @run_state)}</span>
         </div>
         <div class="desk-strategy__controls">
+          <button
+            :if={!@triggered? && @run_state != :stopped}
+            id="desk-flow-fire-trigger"
+            type="button"
+            class="desk-ctrl-btn desk-ctrl-btn--primary"
+            phx-click="fire_paper_trigger"
+            phx-target={@target}
+          >
+            Test trigger
+          </button>
           <button
             type="button"
             class="desk-ctrl-btn"
@@ -249,7 +269,7 @@ defmodule ChainagentWeb.Components.DeskParts do
           </div>
           <div class="desk-trigger-copy">
             <p class="desk-trigger-copy__rule">{@thesis.trigger.summary}</p>
-            <span class="desk-trigger-copy__live">{@thesis.signal.odds_pct}%</span>
+            <span class="desk-trigger-copy__live">{@odds_pct}%</span>
           </div>
           <div class="desk-threshold-bar" aria-hidden="true">
             <span class="desk-threshold-bar__current" style={"width: #{@odds_pct}%"}></span>
@@ -257,7 +277,9 @@ defmodule ChainagentWeb.Components.DeskParts do
           </div>
           <div class="desk-node__foot-row">
             <span>{@thesis.trigger.frequency}</span>
-            <span>{if @run_state == :running, do: "Waiting", else: status_text(@exec_mode, @run_state)}</span>
+            <span class={@triggered? && "desk-delta desk-delta--pos"}>
+              {trigger_state_label(@triggered?, @exec_mode, @run_state)}
+            </span>
           </div>
         </div>
 
@@ -314,7 +336,15 @@ defmodule ChainagentWeb.Components.DeskParts do
               </span>
             </div>
             <div class="desk-node__foot-row">
-              <span>{if @run_state == :running, do: "Armed", else: "Inactive"}</span>
+              <span
+                :if={pos_leg = Map.get(@pos_legs, leg.symbol)}
+                class={["desk-delta", delta_class(pos_leg.unrealized_pnl_usd)]}
+              >
+                {leg_position_status(pos_leg)}
+              </span>
+              <span :if={!Map.has_key?(@pos_legs, leg.symbol)}>
+                {if @run_state == :running, do: "Armed", else: "Inactive"}
+              </span>
               <span>{leg.leverage}x {leg.margin_mode}</span>
             </div>
           </button>
@@ -481,6 +511,25 @@ defmodule ChainagentWeb.Components.DeskParts do
   defp status_text(_mode, :stopped), do: "Stopped"
   defp status_text(:live, :running), do: "Live"
   defp status_text(:paper, :running), do: "Paper"
+
+  defp trigger_state_label(true, _mode, _run_state), do: "Triggered"
+  defp trigger_state_label(false, _mode, :running), do: "Waiting"
+  defp trigger_state_label(false, mode, run_state), do: status_text(mode, run_state)
+
+  defp position_legs_by_sym(%{legs: legs}), do: Map.new(legs, &{&1.symbol, &1})
+  defp position_legs_by_sym(_), do: %{}
+
+  defp leg_position_status(%{status: :tp_hit, unrealized_pnl_usd: pnl}),
+    do: "TP hit · #{StrategyDesk.format_signed_usd(pnl)}"
+
+  defp leg_position_status(%{status: :sl_hit, unrealized_pnl_usd: pnl}),
+    do: "SL hit · #{StrategyDesk.format_signed_usd(pnl)}"
+
+  defp leg_position_status(%{status: :closed, unrealized_pnl_usd: pnl}),
+    do: "Closed · #{StrategyDesk.format_signed_usd(pnl)}"
+
+  defp leg_position_status(%{unrealized_pnl_usd: pnl}),
+    do: "Open · #{StrategyDesk.format_signed_usd(pnl)}"
 
   defp format_pts(pts) when is_integer(pts) and pts > 0, do: "+#{pts} pts"
   defp format_pts(pts) when is_integer(pts), do: "#{pts} pts"

@@ -85,5 +85,36 @@ defmodule Chainagent.Research.ChartSignalsTest do
       assert edited.trigger.summary =~ "Odds over 55%"
       assert edited.allocated_usd == 17_000
     end
+
+    test "opens, marks, enforces brackets, and closes a paper-triggered position" do
+      thesis = StrategyDesk.fetch_thesis("ecb-hike-gold-short-crypto")
+      cards = StrategyDesk.overview_cards(thesis)
+      by_sym = Map.new(cards, &{&1.symbol, &1})
+
+      refute StrategyDesk.trigger_met?(thesis, 9.5)
+      assert StrategyDesk.trigger_met?(thesis, 40.0)
+
+      pos = StrategyDesk.open_paper_position(thesis, by_sym, trigger_odds_pct: 40.0)
+      assert pos.status == :open
+      assert length(pos.legs) == 4
+      assert pos.margin_used_usd == 8_500
+      assert pos.unrealized_pnl_usd == 0.0
+
+      favored = StrategyDesk.mark_paper_position(pos, by_sym, shock: :favor)
+      assert favored.unrealized_pnl_usd > 0.0
+      assert favored.roe_pct > 0.0
+
+      against = StrategyDesk.mark_paper_position(pos, by_sym, shock: :against)
+      assert against.unrealized_pnl_usd < 0.0
+
+      {closed, realized} = StrategyDesk.close_paper_position(favored)
+      assert closed.status == :closed
+      assert realized == favored.unrealized_pnl_usd
+
+      btc = Map.fetch!(by_sym, "BTC")
+      fill = StrategyDesk.paper_fill_for_asset(favored, "BTC", btc.candles)
+      assert fill.side == :sell
+      assert fill.label =~ "Paper short"
+    end
   end
 end

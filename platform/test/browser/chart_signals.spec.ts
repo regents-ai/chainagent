@@ -25,6 +25,17 @@ test("Strategy Desk switches Strategy to Data grid, drags candlestick ranges, an
   await expect(page.locator("#desk-strategy-view")).toBeVisible()
   await snap(page, "01_dark_strategy")
 
+  // Fire paper trigger -> opens live 4-leg position in Position card and updates flow.
+  await page.locator("#desk-flow-fire-trigger").click()
+  await expect(page.locator("#desk-position-card .desk-pos-live")).toBeVisible()
+  await page.locator("#desk-pos-favor").click()
+  await expect(page.locator("#desk-position-card")).toContainText("+$")
+  await snap(page, "01b_dark_strategy_triggered")
+
+  // Close paper position and confirm realized PnL ledger persists.
+  await page.locator("#desk-pos-close").click()
+  await expect(page.locator("#desk-position-card")).toContainText("Realized (1):")
+
   // Switch to Data mode via floating bottom pill.
   await page.locator("#desk-mode-data").click()
   await expect(page.locator("#desk-data-grid")).toBeVisible()

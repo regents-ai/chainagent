@@ -73,6 +73,10 @@ defmodule ChainagentWeb.Components.SignalDeck do
             <input type="checkbox" class="deck-compact" /> Compact
           </label>
 
+          <.link id={"#{@id}-open-desk"} patch={~p"/desk"} class="inventory-chip-btn">
+            Strategy Desk
+          </.link>
+
           <button
             :if={@actor && @unsaved_count > 0}
             id={"#{@id}-save-preset"}
@@ -526,6 +530,13 @@ defmodule ChainagentWeb.Components.SignalDeck do
                     {marker.delta_text}
                   </span>
                 </a>
+                <.link
+                  :if={marker.venue == :hyperliquid && marker_symbol(marker)}
+                  patch={~p"/desk?mode=data&asset=#{marker_symbol(marker)}"}
+                  class="deck-item__chart-link"
+                >
+                  Chart
+                </.link>
               </li>
             </ul>
 
@@ -620,4 +631,15 @@ defmodule ChainagentWeb.Components.SignalDeck do
   defp routed_label(:contradicts), do: "Disagree"
   defp routed_label(:skipped), do: "Skipped"
   defp routed_label(_), do: "Saved"
+
+  defp marker_symbol(%{symbol: sym}) when is_binary(sym) and sym != "", do: sym
+
+  defp marker_symbol(%{label: label}) when is_binary(label) do
+    case String.split(String.trim(label), ~r/\s+/, parts: 2) do
+      [sym | _] when byte_size(sym) in 2..10 -> String.upcase(sym)
+      _ -> nil
+    end
+  end
+
+  defp marker_symbol(_), do: nil
 end

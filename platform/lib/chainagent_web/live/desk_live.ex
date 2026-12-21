@@ -55,6 +55,8 @@ defmodule ChainagentWeb.DeskLive do
        popover_anchor_pct: 50.0,
        my_chains: [],
        routed_ids: MapSet.new(),
+       position: nil,
+       ledger: %{realized_pnl_usd: 0.0, closed_trades: 0},
        activity: [],
        notice: nil
      )}
@@ -117,6 +119,7 @@ defmodule ChainagentWeb.DeskLive do
         pane: pane,
         timeframe: tf
       )
+      |> maybe_auto_trigger()
 
     if is_binary(assigns[:desk_asset]) and assigns[:desk_asset] != "" do
       open_asset(socket, assigns[:desk_asset], tf)
@@ -148,7 +151,8 @@ defmodule ChainagentWeb.DeskLive do
     cards = StrategyDesk.overview_cards(thesis)
 
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        thesis: thesis,
        thesis_expanded?: false,
        editing?: false,
@@ -158,8 +162,11 @@ defmodule ChainagentWeb.DeskLive do
        active_asset: nil,
        attribution: nil,
        select_range?: false,
+       position: nil,
+       run_state: :running,
        notice: nil
-     )}
+     )
+     |> maybe_auto_trigger()}
   end
 
   def handle_event("set_exec_mode", %{"mode" => mode}, socket) when mode in ["paper", "live"] do
@@ -201,7 +208,73 @@ defmodule ChainagentWeb.DeskLive do
   end
 
   def handle_event("stop_strategy", _params, socket) do
-    {:noreply, socket |> assign(run_state: :stopped) |> log_activity("Strategy stopped")}
+    socket =
+      case socket.assigns.position do
+        %{status: :open} = pos ->
+          {_closed, realized} = StrategyDesk.close_paper_position(pos)
+
+          socket
+          |> record_realized(realized)
+          |> assign(position: nil, run_state: :stopped)
+          |> log_activity(
+            "Strategy stopped; closed paper position (#{StrategyDesk.format_signed_usd(realized)})"
+          )
+
+        _ ->
+          socket |> assign(run_state: :stopped) |> log_activity("Strategy stopped")
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("fire_paper_trigger", _params, socket) do
+    %{thesis: thesis, assets_by_sym: by_sym} = socket.assigns
+
+    position =
+      StrategyDesk.open_paper_position(thesis, by_sym,
+        trigger_odds_pct: max(thesis.signal.odds_pct, thesis.trigger.threshold_pct * 1.0)
+      )
+
+    {:noreply,
+     socket
+     |> assign(position: position, run_state: :running, notice: nil)
+     |> log_activity(
+       "Paper trigger fired at #{position.trigger_odds_pct}% odds (#{length(position.legs)} legs filled)"
+     )}
+  end
+
+  def handle_event("mark_position", %{"shock" => mode}, socket)
+      when mode in ["favor", "against", "live"] do
+    case socket.assigns.position do
+      %{status: :open} = pos ->
+        {socket, shock, label} = prepare_mark(socket, mode)
+
+        updated =
+          StrategyDesk.mark_paper_position(pos, socket.assigns.assets_by_sym, shock: shock)
+
+        {:noreply, commit_marked_position(socket, updated, label)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("close_position", _params, socket) do
+    case socket.assigns.position do
+      %{status: :open} = pos ->
+        {_closed, realized} = StrategyDesk.close_paper_position(pos)
+
+        {:noreply,
+         socket
+         |> record_realized(realized)
+         |> assign(position: nil)
+         |> log_activity(
+           "Closed paper position: #{StrategyDesk.format_signed_usd(realized)} realized"
+         )}
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("select_asset", %{"symbol" => symbol}, socket) do
@@ -368,7 +441,69 @@ defmodule ChainagentWeb.DeskLive do
     assign(socket, activity: [entry | Enum.take(socket.assigns.activity, 7)])
   end
 
-  defp chart_payload(asset, attribution, show_news?, select_range?) do
+  defp maybe_auto_trigger(
+         %{assigns: %{thesis: thesis, position: nil, assets_by_sym: by_sym}} = socket
+       ) do
+    if StrategyDesk.trigger_met?(thesis, thesis.signal.odds_pct) do
+      position =
+        StrategyDesk.open_paper_position(thesis, by_sym, trigger_odds_pct: thesis.signal.odds_pct)
+
+      socket
+      |> assign(position: position)
+      |> log_activity(
+        "Auto-triggered paper entry at #{thesis.signal.odds_pct}% odds (#{length(position.legs)} legs)"
+      )
+    else
+      socket
+    end
+  end
+
+  defp maybe_auto_trigger(socket), do: socket
+
+  defp prepare_mark(socket, "live") do
+    cards = StrategyDesk.overview_cards(socket.assigns.thesis)
+    by_sym = Map.new(cards, &{&1.symbol, &1})
+
+    active =
+      if socket.assigns.selected_symbol do
+        StrategyDesk.asset_bundle(socket.assigns.selected_symbol, socket.assigns.timeframe)
+      else
+        nil
+      end
+
+    socket = assign(socket, overview_cards: cards, assets_by_sym: by_sym, active_asset: active)
+    {socket, nil, "Marked legs to latest quotes"}
+  end
+
+  defp prepare_mark(socket, "favor"), do: {socket, :favor, "Simulated +3% thesis move"}
+  defp prepare_mark(socket, "against"), do: {socket, :against, "Simulated -3% adverse move"}
+
+  defp commit_marked_position(socket, %{status: :closed, unrealized_pnl_usd: pnl}, label) do
+    socket
+    |> record_realized(pnl)
+    |> assign(position: nil)
+    |> log_activity("#{label}; brackets closed position (#{StrategyDesk.format_signed_usd(pnl)})")
+  end
+
+  defp commit_marked_position(socket, updated, label) do
+    socket
+    |> assign(position: updated)
+    |> log_activity(
+      "#{label}: #{StrategyDesk.format_signed_usd(updated.unrealized_pnl_usd)} open"
+    )
+  end
+
+  defp record_realized(socket, delta) do
+    update(socket, :ledger, fn ledger ->
+      %{
+        ledger
+        | realized_pnl_usd: Float.round(ledger.realized_pnl_usd + delta, 2),
+          closed_trades: ledger.closed_trades + 1
+      }
+    end)
+  end
+
+  defp chart_payload(asset, attribution, show_news?, select_range?, position) do
     selection =
       if attribution do
         %{
@@ -381,17 +516,27 @@ defmodule ChainagentWeb.DeskLive do
         nil
       end
 
+    fills =
+      case StrategyDesk.paper_fill_for_asset(position, asset.symbol, asset.candles) do
+        nil -> asset.fills
+        paper_fill -> asset.fills ++ [paper_fill]
+      end
+
     Jason.encode!(%{
       symbol: asset.symbol,
       timeframe: asset.timeframe,
       candles: asset.candles,
-      fills: asset.fills,
+      fills: fills,
       newsIndices: asset.news_indices,
       showNews: show_news?,
       selectMode: select_range?,
       selection: selection
     })
   end
+
+  defp leg_status_tag(:tp_hit), do: "TP hit"
+  defp leg_status_tag(:sl_hit), do: "SL hit"
+  defp leg_status_tag(_), do: nil
 
   @impl true
   def render(assigns) do
@@ -565,7 +710,10 @@ defmodule ChainagentWeb.DeskLive do
         </section>
 
         <section class="desk-rail-section" aria-labelledby="desk-watching-heading">
-          <h2 id="desk-watching-heading" class="desk-rail-heading">Watching</h2>
+          <div class="desk-rail-head-row">
+            <h2 id="desk-watching-heading" class="desk-rail-heading">Watching</h2>
+            <.link patch={~p"/feed?tab=deck"} class="desk-rail-link">Signal Deck ↗</.link>
+          </div>
           <div class="desk-watch-card">
             <span class="desk-catalyst-icon" aria-hidden="true">
               <Icons.icon name="landmark" class="desk-catalyst-icon__glyph" />
@@ -580,9 +728,115 @@ defmodule ChainagentWeb.DeskLive do
           </div>
         </section>
 
-        <section class="desk-box" aria-labelledby="desk-position-heading">
-          <h2 id="desk-position-heading" class="desk-rail-heading">Position</h2>
-          <p class="desk-box__empty">No position yet. Waiting for the entry.</p>
+        <section id="desk-position-card" class="desk-box" aria-labelledby="desk-position-heading">
+          <div class="desk-rail-head-row">
+            <h2 id="desk-position-heading" class="desk-rail-heading">Position</h2>
+            <span
+              :if={@position}
+              class={["desk-delta", DeskParts.delta_class(@position.unrealized_pnl_usd)]}
+            >
+              {StrategyDesk.format_signed_usd(@position.unrealized_pnl_usd)} ({StrategyDesk.format_signed_pct(
+                @position.roe_pct
+              )})
+            </span>
+            <button
+              :if={!@position && @run_state != :stopped}
+              id="desk-position-fire-btn"
+              type="button"
+              class="desk-pos-trigger-btn"
+              phx-click="fire_paper_trigger"
+              phx-target={@myself}
+            >
+              Fire paper entry
+            </button>
+          </div>
+
+          <p :if={!@position} class="desk-box__empty">No position yet. Waiting for the entry.</p>
+
+          <p :if={!@position && @ledger.closed_trades > 0} class="desk-pos-ledger">
+            Realized ({@ledger.closed_trades}):
+            <strong class={["desk-delta", DeskParts.delta_class(@ledger.realized_pnl_usd)]}>
+              {StrategyDesk.format_signed_usd(@ledger.realized_pnl_usd)}
+            </strong>
+          </p>
+
+          <div :if={@position} class="desk-pos-live">
+            <p class="desk-pos-meta">
+              Open (Paper) · Triggered at {@position.trigger_odds_pct}% · {StrategyDesk.format_compact_usd(
+                @position.margin_used_usd
+              )} margin
+            </p>
+            <ul class="desk-pos-legs">
+              <li :for={pleg <- @position.legs}>
+                <button
+                  type="button"
+                  class="desk-pos-leg"
+                  phx-click="select_asset"
+                  phx-value-symbol={pleg.symbol}
+                  phx-target={@myself}
+                >
+                  <span class="desk-pos-leg__name">
+                    <span class={["desk-side", "desk-side--#{pleg.side}"]}>
+                      {DeskParts.side_label(pleg.side)}
+                    </span>
+                    {pleg.symbol}
+                    <span :if={tag = leg_status_tag(pleg.status)} class="desk-pos-leg__tag">
+                      {tag}
+                    </span>
+                  </span>
+                  <span class="desk-pos-leg__px">
+                    {StrategyDesk.format_price(pleg.entry_price)} → {StrategyDesk.format_price(
+                      pleg.mark_price
+                    )}
+                  </span>
+                  <span class={["desk-delta", DeskParts.delta_class(pleg.unrealized_pnl_usd)]}>
+                    {StrategyDesk.format_signed_usd(pleg.unrealized_pnl_usd)}
+                  </span>
+                </button>
+              </li>
+            </ul>
+            <div class="desk-pos-actions">
+              <button
+                id="desk-pos-favor"
+                type="button"
+                class="desk-pos-btn"
+                phx-click="mark_position"
+                phx-value-shock="favor"
+                phx-target={@myself}
+              >
+                +3% favor
+              </button>
+              <button
+                id="desk-pos-against"
+                type="button"
+                class="desk-pos-btn"
+                phx-click="mark_position"
+                phx-value-shock="against"
+                phx-target={@myself}
+              >
+                -3% against
+              </button>
+              <button
+                id="desk-pos-refresh"
+                type="button"
+                class="desk-pos-btn"
+                phx-click="mark_position"
+                phx-value-shock="live"
+                phx-target={@myself}
+              >
+                Mark live
+              </button>
+              <button
+                id="desk-pos-close"
+                type="button"
+                class="desk-pos-btn desk-pos-btn--danger"
+                phx-click="close_position"
+                phx-target={@myself}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </section>
 
         <section class="desk-box" aria-labelledby="desk-activity-heading">
@@ -606,6 +860,7 @@ defmodule ChainagentWeb.DeskLive do
           assets_by_sym={@assets_by_sym}
           run_state={@run_state}
           exec_mode={@exec_mode}
+          position={@position}
           target={@myself}
         />
 
@@ -740,7 +995,9 @@ defmodule ChainagentWeb.DeskLive do
               phx-hook="ChartSignals"
               phx-target={@myself}
               data-target={@myself}
-              data-chart={chart_payload(@active_asset, @attribution, @show_news?, @select_range?)}
+              data-chart={
+                chart_payload(@active_asset, @attribution, @show_news?, @select_range?, @position)
+              }
             >
               <canvas
                 class="desk-chart-canvas"
