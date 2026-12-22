@@ -110,11 +110,30 @@ defmodule Chainagent.Research.Polymarket do
   @doc "The market with this slug, as Gamma states it."
   @spec market(String.t()) :: {:ok, market()} | {:unavailable, atom()} | {:again, atom()}
   def market(slug) do
+    with {:ok, found} <- fetch_market_by_slug(slug) do
+      market_of(found)
+    end
+  end
+
+  defp fetch_market_by_slug(slug) do
     url = @gamma <> "/markets?" <> URI.encode_query(slug: slug)
 
     with {:ok, %{body: body}} <- OutsideRead.get(url, @json, :unnamed) do
       case Jason.decode(body) do
-        {:ok, [found | _]} -> market_of(found)
+        {:ok, [found | _]} -> {:ok, found}
+        {:ok, []} -> fetch_closed_market_by_slug(slug)
+        _other -> {:unavailable, :unreadable}
+      end
+    end
+  end
+
+  # Gamma's `/markets?slug=` omits closed contracts unless `closed=true` is passed.
+  defp fetch_closed_market_by_slug(slug) do
+    url = @gamma <> "/markets?" <> URI.encode_query(slug: slug, closed: "true")
+
+    with {:ok, %{body: body}} <- OutsideRead.get(url, @json, :unnamed) do
+      case Jason.decode(body) do
+        {:ok, [found | _]} -> {:ok, found}
         {:ok, []} -> {:unavailable, :not_found}
         _other -> {:unavailable, :unreadable}
       end
@@ -270,14 +289,8 @@ defmodule Chainagent.Research.Polymarket do
   """
   @spec live_quote(String.t()) :: {:ok, map()} | {:unavailable, atom()} | {:again, atom()}
   def live_quote(slug) when is_binary(slug) do
-    url = @gamma <> "/markets?" <> URI.encode_query(slug: slug)
-
-    with {:ok, %{body: body}} <- OutsideRead.get(url, @json, :unnamed) do
-      case Jason.decode(body) do
-        {:ok, [found | _]} -> parse_live_market(found)
-        {:ok, []} -> {:unavailable, :not_found}
-        _ -> {:unavailable, :unreadable}
-      end
+    with {:ok, found} <- fetch_market_by_slug(slug) do
+      parse_live_market(found)
     end
   end
 

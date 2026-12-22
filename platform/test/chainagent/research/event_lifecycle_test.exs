@@ -670,6 +670,51 @@ defmodule Chainagent.Research.EventLifecycleTest do
       assert DailySweep.refresh_open_polymarket_sources(now_closed, %{slug => closed_quote}) == 0
     end
 
+    test "Polymarket.live_quote/1 and market/1 fall back to closed=true when Gamma hides a closed contract" do
+      defmodule ClosedGammaStub do
+        def request(:get, url, _opts) do
+          cond do
+            String.ends_with?(url, "?slug=closed-avengers-test") ->
+              {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: "[]"}}
+
+            String.contains?(url, "slug=closed-avengers-test") and
+                String.contains?(url, "closed=true") ->
+              body =
+                Jason.encode!([
+                  %{
+                    "slug" => "closed-avengers-test",
+                    "question" => "Will Avengers pass $400M?",
+                    "outcomes" => Jason.encode!(["Yes", "No"]),
+                    "outcomePrices" => Jason.encode!(["0", "1"]),
+                    "clobTokenIds" => Jason.encode!(["tok1", "tok2"]),
+                    "closed" => true,
+                    "endDate" => "2026-12-20T12:00:00Z",
+                    "oneDayPriceChange" => -0.01,
+                    "volume24hr" => 42_000.0
+                  }
+                ])
+
+              {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: body}}
+
+            true ->
+              {:ok, %{status: 200, headers: [{"content-type", "application/json"}], body: "[]"}}
+          end
+        end
+      end
+
+      prev = Application.get_env(:regent_http, :public_client)
+      Application.put_env(:regent_http, :public_client, ClosedGammaStub)
+      on_exit(fn -> Application.put_env(:regent_http, :public_client, prev) end)
+
+      assert {:ok, quote} = Polymarket.live_quote("closed-avengers-test")
+      assert quote.closed == true
+      assert Decimal.equal?(quote.price, Decimal.new("0.00"))
+      assert Polymarket.ended?(quote)
+
+      assert {:ok, m} = Polymarket.market("closed-avengers-test")
+      assert m.closed == true
+    end
+
     test "SourceLive displays live status for open Polymarket sources, final status once closed, and links related chains" do
       slug = "will-avengers-source-live-check"
       day1_url = "https://polymarket.com/market/#{slug}?day=2026-12-19"
@@ -807,7 +852,10 @@ defmodule Chainagent.Research.EventLifecycleTest do
 
       # ChainEditLive hides Unpublish and shows Public good status on the Edit tab.
       {:ok, edit_view, _initial_html} = live(signed_in(user), "/app/chains/#{pg_chain.id}/edit")
-      edit_html = edit_view |> form("#chain-studio-switch", %{"show" => "edit"}) |> render_change()
+
+      edit_html =
+        edit_view |> form("#chain-studio-switch", %{"show" => "edit"}) |> render_change()
+
       assert has_element?(edit_view, "#chain-visibility-state", "Public good")
       assert has_element?(edit_view, "#chain-public-good-note", "Stays public automatically")
       refute has_element?(edit_view, "#chain-unpublish")
