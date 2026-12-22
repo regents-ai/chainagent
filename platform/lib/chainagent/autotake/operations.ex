@@ -41,7 +41,7 @@ defmodule Chainagent.Autotake.Operations do
       {422, "Naked short-selling is not supported in Autotake V2.",
        "Use long-only or cash-bounded strategy parameters."},
     "stale_market_data" =>
-      {503, "Market data is stale; paper order simulation failed closed.",
+      {503, "Market data is stale; paper order simulation is paused until fresh prices arrive.",
        "Retry once fresh Coinbase MCP, Advanced Trade, or Autolaunch onchain stock feeds answer."},
     "invalid_evidence" =>
       {422, "The evidence entry could not be saved.",
@@ -53,7 +53,7 @@ defmodule Chainagent.Autotake.Operations do
       {503, "Autotake could not process that request right now.", "Try again in a moment."}
   }
 
-  @private ~w(takes_mine takes_create takes_update takes_publish takes_fork takes_add_evidence strategies_run buzz_post)a
+  @private ~w(takes_mine takes_create takes_update takes_publish takes_resolve takes_fork takes_add_evidence strategies_run buzz_post)a
   def run(action, _input, nil) when action in @private,
     do: refuse("authentication_required")
 
@@ -64,6 +64,7 @@ defmodule Chainagent.Autotake.Operations do
   def run(:takes_create, input, actor), do: takes_create(input, actor)
   def run(:takes_update, input, actor), do: takes_update(input, actor)
   def run(:takes_publish, input, actor), do: takes_publish(input, actor)
+  def run(:takes_resolve, input, actor), do: takes_resolve(input, actor)
   def run(:takes_fork, input, actor), do: takes_fork(input, actor)
   def run(:takes_add_evidence, input, actor), do: takes_add_evidence(input, actor)
   def run(:strategies_run, input, actor), do: strategies_run(input, actor)
@@ -240,6 +241,46 @@ defmodule Chainagent.Autotake.Operations do
     do: Enum.any?(errors, &is_struct(&1, NoMatchingTransition))
 
   defp already_published_error?(_error), do: false
+
+  # Owner resolves a Take's forecast outcome once the target date or event passes.
+  defp takes_resolve(%{"id" => id} = body, actor) do
+    outcome =
+      case body["forecast_outcome"] do
+        "confirmed" -> :confirmed
+        "falsified" -> :falsified
+        _ -> nil
+      end
+
+    with {:outcome, true} <- {:outcome, outcome in [:confirmed, :falsified]},
+         {:ok, %Take{} = take} <- Autotake.get_take(id, actor: actor),
+         {:owner, true} <- {:owner, take.human_account_id == actor.human_account_id},
+         {:ok, resolved} <-
+           Autotake.resolve_take_forecast(
+             take,
+             %{
+               forecast_outcome: outcome,
+               forecast_resolved_value: blank_to_nil(body["forecast_resolved_value"])
+             },
+             actor: actor,
+             load: Autotake.take_loads()
+           ) do
+      success(%{take: AutotakeJSON.take(resolved)})
+    else
+      {:outcome, false} -> refuse("invalid_take")
+      {:owner, false} -> refuse("not_take_owner")
+      {:ok, nil} -> refuse("take_not_found")
+      {:error, error} -> refuse_change(error, "invalid_take")
+    end
+  end
+
+  defp blank_to_nil(nil), do: nil
+
+  defp blank_to_nil(val) when is_binary(val) do
+    case String.trim(val) do
+      "" -> nil
+      clean -> clean
+    end
+  end
 
   # POST /api/v1/takes/:id/fork — Fork a published Take into caller's own Take.
   defp takes_fork(%{"id" => id} = body, actor) do

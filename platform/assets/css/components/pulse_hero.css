@@ -86,7 +86,13 @@
 .pulse-sequence [data-story]::before {content:"";position:absolute;inset:0 0 auto;height:2px;background:var(--rd-rule);}
 .pulse-sequence span {font:.7rem var(--rd-mono);color:var(--rd-soft);}
 .pulse-sequence strong {font:500 .87rem var(--font-family-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em;}
-.pulse-sequence [aria-current=true] {color:var(--tele-ink);}
+.pulse-sequence .pulse-seq-state {
+  flex:none;font:500 .64rem var(--rd-mono);font-style:normal;letter-spacing:.04em;
+  text-transform:uppercase;padding:.12rem .35rem;border:1px solid var(--rd-rule);
+  border-radius:var(--radius-xs);color:var(--rd-soft);
+}
+.pulse-sequence [data-closed=true] {opacity:.82;}
+.pulse-sequence [aria-current=true] {color:var(--tele-ink);opacity:1;}
 .pulse-sequence [aria-current=true]::before {background:color-mix(in oklch,var(--ink) 28%,transparent);}
 .pulse-sequence [aria-current=true] span {color:var(--ink);}
 .pulse-sequence i {position:absolute;top:0;left:0;width:100%;height:2px;background:var(--ink);transform-origin:left;visibility:hidden;}

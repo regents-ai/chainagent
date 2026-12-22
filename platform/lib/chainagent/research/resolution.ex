@@ -80,13 +80,24 @@ defmodule Chainagent.Research.Resolution do
     end
   end
 
+  defp lock_resolvable_chain(id, revision) do
+    Chain
+    |> Ash.Query.filter(id == ^id and claim_revision == ^revision and visibility == :public)
+    |> Ash.Query.lock(:for_update)
+    |> Ash.read_one(actor: nil)
+    |> case do
+      {:ok, %Chain{} = chain} -> {:ok, chain}
+      _ -> :error
+    end
+  end
+
   defp settle(changeset, actor) do
     with %{human_account_id: owner} <- actor,
          %{chain_id: id, claim_revision: revision, url: url, known_at: at} <- changeset.attributes,
          {:ok, "https://" <> _ = normalized} <- SourceUrl.normalize(url),
          false <- DateTime.after?(at, DateTime.utc_now()),
-         {:ok, ^owner} <- lock_question(id, revision),
-         true <- id in FeaturedReports.ids() do
+         {:ok, %Chain{owner_id: ^owner} = chain} <- lock_resolvable_chain(id, revision),
+         true <- chain.mode == :prediction or id in FeaturedReports.ids() do
       Ash.Changeset.force_change_attribute(changeset, :url, normalized)
     else
       _ ->

@@ -151,7 +151,15 @@ defmodule ChainagentWeb.TakeLive do
         %{assigns: %{actor: actor, detail: %{value: %{take: take}}}} = socket
       )
       when not is_nil(actor) and
-             event in ["fork_take", "publish_take", "critique", "edit", "evidence", "simulate"] do
+             event in [
+               "fork_take",
+               "publish_take",
+               "resolve_take",
+               "critique",
+               "edit",
+               "evidence",
+               "simulate"
+             ] do
     if allowed_action?(event, take, actor) do
       run_action(event, params, take, actor, socket)
     else
@@ -243,6 +251,15 @@ defmodule ChainagentWeb.TakeLive do
 
   defp action("publish_take", id, _, _), do: {:takes_publish, %{"id" => id}}
 
+  defp action("resolve_take", id, _, params),
+    do:
+      {:takes_resolve,
+       %{
+         "id" => id,
+         "forecast_outcome" => params["forecast_outcome"],
+         "forecast_resolved_value" => params["forecast_resolved_value"]
+       }}
+
   defp action("critique", id, operation_id, params),
     do:
       {:buzz_post,
@@ -303,13 +320,32 @@ defmodule ChainagentWeb.TakeLive do
             "Researcher"}
         </p>
         <p class="take-prose">{@take.description}</p>
-        <p :if={@take.forecast_value}>
-          Forecast · {@take.forecast_value}
+        <p :if={@take.forecast_value || @take.forecast_date || @take.forecast_outcome != :pending}>
+          Forecast <span :if={@take.forecast_value}> · {@take.forecast_value}</span>
           <span :if={@take.forecast_date}>
             · <time datetime={Date.to_iso8601(@take.forecast_date)}>{@take.forecast_date}</time>
           </span>
+          <span
+            :if={@take.forecast_outcome in [:confirmed, :falsified]}
+            id="take-forecast-outcome"
+          >
+            · {String.capitalize(to_string(@take.forecast_outcome))}{if @take.forecast_resolved_value,
+              do: " (#{@take.forecast_resolved_value})"}
+          </span>
+          <span
+            :if={
+              @take.forecast_outcome == :pending && @take.forecast_date &&
+                Date.before?(@take.forecast_date, Date.utc_today())
+            }
+            id="take-forecast-past-due"
+          >
+            · Past target date · awaiting resolution
+          </span>
         </p>
         <AutotakeParts.kpis take={@take} />
+        <.link patch={~p"/desk?take=#{@take.id}"} class="take-desk-link">
+          Open in Strategy Desk
+        </.link>
         <.link :if={@detail.parent} navigate={~p"/takes/#{@detail.parent.id}"}>Parent · {@detail.parent.title}</.link>
         <AgentCopy.controls
           :if={@take.status == :published}
@@ -508,6 +544,37 @@ defmodule ChainagentWeb.TakeLive do
             </select>
           </label>
           <Regent.Primitives.button type="submit" variant="secondary">Add evidence</Regent.Primitives.button>
+        </form>
+      </details>
+      <details
+        :if={@take.forecast_outcome == :pending}
+        id="take-resolve-panel"
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes(["open"])}
+      >
+        <summary>Resolve forecast</summary>
+        <p>Record the actual outcome once the forecast date or event passes.</p>
+        <form
+          id="take-resolve-form"
+          class="board-form"
+          phx-submit="resolve_take"
+          phx-target={@myself}
+        >
+          <label>
+            Outcome
+            <select name="forecast_outcome" required>
+              <option value="confirmed">Confirmed</option>
+              <option value="falsified">Falsified</option>
+            </select>
+          </label>
+          <label>
+            Actual result
+            <input
+              name="forecast_resolved_value"
+              placeholder="e.g. Opened at $174M domestic, below $400M target"
+              maxlength="240"
+            />
+          </label>
+          <Regent.Primitives.button type="submit" variant="secondary">Record outcome</Regent.Primitives.button>
         </form>
       </details>
       <details>

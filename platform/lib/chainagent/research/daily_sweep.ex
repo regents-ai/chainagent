@@ -197,7 +197,7 @@ defmodule Chainagent.Research.DailySweep do
 
         candidates =
           markets
-          |> Enum.reject(&Polymarket.sports_or_esports?/1)
+          |> Enum.reject(&(Polymarket.sports_or_esports?(&1) or Polymarket.ended?(&1, now)))
           |> Enum.filter(fn m ->
             abs(m.change_24h_pts) >= @pm_min_move_pts or m.volume_24h_usd >= @pm_min_volume_usd
           end)

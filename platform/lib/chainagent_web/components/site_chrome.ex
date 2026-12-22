@@ -7,6 +7,7 @@ defmodule ChainagentWeb.Components.SiteChrome do
     {"Chain", "/chains/featured"},
     {"Watching", "/watching"},
     {"Signal Deck", "/feed?tab=deck"},
+    {"Desk", "/desk"},
     {"Inputs", "/inventory"}
   ]
 
@@ -88,6 +89,7 @@ defmodule ChainagentWeb.Components.SiteChrome do
       <div class="site-footer__details">
         <nav aria-label="Site links">
           <a href="/feed">Feed</a>
+          <a href="/desk">Strategy Desk</a>
           <a href="/app/chains">My chains</a>
           <a href="/board">Board</a>
           <a href="/agents">Agents</a>

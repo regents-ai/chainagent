@@ -97,7 +97,8 @@ defmodule Chainagent.Research.Forecast do
 
     with {:ok, _} <- Resolution.lock_question(id, revision),
          false <- FeaturedReports.closed?(id),
-         {:ok, []} <- Chainagent.Research.list_resolutions([id], actor: nil) do
+         {:ok, resolutions} <- Chainagent.Research.list_resolutions([id], actor: nil),
+         false <- Enum.any?(resolutions, &(&1.claim_revision == revision)) do
       changeset
     else
       _ ->

@@ -248,6 +248,370 @@ defmodule Chainagent.Research.DataCatalog do
       description:
         "Signal-dense systems engineering, databases, security advisories, and compiler notes.",
       default_selected?: false
+    },
+    %{
+      key: "ecb_press",
+      name: "European Central Bank Press Releases",
+      publisher: "European Central Bank",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.ecb.europa.eu/rss/press.html",
+      description:
+        "Official ECB Governing Council rate decisions, euro liquidity operations, and policy statements.",
+      default_selected?: false
+    },
+    %{
+      key: "us_treasury_press",
+      name: "U.S. Treasury Press Releases",
+      publisher: "U.S. Department of the Treasury",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://home.treasury.gov/rss/press-releases",
+      description:
+        "Quarterly refunding schedules, bond buyback announcements, sanctions, and fiscal policy releases.",
+      default_selected?: false
+    },
+    %{
+      key: "bls_releases",
+      name: "Bureau of Labor Statistics Releases",
+      publisher: "U.S. Bureau of Labor Statistics",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.bls.gov/feed/bls_latest.rss",
+      description:
+        "Official CPI inflation, nonfarm payrolls, PPI, and wage growth data releases.",
+      default_selected?: false
+    },
+    %{
+      key: "boe_news",
+      name: "Bank of England News",
+      publisher: "Bank of England",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.bankofengland.co.uk/rss/news",
+      description:
+        "Monetary Policy Committee rate announcements, gilt operations, and financial stability reports.",
+      default_selected?: false
+    },
+    %{
+      key: "cftc_press",
+      name: "CFTC Press Releases",
+      publisher: "Commodity Futures Trading Commission",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.cftc.gov/RSS/RSSGP/rssgp.xml",
+      description:
+        "Derivatives market enforcement actions, commodity rulings, and prediction market regulation.",
+      default_selected?: false
+    },
+    %{
+      key: "cisa_advisories",
+      name: "CISA Cybersecurity Advisories",
+      publisher: "Cybersecurity & Infrastructure Security Agency",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      description:
+        "Federal critical-infrastructure alerts, zero-day advisories, and post-quantum transition guidance.",
+      default_selected?: false
+    },
+    %{
+      key: "bis_speeches",
+      name: "BIS Central Bankers' Speeches",
+      publisher: "Bank for International Settlements",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.bis.org/doclist/cbspeeches.rss",
+      description:
+        "Global central bank policy speeches covering monetary policy, reserve assets, and settlement rails.",
+      default_selected?: false
+    },
+    %{
+      key: "cnbc_markets",
+      name: "CNBC Markets Wire",
+      publisher: "CNBC",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
+      description:
+        "Breaking macro, Treasury yield, equity index, and digital asset market coverage.",
+      default_selected?: false
+    },
+    %{
+      key: "ft_markets",
+      name: "Financial Times Markets",
+      publisher: "Financial Times",
+      category: "macro",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.ft.com/markets?format=rss",
+      description:
+        "Global sovereign bond, FX, commodities, gold, and institutional capital flow reporting.",
+      default_selected?: false
+    },
+    %{
+      key: "coinmetrics_state",
+      name: "Coin Metrics State of the Network",
+      publisher: "Coin Metrics",
+      category: "crypto",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://coinmetrics.substack.com/feed",
+      description:
+        "Institutional on-chain metrics, exchange flows, stablecoin velocity, and market structure.",
+      default_selected?: false
+    },
+    %{
+      key: "blockworks",
+      name: "Blockworks Markets",
+      publisher: "Blockworks",
+      category: "crypto",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://blockworks.co/feed",
+      description:
+        "Institutional crypto flows, DeFi protocol economics, Solana/Ethereum metrics, and macro tie-ins.",
+      default_selected?: false
+    },
+    %{
+      key: "dl_news",
+      name: "DL News DeFi & Policy",
+      publisher: "DL News",
+      category: "crypto",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.dlnews.com/arc/outboundfeeds/rss/",
+      description:
+        "DeFi governance disputes, regulatory bills, exploit forensics, and stablecoin issuer reporting.",
+      default_selected?: false
+    },
+    %{
+      key: "decrypt",
+      name: "Decrypt Crypto News",
+      publisher: "Decrypt",
+      category: "crypto",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://decrypt.co/feed",
+      description:
+        "Real-time crypto, AI token, prediction market, and major ecosystem launch reporting.",
+      default_selected?: false
+    },
+    %{
+      key: "unchained",
+      name: "Unchained Crypto",
+      publisher: "Unchained",
+      category: "crypto",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://unchainedcrypto.com/feed/",
+      description:
+        "Protocol policy, ETF filings, tokenomics changes, and crypto regulatory coverage.",
+      default_selected?: false
+    },
+    %{
+      key: "bitcoin_optech",
+      name: "Bitcoin Optech Newsletter",
+      publisher: "Bitcoin Optech",
+      category: "crypto",
+      kind: :feed,
+      format: "Atom",
+      cadence: "Daily",
+      url: "https://bitcoinops.org/feed.xml",
+      description:
+        "Weekly primary-source Bitcoin protocol engineering, soft-fork proposals, and security disclosures.",
+      default_selected?: false
+    },
+    %{
+      key: "bitcoin_core_releases",
+      name: "Bitcoin Core Releases",
+      publisher: "bitcoin/bitcoin",
+      category: "crypto",
+      kind: :github_releases,
+      format: "GitHub Releases",
+      cadence: "Every 15m",
+      url: "https://github.com/bitcoin/bitcoin/releases.atom",
+      description:
+        "Official Bitcoin Core tagged releases, consensus rules, P2P changes, and security patches.",
+      default_selected?: false
+    },
+    %{
+      key: "reth_releases",
+      name: "Paradigm Reth Releases",
+      publisher: "paradigmxyz/reth",
+      category: "crypto",
+      kind: :github_releases,
+      format: "GitHub Releases",
+      cadence: "Every 15m",
+      url: "https://github.com/paradigmxyz/reth/releases.atom",
+      description:
+        "Rust Ethereum execution client releases, hard-fork activations, and performance upgrades.",
+      default_selected?: false
+    },
+    %{
+      key: "solana_agave_releases",
+      name: "Anza Agave (Solana) Releases",
+      publisher: "anza-xyz/agave",
+      category: "crypto",
+      kind: :github_releases,
+      format: "GitHub Releases",
+      cadence: "Every 15m",
+      url: "https://github.com/anza-xyz/agave/releases.atom",
+      description:
+        "Solana validator client releases, fee-market upgrades, and network stability patches.",
+      default_selected?: false
+    },
+    %{
+      key: "arbitrum_nitro_releases",
+      name: "Arbitrum Nitro Releases",
+      publisher: "OffchainLabs/nitro",
+      category: "crypto",
+      kind: :github_releases,
+      format: "GitHub Releases",
+      cadence: "Every 15m",
+      url: "https://github.com/OffchainLabs/nitro/releases.atom",
+      description:
+        "Arbitrum sequencer, stylus, and fraud-proof release notes across L2 ecosystems.",
+      default_selected?: false
+    },
+    %{
+      key: "foundry_releases",
+      name: "Foundry Releases",
+      publisher: "foundry-rs/foundry",
+      category: "crypto",
+      kind: :github_releases,
+      format: "GitHub Releases",
+      cadence: "Every 15m",
+      url: "https://github.com/foundry-rs/foundry/releases.atom",
+      description:
+        "EVM smart-contract compiler, forge, and cast toolchain updates for protocol developers.",
+      default_selected?: false
+    },
+    %{
+      key: "anthropic_news",
+      name: "Anthropic News",
+      publisher: "Anthropic",
+      category: "ai",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://www.anthropic.com/news/rss.xml",
+      description:
+        "Model launches, policy publications, safety evaluations, and enterprise compute announcements.",
+      default_selected?: false
+    },
+    %{
+      key: "deepmind_blog",
+      name: "Google DeepMind Blog",
+      publisher: "Google DeepMind",
+      category: "ai",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://deepmind.google/blog/rss.xml",
+      description:
+        "Frontier Gemini, scientific discovery, reasoning benchmarks, and AI systems papers.",
+      default_selected?: false
+    },
+    %{
+      key: "nist_cyber",
+      name: "NIST Cybersecurity Insights",
+      publisher: "NIST",
+      category: "ai",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Daily",
+      url: "https://www.nist.gov/blogs/cybersecurity-insights/rss.xml",
+      description:
+        "Official post-quantum cryptography standards, AI risk frameworks, and federal security updates.",
+      default_selected?: false
+    },
+    %{
+      key: "arxiv_crypto",
+      name: "arXiv Cryptography & Security",
+      publisher: "Cornell arXiv (cs.CR)",
+      category: "ai",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Daily",
+      url: "https://rss.arxiv.org/rss/cs.CR",
+      description:
+        "Daily preprints on elliptic-curve cryptanalysis, post-quantum schemes, ZK proofs, and security.",
+      default_selected?: false
+    },
+    %{
+      key: "aws_whats_new",
+      name: "AWS What's New",
+      publisher: "Amazon Web Services",
+      category: "engineering",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://aws.amazon.com/about-aws/whats-new/recent/feed/",
+      description:
+        "Cloud compute capacity, GPU instance launches, networking, and enterprise infrastructure updates.",
+      default_selected?: false
+    },
+    %{
+      key: "github_changelog",
+      name: "GitHub Changelog",
+      publisher: "GitHub",
+      category: "engineering",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://github.blog/changelog/feed/",
+      description:
+        "Platform developer workflows, agent integrations, supply-chain security, and API releases.",
+      default_selected?: false
+    },
+    %{
+      key: "krebs_security",
+      name: "Krebs on Security",
+      publisher: "Krebs on Security",
+      category: "engineering",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Every 15m",
+      url: "https://krebsonsecurity.com/feed/",
+      description:
+        "Primary investigative reporting on breaches, supply-chain exploits, and financial cybercrime.",
+      default_selected?: false
+    },
+    %{
+      key: "stripe_blog",
+      name: "Stripe Blog",
+      publisher: "Stripe",
+      category: "engineering",
+      kind: :feed,
+      format: "RSS",
+      cadence: "Daily",
+      url: "https://stripe.com/blog/feed.rss",
+      description:
+        "Global internet commerce telemetry, stablecoin settlement rails, and payment infrastructure.",
+      default_selected?: false
     }
   ]
 
@@ -396,6 +760,56 @@ defmodule Chainagent.Research.DataCatalog do
           include_keywords: "",
           exclude_keywords: "",
           highlight_keywords: "rust, postgres, distributed, security",
+          pinned: false
+        }
+      ]
+    },
+    %{
+      key: "chart_catalysts",
+      name: "Chart Catalysts",
+      description:
+        "Central banks, Treasury refunding, federal security alerts, and fast crypto wires that move charts.",
+      columns: [
+        %{
+          catalog_key: "fed_press",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "fomc, rate, inflation, liquidity",
+          pinned: true
+        },
+        %{
+          catalog_key: "ecb_press",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "rate, hike, inflation, euro",
+          pinned: false
+        },
+        %{
+          catalog_key: "us_treasury_press",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "buyback, refunding, yield, debt",
+          pinned: false
+        },
+        %{
+          catalog_key: "cisa_advisories",
+          include_keywords: "",
+          exclude_keywords: "",
+          highlight_keywords: "quantum, cryptography, zero-day, advisory",
+          pinned: false
+        },
+        %{
+          catalog_key: "the_block",
+          include_keywords: "",
+          exclude_keywords: "sponsored, podcast",
+          highlight_keywords: "etf, sec, hyperliquid, liquidation",
+          pinned: false
+        },
+        %{
+          catalog_key: "blockworks",
+          include_keywords: "",
+          exclude_keywords: "sponsored, podcast",
+          highlight_keywords: "sol, eth, btc, inflows",
           pinned: false
         }
       ]

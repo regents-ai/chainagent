@@ -47,7 +47,7 @@ defmodule ChainagentWeb.Components.MarketTrail do
 
     {:ok,
      %{
-       odds: if(odds && odds.slug == slug && !odds.closed, do: LiveQuotes.format_pm_marker(odds)),
+       odds: if(odds && odds.slug == slug, do: LiveQuotes.format_pm_marker(odds)),
        btc: if(btc, do: LiveQuotes.format_hl_marker(btc)),
        at: Calendar.strftime(DateTime.utc_now(), "%H:%M UTC")
      }}
@@ -83,12 +83,14 @@ defmodule ChainagentWeb.Components.MarketTrail do
   def stream(series, arrivals, quotes) do
     latest = List.first(arrivals || []) || series.source
     odds = quotes && quotes.odds
+    closed? = is_map(odds) and Map.get(odds, :closed, false)
 
     %{
       history: history(series.cited ++ (arrivals || []), odds),
       parent: series.node,
       value: if(odds, do: odds.price_text, else: reading(latest) |> String.split(" · ") |> hd()),
       at: if(odds, do: quotes.at, else: ResearchDesk.stamp(latest.inserted_at)),
+      closed: closed?,
       href: if(odds, do: odds.url, else: ~p"/sources/#{latest.id}")
     }
   end
@@ -142,7 +144,7 @@ defmodule ChainagentWeb.Components.MarketTrail do
         </span>
       </div>
       <div :if={@prices && @prices.odds}>
-        <small>Current odds</small>
+        <small>{if Map.get(@prices.odds, :closed), do: "Closed · final odds", else: "Current odds"}</small>
         <a href={@prices.odds.url} target="_blank" rel="noopener noreferrer">{@prices.odds.price_text} ↗</a>
         <span>Checked {@prices.at}</span>
       </div>

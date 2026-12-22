@@ -151,6 +151,20 @@
   color: var(--color-accent-text);
 }
 
+.deck-item__chart-link {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: var(--space-2xs);
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  font-size: .7rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
 .signal-deck__board {
   position: relative;
   display: flex;

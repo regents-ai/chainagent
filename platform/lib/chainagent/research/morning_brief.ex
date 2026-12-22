@@ -38,7 +38,8 @@ defmodule Chainagent.Research.MorningBrief do
         labels
         |> Enum.sort_by(& &1.labelled_at, {:desc, DateTime})
         |> Enum.group_by(fn s ->
-          "hour-#{min(23, DateTime.diff(s.labelled_at, since, :hour))}"
+          bucket = DateTime.diff(s.labelled_at, since, :hour) |> max(0) |> min(23)
+          "hour-#{bucket}"
         end)
 
       {:ok,

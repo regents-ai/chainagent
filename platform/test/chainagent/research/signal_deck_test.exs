@@ -287,10 +287,13 @@ defmodule Chainagent.Research.SignalDeckTest do
       assert {:ok, nil} = Research.get_source_by_url(item.url, actor: bob)
     end
 
-    test "DataCatalog exposes 18 curated feeds and 4 starter decks" do
-      assert length(DataCatalog.list()) == 18
+    test "DataCatalog exposes 46 curated feeds and 5 starter decks" do
+      feeds = DataCatalog.list()
+      assert length(feeds) == 46
+      assert length(Enum.uniq_by(feeds, & &1.key)) == 46
+      assert length(Enum.uniq_by(feeds, & &1.url)) == 46
       assert length(DataCatalog.starter_keys()) == 4
-      assert length(DataCatalog.decks()) == 4
+      assert length(DataCatalog.decks()) == 5
 
       for deck <- DataCatalog.decks() do
         assert {:ok, ^deck} = DataCatalog.fetch_deck(deck.key)
