@@ -25,7 +25,8 @@ defmodule Chainagent.Research.Refused do
   - `keep_loose`: a keep for no chain is not placed;
   - `keep_placed`: a placed keep is not placed again;
   - `already_public`: only a private chain is published;
-  - `already_private`: only a public chain is unpublished.
+  - `already_private`: only a public chain is unpublished;
+  - `public_good_locked`: site-created public-good chains stay public and cannot be unpublished.
 
   A move a record's lifecycle has no transition for
   (`AshStateMachine.Errors.NoMatchingTransition`) is answered with the code for

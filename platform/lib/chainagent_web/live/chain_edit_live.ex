@@ -596,16 +596,28 @@ defmodule ChainagentWeb.ChainEditLive do
   attr :myself, :any, required: true
 
   defp visibility(assigns) do
+    assigns = assign(assigns, :public_good?, Chain.public_good?(assigns.chain))
+
     ~H"""
     <section id="chain-visibility" class="chain-panel" aria-labelledby="chain-visibility-title">
       <h2 id="chain-visibility-title">Visibility</h2>
       <ChainParts.private_notice :if={@chain.visibility == :private} id="chain-edit-private" />
       <div class="chain-publish">
         <Primitives.status id="chain-visibility-state">
-          {if @chain.visibility == :public, do: "Published", else: "Draft"}
+          <%= cond do %>
+            <% @public_good? -> %>
+              Public good
+            <% @chain.visibility == :public -> %>
+              Published
+            <% true -> %>
+              Draft
+          <% end %>
         </Primitives.status>
         <span class="chain-publish__revision">
           Revision <Primitives.figure value={ChainagentWeb.Format.int(@chain.revision)} />
+        </span>
+        <span :if={@public_good?} id="chain-public-good-note" class="chain-publish__revision">
+          Stays public automatically
         </span>
         <fieldset class="chain-form__actions">
           <Primitives.button
@@ -619,7 +631,7 @@ defmodule ChainagentWeb.ChainEditLive do
             Publish
           </Primitives.button>
           <Primitives.button
-            :if={@chain.visibility == :public}
+            :if={@chain.visibility == :public and not @public_good?}
             id="chain-unpublish"
             type="button"
             variant="secondary"

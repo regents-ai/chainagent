@@ -28,13 +28,14 @@ defmodule ChainagentWeb.SourceLive do
   alias Ash.Error.Changes.InvalidAttribute
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{Node, Source}
+  alias Chainagent.Research.{LiveQuotes, MarketPrice, Node, Polymarket, Source}
   alias ChainagentWeb.Components.ChainParts
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.{Read, TimeZone}
   alias Regent.Primitives
 
   @page 24
+  @pm_poll_ms 60_000
   @tile [:first_on, :last_on, :source_count, :owner_person, :supporting_count, :disputing_count]
   @not_again "That couldn’t be asked again. Refresh the page and try again."
 
@@ -49,13 +50,26 @@ defmodule ChainagentWeb.SourceLive do
        source: %Read{},
        public: %Read{},
        own: %Read{},
+       pm_slug: nil,
+       pm_quote: nil,
+       pm_at: nil,
+       pm_market: nil,
+       related_chains: [],
        said: nil
      )}
   end
 
   # The site read the source, or was asked to again: only the source is read again.
   @impl true
-  def update(%{changed: true}, socket), do: {:ok, read_source(socket)}
+  def update(%{changed: true}, socket),
+    do: {:ok, socket |> read_source() |> load_polymarket_state()}
+
+  # Periodic live Polymarket refresh while open; stops once closed or navigated away.
+  def update(%{live_market_for: slug}, %{assigns: %{pm_slug: slug}} = socket) do
+    {:ok, refresh_polymarket_quote(socket, slug)}
+  end
+
+  def update(%{live_market_for: _other}, socket), do: {:ok, socket}
 
   # The shell renders this with every update of its own, so the page is read
   # again only for a different reader or source.
@@ -75,6 +89,7 @@ defmodule ChainagentWeb.SourceLive do
          socket
          |> assign(shown: {actor, source_id}, said: nil)
          |> read_source()
+         |> load_polymarket_state()
          |> Read.clear(:public)
          |> Read.clear(:own)
          |> read_page(:public, nil)
@@ -110,13 +125,18 @@ defmodule ChainagentWeb.SourceLive do
     {public, more_public} = assigns.public.value || {[], nil}
     {own, more_own} = assigns.own.value || {[], nil}
 
+    snapshot_day = Polymarket.snapshot_day(source.url)
+    pm_ended? = is_map(assigns.pm_quote) and Polymarket.ended?(assigns.pm_quote)
+
     assigns =
       assign(assigns,
         shown_source: source,
         public_shown: public,
         more_public: more_public,
         own_shown: own,
-        more_own: more_own
+        more_own: more_own,
+        snapshot_day: snapshot_day,
+        pm_ended?: pm_ended?
       )
 
     ~H"""
@@ -143,6 +163,59 @@ defmodule ChainagentWeb.SourceLive do
         <ChainParts.source_state id="source-state" source={@shown_source} />
         <ChainParts.lake_label id="source-label" source={@shown_source} states reason />
       </p>
+
+      <section
+        :if={@pm_quote}
+        id="source-polymarket-status"
+        class="chain-panel source-market-card"
+        data-closed={to_string(@pm_ended?)}
+        aria-labelledby="source-pm-title"
+      >
+        <div class="source-market-card__head">
+          <h2 id="source-pm-title">
+            {if @pm_ended?, do: "Polymarket final result", else: "Live Polymarket odds"}
+          </h2>
+          <Primitives.status
+            id="source-pm-state"
+            tone={if @pm_ended?, do: "neutral", else: "success"}
+          >
+            {if @pm_ended?, do: "Closed on Polymarket", else: "Open · updates until closed"}
+          </Primitives.status>
+        </div>
+        <div class="source-market-card__reading">
+          <strong>
+            {@pm_quote.outcome} {MarketPrice.figure(@pm_quote.price, :percent)}
+          </strong>
+          <span :if={is_number(@pm_quote.change_24h_pts)}>
+            {format_pm_delta(@pm_quote.change_24h_pts)} 24h
+          </span>
+          <span :if={is_number(@pm_quote.volume_24h_usd) and @pm_quote.volume_24h_usd > 0}>
+            ${:erlang.float_to_binary(@pm_quote.volume_24h_usd / 1_000_000.0, decimals: 2)}M vol
+          </span>
+        </div>
+        <p class="source-market-card__note">
+          <%= if @pm_ended? do %>
+            Market closed on Polymarket; odds are final and no longer updating.
+            <span :if={@pm_quote.ends_at}>
+              Ended {TimeZone.date(@pm_quote.ends_at, @time_zone)}.
+            </span>
+          <% else %>
+            Refreshes automatically every 60s while this market stays open, and stops once closed.
+            <span :if={@pm_quote.ends_at}>
+              Scheduled close {TimeZone.date(@pm_quote.ends_at, @time_zone)}.
+            </span>
+          <% end %>
+          <span :if={@pm_at}> Checked {@pm_at}.</span>
+          <span :if={@snapshot_day}>
+            Below is the archived snapshot captured on {ChainParts.date(@snapshot_day)}.
+          </span>
+        </p>
+        <p :if={@pm_market} class="source-market-card__link">
+          <.link navigate={~p"/markets/#{@pm_market.id}"}>
+            View full price history on Chainagent ↗
+          </.link>
+        </p>
+      </section>
 
       <blockquote
         :if={@shown_source.excerpt || @shown_source.summary}
@@ -258,7 +331,7 @@ defmodule ChainagentWeb.SourceLive do
           The C&amp;E Chains couldn’t be loaded. Refresh the page to try again.
         </Primitives.notice>
         <Primitives.empty_state
-          :if={@public.state == :ready and @public_shown == []}
+          :if={@public.state == :ready and @public_shown == [] and @related_chains == []}
           id="source-chains-empty"
           title="No public C&E Chains"
         />
@@ -267,6 +340,20 @@ defmodule ChainagentWeb.SourceLive do
           id="source-chains-list"
           chains={@public_shown}
         />
+        <div :if={@public_shown == [] and @related_chains != []} id="source-related-chains">
+          <p class="source-about__note">
+            Public chains tracking this Polymarket market across dated snapshots:
+          </p>
+          <ul class="chain-tiles">
+            <li :for={chain <- @related_chains}>
+              <ChainParts.tile
+                id={"related-#{chain.id}"}
+                chain={chain}
+                href={~p"/chains/#{chain.id}"}
+              />
+            </li>
+          </ul>
+        </div>
         <.more :if={@more_public} list="public" myself={@myself} />
       </section>
 
@@ -330,6 +417,64 @@ defmodule ChainagentWeb.SourceLive do
       Read.now(socket, :source, id, fn ->
         Research.get_source(id, load: [:stream, :market], actor: socket.assigns.actor)
       end)
+
+  defp load_polymarket_state(%{assigns: %{source: %Read{value: %Source{} = source}}} = socket) do
+    case Polymarket.slug(source.url) do
+      {:ok, slug} ->
+        pm_market = source.market || find_listed_market(slug)
+        related = find_related_chains(slug)
+
+        socket
+        |> assign(pm_slug: slug, pm_market: pm_market, related_chains: related)
+        |> refresh_polymarket_quote(slug)
+
+      :error ->
+        assign(socket,
+          pm_slug: nil,
+          pm_quote: nil,
+          pm_at: nil,
+          pm_market: nil,
+          related_chains: []
+        )
+    end
+  end
+
+  defp load_polymarket_state(socket) do
+    assign(socket, pm_slug: nil, pm_quote: nil, pm_at: nil, pm_market: nil, related_chains: [])
+  end
+
+  defp refresh_polymarket_quote(socket, slug) do
+    quote = LiveQuotes.polymarket_quote(slug)
+    at = if quote, do: Calendar.strftime(DateTime.utc_now(), "%H:%M UTC")
+
+    if connected?(socket) and is_map(quote) and not Polymarket.ended?(quote) do
+      send_update_after(socket.assigns.myself, [live_market_for: slug], @pm_poll_ms)
+    end
+
+    assign(socket, pm_quote: quote, pm_at: at)
+  end
+
+  defp find_listed_market(slug) do
+    case Research.list_markets() do
+      {:ok, markets} -> Enum.find(markets, &(&1.venue == :polymarket and &1.slug == slug))
+      _ -> nil
+    end
+  end
+
+  defp find_related_chains(slug) do
+    prefix = Polymarket.url(slug)
+
+    case Research.list_public_chains_citing_prefix(prefix, load: @tile, page: [limit: 6]) do
+      {:ok, %{results: results}} -> results
+      {:ok, results} when is_list(results) -> results
+      _ -> []
+    end
+  end
+
+  defp format_pm_delta(delta) when is_number(delta) do
+    sign = if delta > 0, do: "+", else: ""
+    "#{sign}#{:erlang.float_to_binary(delta * 1.0, decimals: 1)}pt"
+  end
 
   # The public chains citing the source (`:public`), read as nobody in particular,
   # or the reader's own private ones (`:own`), none for a visitor, on screen and

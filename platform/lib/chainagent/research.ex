@@ -126,6 +126,7 @@ defmodule Chainagent.Research do
       define :agent_bring_link, action: :agent_bring
       define :note_market_move, action: :market_move
       define :list_market_moves, action: :market_moves, args: [:market_id]
+      define :refresh_market_source, action: :refresh_market_snapshot
     end
 
     resource Keep do
@@ -228,11 +229,13 @@ defmodule Chainagent.Research do
       define :edit_chain, action: :edit
       define :publish_chain, action: :publish
       define :unpublish_chain, action: :unpublish
+      define :mark_chain_public_good, action: :mark_public_good
       define :get_chain, action: :read, get_by: [:id], not_found_error?: false
       define :get_chain_for_display, action: :display, args: [:id], not_found_error?: false
       define :list_chains_by_owner, action: :by_owner, args: [:owner_id]
       define :list_public_chains, action: :public
       define :list_public_chains_citing, action: :citing_source, args: [:source_id]
+      define :list_public_chains_citing_prefix, action: :citing_url_prefix, args: [:prefix]
       define :list_private_chains_citing, action: :private_citing_source, args: [:source_id]
       define :list_public_chains_listed, action: :public_listed, args: [:ids]
       define :list_attachable_chains, action: :attachable, args: [:target_id]

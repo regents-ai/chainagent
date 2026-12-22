@@ -267,6 +267,10 @@ defmodule Chainagent.Research.Source do
       transition :retrieve, from: :link_supplied, to: [:retrieved, :unavailable]
       transition :read_failed, from: :link_supplied, to: :unavailable
       transition :retry, from: :unavailable, to: :link_supplied
+
+      transition :refresh_market_snapshot,
+        from: [:link_supplied, :retrieved, :unavailable],
+        to: :retrieved
     end
   end
 
@@ -642,6 +646,16 @@ defmodule Chainagent.Research.Source do
       change Chainagent.Research.Source.Retrieve
     end
 
+    # Refreshes a live market (e.g. Polymarket) source in place while its contract
+    # is open, and records final settled odds once the venue closes it.
+    update :refresh_market_snapshot do
+      accept [:title, :summary, :excerpt, :read_at, :published_at, :market_id]
+      require_atomic? false
+      validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
+      change transition_state(:retrieved)
+      change set_attribute(:unavailable_reason, nil)
+    end
+
     # The job's last try at the page failed: recorded unavailable, for the
     # reason that try gave, else `unreadable` (`Chainagent.Research.Source.Retrieve`).
     update :read_failed do
@@ -901,7 +915,7 @@ defmodule Chainagent.Research.Source do
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
     end
 
-    policy action([:collect, :market_move, :take_question]) do
+    policy action([:collect, :market_move, :take_question, :refresh_market_snapshot]) do
       authorize_if actor_attribute_equals(:role, :system)
     end
 
@@ -924,6 +938,7 @@ defmodule Chainagent.Research.Source do
     publish :read_failed, ["source", :id], transform: &state/1
     publish :retry, ["source", :id], transform: &state/1
     publish :label, ["source", :id], transform: &state/1
+    publish :refresh_market_snapshot, ["source", :id], transform: &state/1
 
     publish :label, ["lake"], transform: &lake_label/1
     publish :collect, ["arrivals"], transform: fn _ -> :source end

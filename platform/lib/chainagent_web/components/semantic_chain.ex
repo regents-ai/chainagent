@@ -175,6 +175,7 @@ defmodule ChainagentWeb.Components.SemanticChain do
       assign(assigns,
         route: ~p"/chains/#{id}",
         private?: assigns.chain.visibility == :private,
+        public_good?: Chainagent.Research.Chain.public_good?(assigns.chain),
         chart_slices: chart_slices,
         chain_deadline: deadline,
         chain_closed?: closed?,
@@ -185,7 +186,15 @@ defmodule ChainagentWeb.Components.SemanticChain do
     <article id="chain-page" class="rd rd-chain">
       <div class="rd-crumb">
         <a href="/">Pulse</a>
-        / <span>{if @private?, do: "Private draft", else: "Public chain"}</span>
+        /
+        <span><%= cond do %>
+          <% @private? -> %>
+            Private draft
+          <% @public_good? -> %>
+            Public good
+          <% true -> %>
+            Public chain
+        <% end %></span>
         <span :if={@chain_deadline} class="rd-crumb__state" data-closed={to_string(@chain_closed?)}>
           · {@chain_deadline}
         </span>

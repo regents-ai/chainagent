@@ -19,6 +19,7 @@ defmodule Chainagent.Research.Source.Retrieve do
   alias AshOban.Errors.SnoozeJob
   alias Chainagent.Limits
   alias Chainagent.Research.Citation.VerifyForSource
+  alias Chainagent.Research.Polymarket
   alias Chainagent.Research.Source.ReadAgain
   alias Chainagent.Research.SourcePage
 
@@ -29,12 +30,43 @@ defmodule Chainagent.Research.Source.Retrieve do
 
       case Limits.spend_until(:source_host, URI.parse(source.url).host) do
         :ok ->
-          record(changeset, SourcePage.read(source.url))
+          record(changeset, read_source(source.url))
 
         {:limited, seconds} ->
           Ash.Changeset.add_error(changeset, SnoozeJob.exception(snooze_for: seconds))
       end
     end)
+  end
+
+  defp read_source(url) do
+    case Polymarket.slug(url) do
+      {:ok, slug} -> read_polymarket(slug, url)
+      :error -> SourcePage.read(url)
+    end
+  end
+
+  defp read_polymarket(slug, url) do
+    now = DateTime.utc_now()
+
+    case Polymarket.live_quote(slug) do
+      {:ok, quote} ->
+        summary = Polymarket.snapshot_summary(quote, now)
+        excerpt = Polymarket.snapshot_excerpt(quote, now)
+
+        {:ok,
+         %{
+           title: Polymarket.snapshot_title(quote, now),
+           publisher: "Polymarket",
+           excerpt: excerpt,
+           summary: summary,
+           plain_text: "#{quote.name}\n#{summary}\n#{excerpt}",
+           published_on: Polymarket.snapshot_day(url) || DateTime.to_date(now),
+           date_source: :feed
+         }}
+
+      other ->
+        other
+    end
   end
 
   defp record(changeset, {:ok, page}) do
@@ -47,16 +79,24 @@ defmodule Chainagent.Research.Source.Retrieve do
         {source.published_on, source.date_source}
       end
 
-    changeset
-    |> AshStateMachine.transition_state(:retrieved)
-    |> Ash.Changeset.force_change_attributes(%{
+    attrs = %{
       read_at: DateTime.utc_now(),
       title: page.title || source.title,
       publisher: page.publisher || source.publisher,
       excerpt: page.excerpt,
       published_on: published_on,
       date_source: date_source
-    })
+    }
+
+    attrs =
+      case Map.get(page, :summary) do
+        s when is_binary(s) -> Map.put(attrs, :summary, s)
+        _ -> attrs
+      end
+
+    changeset
+    |> AshStateMachine.transition_state(:retrieved)
+    |> Ash.Changeset.force_change_attributes(attrs)
     |> Ash.Changeset.after_action(fn _changeset, updated ->
       VerifyForSource.verify(updated.id, page.plain_text)
       {:ok, updated}

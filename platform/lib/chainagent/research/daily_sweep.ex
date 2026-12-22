@@ -93,9 +93,10 @@ defmodule Chainagent.Research.DailySweep do
         actor: @system
       )
 
-    pm_count = gather_polymarket_movers(now)
+    {pm_count, movers_by_slug} = gather_polymarket_movers(now)
+    pm_refreshed = refresh_open_polymarket_sources(now, movers_by_slug)
     hl_count = gather_hyperliquid_movers(now)
-    total_gathered = feed_items + pm_count + hl_count
+    total_gathered = feed_items + pm_count + pm_refreshed + hl_count
 
     checkpoint =
       checkpoint
@@ -194,6 +195,7 @@ defmodule Chainagent.Research.DailySweep do
     case Polymarket.top_movers(limit: 80) do
       {:ok, markets} ->
         LiveQuotes.put_cache(:pm_movers, markets)
+        movers_by_slug = Map.new(markets, &{&1.slug, &1})
 
         candidates =
           markets
@@ -204,13 +206,149 @@ defmodule Chainagent.Research.DailySweep do
           |> Enum.sort_by(&{abs(&1.change_24h_pts), &1.volume_24h_usd}, :desc)
           |> Enum.take(5)
 
-        Enum.count(candidates, fn m ->
-          url = "#{m.url}?day=#{day}"
-          record_daily_event(url, pm_title(m), "Polymarket", pm_summary(m), now)
-        end)
+        markets_by_slug = listed_polymarket_ids()
+
+        count =
+          Enum.count(candidates, fn m ->
+            url = "#{m.url}?day=#{day}"
+            upsert_polymarket_source(url, m, now, Map.get(markets_by_slug, m.slug))
+          end)
+
+        {count, movers_by_slug}
 
       _ ->
-        0
+        {0, %{}}
+    end
+  end
+
+  @doc """
+  Refreshes existing Polymarket sources on every sweep until Polymarket closes each
+  contract. Open contracts keep updating today's daily snapshot and any non-dated
+  contract link; once closed, the final settled odds are written once and further
+  polling stops.
+  """
+  @spec refresh_open_polymarket_sources(DateTime.t(), %{optional(String.t()) => map()}) ::
+          non_neg_integer()
+  def refresh_open_polymarket_sources(now \\ DateTime.utc_now(), movers_by_slug \\ %{}) do
+    since = DateTime.add(now, -90, :day)
+
+    sources =
+      Source
+      |> Ash.Query.filter(inserted_at >= ^since and contains(url, "polymarket.com/market/"))
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.limit(120)
+      |> Ash.read!(actor: @system)
+
+    markets_by_slug = listed_polymarket_ids()
+
+    sources
+    |> Enum.group_by(fn s ->
+      case Polymarket.slug(s.url) do
+        {:ok, slug} -> slug
+        :error -> nil
+      end
+    end)
+    |> Map.delete(nil)
+    |> Enum.reject(fn {_slug, rows} -> Enum.any?(rows, &finalized_pm_source?/1) end)
+    |> Enum.take(25)
+    |> Enum.reduce(0, fn {slug, rows}, acc ->
+      quote = Map.get(movers_by_slug, slug) || LiveQuotes.polymarket_quote(slug)
+      acc + sync_polymarket_slug_rows(slug, rows, quote, now, Map.get(markets_by_slug, slug))
+    end)
+  rescue
+    _ -> 0
+  end
+
+  defp finalized_pm_source?(%{summary: summary}) when is_binary(summary),
+    do: String.contains?(summary, "Closed Polymarket final")
+
+  defp finalized_pm_source?(_), do: false
+
+  defp sync_polymarket_slug_rows(_slug, _rows, nil, _now, _market_id), do: 0
+
+  defp sync_polymarket_slug_rows(slug, rows, quote, now, market_id) do
+    {dated, plain} = Enum.split_with(rows, &(Polymarket.snapshot_day(&1.url) != nil))
+
+    if Polymarket.ended?(quote, now) do
+      finalize_closed_pm_rows(dated, plain, quote, now, market_id)
+    else
+      refresh_open_pm_rows(slug, dated, plain, quote, now, market_id)
+    end
+  end
+
+  defp finalize_closed_pm_rows(dated, plain, quote, now, market_id) do
+    latest_dated = Enum.max_by(dated, &Polymarket.snapshot_day(&1.url), Date, fn -> nil end)
+    to_finalize = Enum.uniq_by(plain ++ List.wrap(latest_dated), & &1.id)
+    Enum.count(to_finalize, &refresh_existing_pm_source(&1, quote, now, market_id))
+  end
+
+  defp refresh_open_pm_rows(slug, dated, plain, quote, now, market_id) do
+    plain_count = Enum.count(plain, &refresh_existing_pm_source(&1, quote, now, market_id))
+    dated_count = maybe_upsert_today_pm_row(slug, dated, quote, now, market_id)
+    plain_count + dated_count
+  end
+
+  defp maybe_upsert_today_pm_row(_slug, [], _quote, _now, _market_id), do: 0
+
+  defp maybe_upsert_today_pm_row(slug, _dated, quote, now, market_id) do
+    today_url = "#{Polymarket.url(slug)}?day=#{Date.to_iso8601(DateTime.to_date(now))}"
+    if upsert_polymarket_source(today_url, quote, now, market_id), do: 1, else: 0
+  end
+
+  defp upsert_polymarket_source(url, quote, now, market_id) do
+    title = Polymarket.snapshot_title(quote, now)
+    summary = Polymarket.snapshot_summary(quote, now)
+
+    case Research.get_source_by_url(url, actor: @system) do
+      {:ok, nil} ->
+        create_and_refresh_pm_source(url, title, summary, quote, now, market_id)
+
+      {:ok, existing} ->
+        refresh_existing_pm_source(existing, quote, now, market_id)
+
+      _ ->
+        false
+    end
+  end
+
+  defp create_and_refresh_pm_source(url, title, summary, quote, now, market_id) do
+    attrs = %{
+      url: url,
+      title: title,
+      publisher: "Polymarket",
+      summary: summary,
+      published_at: now
+    }
+
+    case Research.collect_source(attrs, actor: @system) do
+      {:ok, src} ->
+        _ = refresh_existing_pm_source(src, quote, now, market_id)
+        true
+
+      _ ->
+        false
+    end
+  end
+
+  defp refresh_existing_pm_source(source, quote, now, market_id) do
+    attrs = %{
+      title: Polymarket.snapshot_title(quote, now),
+      summary: Polymarket.snapshot_summary(quote, now),
+      excerpt: Polymarket.snapshot_excerpt(quote, now),
+      read_at: now,
+      market_id: source.market_id || market_id
+    }
+
+    match?({:ok, _}, Research.refresh_market_source(source, attrs, actor: @system))
+  end
+
+  defp listed_polymarket_ids do
+    case Research.list_markets(actor: @system) do
+      {:ok, markets} ->
+        for m <- markets, m.venue == :polymarket, into: %{}, do: {m.slug, m.id}
+
+      _ ->
+        %{}
     end
   end
 
@@ -261,25 +399,6 @@ defmodule Chainagent.Research.DailySweep do
       _ ->
         false
     end
-  end
-
-  defp pm_title(m) do
-    delta =
-      if abs(m.change_24h_pts) >= 0.5 do
-        sign = if m.change_24h_pts > 0, do: "+", else: ""
-        " (#{sign}#{:erlang.float_to_binary(m.change_24h_pts * 1.0, decimals: 1)}pt 24h)"
-      else
-        ""
-      end
-
-    "Polymarket: #{m.name} at #{m.outcome} #{MarketPrice.figure(m.price, :percent)}#{delta}"
-  end
-
-  defp pm_summary(m) do
-    vol_m = :erlang.float_to_binary(m.volume_24h_usd / 1_000_000.0, decimals: 2)
-
-    "Live Polymarket market odds: #{m.outcome} #{MarketPrice.figure(m.price, :percent)}, " <>
-      "24h volume $#{vol_m}M, 24h shift #{m.change_24h_pts} percentage points."
   end
 
   defp hl_title(q) do

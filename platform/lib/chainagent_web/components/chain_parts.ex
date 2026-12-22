@@ -69,7 +69,8 @@ defmodule ChainagentWeb.Components.ChainParts do
     not_public: "Both C&E Chains must be public.",
     empty_chain: "Add a node to your C&E Chain first.",
     already_public: "This C&E Chain is public already.",
-    already_private: "This C&E Chain is private already."
+    already_private: "This C&E Chain is private already.",
+    public_good_locked: "This C&E Chain is a public good and always stays public."
   }
 
   # Each stance an attached chain takes on the claim, as a person chooses it.

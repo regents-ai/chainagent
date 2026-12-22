@@ -8,15 +8,18 @@ defmodule Chainagent.Research.EventLifecycleTest do
 
   alias Chainagent.{Autotake, Repo, Research}
   alias Chainagent.Accounts.SessionAuthority
-  alias Chainagent.Actors.System
+  alias Chainagent.Actors.{Human, System}
 
   alias Chainagent.Research.{
     AlertEvaluator,
+    Chain,
     DailyBrief,
+    DailySweep,
     FeaturedReports,
     Forecasts,
     LiveQuotes,
     Polymarket,
+    Refused,
     StrategyDesk
   }
 
@@ -551,6 +554,305 @@ defmodule Chainagent.Research.EventLifecycleTest do
       assert has_element?(view, "#market-state-closing", "Past end time")
       assert html =~ "<dt>Ended</dt>"
       refute html =~ "<dt>Ends</dt>"
+    end
+  end
+
+  describe "Polymarket source continuous refresh until closed & SourceLive status" do
+    test "refreshes open Polymarket sources on sweep, finalizes once closed, and stops updating afterward" do
+      slug = "will-test-catalyst-hit-target"
+      day1_url = "https://polymarket.com/market/#{slug}?day=2026-12-19"
+      day2_url = "https://polymarket.com/market/#{slug}?day=2026-12-20"
+      plain_url = "https://polymarket.com/market/#{slug}"
+      now_open = ~U[2026-12-21 10:00:00Z]
+
+      {:ok, day1} =
+        Research.collect_source(
+          %{
+            url: day1_url,
+            title: "Polymarket: Will test catalyst hit target? at Yes 40%",
+            publisher: "Polymarket",
+            summary:
+              "Live Polymarket market odds: Yes 40%, 24h volume $0.20M, 24h shift +2.0 percentage points.",
+            published_at: ~U[2026-12-19 10:00:00Z]
+          },
+          actor: %System{}
+        )
+
+      {:ok, day2} =
+        Research.collect_source(
+          %{
+            url: day2_url,
+            title: "Polymarket: Will test catalyst hit target? at Yes 52%",
+            publisher: "Polymarket",
+            summary:
+              "Live Polymarket market odds: Yes 52%, 24h volume $0.30M, 24h shift +12.0 percentage points.",
+            published_at: ~U[2026-12-20 10:00:00Z]
+          },
+          actor: %System{}
+        )
+
+      {:ok, plain} =
+        Research.collect_source(
+          %{
+            url: plain_url,
+            title: "Polymarket: Will test catalyst hit target? at Yes 52%",
+            publisher: "Polymarket",
+            summary:
+              "Live Polymarket market odds: Yes 52%, 24h volume $0.30M, 24h shift +12.0 percentage points.",
+            published_at: ~U[2026-12-20 10:00:00Z]
+          },
+          actor: %System{}
+        )
+
+      open_quote = %{
+        slug: slug,
+        venue: :polymarket,
+        unit: :percent,
+        name: "Will test catalyst hit target?",
+        outcome: "Yes",
+        price: Decimal.new("68.00"),
+        change_24h_pts: 16.0,
+        volume_24h_usd: 450_000.0,
+        ends_at: ~U[2026-12-25 23:59:59Z],
+        closed: false,
+        url: plain_url
+      }
+
+      # Sweep 1 (market open): updates plain link + creates/updates today's ?day=2026-12-21 snapshot,
+      # leaving earlier historical ?day=2026-12-19 and ?day=2026-12-20 prices intact.
+      assert DailySweep.refresh_open_polymarket_sources(now_open, %{slug => open_quote}) >= 2
+
+      {:ok, plain_after} = Research.get_source(plain.id, actor: %System{})
+      assert plain_after.fetch_state == :retrieved
+      assert plain_after.title =~ "Yes 68%"
+      assert plain_after.summary =~ "Polymarket market odds: Yes 68%"
+
+      {:ok, today_snap} =
+        Research.get_source_by_url("https://polymarket.com/market/#{slug}?day=2026-12-21",
+          actor: %System{}
+        )
+
+      assert today_snap != nil
+      assert today_snap.fetch_state == :retrieved
+      assert today_snap.summary =~ "Yes 68%"
+
+      {:ok, day1_unchanged} = Research.get_source(day1.id, actor: %System{})
+      assert day1_unchanged.summary =~ "Yes 40%"
+
+      {:ok, day2_unchanged} = Research.get_source(day2.id, actor: %System{})
+      assert day2_unchanged.summary =~ "Yes 52%"
+
+      # Sweep 2 (market closes): finalizes plain link and latest ?day=2026-12-21 snapshot,
+      # keeps historical day1/day2 prices untouched.
+      closed_quote = %{
+        open_quote
+        | price: Decimal.new("0.00"),
+          change_24h_pts: -68.0,
+          closed: true,
+          ends_at: ~U[2026-12-21 12:00:00Z]
+      }
+
+      now_closed = ~U[2026-12-21 14:00:00Z]
+      assert DailySweep.refresh_open_polymarket_sources(now_closed, %{slug => closed_quote}) == 2
+
+      {:ok, plain_closed} = Research.get_source(plain.id, actor: %System{})
+      assert plain_closed.title =~ "Polymarket (Closed)"
+      assert plain_closed.title =~ "Final Yes 0%"
+      assert plain_closed.summary =~ "Closed Polymarket final market odds: Yes 0%"
+
+      {:ok, latest_closed} = Research.get_source(today_snap.id, actor: %System{})
+      assert latest_closed.summary =~ "Closed Polymarket final market odds: Yes 0%"
+
+      {:ok, day1_still_historical} = Research.get_source(day1.id, actor: %System{})
+      assert day1_still_historical.summary =~ "Yes 40%"
+
+      # Sweep 3 (after close): slug is already finalized, so no further updates run.
+      assert DailySweep.refresh_open_polymarket_sources(now_closed, %{slug => closed_quote}) == 0
+    end
+
+    test "SourceLive displays live status for open Polymarket sources, final status once closed, and links related chains" do
+      slug = "will-avengers-source-live-check"
+      day1_url = "https://polymarket.com/market/#{slug}?day=2026-12-19"
+      day2_url = "https://polymarket.com/market/#{slug}?day=2026-12-20"
+
+      {actor, _owner} = person()
+
+      chain =
+        chain!(actor, %{
+          mode: :prediction,
+          title: "Avengers box office check",
+          claim: "Will Avengers pass $400M domestically?"
+        })
+
+      _ =
+        node!(chain.id, actor, %{
+          kind: :evidence,
+          title: "Early Polymarket odds",
+          event_on: ~D[2026-12-19],
+          sources: [%{url: day1_url, title: "Early Polymarket odds", publisher: "Polymarket"}]
+        })
+
+      {:ok, pub_chain} =
+        Research.publish_chain(
+          chain,
+          %{expected_revision: revision(chain.id)},
+          actor: actor
+        )
+
+      {:ok, day2_src} =
+        Research.collect_source(
+          %{
+            url: day2_url,
+            title: "Polymarket: Will Avengers pass $400M? at Yes 1%",
+            publisher: "Polymarket",
+            summary:
+              "Live Polymarket market odds: Yes 1%, 24h volume $0.15M, 24h shift -5.5 percentage points.",
+            published_at: ~U[2026-12-20 12:00:00Z]
+          },
+          actor: %System{}
+        )
+
+      LiveQuotes.put_cache({:pm_slug, slug}, %{
+        slug: slug,
+        venue: :polymarket,
+        unit: :percent,
+        name: "Will Avengers pass $400M?",
+        outcome: "Yes",
+        price: Decimal.new("42.00"),
+        change_24h_pts: 4.5,
+        volume_24h_usd: 250_000.0,
+        ends_at: DateTime.add(DateTime.utc_now(), 86_400, :second),
+        closed: false,
+        url: "https://polymarket.com/market/#{slug}"
+      })
+
+      {:ok, view_open, html_open} = live(visitor(), "/sources/#{day2_src.id}")
+      assert has_element?(view_open, "#source-polymarket-status")
+      assert has_element?(view_open, "#source-pm-state", "Open · updates until closed")
+      assert html_open =~ "Yes 42%"
+      assert has_element?(view_open, "#source-related-chains")
+      assert html_open =~ pub_chain.title
+
+      LiveQuotes.put_cache({:pm_slug, slug}, %{
+        slug: slug,
+        venue: :polymarket,
+        unit: :percent,
+        name: "Will Avengers pass $400M?",
+        outcome: "Yes",
+        price: Decimal.new("0.00"),
+        change_24h_pts: -42.0,
+        volume_24h_usd: 150_000.0,
+        ends_at: DateTime.add(DateTime.utc_now(), -3_600, :second),
+        closed: true,
+        url: "https://polymarket.com/market/#{slug}"
+      })
+
+      {:ok, view_closed, html_closed} = live(visitor(), "/sources/#{day2_src.id}")
+      assert has_element?(view_closed, "#source-pm-state", "Closed on Polymarket")
+      assert html_closed =~ "odds are final and no longer updating"
+    end
+  end
+
+  describe "Site-created public_good chains stay public automatically and cannot be made private" do
+    test "regular users cannot set public_good, while site admins create auto-public chains that refuse unpublish" do
+      {regular_actor, user} = person()
+
+      assert {:error, _} =
+               Research.create_chain(
+                 %{
+                   title: "User spoof attempt",
+                   claim: "Non-admin should not set public_good.",
+                   mode: :prediction,
+                   public_good: true
+                 },
+                 actor: regular_actor
+               )
+
+      prev_admins = Application.get_env(:chainagent, :admins, [])
+      Application.put_env(:chainagent, :admins, [user.privy_user_id | prev_admins])
+      on_exit(fn -> Application.put_env(:chainagent, :admins, prev_admins) end)
+
+      admin_actor = Human.for_account(user)
+      assert admin_actor.admin? == true
+
+      {:ok, pg_chain} =
+        Research.create_chain(
+          %{
+            title: "Site opening-weekend prediction",
+            claim: "Will the site-created film prediction stay public forever?",
+            mode: :prediction,
+            public_good: true
+          },
+          actor: admin_actor
+        )
+
+      assert pg_chain.public_good == true
+      assert pg_chain.visibility == :public
+      assert pg_chain.published_at != nil
+      assert Chain.public_good?(pg_chain)
+
+      # Attempting to unpublish is refused with :public_good_locked.
+      assert {:error, error} =
+               Research.unpublish_chain(pg_chain, %{expected_revision: pg_chain.revision},
+                 actor: admin_actor
+               )
+
+      assert Enum.any?(Ash.Error.to_error_class(error).errors, fn
+               %Refused{code: :public_good_locked} -> true
+               _ -> false
+             end)
+
+      {:ok, reloaded} = Research.get_chain(pg_chain.id, actor: admin_actor)
+      assert reloaded.visibility == :public
+
+      # ChainEditLive hides Unpublish and shows Public good status on the Edit tab.
+      {:ok, edit_view, _initial_html} = live(signed_in(user), "/app/chains/#{pg_chain.id}/edit")
+      edit_html = edit_view |> form("#chain-studio-switch", %{"show" => "edit"}) |> render_change()
+      assert has_element?(edit_view, "#chain-visibility-state", "Public good")
+      assert has_element?(edit_view, "#chain-public-good-note", "Stays public automatically")
+      refute has_element?(edit_view, "#chain-unpublish")
+      assert edit_html =~ "Stays public automatically"
+
+      # SemanticChain breadcrumb shows Public good.
+      {:ok, _view, chain_html} = live(visitor(), "/chains/#{pg_chain.id}")
+      assert chain_html =~ "Public good"
+
+      # MyChainsLive shows the admin public_good checkbox.
+      {:ok, my_view, _my_html} = live(signed_in(user), "/app/chains")
+      assert has_element?(my_view, "#chain-new-public-good")
+    end
+
+    test "featured editorial question IDs (like Avengers) are always recognized as public goods and refuse unpublish" do
+      film_id = "8823e278-ede7-44b6-aabe-ec5811bed75d"
+      assert Chain.public_good?(film_id)
+
+      {actor, owner} = person()
+
+      now = DateTime.utc_now()
+
+      film =
+        Repo.insert!(%Chain{
+          id: film_id,
+          owner_id: owner.id,
+          title: "Avengers: Doomsday opening weekend",
+          claim: "Will Avengers: Doomsday earn at least $400 million domestically?",
+          mode: :prediction,
+          visibility: :public,
+          public_good: false,
+          published_at: now,
+          revision: 1,
+          claim_revision: 0,
+          inserted_at: now,
+          updated_at: now
+        })
+
+      assert {:error, error} =
+               Research.unpublish_chain(film, %{expected_revision: 1}, actor: actor)
+
+      assert Enum.any?(Ash.Error.to_error_class(error).errors, fn
+               %Refused{code: :public_good_locked} -> true
+               _ -> false
+             end)
     end
   end
 

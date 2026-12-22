@@ -305,6 +305,18 @@ defmodule ChainagentWeb.MyChainsLive do
               </option>
             </select>
           </Primitives.field>
+          <div :if={@actor && @actor.admin?} id="chain-new-public-good" class="chain-form__check">
+            <input type="hidden" name={@form[:public_good].name} value="false" />
+            <label>
+              <input
+                type="checkbox"
+                id="chain-new-public-good-input"
+                name={@form[:public_good].name}
+                value="true"
+                checked={public_good_checked?(@form)}
+              /> Site public good (publishes automatically and always stays public)
+            </label>
+          </div>
           <ChainagentWeb.LiveConnection.offline id="chain-new-offline" controls="#chain-new-actions" />
           <fieldset id="chain-new-actions" class="chain-form__actions">
             <Primitives.button type="submit" phx-disable-with="Creating…">Create</Primitives.button>
@@ -334,7 +346,7 @@ defmodule ChainagentWeb.MyChainsLive do
           <li :for={chain <- @shown}>
             <ChainParts.tile id={"mine-#{chain.id}"} chain={chain} href={~p"/chains/#{chain.id}"}>
               <:meta>
-                <Primitives.status>{visibility(chain.visibility)}</Primitives.status>
+                <Primitives.status>{chain_visibility(chain)}</Primitives.status>
                 <ChainParts.standing id={"mine-#{chain.id}"} chain={chain} />
                 <.link navigate={~p"/app/chains/#{chain.id}/edit"} class="chain-tile__edit">
                   Edit
@@ -375,6 +387,22 @@ defmodule ChainagentWeb.MyChainsLive do
       </script>
     </article>
     """
+  end
+
+  defp chain_visibility(chain) do
+    if Chainagent.Research.Chain.public_good?(chain),
+      do: "Public good",
+      else: visibility(chain.visibility)
+  end
+
+  defp public_good_checked?(form) do
+    case form[:public_good].value do
+      true -> true
+      "true" -> true
+      false -> false
+      "false" -> false
+      _ -> to_string(form[:mode].value) in ["prediction", "thesis"]
+    end
   end
 
   defp visibility(:private), do: "Draft"

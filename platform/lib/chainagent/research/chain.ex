@@ -72,6 +72,10 @@ defmodule Chainagent.Research.Chain do
       check_constraint(:published_at, "research_chains_published_when_public",
         check: "(visibility = 'public') = (published_at IS NOT NULL)"
       )
+
+      check_constraint(:public_good, "research_chains_public_good_stays_public",
+        check: "NOT public_good OR visibility = 'public'"
+      )
     end
 
     custom_indexes do
@@ -86,12 +90,13 @@ defmodule Chainagent.Research.Chain do
   # state inside the chain's `UPDATE` (`always_atomic?`), never the caller's copy.
   state_machine do
     state_attribute :visibility
-    initial_states [:private]
+    initial_states [:private, :public]
     default_initial_state :private
 
     transitions do
       transition :publish, from: :private, to: :public
       transition :unpublish, from: :public, to: :private
+      transition :mark_public_good, from: [:private, :public], to: :public
     end
   end
 
@@ -113,6 +118,11 @@ defmodule Chainagent.Research.Chain do
       default: :private,
       public?: true,
       constraints: [one_of: [:private, :public]]
+
+    attribute :public_good, :boolean,
+      allow_nil?: false,
+      default: false,
+      public?: true
 
     attribute :revision, :integer, allow_nil?: false, default: 0, public?: true
     # The revision its claim sentence was last set at: the one an attachment
@@ -260,6 +270,20 @@ defmodule Chainagent.Research.Chain do
       pagination keyset?: true, required?: true, default_limit: 50, max_page_size: 50
     end
 
+    # Public chains with a node citing any source whose URL begins with `prefix`,
+    # such as multiple daily snapshots of the same Polymarket market.
+    read :citing_url_prefix do
+      argument :prefix, :string, allow_nil?: false, constraints: [max_length: 2048]
+
+      filter expr(
+               visibility == :public and
+                 exists(nodes.citations, contains(source.url, ^arg(:prefix)))
+             )
+
+      prepare build(sort: [published_at: :desc, id: :desc])
+      pagination keyset?: true, required?: false, default_limit: 20, max_page_size: 50
+    end
+
     # The public chains with these ids, most recently published first.
     read :public_listed do
       argument :ids, {:array, :uuid}, allow_nil?: false
@@ -282,13 +306,45 @@ defmodule Chainagent.Research.Chain do
 
     create :create do
       primary? true
-      accept [:title, :claim, :description, :mode]
+      accept [:title, :claim, :description, :mode, :public_good]
       validate match(:title, RegentFormat.Name.pattern()), message: @shown_text
       validate match(:claim, RegentFormat.Name.pattern()), message: @shown_text
       validate match(:description, RegentFormat.Text.pattern()), message: @shown_text
+
+      validate fn changeset, context ->
+        if Ash.Changeset.get_attribute(changeset, :public_good) == true and
+             not site_admin?(context.actor) do
+          {:error,
+           field: :public_good,
+           message: "Only site admins can create a permanent public-good chain."}
+        else
+          :ok
+        end
+      end
+
       change set_attribute(:owner_id, actor(:human_account_id))
+
+      change fn changeset, _context ->
+        if Ash.Changeset.get_attribute(changeset, :public_good) == true do
+          changeset
+          |> Ash.Changeset.force_change_attribute(:visibility, :public)
+          |> Ash.Changeset.force_change_attribute(:published_at, DateTime.utc_now())
+        else
+          changeset
+        end
+      end
+
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change RecordRevision
+
+      change after_action(fn _changeset, chain, _context ->
+               if chain.visibility == :public do
+                 with :ok <- Chainagent.Research.FeedEntry.Record.chain_published(chain),
+                      do: {:ok, chain}
+               else
+                 {:ok, chain}
+               end
+             end)
     end
 
     update :edit do
@@ -349,12 +405,48 @@ defmodule Chainagent.Research.Chain do
       argument :reason, :string, constraints: [max_length: 500]
       require_atomic? false
       validate match(:reason, RegentFormat.Text.pattern()), message: @shown_text
+
+      validate fn changeset, _context ->
+        if public_good?(changeset.data) do
+          {:error,
+           Chainagent.Research.Refused.exception(
+             code: :public_good_locked,
+             ids: [changeset.data.id]
+           )}
+        else
+          :ok
+        end
+      end
+
       validate CurrentRevision
       change atomic_update(:revision, expr(revision + 1))
       change transition_state(:private), always_atomic?: true
       change set_attribute(:published_at, nil)
       change {RegentAgents.RequirePairing, repo: Chainagent.Repo}
       change RecordRevision
+    end
+
+    # One-way lock turning a site chain into a permanent public good (auto-publishes if draft).
+    update :mark_public_good do
+      accept []
+      require_atomic? false
+
+      validate fn _changeset, context ->
+        if site_admin?(context.actor),
+          do: :ok,
+          else: {:error, field: :public_good, message: "Only site admins can lock a public good."}
+      end
+
+      change transition_state(:public), always_atomic?: true
+      change set_attribute(:public_good, true)
+
+      change fn changeset, _context ->
+        if is_nil(changeset.data.published_at) do
+          Ash.Changeset.force_change_attribute(changeset, :published_at, DateTime.utc_now())
+        else
+          changeset
+        end
+      end
     end
 
     # Ties the chain to a market from the site's list, or to another in place of
@@ -606,6 +698,13 @@ defmodule Chainagent.Research.Chain do
       authorize_if expr(owner_id == ^actor(:human_account_id))
     end
 
+    bypass action(:mark_public_good) do
+      authorize_if actor_attribute_equals(:role, :system)
+      authorize_if actor_attribute_equals(:admin?, true)
+      authorize_if RegentAgents.Checks.Admin
+      forbid_if always()
+    end
+
     policy action_type([:create, :update]) do
       authorize_if actor_attribute_equals(:role, :human)
       authorize_if {RegentAgents.Checks.Paired, repo: Chainagent.Repo}
@@ -637,8 +736,13 @@ defmodule Chainagent.Research.Chain do
     broadcast_type :broadcast
     publish_all :update, ["chain", :id], transform: &%{id: &1.data.id, revision: &1.data.revision}
 
+    publish :create, ["public_chains"],
+      filter: &(&1.data.visibility == :public),
+      transform: fn _notification -> :changed end
+
     publish :publish, ["public_chains"], transform: fn _notification -> :changed end
     publish :unpublish, ["public_chains"], transform: fn _notification -> :changed end
+    publish :mark_public_good, ["public_chains"], transform: fn _notification -> :changed end
 
     # A newly public citation can be the first item in either the Lake or Feed.
     publish :publish, ["arrivals"], transform: fn _ -> :placement end
@@ -651,6 +755,22 @@ defmodule Chainagent.Research.Chain do
     publish_all :create, ["chains", :owner_id], transform: &%{id: &1.data.id}
     publish_all :update, ["chains", :owner_id], transform: &%{id: &1.data.id}
   end
+
+  @doc "Whether a chain is a site-created public good that must always stay public."
+  def public_good?(%__MODULE__{public_good: true}), do: true
+  def public_good?(%{public_good: true}), do: true
+
+  def public_good?(%{id: id}) when is_binary(id),
+    do: Chainagent.Research.FeaturedReports.topic(id) != nil
+
+  def public_good?(id) when is_binary(id),
+    do: Chainagent.Research.FeaturedReports.topic(id) != nil
+
+  def public_good?(_), do: false
+
+  defp site_admin?(%{role: role}) when role in [:admin, :system], do: true
+  defp site_admin?(%{admin?: true}), do: true
+  defp site_admin?(_), do: false
 
   @doc "The topic every accepted change to the chain `id` is told on."
   def topic(id), do: "research:chain:#{id}"

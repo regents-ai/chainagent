@@ -1828,6 +1828,58 @@ a.chain-node__title {
   gap: var(--space-1);
 }
 
+.source-market-card {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44rem;
+}
+
+.source-market-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.source-market-card__head h2 {
+  margin: 0;
+}
+
+.source-market-card__reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.source-market-card__reading strong {
+  font-size: var(--text-lg);
+  color: var(--ash-ink);
+}
+
+.source-market-card__note,
+.source-market-card__link {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.source-market-card__link a {
+  color: var(--ash-ink);
+}
+
+.chain-form__check label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ash-ink);
+}
+
 /* Explore's search: one box, as wide as reads well. */
 .explore-search {
   max-width: 36rem;

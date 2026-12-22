@@ -382,6 +382,66 @@ defmodule Chainagent.Research.Polymarket do
 
   def ended?(_, _now), do: false
 
+  @doc "Extracts the UTC snapshot `Date` from a `?day=YYYY-MM-DD` Polymarket URL, or `nil`."
+  @spec snapshot_day(String.t() | nil) :: Date.t() | nil
+  def snapshot_day(url) when is_binary(url) do
+    with %URI{query: query} when is_binary(query) <- URI.parse(url),
+         %{"day" => day} <- URI.decode_query(query),
+         {:ok, date} <- Date.from_iso8601(day) do
+      date
+    else
+      _ -> nil
+    end
+  end
+
+  def snapshot_day(_), do: nil
+
+  @doc "Formats a concise title for a Polymarket source snapshot (open or closed)."
+  @spec snapshot_title(map(), DateTime.t()) :: String.t()
+  def snapshot_title(m, now \\ DateTime.utc_now()) do
+    price = Chainagent.Research.MarketPrice.figure(m.price, :percent)
+
+    if ended?(m, now) do
+      "Polymarket (Closed): #{m.name} · Final #{m.outcome} #{price}"
+    else
+      "Polymarket: #{m.name} at #{m.outcome} #{price}#{format_delta_suffix(m.change_24h_pts)}"
+    end
+    |> String.slice(0, 290)
+  end
+
+  defp format_delta_suffix(pts) when is_number(pts) and abs(pts) >= 0.5 do
+    sign = if pts > 0, do: "+", else: ""
+    " (#{sign}#{:erlang.float_to_binary(pts * 1.0, decimals: 1)}pt 24h)"
+  end
+
+  defp format_delta_suffix(_), do: ""
+
+  @doc "Formats a summary compatible with `Polymarket.movement/1` and closed-market detection."
+  @spec snapshot_summary(map(), DateTime.t()) :: String.t()
+  def snapshot_summary(m, now \\ DateTime.utc_now()) do
+    price = Chainagent.Research.MarketPrice.figure(m.price, :percent)
+    vol_m = :erlang.float_to_binary((m.volume_24h_usd || 0.0) / 1_000_000.0, decimals: 2)
+    prefix = if ended?(m, now), do: "Closed Polymarket final", else: "Polymarket"
+
+    ("#{prefix} market odds: #{m.outcome} #{price}, " <>
+       "24h volume $#{vol_m}M, 24h shift #{m.change_24h_pts} percentage points.")
+    |> String.slice(0, 950)
+  end
+
+  @doc "Formats a short plain-English excerpt for a Polymarket source snapshot."
+  @spec snapshot_excerpt(map(), DateTime.t()) :: String.t()
+  def snapshot_excerpt(m, now \\ DateTime.utc_now()) do
+    price = Chainagent.Research.MarketPrice.figure(m.price, :percent)
+    vol_m = :erlang.float_to_binary((m.volume_24h_usd || 0.0) / 1_000_000.0, decimals: 2)
+
+    if ended?(m, now) do
+      "Market closed on Polymarket. Final #{m.outcome} odds: #{price} (24h volume $#{vol_m}M)."
+    else
+      "Open on Polymarket: #{m.outcome} #{price}, 24h shift #{m.change_24h_pts} pts, 24h volume $#{vol_m}M. Updates until closed."
+    end
+    |> String.slice(0, 295)
+  end
+
   defp parse_live_market(%{"slug" => slug, "question" => question} = found)
        when is_binary(slug) and is_binary(question) do
     with {:ok, valid_slug} <- plain_slug(slug),

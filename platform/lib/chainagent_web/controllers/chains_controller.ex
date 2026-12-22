@@ -91,6 +91,10 @@ defmodule ChainagentWeb.ChainsController do
     "already_private" =>
       {409, "This chain is private already; nothing changed.",
        "Read it with GET /api/v1/chains/{chain}: visibility says whether it is public."},
+    "public_good_locked" =>
+      {409,
+       "This site prediction or thesis is a public good and stays public; it cannot be made private.",
+       "Site-created predictions and theses remain public automatically."},
     "invalid_url" =>
       {422, "That is not a full http or https link.",
        "Send the link as it appears in a browser, such as https://example.com/report."},
