@@ -87,6 +87,15 @@ defmodule ChainagentWeb.Components.AutotakeParts do
       <div :if={@take.forecast_confidence}>
         <dt>Confidence</dt><dd>{@take.forecast_confidence}%</dd>
       </div>
+      <div :if={@take.forecast_outcome in [:confirmed, :falsified]}>
+        <dt>Outcome</dt><dd>{String.capitalize(to_string(@take.forecast_outcome))}</dd>
+      </div>
+      <div :if={
+        @take.forecast_outcome == :pending && @take.forecast_date &&
+          Date.before?(@take.forecast_date, Date.utc_today())
+      }>
+        <dt>Status</dt><dd>Past target date</dd>
+      </div>
     </dl>
     """
   end

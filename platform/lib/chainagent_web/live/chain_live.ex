@@ -585,17 +585,30 @@ defmodule ChainagentWeb.ChainLive do
   def render(%{workbench?: false, chain: %Read{value: %Chain{} = chain}} = assigns) do
     {attached, _} = assigns.attached.value || {[], nil}
 
+    result = assigns.forecasts.value && Forecasts.result(assigns.forecasts.value, chain)
+
+    reports =
+      case result do
+        %{known_at: %DateTime{} = known_at} ->
+          Enum.reject(assigns.reports.value || [], fn r ->
+            r.published_at && DateTime.after?(r.published_at, known_at)
+          end)
+
+        _ ->
+          assigns.reports.value || []
+      end
+
     graph =
       chain
       |> SemanticChain.graph(
         attached,
-        assigns.reports.value || [],
+        reports,
         assigns.forecasts.value,
         MarketTrail.stream(assigns.series, assigns.arrivals.value, assigns.quotes.value)
       )
       |> PrivateView.overlay(assigns.personal.value)
 
-    assigns = assign(assigns, shown_chain: chain, graph: graph)
+    assigns = assign(assigns, shown_chain: chain, graph: graph, shown_reports: reports)
 
     ~H"""
     <div id="semantic-chain">
@@ -620,11 +633,15 @@ defmodule ChainagentWeb.ChainLive do
             closed?={FeaturedReports.closed?(@shown_chain.id) || !is_nil(@graph.forecast.result)}
           />
         </:drivers>
-        <:forecast :if={@graph[:forecast]}>
+        <:forecast :if={
+          @graph[:forecast] ||
+            (@shown_chain.visibility == :public && @shown_chain.mode == :prediction)
+        }>
           <ForecastPanel.panel
             :if={@forecasts.value}
             data={@forecasts.value}
             chain={@shown_chain}
+            reports={@shown_reports}
             owner?={@actor && @actor.human_account_id == @shown_chain.owner_id}
             target={@myself}
             error={@resolution_error}
@@ -1786,12 +1803,23 @@ defmodule ChainagentWeb.ChainLive do
   defp read_reports(socket) do
     chain = socket.assigns.chain.value
 
-    if chain && chain.visibility == :public && FeaturedReports.topic(chain.id) do
-      socket
-      |> Read.now(:reports, chain.id, fn -> FeaturedReports.recent_for(chain) end)
-      |> Read.now(:forecasts, {chain.id, chain.claim_revision}, &Forecasts.read/0)
-    else
-      socket |> Read.clear(:reports) |> Read.clear(:forecasts)
+    cond do
+      chain && chain.visibility == :public && FeaturedReports.topic(chain.id) ->
+        socket
+        |> Read.now(:reports, chain.id, fn -> FeaturedReports.recent_for(chain) end)
+        |> Read.now(:forecasts, {chain.id, chain.claim_revision}, fn ->
+          Forecasts.read([chain.id | FeaturedReports.ids()])
+        end)
+
+      chain && chain.visibility == :public && chain.mode == :prediction ->
+        socket
+        |> Read.clear(:reports)
+        |> Read.now(:forecasts, {chain.id, chain.claim_revision}, fn ->
+          Forecasts.read([chain.id | FeaturedReports.ids()])
+        end)
+
+      true ->
+        socket |> Read.clear(:reports) |> Read.clear(:forecasts)
     end
   end
 
@@ -1807,7 +1835,18 @@ defmodule ChainagentWeb.ChainLive do
 
   defp quote_series(socket) do
     slug = socket.assigns.series.slug
-    send_update_after(socket.assigns.myself, [prices_for: slug], 60_000)
+    chain = socket.assigns.chain.value
+
+    result =
+      chain && socket.assigns.forecasts.value &&
+        Forecasts.result(socket.assigns.forecasts.value, chain)
+
+    closed? = is_nil(chain) or FeaturedReports.closed?(chain) or not is_nil(result)
+
+    unless closed? do
+      send_update_after(socket.assigns.myself, [prices_for: slug], 60_000)
+    end
+
     Read.start(socket, :quotes, slug, fn -> MarketTrail.prices(slug) end)
   end
 

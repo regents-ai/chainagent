@@ -36,12 +36,18 @@ defmodule ChainagentWeb.Components.SemanticChain do
 
     graph = %{points: points, links: links, responses: responses}
 
-    if chain.visibility == :public && FeaturedReports.topic(chain.id) do
-      Map.put(graph, :forecast, Forecasts.plot(data, chain, stream))
-    else
-      graph
-    end
+    if show_forecast?(chain, data),
+      do: Map.put(graph, :forecast, Forecasts.plot(data, chain, stream)),
+      else: graph
   end
+
+  defp show_forecast?(%{visibility: :public} = chain, data) do
+    FeaturedReports.topic(chain.id) != nil or
+      (data != nil and
+         (Forecasts.history(data, chain) != [] or Forecasts.result(data, chain) != nil))
+  end
+
+  defp show_forecast?(_, _), do: false
 
   # Incoming reports remain public Lake records. They have no editable node,
   # causal link, or bearing in the owner's version of the chain.
@@ -162,23 +168,27 @@ defmodule ChainagentWeb.Components.SemanticChain do
 
   def page(assigns) do
     id = assigns.chain.id
-
-    chart_slices =
-      for node <- assigns.chain.nodes,
-          is_map(Map.get(node, :chart_slice)),
-          do: node
+    chart_slices = Enum.filter(assigns.chain.nodes, &is_map(Map.get(&1, :chart_slice)))
+    {result, closed?, deadline} = page_lifecycle(assigns.chain, assigns.graph[:forecast])
 
     assigns =
       assign(assigns,
         route: ~p"/chains/#{id}",
         private?: assigns.chain.visibility == :private,
-        chart_slices: chart_slices
+        chart_slices: chart_slices,
+        chain_deadline: deadline,
+        chain_closed?: closed?,
+        chain_result: result
       )
 
     ~H"""
     <article id="chain-page" class="rd rd-chain">
       <div class="rd-crumb">
-        <a href="/">Pulse</a> / <span>{if @private?, do: "Private draft", else: "Public chain"}</span>
+        <a href="/">Pulse</a>
+        / <span>{if @private?, do: "Private draft", else: "Public chain"}</span>
+        <span :if={@chain_deadline} class="rd-crumb__state" data-closed={to_string(@chain_closed?)}>
+          · {@chain_deadline}
+        </span>
         <a href="/app/chains" class="rd-end">My chains ↗</a>
       </div>
       <div class="rd-heading">
@@ -298,4 +308,31 @@ defmodule ChainagentWeb.Components.SemanticChain do
     </article>
     """
   end
+
+  defp page_lifecycle(chain, forecast) do
+    result =
+      case forecast do
+        %{result: outcome, result_at: at} when outcome in [:yes, :no, :void] ->
+          %{outcome: outcome, at: at}
+
+        _ ->
+          nil
+      end
+
+    closed? = match?(%{closed: true}, forecast) or FeaturedReports.closed?(chain)
+    deadline = page_deadline(chain, result, closed?)
+    {result, closed?, deadline}
+  end
+
+  defp page_deadline(_chain, %{outcome: outcome, at: at}, _closed?),
+    do: "Resolved #{String.capitalize(to_string(outcome))} · #{at}"
+
+  defp page_deadline(chain, nil, true) do
+    case FeaturedReports.closes_on(chain) do
+      %Date{} = d -> "Closed #{Calendar.strftime(d, "%d %b")} · Awaiting result"
+      _ -> "Closed · Awaiting result"
+    end
+  end
+
+  defp page_deadline(chain, nil, false), do: FeaturedReports.deadline_label(chain, nil)
 end

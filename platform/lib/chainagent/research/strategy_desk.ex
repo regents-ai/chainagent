@@ -10,7 +10,13 @@ defmodule Chainagent.Research.StrategyDesk do
   persisted Chainagent `Take` (`from_take/1`) directly into the same workspace.
   """
 
-  alias Chainagent.Research.{ChartAttribution, ChartIndicators, LiveQuotes, TakeScaffold}
+  alias Chainagent.Research.{
+    ChartAttribution,
+    ChartIndicators,
+    LiveQuotes,
+    Polymarket,
+    TakeScaffold
+  }
 
   @default_slug "ecb-hike-gold-short-crypto"
 
@@ -97,6 +103,7 @@ defmodule Chainagent.Research.StrategyDesk do
         venue: "Polymarket",
         odds_pct: 9.5,
         status: "Open",
+        closes_on: ~D[2027-02-04],
         ends_label: "Ends Feb 4",
         volume_label: "$100k vol today",
         query_terms: ["ecb", "rate", "hike"]
@@ -170,6 +177,7 @@ defmodule Chainagent.Research.StrategyDesk do
         venue: "Polymarket",
         odds_pct: 22.0,
         status: "Open",
+        closes_on: ~D[2026-12-31],
         ends_label: "Ends Dec 31",
         volume_label: "$84k vol today",
         query_terms: ["quantum", "bitcoin", "cryptography"]
@@ -664,27 +672,59 @@ defmodule Chainagent.Research.StrategyDesk do
 
   defp enrich_signal_live(signal) do
     terms = Map.get(signal, :query_terms, [])
+    base = refresh_signal_deadline(signal)
 
     case match_live_signal(terms) do
       nil ->
-        signal
+        base
 
       pm ->
-        %{
-          signal
-          | odds_pct: Float.round(pm.yes_pct * 1.0, 1),
-            volume_label: "#{format_compact_usd(pm.volume_24h_usd)} vol 24h",
-            url: pm.url
-        }
+        odds =
+          case pm.price do
+            %Decimal{} = d -> d |> Decimal.to_float() |> Float.round(1)
+            n when is_number(n) -> Float.round(n * 1.0, 1)
+            _ -> base.odds_pct
+          end
+
+        ends_label =
+          case Map.get(pm, :ends_at) do
+            %DateTime{} = dt -> "Ends #{Calendar.strftime(dt, "%b %-d")}"
+            _ -> base.ends_label
+          end
+
+        Map.merge(base, %{
+          odds_pct: odds,
+          status: if(Polymarket.ended?(pm), do: "Closed", else: "Open"),
+          ends_label: ends_label,
+          volume_label: "#{format_compact_usd(pm.volume_24h_usd)} vol 24h",
+          url: pm.url
+        })
     end
   end
+
+  defp refresh_signal_deadline(%{closes_on: %Date{} = day} = signal) do
+    today = Date.utc_today()
+
+    if Date.before?(day, today) do
+      %{
+        signal
+        | status: "Closed",
+          ends_label: "Ended #{Calendar.strftime(day, "%b %-d, %Y")}"
+      }
+    else
+      signal
+    end
+  end
+
+  defp refresh_signal_deadline(signal), do: signal
 
   defp match_live_signal([]), do: nil
 
   defp match_live_signal(terms) do
     LiveQuotes.polymarket_movers()
+    |> Enum.reject(&Polymarket.ended?/1)
     |> Enum.find(fn m ->
-      q = String.downcase(m.question || "")
+      q = String.downcase(Map.get(m, :name) || Map.get(m, :question) || "")
       Enum.count(terms, &String.contains?(q, &1)) >= 2
     end)
   rescue
@@ -745,17 +785,23 @@ defmodule Chainagent.Research.StrategyDesk do
   end
 
   defp signal_from_scaffold(scaffold, take) do
+    {status, ends_label} = take_signal_lifecycle(take)
+
     case Map.get(scaffold, :predictions, []) do
       [first | _] ->
         %{
           title: first.question,
           venue: "Polymarket",
           odds_pct: 38.0,
-          status: "Open",
-          ends_label:
-            if(take.forecast_date, do: "Ends #{take.forecast_date}", else: "Open market"),
+          status: status,
+          ends_label: ends_label,
           volume_label: "Linked catalyst",
-          query_terms: String.split(String.downcase(first.query || ""), " ", trim: true)
+          query_terms:
+            (Map.get(first, :query) || Map.get(first, :question) || "")
+            |> String.downcase()
+            |> String.split(~r/[^a-z0-9]+/u, trim: true)
+            |> Enum.filter(&(String.length(&1) >= 4))
+            |> Enum.take(6)
         }
 
       _ ->
@@ -763,13 +809,27 @@ defmodule Chainagent.Research.StrategyDesk do
           title: take.title,
           venue: "Polymarket",
           odds_pct: 42.0,
-          status: "Open",
-          ends_label: "Open market",
+          status: status,
+          ends_label: ends_label,
           volume_label: "Linked catalyst",
           query_terms: []
         }
     end
   end
+
+  defp take_signal_lifecycle(%{forecast_outcome: :confirmed}),
+    do: {"Confirmed", "Resolved · Confirmed"}
+
+  defp take_signal_lifecycle(%{forecast_outcome: :falsified}),
+    do: {"Falsified", "Resolved · Falsified"}
+
+  defp take_signal_lifecycle(%{forecast_date: %Date{} = d}) do
+    if Date.before?(d, Date.utc_today()),
+      do: {"Past target", "Ended #{d}"},
+      else: {"Open", "Ends #{d}"}
+  end
+
+  defp take_signal_lifecycle(_), do: {"Open", "Open market"}
 
   defp merge_quote(_symbol, base, nil) do
     %{

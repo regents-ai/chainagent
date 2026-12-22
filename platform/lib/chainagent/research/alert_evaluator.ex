@@ -19,6 +19,7 @@ defmodule Chainagent.Research.AlertEvaluator do
     AlertRule,
     LiveQuotes,
     MarketPrice,
+    Polymarket,
     PushDispatcher,
     WatchlistMatcher
   }
@@ -193,8 +194,11 @@ defmodule Chainagent.Research.AlertEvaluator do
     slug = rule_polymarket_slug(rule)
 
     case LiveQuotes.polymarket_quote(slug) do
-      %{price: pct} = q -> check_pm_rule(rule, q, pct)
-      _ -> :no_hit
+      %{price: pct} = q ->
+        if Polymarket.ended?(q), do: :no_hit, else: check_pm_rule(rule, q, pct)
+
+      _ ->
+        :no_hit
     end
   end
 

@@ -56,7 +56,9 @@ defmodule ChainagentWeb.PulseLive do
 
   def featured_path(show \\ nil) do
     with {:ok, questions} <- public_chains(),
-         [first | _] <- lineup(questions) do
+         slides = lineup(questions),
+         first when not is_nil(first) <-
+           Enum.find(slides, &(not &1.closed?)) || List.first(slides) do
       if show == "monitor",
         do: ~p"/chains/#{first.id}?show=monitor",
         else: ~p"/chains/#{first.id}"
@@ -68,9 +70,27 @@ defmodule ChainagentWeb.PulseLive do
   defp lineup(questions) do
     candidates = Enum.reject(questions, &(&1.graph.points == []))
     by_id = Map.new(candidates, &{&1.id, &1})
-    pinned = for id <- FeaturedReports.ids(), Map.has_key?(by_id, id), do: by_id[id]
+    featured = for id <- FeaturedReports.ids(), item = by_id[id], do: item
+    {featured_closed, featured_open} = Enum.split_with(featured, & &1.closed?)
+    featured_ids = MapSet.new(FeaturedReports.ids())
 
-    if pinned == [], do: Enum.take(candidates, 5), else: pinned
+    extra_open =
+      candidates
+      |> Enum.reject(&(MapSet.member?(featured_ids, &1.id) or &1.closed?))
+      |> Enum.sort_by(&{&1.mode == :prediction, &1.sources}, :desc)
+
+    active = Enum.take(featured_open ++ extra_open, 5)
+    pick_slides(active, featured_closed, candidates) |> Enum.uniq_by(& &1.id)
+  end
+
+  defp pick_slides([], [], candidates), do: Enum.take(candidates, 5)
+
+  defp pick_slides([_, _, _, _, _] = active, [first_closed | _], _candidates),
+    do: Enum.take(active, 4) ++ [first_closed]
+
+  defp pick_slides(active, featured_closed, _candidates) do
+    remaining = max(5 - length(active), 0)
+    active ++ Enum.take(featured_closed, remaining)
   end
 
   defp older_features(recent) do
@@ -83,39 +103,63 @@ defmodule ChainagentWeb.PulseLive do
   defp public_chains do
     with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 12], load: @preview),
          {:ok, older} <- older_features(page.results) do
-      forecasts =
-        case Forecasts.read() do
-          {:ok, data} -> data
-          _ -> nil
-        end
+      all_chains = page.results ++ older
+      forecast_ids = Enum.uniq(FeaturedReports.ids() ++ Enum.map(all_chains, & &1.id))
+      forecasts = read_forecasts(forecast_ids)
+      by_topic = read_featured_reports()
+      today = Date.utc_today()
 
-      by_topic =
-        case FeaturedReports.recent() do
-          {:ok, reports} -> reports
-          {:error, _} -> %{}
-        end
-
-      {:ok,
-       Enum.map(page.results ++ older, fn chain ->
-         reports = FeaturedReports.for_chain(chain, by_topic)
-         stream = if FeaturedReports.topic(chain.id), do: MarketTrail.latest_stream(chain)
-
-         %{
-           id: chain.id,
-           title: chain.claim,
-           graph: SemanticChain.graph(chain, [], reports, forecasts, stream),
-           summary: chain.title,
-           description: chain.description,
-           sources: chain.source_count + length(reports),
-           at:
-             ResearchDesk.stamp(
-               Enum.max([chain.updated_at | Enum.map(reports, & &1.inserted_at)], DateTime)
-             ),
-           support: chain.supporting_count,
-           dispute: chain.disputing_count
-         }
-       end)}
+      {:ok, Enum.map(all_chains, &build_chain_item(&1, forecasts, by_topic, today))}
     end
+  end
+
+  defp read_forecasts(ids) do
+    case Forecasts.read(ids) do
+      {:ok, data} -> data
+      _ -> nil
+    end
+  end
+
+  defp read_featured_reports do
+    case FeaturedReports.recent() do
+      {:ok, reports} -> reports
+      {:error, _} -> %{}
+    end
+  end
+
+  defp build_chain_item(chain, forecasts, by_topic, today) do
+    result = forecasts && Forecasts.result(forecasts, chain)
+    reports = FeaturedReports.for_chain(chain, by_topic, result)
+    stream = if FeaturedReports.topic(chain.id), do: MarketTrail.latest_stream(chain)
+    status = FeaturedReports.status(chain, result, today)
+
+    %{
+      id: chain.id,
+      title: chain.claim,
+      mode: chain.mode,
+      status: status,
+      closed?: status != :open,
+      outcome: result && result.outcome,
+      deadline: FeaturedReports.deadline_label(chain, result, today),
+      graph: SemanticChain.graph(chain, [], reports, forecasts, stream),
+      summary: chain.title,
+      description: chain.description,
+      sources: chain.source_count + length(reports),
+      at: ResearchDesk.stamp(chain_updated_at(chain, reports, result)),
+      support: chain.supporting_count,
+      dispute: chain.disputing_count
+    }
+  end
+
+  defp chain_updated_at(_chain, _reports, %{known_at: %DateTime{} = at}), do: at
+
+  defp chain_updated_at(chain, [], _result), do: chain.updated_at
+
+  defp chain_updated_at(chain, reports, _result) do
+    Enum.max(
+      [chain.updated_at | Enum.map(reports, &(&1.published_at || &1.inserted_at))],
+      DateTime
+    )
   end
 
   @impl true
@@ -138,8 +182,32 @@ defmodule ChainagentWeb.PulseLive do
   defp tally(chain), do: Format.count(chain.sources, "source", "sources")
 
   defp stats(item) do
-    "#{tally(item)} across the chain · #{item.at}"
+    case item.deadline do
+      nil -> "#{tally(item)} across the chain · #{item.at}"
+      label when item.closed? -> "#{tally(item)} across the chain · #{label}"
+      label -> "#{tally(item)} across the chain · #{label} · #{item.at}"
+    end
   end
+
+  defp sequence_status(%{status: :resolved, outcome: outcome}) when outcome in [:yes, :no, :void],
+    do: "Resolved #{String.capitalize(to_string(outcome))}"
+
+  defp sequence_status(%{status: :awaiting_result}), do: "Closed"
+  defp sequence_status(_), do: nil
+
+  defp take_closed?(take, today) do
+    take.forecast_outcome in [:confirmed, :falsified] or
+      (not is_nil(take.forecast_date) and Date.before?(take.forecast_date, today))
+  end
+
+  defp take_status_label(%{forecast_outcome: :confirmed}, _today), do: "Confirmed"
+  defp take_status_label(%{forecast_outcome: :falsified}, _today), do: "Falsified"
+
+  defp take_status_label(%{forecast_date: %Date{} = d}, today) do
+    if Date.before?(d, today), do: "Past target #{d}", else: "Target #{d}"
+  end
+
+  defp take_status_label(_, _today), do: "Open"
 
   defp question(assigns) do
     # Keep the exact wording of the published question, including its threshold.
@@ -170,14 +238,20 @@ defmodule ChainagentWeb.PulseLive do
     q = String.trim(assigns.query)
     words = ResearchDesk.terms(q)
 
+    today = Date.utc_today()
+
     questions =
       Enum.filter(public, &ResearchDesk.matches?(words, [&1.title, &1.summary, &1.description]))
+
+    {closed_questions, open_questions} = Enum.split_with(questions, & &1.closed?)
 
     takes =
       Enum.filter(
         assigns.takes.value || [],
         &ResearchDesk.matches?(words, [&1.title, &1.description])
       )
+
+    {closed_takes, open_takes} = Enum.split_with(takes, &take_closed?(&1, today))
 
     lanes =
       for {key, label, market?} <- [
@@ -200,17 +274,22 @@ defmodule ChainagentWeb.PulseLive do
           key: key,
           label: label,
           query: query,
-          sources: Enum.sort_by(sources, & &1.inserted_at, {:desc, DateTime})
+          sources: Enum.sort_by(sources, &(&1.published_at || &1.inserted_at), {:desc, DateTime})
         }
       end
 
     assigns =
       assign(assigns,
         q: q,
+        today: today,
         slides: slides,
         featured: List.first(slides),
         matches: questions,
+        open_matches: open_questions,
+        closed_matches: closed_questions,
         shots: takes,
+        open_shots: open_takes,
+        closed_shots: closed_takes,
         lanes: lanes
       )
 
@@ -306,12 +385,14 @@ defmodule ChainagentWeb.PulseLive do
           <button
             :for={{item, index} <- Enum.with_index(@slides, 1)}
             type="button"
-            aria-label={"Show question #{index} — #{item.title}"}
+            aria-label={"Show question #{index} - #{item.title}"}
             aria-current={to_string(item.id == @featured.id)}
             data-story={item.id}
+            data-closed={to_string(item.closed?)}
             title={item.title}
           >
             <span>0{index}</span><strong>{item.summary |> String.split(" · ") |> hd()}</strong>
+            <em :if={badge = sequence_status(item)} class="pulse-seq-state">{badge}</em>
             <i aria-hidden="true"></i>
           </button>
           <button data-autoplay type="button" aria-label="Pause carousel" title="Pause carousel">
@@ -400,7 +481,7 @@ defmodule ChainagentWeb.PulseLive do
                 else: "No matching questions. Start a chain or copy the brief above."}
             </p>
             <div
-              :for={item <- @matches}
+              :for={item <- @open_matches}
               id={"choice-" <> item.id}
               class="pulse-choice"
               aria-current={to_string(@featured != nil and @featured.id == item.id)}
@@ -420,15 +501,62 @@ defmodule ChainagentWeb.PulseLive do
                   Enum.count(item.graph.points, &(&1.group == :report)),
                   "report",
                   "reports"
-                )}</small>
+                )}{if item.deadline, do: " · " <> item.deadline}</small>
                 <span>{item.title} ↗</span>
                 <small :if={item.support + item.dispute > 0}>+ {item.support} supporting · − {item.dispute} disputing</small>
               </a>
             </div>
-            <a :for={take <- @shots} class="rd-entry" href={~p"/takes/#{take.id}"}>
-              <small>Published Take · {take.category}</small><h3>{take.title} ↗</h3>
+            <a :for={take <- @open_shots} class="rd-entry" href={~p"/takes/#{take.id}"}>
+              <small>Published Take · {take.category} · {take_status_label(take, @today)}</small>
+              <h3>{take.title} ↗</h3>
               <p>{take.forecast_value || take.description}</p>
             </a>
+            <div
+              :if={@closed_matches != [] or @closed_shots != []}
+              id="pulse-closed-questions"
+              class="pulse-closed"
+            >
+              <div class="pulse-closed__head">
+                <h4>Closed &amp; resolved</h4>
+                <small>{length(@closed_matches) + length(@closed_shots)}</small>
+              </div>
+              <div
+                :for={item <- @closed_matches}
+                id={"choice-" <> item.id}
+                class="pulse-choice pulse-choice--closed"
+                aria-current={to_string(@featured != nil and @featured.id == item.id)}
+              >
+                <button
+                  :if={@q == "" and item.graph.points != []}
+                  type="button"
+                  data-preview-question={item.id}
+                  title="Inspect closed scorecard"
+                  aria-label={"Preview " <> item.title}
+                  aria-pressed={to_string(@featured != nil and @featured.id == item.id)}
+                >
+                  <ResearchDesk.mini id={"pulse-mini-" <> item.id} graph={item.graph} />
+                </button>
+                <a href={~p"/chains/#{item.id}"}>
+                  <small
+                    class="pulse-closed__status"
+                    data-outcome={item.outcome && to_string(item.outcome)}
+                  >
+                    {item.deadline || "Closed"}
+                  </small>
+                  <span>{item.title} ↗</span>
+                  <small>{Format.count(item.sources, "source", "sources")} · View source scorecard</small>
+                </a>
+              </div>
+              <a
+                :for={take <- @closed_shots}
+                class="rd-entry rd-entry--closed"
+                href={~p"/takes/#{take.id}"}
+              >
+                <small>Take · {take.category} · {take_status_label(take, @today)}</small>
+                <h3>{take.title} ↗</h3>
+                <p>{take.forecast_resolved_value || take.forecast_value || take.description}</p>
+              </a>
+            </div>
           </div>
         </section>
         <section
@@ -467,7 +595,7 @@ defmodule ChainagentWeb.PulseLive do
               class="rd-source"
               href={~p"/sources/#{s.id}"}
             >
-              <small>{s.publisher || "Source"} · {ResearchDesk.stamp(s.inserted_at)}</small>
+              <small>{s.publisher || "Source"} · {ResearchDesk.stamp(s.published_at || s.inserted_at)}</small>
               <span>{s.title || s.url} ↗</span>
               <small :if={s.label} data-label={s.label}>Jev · {elem(ChainParts.label_mark(s.label), 0)} / {ChainParts.label_reason(
                 s.label_reason

@@ -83,9 +83,13 @@ defmodule ChainagentWeb.MarketLive do
     {moves, more_moves} = assigns.moves.value || {[], nil}
     {chains, more_chains} = assigns.chains.value || {[], nil}
 
+    past_end? =
+      is_struct(market.ends_at, DateTime) and DateTime.before?(market.ends_at, DateTime.utc_now())
+
     assigns =
       assign(assigns,
         shown_market: market,
+        past_end?: past_end?,
         venue: Market.venue_name(market.venue),
         moves_shown: moves,
         more_moves: more_moves,
@@ -116,6 +120,12 @@ defmodule ChainagentWeb.MarketLive do
         <span :if={!@shown_market.latest_price}>No price yet</span>
         <Primitives.status :if={@shown_market.state != :active} id="market-state">
           {Market.state_name(@shown_market.state)}
+        </Primitives.status>
+        <Primitives.status
+          :if={@shown_market.state == :active && @past_end?}
+          id="market-state-closing"
+        >
+          Past end time · closing
         </Primitives.status>
         <a
           id="market-venue"
@@ -196,7 +206,7 @@ defmodule ChainagentWeb.MarketLive do
             <dd>{if @shown_market.unit == :usd, do: "USD", else: "Percent, 0 to 100"}</dd>
           </div>
           <div :if={@shown_market.ends_at}>
-            <dt>Ends</dt>
+            <dt>{if @shown_market.state == :ended || @past_end?, do: "Ended", else: "Ends"}</dt>
             <dd id="market-ends">{MarketPrice.hour(@shown_market.ends_at)}</dd>
           </div>
           <div>

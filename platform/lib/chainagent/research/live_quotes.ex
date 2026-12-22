@@ -240,7 +240,7 @@ defmodule Chainagent.Research.LiveQuotes do
 
     pm_markers =
       polymarket_movers()
-      |> Enum.reject(&Polymarket.sports_or_esports?/1)
+      |> Enum.reject(&(Polymarket.sports_or_esports?(&1) or Polymarket.ended?(&1)))
       |> Enum.sort_by(&{abs(&1.change_24h_pts), &1.volume_24h_usd}, :desc)
       |> Enum.take(4)
       |> Enum.map(&format_pm_marker/1)
@@ -363,6 +363,8 @@ defmodule Chainagent.Research.LiveQuotes do
       delta_text: format_pts_delta(q.change_24h_pts),
       delta_dir: delta_dir(q.change_24h_pts),
       funding_text: nil,
+      closed: Polymarket.ended?(q),
+      ends_at: Map.get(q, :ends_at),
       url: q.url,
       watched?: false
     }
@@ -434,7 +436,7 @@ defmodule Chainagent.Research.LiveQuotes do
       []
     else
       polymarket_movers()
-      |> Enum.reject(&Polymarket.sports_or_esports?/1)
+      |> Enum.reject(&(Polymarket.sports_or_esports?(&1) or Polymarket.ended?(&1)))
       |> Enum.map(fn m ->
         m_tokens =
           m.name

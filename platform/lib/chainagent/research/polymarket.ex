@@ -371,6 +371,17 @@ defmodule Chainagent.Research.Polymarket do
 
   defp position_row(_row, _wallet), do: []
 
+  @doc "Whether a live or stored Polymarket market has closed or passed its `ends_at` timestamp."
+  @spec ended?(map(), DateTime.t()) :: boolean()
+  def ended?(market, now \\ DateTime.utc_now())
+
+  def ended?(%{closed: true}, _now), do: true
+
+  def ended?(%{ends_at: %DateTime{} = ends_at}, now),
+    do: DateTime.before?(ends_at, now)
+
+  def ended?(_, _now), do: false
+
   defp parse_live_market(%{"slug" => slug, "question" => question} = found)
        when is_binary(slug) and is_binary(question) do
     with {:ok, valid_slug} <- plain_slug(slug),
@@ -380,6 +391,12 @@ defmodule Chainagent.Research.Polymarket do
          {:ok, yes_prob} <- parse_prob_percent(hd(prices)) do
       delta_pts = parse_delta_pts(found["oneDayPriceChange"])
       volume = parse_float_num(found["volume24hr"])
+
+      ends_at =
+        case ends_at(found["endDate"]) do
+          {:ok, dt} -> dt
+          _ -> nil
+        end
 
       {:ok,
        %{
@@ -391,6 +408,7 @@ defmodule Chainagent.Research.Polymarket do
          price: yes_prob,
          change_24h_pts: delta_pts,
          volume_24h_usd: volume,
+         ends_at: ends_at,
          closed: found["closed"] == true,
          url: url(valid_slug)
        }}

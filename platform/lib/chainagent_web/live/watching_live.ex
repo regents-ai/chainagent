@@ -4,7 +4,7 @@ defmodule ChainagentWeb.WatchingLive do
 
   alias Chainagent.Actors.Human
   alias Chainagent.Research
-  alias Chainagent.Research.{DailyBrief, MorningBrief}
+  alias Chainagent.Research.{DailyBrief, FeaturedReports, MorningBrief}
   alias ChainagentWeb.Components.{MorningEdition, PrivateView, ResearchDesk}
   alias ChainagentWeb.Live.Session
   alias ChainagentWeb.Read
@@ -97,8 +97,13 @@ defmodule ChainagentWeb.WatchingLive do
   end
 
   defp briefing_chains(_, true) do
-    with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 5], load: @load) do
-      {:ok, page.results}
+    with {:ok, page} <- Research.list_public_chains(actor: nil, page: [limit: 10], load: @load) do
+      ordered =
+        page.results
+        |> Enum.sort_by(&FeaturedReports.closed?/1)
+        |> Enum.take(5)
+
+      {:ok, ordered}
     end
   end
 

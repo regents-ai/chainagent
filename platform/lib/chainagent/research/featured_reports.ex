@@ -12,7 +12,7 @@ defmodule Chainagent.Research.FeaturedReports do
   alias Chainagent.Research.{Source, StreamFeed}
 
   @questions [
-    {"8823e278-ede7-44b6-aabe-ec5811bed75d", :film, ~D[2026-12-22]},
+    {"8823e278-ede7-44b6-aabe-ec5811bed75d", :film, ~D[2026-12-20]},
     {"8b611c48-c5f8-46ff-bef5-6107cd166610", :compute, ~D[2027-04-01]},
     {"a582234c-ea36-45d9-a45e-889e86114ed9", :fed, ~D[2027-01-27]},
     {"d5ac2e7f-cfb7-472a-ae21-dbeefbf5ebc3", :models, ~D[2026-12-31]},
@@ -38,8 +38,68 @@ defmodule Chainagent.Research.FeaturedReports do
     {:bitcoin, "CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"}
   ]
 
-  def closes_on(id), do: Enum.find_value(@questions, fn {key, _, day} -> key == id && day end)
-  def closed?(id), do: Date.after?(Date.utc_today(), closes_on(id))
+  def closes_on(%{id: id} = chain) do
+    closes_on(id) || market_end_date(Map.get(chain, :market))
+  end
+
+  def closes_on(id) when is_binary(id),
+    do: Enum.find_value(@questions, fn {key, _, day} -> key == id && day end)
+
+  def closes_on(_), do: nil
+
+  def closed?(chain_or_id, today \\ Date.utc_today())
+
+  def closed?(%{market: %{state: :ended}}, _today), do: true
+
+  def closed?(chain_or_id, today) do
+    case closes_on(chain_or_id) do
+      %Date{} = day -> Date.after?(today, day)
+      _ -> false
+    end
+  end
+
+  @doc "Lifecycle state of a question: `:resolved`, `:awaiting_result`, or `:open`."
+  def status(chain_or_id, result, today \\ Date.utc_today()) do
+    cond do
+      result && result.outcome in [:yes, :no, :void] -> :resolved
+      closed?(chain_or_id, today) -> :awaiting_result
+      true -> :open
+    end
+  end
+
+  @doc "Plain-English deadline or settlement status shown on Pulse and Chain headers."
+  def deadline_label(chain_or_id, result, today \\ Date.utc_today()) do
+    case status(chain_or_id, result, today) do
+      :resolved ->
+        word = result.outcome |> to_string() |> String.capitalize()
+        "Resolved #{word} · #{Calendar.strftime(result.known_at, "%d %b")}"
+
+      :awaiting_result ->
+        case closes_on(chain_or_id) do
+          %Date{} = day -> "Closed #{short_day(day)} · Awaiting result"
+          _ -> "Closed · Awaiting result"
+        end
+
+      :open ->
+        open_deadline_label(closes_on(chain_or_id), today)
+    end
+  end
+
+  defp open_deadline_label(nil, _today), do: nil
+
+  defp open_deadline_label(%Date{} = day, today) do
+    case Date.diff(day, today) do
+      0 -> "Closes today"
+      1 -> "Closes tomorrow"
+      n when n > 1 -> "Closes #{short_day(day)} · #{n}d left"
+      _ -> "Closed #{short_day(day)} · Awaiting result"
+    end
+  end
+
+  defp short_day(%Date{} = day), do: Calendar.strftime(day, "%d %b")
+
+  defp market_end_date(%{ends_at: %DateTime{} = dt}), do: DateTime.to_date(dt)
+  defp market_end_date(_), do: nil
 
   def ids, do: Enum.map(@questions, &elem(&1, 0))
   def topic(id), do: Enum.find_value(@questions, fn {key, topic, _} -> key == id && topic end)
@@ -195,10 +255,10 @@ defmodule Chainagent.Research.FeaturedReports do
   end
 
   @doc "Read all five questions in one public query, alongside the authored entries."
-  def recent do
-    today = Date.utc_today()
+  def recent(today \\ Date.utc_today()) do
     publishers = Enum.map(@feeds, &elem(&1, 1))
     feed_urls = Enum.map(@feeds, fn {_, _, url} -> String.trim_trailing(url, "/") end)
+    window_start = earliest_report_day(today)
 
     query =
       Ash.Query.filter(
@@ -210,10 +270,10 @@ defmodule Chainagent.Research.FeaturedReports do
       )
 
     with {:ok, page} <-
-           Research.list_lake_days(Date.add(today, -30), today,
+           Research.list_lake_days(window_start, today,
              actor: nil,
              query: query,
-             page: [limit: 300]
+             page: [limit: 500]
            ) do
       reports =
         for report <- page.results,
@@ -226,17 +286,41 @@ defmodule Chainagent.Research.FeaturedReports do
     end
   end
 
+  defp earliest_report_day(today) do
+    floor_cap = Date.add(today, -180)
+    earliest_close = @questions |> Enum.map(&elem(&1, 2)) |> Enum.min(Date)
+    candidate = Date.add(earliest_close, -30)
+
+    [Date.add(today, -30), candidate]
+    |> Enum.min(Date)
+    |> then(&if(Date.before?(&1, floor_cap), do: floor_cap, else: &1))
+  end
+
   def recent_for(chain) do
     with {:ok, by_topic} <- recent(), do: {:ok, for_chain(chain, by_topic)}
   end
 
-  @doc "Exclude cited links and repeat coverage of the same observation."
-  def for_chain(%{visibility: :public} = chain, by_topic) do
+  @doc "Exclude cited links, post-resolution articles, and repeat coverage of the same observation."
+  def for_chain(chain, by_topic, result \\ nil)
+
+  def for_chain(%{visibility: :public} = chain, by_topic, result) do
     topic = topic(chain.id)
-    select_reports(chain, topic, Map.get(by_topic, topic, [])) |> Enum.take(-12)
+
+    Map.get(by_topic, topic, [])
+    |> filter_before_resolution(result)
+    |> then(&select_reports(chain, topic, &1))
+    |> Enum.take(-12)
   end
 
-  def for_chain(_, _), do: []
+  def for_chain(_, _, _), do: []
+
+  defp filter_before_resolution(reports, %{known_at: %DateTime{} = known_at}) do
+    Enum.reject(reports, fn r ->
+      r.published_at && DateTime.after?(r.published_at, known_at)
+    end)
+  end
+
+  defp filter_before_resolution(reports, _), do: reports
 
   defp select_reports(_, _, []), do: []
 
@@ -373,7 +457,8 @@ defmodule Chainagent.Research.FeaturedReports do
   @drivers %{
     film: [
       {"Presales", ~r/presale|advance|ticket sales/i},
-      {"Overseas", ~r/overseas|international|worldwide|global/i},
+      {"Overseas",
+       ~r/overseas|international|worldwide|global|china|chinese|\buk\b|u\.k\.|britain|korea|japan|france|germany|india|mexico|brazil|australia|europe|asia|foreign|abroad|ex-us|non-us/i},
       {"Theaters", ~r/screening|theater|cinema/i},
       {"Household income", ~r/purchasing power/i},
       {"Domestic gross", ~r/./}

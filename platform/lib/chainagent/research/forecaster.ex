@@ -159,12 +159,17 @@ defmodule Chainagent.Research.Forecaster do
     factor = Research.FeaturedReports.factor(topic, report.title)
     effects = Map.merge(@unchanged, Map.fetch!(@effects, factor))
 
+    today = Date.utc_today()
+    closes_on = Research.FeaturedReports.closes_on(chain.id)
+
     state = %{
       question: chain.claim,
       rule: @rules[topic],
       effects: effects,
       description: chain.description,
-      as_of: Date.utc_today(),
+      as_of: today,
+      closes_on: closes_on,
+      days_remaining: if(closes_on, do: max(Date.diff(closes_on, today), 0)),
       previous_yes: previous.yes,
       already_counted: Enum.map(Enum.take(known, -12), & &1.title),
       new_report: public(report)

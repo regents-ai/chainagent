@@ -75,10 +75,14 @@ defmodule Chainagent.Research.DailyBrief do
     now = Keyword.get(opts, :now, DateTime.utc_now())
 
     since = DateTime.add(now, -@window_hours, :hour)
+    pub_floor = DateTime.add(now, -14 * 86_400, :second)
 
     raw_sources =
       Source
-      |> Ash.Query.filter(in_lake and inserted_at >= ^since)
+      |> Ash.Query.filter(
+        in_lake and inserted_at >= ^since and
+          (is_nil(published_at) or published_at >= ^pub_floor)
+      )
       |> Ash.Query.sort(inserted_at: :desc, id: :desc)
       |> Ash.Query.limit(120)
       |> Ash.Query.load([:stream, :public_chain_count])

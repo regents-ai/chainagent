@@ -3,11 +3,18 @@ import {add} from "./graph_views"
 import type {Place} from "./semantic_map"
 import {clamp} from "../telemetry/palette"
 
-type Decision = {previous: number; yes: number; reason: string}
-type Agent = {key: string; opening: number; yes: number | null; changes: Record<string, Decision>}
+type Verdict = "accurate" | "inaccurate" | "neutral" | "after_result"
+type Decision = {previous: number; yes: number; reason: string; verdict?: Verdict | null; after_result?: boolean}
+type Agent = {
+  key: string; opening: number; yes: number | null
+  brier?: number | null; right_call?: boolean | null
+  changes: Record<string, Decision>
+}
 export type Forecast = {
   key: string; agents: Agent[]; result: string | null
-  stream: {history: [number, number][]; parent: string; value: string; at: string; href: string} | null
+  closed?: boolean; closes_on?: string | null; status?: string
+  result_url?: string | null; result_at?: string | null
+  stream: {history: [number, number][]; parent: string; value: string; at: string; href: string; closed?: boolean} | null
 }
 type Note = {id: string; parent: string; label: string; points: number}
 type Scenario = {impacts: Record<string, number>; weights: Record<string, number>; notes: Note[]}
@@ -16,6 +23,7 @@ type Position = Pixel & {depth: number}
 type Leaf = Position & {
   id: string; parent: Place; note?: Note; label: string; factor: string
   original?: number; weighted: number; weight: number; hub?: Pixel
+  verdict?: Verdict | null
 }
 
 const round = (n: number) => Math.round(n * 10) / 10
@@ -39,6 +47,31 @@ function decision(point: Place, agent: Agent) {
   }
 }
 
+function verdictOf(change: Decision | undefined, result: string | null): Verdict | null {
+  if (!change || (result !== "yes" && result !== "no")) return null
+  if (change.verdict) return change.verdict
+  if (change.after_result) return "after_result"
+  const delta = change.yes - change.previous
+  if (delta === 0) return "neutral"
+  const target = result === "yes" ? 1 : -1
+  return delta * target > 0 ? "accurate" : "inaccurate"
+}
+
+function verdictText(verdict: Verdict | null, result: string | null): string {
+  if (!verdict) return ""
+  if (verdict === "accurate") return result ? "Accurate · pointed to " + result.toUpperCase() : "Accurate"
+  if (verdict === "inaccurate") return result ? "Missed · pointed away from " + result.toUpperCase() : "Missed"
+  if (verdict === "after_result") return "After result · unscored"
+  return "Neutral · unchanged"
+}
+
+function verdictClass(verdict: Verdict | null | undefined): string {
+  if (verdict === "accurate") return " pt-accurate"
+  if (verdict === "inaccurate") return " pt-inaccurate"
+  if (verdict === "after_result") return " pt-post"
+  return ""
+}
+
 export function explain(target: HTMLElement, forecast: Forecast | undefined, point: Place) {
   if (!forecast || point.group !== "report") return
   for (const agent of forecast.agents) {
@@ -49,8 +82,10 @@ export function explain(target: HTMLElement, forecast: Forecast | undefined, poi
     title.textContent = name(agent) + " · "
     if (change) {
       const delta = change.yes - change.previous
-      title.className = tone(delta)
-      title.textContent += change.previous + "% → " + change.yes + "% Yes · " + pts(delta)
+      const verdict = verdictOf(change, forecast.result)
+      title.className = verdict === "accurate" ? "rd-up" : verdict === "inaccurate" ? "rd-down" : tone(delta)
+      const tag = verdict ? " · " + verdictText(verdict, forecast.result) : ""
+      title.textContent += change.previous + "% → " + change.yes + "% Yes · " + pts(delta) + tag
       row.append(title, document.createTextNode(change.reason))
     } else {
       title.textContent += "No decision recorded"
@@ -60,21 +95,25 @@ export function explain(target: HTMLElement, forecast: Forecast | undefined, poi
   }
 }
 
-function leaves(points: Place[], agent: Agent, scenario: Scenario) {
+function leaves(points: Place[], agent: Agent, scenario: Scenario, result: string | null, locked: boolean) {
   const branches = new Map<string, Leaf[]>()
   const counted = new Set<Decision>()
   for (const p of points) {
     const factor = p.factor || (p.personal ? "Private" : p.group === "market" ? "Markets" : "Background")
     const items = branches.get(factor) || []
     const change = decision(p, agent)
-    function insert(id: string, title: string, original?: number, note?: Note) {
-      const weight = original ? scenario.weights[id] ?? 1 : 1
+    const verdict = verdictOf(change, result)
+    function insert(id: string, title: string, original?: number, note?: Note, itemVerdict?: Verdict | null) {
+      const weight = !locked && original ? scenario.weights[id] ?? 1 : 1
+      const impact = locked ? (original ?? 0) : (original ? round(original * weight) : scenario.impacts[id] ?? 0)
       items.push({id, parent: p, label: title, factor, note, original, weight,
-        weighted: original ? round(original * weight) : scenario.impacts[id] ?? 0, x: 0, y: 0, depth: 0})
+        weighted: impact, verdict: itemVerdict, x: 0, y: 0, depth: 0})
     }
-    insert(p.id, p.title, change && !counted.has(change) ? change.yes - change.previous : undefined)
+    insert(p.id, p.title, change && !counted.has(change) ? change.yes - change.previous : undefined, undefined, verdict)
     if (change) counted.add(change)
-    for (const note of scenario.notes) if (note.parent === p.id) insert(note.id, note.label, note.points, note)
+    if (!locked) {
+      for (const note of scenario.notes) if (note.parent === p.id) insert(note.id, note.label, note.points, note)
+    }
     branches.set(factor, items)
   }
   return [...branches.values()]
@@ -153,8 +192,17 @@ function ticks(g: SVGElement, values: number[]) {
   }
 }
 
-function junction(layer: SVGElement, at: Pixel, title: string, items: Leaf[], kind: "source" | "factor", hot: Leaf, room: number) {
-  const g = add(layer, "g", {transform: translate(at), class: "pt-junction pt-" + kind + (items.includes(hot) ? " pt-route" : "")})
+function junction(layer: SVGElement, at: Pixel, title: string, items: Leaf[], kind: "source" | "factor", hot: Leaf, room: number, resolved: boolean) {
+  const accCount = resolved ? items.filter(item => item.verdict === "accurate").length : 0
+  const missCount = resolved ? items.filter(item => item.verdict === "inaccurate").length : 0
+  const jVerdict: Verdict | null = !resolved ? null
+    : accCount > missCount ? "accurate"
+    : missCount > accCount ? "inaccurate"
+    : null
+  const g = add(layer, "g", {
+    transform: translate(at),
+    class: "pt-junction pt-" + kind + (items.includes(hot) ? " pt-route" : "") + verdictClass(jVerdict),
+  })
   // A publisher or total opens the selected report on that track. Otherwise
   // open its most recent contributor, just like selecting that station.
   const entry = items.find(item => item.parent === hot.parent) ||
@@ -172,15 +220,22 @@ function junction(layer: SVGElement, at: Pixel, title: string, items: Leaf[], ki
     caption(g, label(words.slice(1).join(" "), chars), -16, "pt-name")
   } else caption(g, label(title, chars), -16, "pt-name")
   ticks(g, items.map(item => item.weighted))
-  caption(g, kind === "source" ? "×" + items.length : scored ? pts(total) : "Context", 31, "pt-meta")
+  const sourceMeta = resolved && (accCount > 0 || missCount > 0)
+    ? "✓" + accCount + " ×" + missCount
+    : "×" + items.length
+  caption(g, kind === "source" ? sourceMeta : scored ? pts(total) : "Context", 31, "pt-meta")
 }
 
-function stationLabel(layer: SVGElement, item: Leaf, active: boolean, width: number, mobile: boolean) {
+function stationLabel(layer: SVGElement, item: Leaf, active: boolean, width: number, mobile: boolean, locked: boolean) {
   const g = add(layer, "g", {transform: translate(item), "data-leaf": item.id,
-    class: "pt-leaf" + (active ? " pt-lit" : "") + (item.note ? " pt-added" : "")})
+    class: "pt-leaf" + (active ? " pt-lit" : "") + (item.note ? " pt-added" : "") + (locked ? " pt-locked" : "") + verdictClass(item.verdict)})
   const day = item.parent.date?.slice(-5).replace("-", "/") || ""
-  const move = item.original === undefined && !item.weighted ? (item.parent.group === "report" ? "Unscored" : "Context") : pts(item.weighted)
-  const multiplier = !item.original && item.weighted ? "Yours" : item.weight !== 1 ? item.weight + "×" : ""
+  const baseMove = item.original === undefined && !item.weighted ? (item.parent.group === "report" ? "Unscored" : "Context") : pts(item.weighted)
+  const move = item.verdict === "accurate" ? baseMove + " · Accurate"
+    : item.verdict === "inaccurate" ? baseMove + " · Missed"
+    : item.verdict === "after_result" ? "After close"
+    : baseMove
+  const multiplier = !locked && !item.original && item.weighted ? "Yours" : !locked && item.weight !== 1 ? item.weight + "×" : ""
   const info = item.note ? "Personal" : mobile ? publisher(item) : day
   const room = Math.max(7, Math.floor(width / (mobile ? 7 : 7.5)))
   const meta = [multiplier || (info && label(info, Math.max(3, room - move.length - 3))), move].filter(Boolean).join(" · ")
@@ -193,7 +248,8 @@ function stationLabel(layer: SVGElement, item: Leaf, active: boolean, width: num
   caption(g, label(first, room), words.length ? -30 : -16, "pt-title")
   if (words.length) caption(g, label(words.join(" "), room), -16, "pt-title")
   // Bars are a compact magnitude cue. Always print the exact point change.
-  ticks(g, Array(clamp(Math.round(Math.abs(item.weighted)), 1, 10)).fill(item.weighted))
+  const tickVal = item.verdict === "accurate" ? 1 : item.verdict === "inaccurate" ? -1 : item.weighted
+  ticks(g, Array(clamp(Math.round(Math.abs(item.weighted)), 1, 10)).fill(tickVal))
   caption(g, meta, 31, "pt-meta")
   g.dataset.hint = [item.label, day, publisher(item), move].filter(Boolean).join(" · ")
 }
@@ -212,7 +268,8 @@ function drawStream(svg: SVGSVGElement, links: SVGElement, stream: NonNullable<F
   const points = stream.history.map(([t, p]) => ({x: (t - start) / span * 106 - 53, y: -11 - (p - lo) / range * 15}))
   if (points.length > 1) add(g, "polyline", {points: points.map(p => p.x + "," + p.y).join(" "), class: "pt-wave"})
   for (const p of points) add(g, "rect", {x: p.x - 2, y: p.y - 2, width: 4, height: 4, class: "pt-tick"})
-  caption(g, "Polymarket " + stream.value + " ↗", 6, "pt-market")
+  const labelPrefix = stream.closed ? "Polymarket closed · " : "Polymarket "
+  caption(g, labelPrefix + stream.value + " ↗", 6, "pt-market")
   caption(g, stream.at, 21, "pt-meta")
 }
 
@@ -226,6 +283,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
   const weight = find<HTMLInputElement>("weight")
   const options = {signal}
   let key = "", agentKey = "direct", selected = "", editing = "", sign = 1
+  let locked = false
   let scenario = empty()
   let yaw = 0, pitch = 0, zoom = 1
   let scene: Leaf[] = []
@@ -241,26 +299,47 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
   }
 
   function home() { yaw = 0; pitch = 0; zoom = 1 }
-  function controls(agent: Agent, changed: boolean, adjustment: number, amount: number | null) {
+  function controls(forecast: Forecast, agent: Agent, changed: boolean, adjustment: number, amount: number | null) {
     if (!active) return
-    const hasChanges = edits(scenario) > 0
+    const hasChanges = !locked && edits(scenario) > 0
     for (const btn of tools.querySelectorAll<HTMLButtonElement>("[data-agent]")) {
       btn.setAttribute("aria-pressed", String(agent.key === btn.dataset.agent))
     }
-    find("weight-name").textContent = active.label
-    const scale = !!active.original
-    find("weight-mode").textContent = scale ? "Weight" : "Your impact"
-    weight.min = scale ? "0" : "-2"
-    weight.value = String(levelOf(active))
-    const result = scale ? active.weight.toFixed(1) + "× · " + pts(active.weighted)
-      : active.weighted ? pts(active.weighted) + " on Yes" : "0 pts · ↑ for Yes, ↓ against"
-    weight.setAttribute("aria-valuetext", result)
-    find("weight-result").textContent = result
-    find("edit-note").hidden = !active.note
-    find("reset-tree").hidden = !hasChanges
-    find("local").textContent = changed ? "This tab · " + pts(adjustment) + " vs " + name(agent) : "Personal edits stay in this tab"
-    find("tree-total").textContent = (changed ? "Personal estimate" : name(agent)) +
-      (amount === null ? " pending" : " " + amount + "% Yes, " + round(100 - amount) + "% No")
+    const insertGroup = tools.querySelector<HTMLElement>(".pt-insert")
+    const adjustBar = tools.querySelector<HTMLElement>(".pt-adjust")
+    const instructions = tools.querySelector<HTMLElement>(".pt-instructions")
+    if (insertGroup) insertGroup.hidden = locked
+    if (adjustBar) adjustBar.hidden = locked
+    if (instructions) {
+      if (forecast.result === "yes" || forecast.result === "no") {
+        instructions.textContent = "Resolved " + forecast.result.toUpperCase() + " · Highlighting accurate vs missed sources · Click any node to inspect"
+      } else if (locked) {
+        instructions.textContent = "Event closed · Awaiting final result · Click any node to inspect"
+      } else {
+        instructions.textContent = "Drag background to rotate · Drag events ↑↓"
+      }
+    }
+    if (!locked) {
+      find("weight-name").textContent = active.label
+      const scale = !!active.original
+      find("weight-mode").textContent = scale ? "Weight" : "Your impact"
+      weight.min = scale ? "0" : "-2"
+      weight.value = String(levelOf(active))
+      const result = scale ? active.weight.toFixed(1) + "× · " + pts(active.weighted)
+        : active.weighted ? pts(active.weighted) + " on Yes" : "0 pts · ↑ for Yes, ↓ against"
+      weight.setAttribute("aria-valuetext", result)
+      find("weight-result").textContent = result
+      find("edit-note").hidden = !active.note
+      find("reset-tree").hidden = !hasChanges
+      find("local").textContent = changed ? "This tab · " + pts(adjustment) + " vs " + name(agent) : "Personal edits stay in this tab"
+    }
+    const statusLabel = forecast.result
+      ? "Resolved " + forecast.result.toUpperCase() + " · " + name(agent) + (amount === null ? "" : " " + amount + "% Yes")
+      : locked
+      ? "Closed · " + name(agent) + (amount === null ? " pending" : " " + amount + "% Yes")
+      : (changed ? "Personal estimate" : name(agent)) +
+        (amount === null ? " pending" : " " + amount + "% Yes, " + round(100 - amount) + "% No")
+    find("tree-total").textContent = statusLabel
   }
 
   function draw(forecast: Forecast, points: Place[], all: Place[], current: Place, w: number, h: number) {
@@ -273,8 +352,10 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
       drag = magnet = undefined
       home()
     }
+    locked = Boolean(forecast.closed || forecast.result)
+    const resolved = forecast.result === "yes" || forecast.result === "no"
     const agent = forecast.agents.find(a => a.key === agentKey)!
-    const branches = leaves(points, agent, scenario)
+    const branches = leaves(points, agent, scenario, forecast.result, locked)
     scene = branches.flat()
     const note = scene.find(x => x.id === selected && x.note && x.parent.id === current.id)
     active = note || scene.find(x => x.id === current.id)!
@@ -349,7 +430,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
         wire(links, hub, join, i === focus, context)
         wire(links, join, next, lit, context && !lit, stepX / 2)
       }
-      junction(stops, hub, items[0].factor, items, "factor", hot, mobile ? w * .32 : Math.min(2 * inset - 18, (exitX - factorX) * .75))
+      junction(stops, hub, items[0].factor, items, "factor", hot, mobile ? w * .32 : Math.min(2 * inset - 18, (exitX - factorX) * .75), false)
     }
     const sources: {at: Pixel; items: Leaf[]}[] = []
     for (const track of rows) {
@@ -384,7 +465,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
       }
     }
     for (const source of sources) {
-      junction(stops, source.at, publisher(source.items[0]), source.items, "source", hot, sourceX * 1.88)
+      junction(stops, source.at, publisher(source.items[0]), source.items, "source", hot, sourceX * 1.88, resolved)
     }
     for (const {items, parent} of rows) {
       for (const [i, leaf] of items.entries()) {
@@ -392,33 +473,54 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
         const before = items[i - 1]?.x ?? -Infinity
         const after = items[i + 1]?.x ?? Infinity
         const room = Math.max(48, Math.min(column * zoom, 377, after - leaf.x, leaf.x - before) - 19)
-        stationLabel(stops, leaf, hot === leaf, room, mobile)
+        stationLabel(stops, leaf, hot === leaf, room, mobile, locked)
       }
     }
     // Keep the outcome constant when Pulse filters hide part of a scenario.
-    const full = points.length === all.length ? scene : leaves(all, agent, scenario).flat()
-    const adjustment = round(full.reduce((n, item) => n + item.weighted - (item.note ? 0 : item.original || 0), 0))
+    const full = points.length === all.length ? scene : leaves(all, agent, scenario, forecast.result, locked).flat()
+    const adjustment = locked ? 0 : round(full.reduce((n, item) => n + item.weighted - (item.note ? 0 : item.original || 0), 0))
     const amount = agent.yes === null ? null : round(clamp(agent.yes + adjustment, 0, 100))
-    const changed = full.some(item => item.note || item.weight !== 1 || (!item.original && item.weighted))
+    const changed = !locked && full.some(item => item.note || item.weight !== 1 || (!item.original && item.weighted))
     const unseen = round((agent.yes ?? agent.opening) + adjustment - agent.opening - scene.reduce((n, item) => n + item.weighted, 0))
-    const result = add(svg, "g", {class: "pt-outcome", transform: translate(outcome)})
+    const result = add(svg, "g", {class: "pt-outcome" + (resolved ? " pt-resolved" : ""), transform: translate(outcome)})
     ring(result, 0, 1.32)
     add(result, "rect", {x: -3, y: -3, width: 6, height: 6, class: "pt-tick"})
     const x = mobile ? -17 : 18
     const anchor = mobile ? "end" : "start"
     const yes = amount === null ? "Pending" : amount + "%"
-    add(result, "text", {x, y: -23, class: "pt-meta", "text-anchor": anchor},
-      (changed ? "Scenario" : name(agent)).toUpperCase() + " · YES")
-    add(result, "text", {x, y: 9, class: "pt-yes", "text-anchor": anchor}, yes)
-    const noteText = forecast.result ? "Resolved " + forecast.result : amount === null ? "Awaiting agent" : (1000 - Math.round(amount * 10)) / 10 + "% NO"
-    add(result, "text", {x, y: 26, class: "pt-factor", "text-anchor": anchor}, noteText)
-    if (amount !== null) {
-      const summary = changed ? name(agent) + " " + agent.yes + "%" : "Start " + agent.opening + "%"
-      add(result, "text", {x, y: mobile ? 40 : 44, class: "pt-meta", "text-anchor": anchor}, summary)
-      if (unseen) add(result, "text", {x, y: mobile ? 53 : 58, class: "pt-meta", "text-anchor": anchor}, "Other " + signed(unseen))
+    if (resolved) {
+      add(result, "text", {x, y: -23, class: "pt-meta", "text-anchor": anchor}, "RESOLVED")
+      add(result, "text", {x, y: 9, class: "pt-yes", "text-anchor": anchor}, forecast.result!.toUpperCase())
+      const call = amount === null
+        ? "No pre-close reading"
+        : name(agent) + " " + amount + "%" + (agent.right_call === true ? " · Right" : agent.right_call === false ? " · Missed" : "")
+      add(result, "text", {x, y: 26, class: "pt-factor", "text-anchor": anchor}, call)
+      if (agent.brier !== null && agent.brier !== undefined) {
+        add(result, "text", {x, y: mobile ? 40 : 44, class: "pt-meta", "text-anchor": anchor}, "Brier " + agent.brier)
+      } else if (forecast.result_at) {
+        add(result, "text", {x, y: mobile ? 40 : 44, class: "pt-meta", "text-anchor": anchor}, forecast.result_at)
+      }
+    } else if (locked) {
+      add(result, "text", {x, y: -23, class: "pt-meta", "text-anchor": anchor}, "CLOSED · " + name(agent).toUpperCase())
+      add(result, "text", {x, y: 9, class: "pt-yes", "text-anchor": anchor}, yes)
+      add(result, "text", {x, y: 26, class: "pt-factor", "text-anchor": anchor}, "Awaiting result")
+      if (amount !== null) {
+        add(result, "text", {x, y: mobile ? 40 : 44, class: "pt-meta", "text-anchor": anchor}, "Frozen pre-close")
+      }
+    } else {
+      add(result, "text", {x, y: -23, class: "pt-meta", "text-anchor": anchor},
+        (changed ? "Scenario" : name(agent)).toUpperCase() + " · YES")
+      add(result, "text", {x, y: 9, class: "pt-yes", "text-anchor": anchor}, yes)
+      const noteText = forecast.result ? "Resolved " + forecast.result : amount === null ? "Awaiting agent" : (1000 - Math.round(amount * 10)) / 10 + "% NO"
+      add(result, "text", {x, y: 26, class: "pt-factor", "text-anchor": anchor}, noteText)
+      if (amount !== null) {
+        const summary = changed ? name(agent) + " " + agent.yes + "%" : "Start " + agent.opening + "%"
+        add(result, "text", {x, y: mobile ? 40 : 44, class: "pt-meta", "text-anchor": anchor}, summary)
+        if (unseen) add(result, "text", {x, y: mobile ? 53 : 58, class: "pt-meta", "text-anchor": anchor}, "Other " + signed(unseen))
+      }
     }
     if (forecast.stream) drawStream(svg, links, forecast.stream, outcome, w, h, mobile)
-    if (drag?.leaf && drag.moved) {
+    if (!locked && drag?.leaf && drag.moved) {
       const metric = (active.original ? active.weight.toFixed(1) + "×" : "Yours") +
         " · " + pts(active.weighted) + (amount === null ? "" : " · " + yes + " Yes")
       const x = clamp(active.x, 119, w - 119)
@@ -428,14 +530,15 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
       add(feedback, "rect", {x: x - 114, y: y - 16, width: 228, height: 32, rx: 4})
       add(feedback, "text", {x, y: y + 4, "text-anchor": "middle"}, metric)
     }
-    if (magnet) {
+    if (!locked && magnet) {
       add(svg, "path", {class: "pt-snap", d: "M" + magnet.to.x + " " + magnet.to.y + "L" + magnet.at.x + " " + magnet.at.y})
       add(svg, "circle", {cx: magnet.at.x, cy: magnet.at.y, r: 8, class: "pt-root"})
     }
-    controls(agent, changed, amount === null ? adjustment : round(amount - agent.yes!), amount)
+    controls(forecast, agent, changed, amount === null ? adjustment : round(amount - agent.yes!), amount)
   }
 
   function adjust(leaf: Leaf, next: number) {
+    if (locked) return
     // A multiplier cannot move a zero. Let the reader set a signed personal
     // contribution without attributing a new position to either agent.
     const values = leaf.original ? scenario.weights : scenario.impacts
@@ -519,7 +622,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
     if (!drag.moved && Math.hypot(dx, dy) < 5) return
     drag.moved = true
-    if (drag.sign) {
+    if (drag.sign && !locked) {
       const rect = svg.getBoundingClientRect()
       const at = {x: e.clientX - rect.left, y: e.clientY - rect.top}
       let best = Infinity
@@ -536,7 +639,7 @@ export function mountTree(root: HTMLElement, svg: SVGSVGElement, signal: AbortSi
         if (distance < best) { magnet = {to: leaf, at}; best = distance }
       }
       if (at.x < 0 || at.y < 0 || at.x > rect.width || at.y > rect.height) magnet = undefined
-    } else if (drag.leaf) {
+    } else if (drag.leaf && !locked) {
       return adjust(drag.leaf, levelOf(drag.leaf) - dy / (drag.leaf.original ? 90 : 45))
     } else {
       yaw = clamp(drag.yaw + dx * .006, -.55, .55)
